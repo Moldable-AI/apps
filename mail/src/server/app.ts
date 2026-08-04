@@ -1,4 +1,11 @@
-import { getWorkspaceFromRequest } from '@moldable-ai/storage'
+import {
+  ensureDir,
+  getAppDataDir,
+  getWorkspaceFromRequest,
+  readJson,
+  safePath,
+  writeJson,
+} from '@moldable-ai/storage'
 import type { MailLabel, MailMessageSummary } from '../client/types'
 import {
   ACTION_GROUPS,
@@ -20,7 +27,6 @@ import {
   streamInboxBriefing,
   writeCachedBriefing,
 } from './briefing'
-import { deleteDraft, listDrafts, saveDraft } from './drafts'
 import {
   clearTokens,
   getAuthUrl,
@@ -29,25 +35,32 @@ import {
 } from './gmail-auth'
 import {
   applyMessageAction,
+  deleteGmailDraft,
   getAttachment,
+  getGmailDraft,
   getLabels,
   getMessage,
   getProfile,
   getThread,
   isAuthError,
   listContacts,
+  listGmailDrafts,
   listMessages,
   modifyMessageLabels,
+  saveGmailDraft,
+  sendGmailDraft,
   sendMessage,
   startGmailTokenKeepalive,
   startMailBackgroundSync,
   unsubscribeAndArchive,
 } from './gmail-service'
+import { readCachedMessages } from './message-cache'
 import { readCachedProfile, writeCachedProfile } from './profile-cache'
 import { generateMailSearchQuery } from './search-query'
 import { readCachedToday, writeCachedToday } from './today-cache'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
 export const app = new Hono()
@@ -145,6 +158,31 @@ const messageSearchParamsSchema = z
   })
   .optional()
 
+const nativeMessageListParamsSchema = z
+  .object({
+    view: z
+      .enum(['inbox', 'unread', 'starred', 'sent', 'all', 'trash', 'search'])
+      .nullish()
+      .transform((view) => view ?? 'inbox'),
+    query: z
+      .string()
+      .trim()
+      .max(500)
+      .nullish()
+      .transform((query) => query ?? undefined),
+    maxResults: z.number().int().min(1).max(50).optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.view === 'search' && !value.query?.trim()) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'query is required for search.',
+        path: ['query'],
+      })
+    }
+  })
+
 const messageListParamsSchema = z
   .object({
     query: z.string().optional(),
@@ -207,6 +245,142 @@ const messageGetParamsSchema = z.object({
   id: z.string().min(1),
 })
 
+type MailUiView = 'inbox' | 'message'
+
+type MailUiIntent = {
+  id: string
+  view: MailUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+const MAIL_UI_VIEWS = [
+  {
+    id: 'inbox',
+    name: 'Inbox',
+    description:
+      'The workspace inbox list with sender, subject, snippet, date, unread state, and triage controls. Takes no entityId and no params.',
+  },
+  {
+    id: 'message',
+    name: 'Message reader',
+    description:
+      'The reader for one email, including its sender, recipients, subject, sanitized speakable body, attachments, and message actions. Requires entityId set to a message id from mail.messages.inbox, mail.messages.list, or mail.messages.search.',
+  },
+] as const
+
+const mailUiViewSchema = z.enum(['inbox', 'message'])
+const mailUiNavigateParamsSchema = z
+  .object({
+    view: mailUiViewSchema,
+    entityId: z.string().trim().min(1).optional(),
+    params: z.object({}).strict().optional(),
+  })
+  .strict()
+const mailUiReadParamsSchema = z
+  .object({
+    view: mailUiViewSchema.optional(),
+    entityId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .optional()
+const openMessageParamsSchema = z
+  .object({ messageId: z.string().trim().min(1) })
+  .strict()
+const archiveMessageParamsSchema = openMessageParamsSchema
+const createDraftParamsSchema = z
+  .object({
+    draftId: z.string().trim().min(1).optional(),
+    to: z.string().optional(),
+    cc: z.string().optional(),
+    bcc: z.string().optional(),
+    subject: z.string().optional(),
+    body: z.string().optional(),
+    threadId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+const nativeSendParamsSchema = z
+  .object({
+    draftId: z.string().trim().min(1).optional(),
+    to: z.string().trim().min(1),
+    cc: z.string().optional(),
+    bcc: z.string().optional(),
+    subject: z.string().optional(),
+    body: z.string().optional(),
+    threadId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+const nativeComposeParamsSchema = z
+  .object({
+    replyTo: z.string().trim().min(1).optional(),
+    draftId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .refine((value) => !(value.replyTo && value.draftId), {
+    message: 'replyTo and draftId are mutually exclusive.',
+  })
+  .optional()
+const emptyParamsSchema = z.object({}).strict().optional()
+
+function uiIntentPath(workspaceId: string) {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(workspaceId: string): Promise<MailUiIntent | null> {
+  return readJson<MailUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(workspaceId: string, intent: MailUiIntent | null) {
+  await ensureDir(getAppDataDir(workspaceId))
+  await writeJson(uiIntentPath(workspaceId), intent)
+}
+
+async function queueUiIntent(
+  workspaceId: string,
+  input: Omit<MailUiIntent, 'id' | 'createdAt'>,
+) {
+  const intent: MailUiIntent = {
+    id: randomUUID(),
+    ...input,
+    createdAt: new Date().toISOString(),
+  }
+  await writeUiIntent(workspaceId, intent)
+  return intent
+}
+
+function cleanReadableMailText(value: string) {
+  return value
+    .replaceAll('\r\n', '\n')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => !/^\s*(?:https?:\/\/|www\.)\S+\s*$/i.test(line))
+    .join('\n')
+    .replaceAll(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function speakableMessage(message: Awaited<ReturnType<typeof getMessage>>) {
+  const readableBody = cleanReadableMailText(
+    message.bodyText || message.bodyHtmlText || message.snippet,
+  )
+  return {
+    id: message.id,
+    threadId: message.threadId,
+    from: message.from,
+    to: message.to,
+    cc: message.cc,
+    subject: message.subject,
+    subjectDisplay: message.subject.trim() || '(No subject)',
+    date: message.date,
+    body: readableBody.replaceAll(/\s+/g, ' ').trim(),
+    unread: message.unread,
+    starred: message.starred,
+    important: message.important,
+    attachments: message.attachments,
+  }
+}
+
 function getWorkspaceId(request: Request) {
   const urlWorkspace = new URL(request.url).searchParams.get('workspace')
   return getWorkspaceFromRequest(request) ?? urlWorkspace ?? 'personal'
@@ -229,6 +403,76 @@ function senderName(raw: string) {
   return raw.trim()
 }
 
+function formatMailDate(value: string, fallbackTimestamp?: number) {
+  const date = new Date(value || fallbackTimestamp || 0)
+  if (Number.isNaN(date.getTime())) return value || 'Date unavailable'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year:
+      date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+
+function formatMailDateDetail(value: string, fallbackTimestamp?: number) {
+  const date = new Date(value || fallbackTimestamp || 0)
+  if (Number.isNaN(date.getTime())) return value || 'Date unavailable'
+  const dateLabel = new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date)
+  const timeLabel = new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+  return `${dateLabel} at ${timeLabel}`
+}
+
+function initialsForName(name: string) {
+  const source = name.includes('@') ? (name.split('@', 1)[0] ?? name) : name
+  const words = source.match(/[\p{L}\p{N}]+/gu) ?? []
+  const selected =
+    words.length > 1 ? [words[0], words.at(-1)] : words.slice(0, 1)
+  return (
+    selected
+      .flatMap((word) => Array.from(word ?? '').slice(0, 1))
+      .join('')
+      .toLocaleUpperCase() || '?'
+  )
+}
+
+function formatByteCount(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return 'Size unavailable'
+  if (value < 1024) return `${value} B`
+  if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function senderAddress(raw: string) {
+  const angleAddress = raw.match(/<([^>]+)>/)?.[1]?.trim()
+  if (angleAddress) return angleAddress
+  return raw.match(/[\w.+-]+@[\w.-]+/)?.[0] ?? raw.trim()
+}
+
+const NATIVE_MAILBOXES = [
+  { id: 'inbox', title: 'Inbox', icon: 'tray', labelId: 'INBOX' },
+  { id: 'unread', title: 'Unread', icon: 'envelope.badge', labelId: 'INBOX' },
+  { id: 'starred', title: 'Starred', icon: 'star', labelId: 'STARRED' },
+  { id: 'sent', title: 'Sent', icon: 'paperplane', labelId: 'SENT' },
+  { id: 'drafts', title: 'Drafts', icon: 'doc', labelId: 'DRAFT' },
+  { id: 'all', title: 'All Mail', icon: 'archivebox', labelId: undefined },
+  { id: 'trash', title: 'Trash', icon: 'trash', labelId: 'TRASH' },
+] as const
+
+type NativeMailboxId = (typeof NATIVE_MAILBOXES)[number]['id']
+
+function nativeMailbox(view: NativeMailboxId) {
+  return NATIVE_MAILBOXES.find((mailbox) => mailbox.id === view)!
+}
+
 function numberQuery(value: string | undefined, fallback: number) {
   const parsed = Number(value ?? fallback)
   return Number.isFinite(parsed) ? parsed : fallback
@@ -241,6 +485,7 @@ function rpcMessageSummary(message: MailMessageSummary) {
     from: message.from,
     to: message.to,
     subject: message.subject,
+    subjectDisplay: message.subject.trim() || '(No subject)',
     date: message.date,
     snippet: message.snippet,
     labelIds: message.labelIds,
@@ -248,11 +493,100 @@ function rpcMessageSummary(message: MailMessageSummary) {
     starred: message.starred,
     important: message.important,
     internalDate: message.internalDate,
+    sender: senderName(message.from),
+    dateLabel: formatMailDate(message.date, message.internalDate),
+    stateLabel: `${message.starred ? '★ · ' : ''}${formatMailDate(message.date, message.internalDate)}`,
     snoozedUntil: message.snoozedUntil,
     bodyCached: message.bodyCached,
     attachments: message.attachments,
     unsubscribe: message.unsubscribe,
   }
+}
+
+function nativeMailMessage(message: Awaited<ReturnType<typeof getMessage>>) {
+  const attachments = message.attachments.map((attachment) => ({
+    filename: attachment.filename,
+    mimeType: attachment.mimeType,
+    sizeLabel: formatByteCount(attachment.size),
+  }))
+  return {
+    id: message.id,
+    subjectDisplay: message.subject.trim() || '(No subject)',
+    sender: senderName(message.from),
+    senderInitials: initialsForName(senderName(message.from)),
+    from: message.from,
+    recipientSummary: `To: ${message.to || 'Recipient unavailable'}`,
+    recipientCompact: 'to me',
+    toDetail: message.to || 'Recipient unavailable',
+    dateLabel: formatMailDate(message.date, message.internalDate),
+    dateDetail: formatMailDateDetail(message.date, message.internalDate),
+    unread: message.unread,
+    starred: message.starred,
+    canArchive: message.labelIds.includes('INBOX'),
+    canMarkRead: message.unread,
+    canMarkUnread: !message.unread,
+    canStar: !message.starred,
+    canUnstar: message.starred,
+    canTrash: !message.labelIds.includes('TRASH'),
+    statusBadges: [
+      ...(message.unread
+        ? [{ text: 'Unread', tone: 'info', icon: 'envelope.badge' }]
+        : []),
+      ...(message.starred
+        ? [{ text: 'Starred', tone: 'warning', icon: 'star.fill' }]
+        : []),
+      ...(message.important
+        ? [{ text: 'Important', tone: 'warning', icon: 'arrow.up.circle' }]
+        : []),
+    ],
+    replyDestinations: [{ messageId: message.id }],
+    archiveActions: message.labelIds.includes('INBOX')
+      ? [{ messageId: message.id }]
+      : [],
+    markReadActions: message.unread ? [{ messageId: message.id }] : [],
+    markUnreadActions: message.unread ? [] : [{ messageId: message.id }],
+    starActions: message.starred ? [] : [{ messageId: message.id }],
+    unstarActions: message.starred ? [{ messageId: message.id }] : [],
+    trashActions: message.labelIds.includes('TRASH')
+      ? []
+      : [{ messageId: message.id }],
+    bodyDisplay: boundedNativeText(
+      cleanReadableMailText(
+        message.bodyText || message.bodyHtmlText || message.snippet,
+      ) || 'This message has no readable text content.',
+    ),
+    bodyHtml: boundedNativeEmailHtml(message.bodyHtml),
+    attachments,
+    attachmentEmptyStates:
+      attachments.length === 0
+        ? [
+            {
+              title: 'No attachments',
+              description: 'This message does not include any files.',
+            },
+          ]
+        : [],
+  }
+}
+
+function boundedNativeEmailHtml(html: string) {
+  const sanitized = html
+    .replace(/<meta\b[^>]*>/gi, '')
+    .replace(/<base\b[^>]*>/gi, '')
+    .replace(/<\/?form\b[^>]*>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript\s*:/gi, '')
+    .trim()
+  return Buffer.byteLength(sanitized, 'utf8') <= 64 * 1024 ? sanitized : ''
+}
+
+function boundedNativeText(text: string) {
+  const bytes = Buffer.from(text, 'utf8')
+  if (bytes.byteLength <= 12 * 1024) return text
+  return `${bytes
+    .subarray(0, 12 * 1024)
+    .toString('utf8')
+    .replace(/\uFFFD$/u, '')}\n\n…`
 }
 
 function normalizeRpcLabels(
@@ -506,7 +840,7 @@ app.get('/api/moldable/today', async (c) => {
 
     // RESUME: an unfinished draft left untouched for over an hour. Lead with the
     // thing being written, not a "Finish your draft" prefix.
-    const drafts = await listDrafts(workspaceId).catch(() => [])
+    const drafts = await listGmailDrafts(workspaceId).catch(() => [])
     const staleDraft = drafts.find(
       (draft) => Date.now() - draft.updatedAt > 60 * 60 * 1000,
     )
@@ -534,7 +868,9 @@ app.get('/api/moldable/today', async (c) => {
 })
 
 app.get('/api/moldable/commands', async (c) => {
-  const draftCount = (await listDrafts(getWorkspaceId(c.req.raw))).length
+  const draftCount = (
+    await listGmailDrafts(getWorkspaceId(c.req.raw)).catch(() => [])
+  ).length
 
   return c.json(
     {
@@ -603,7 +939,7 @@ app.get('/api/moldable/commands', async (c) => {
               {
                 id: 'mail.open-drafts',
                 label: 'Open Drafts',
-                description: 'Show saved local drafts',
+                description: 'Show Gmail drafts',
                 icon: 'file-text',
                 group: 'Folders',
                 action: { type: 'message', command: 'mail.open-drafts' },
@@ -794,14 +1130,36 @@ app.get('/api/contacts', async (c) => {
 })
 
 app.get('/api/drafts', async (c) => {
-  return c.json({ drafts: await listDrafts(getWorkspaceId(c.req.raw)) })
+  try {
+    return c.json({
+      drafts: await listGmailDrafts(getWorkspaceId(c.req.raw)),
+    })
+  } catch (error) {
+    const response = gmailErrorResponse(error)
+    return c.json(response.body, response.status)
+  }
+})
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getWorkspaceId(c.req.raw)))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getWorkspaceId(c.req.raw)
+  const expectedId = c.req.query('id')
+  const intent = await readUiIntent(workspaceId)
+  if (!intent || (expectedId && expectedId !== intent.id)) {
+    return c.json({ ok: true, deleted: false })
+  }
+  await writeUiIntent(workspaceId, null)
+  return c.json({ ok: true, deleted: true })
 })
 
 app.post('/api/drafts', async (c) => {
   try {
     const composer = draftComposerSchema.parse(await c.req.json())
     return c.json({
-      draft: await saveDraft(getWorkspaceId(c.req.raw), composer),
+      draft: await saveGmailDraft(getWorkspaceId(c.req.raw), composer),
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -812,8 +1170,13 @@ app.post('/api/drafts', async (c) => {
 })
 
 app.delete('/api/drafts/:id', async (c) => {
-  await deleteDraft(getWorkspaceId(c.req.raw), c.req.param('id'))
-  return c.json({ ok: true })
+  try {
+    await deleteGmailDraft(getWorkspaceId(c.req.raw), c.req.param('id'))
+    return c.json({ ok: true })
+  } catch (error) {
+    const response = gmailErrorResponse(error)
+    return c.json(response.body, response.status)
+  }
 })
 
 app.post('/api/messages/:id/actions', async (c) => {
@@ -1336,13 +1699,302 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
+    if (body.method === 'mail.ui.describe') {
+      emptyParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: {
+          views: MAIL_UI_VIEWS,
+          entities:
+            'Use Gmail message ids returned by mail.messages.inbox, mail.messages.list, or mail.messages.search.',
+        },
+      })
+    }
+
+    if (body.method === 'mail.ui.navigate') {
+      const params = mailUiNavigateParamsSchema.parse(body.params)
+      if (params.view === 'inbox') {
+        if (params.entityId || params.params) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['params'],
+              message: 'The inbox view takes no entityId or params.',
+            },
+          ])
+        }
+      } else {
+        if (!params.entityId) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['entityId'],
+              message: 'The message view requires a message entityId.',
+            },
+          ])
+        }
+        await getMessage(workspaceId, params.entityId)
+      }
+      const intent = await queueUiIntent(workspaceId, params)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'mail.ui.openMessage') {
+      const params = openMessageParamsSchema.parse(body.params)
+      await getMessage(workspaceId, params.messageId)
+      const intent = await queueUiIntent(workspaceId, {
+        view: 'message',
+        entityId: params.messageId,
+      })
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'mail.messages.archive') {
+      const params = archiveMessageParamsSchema.parse(body.params)
+      await getMessage(workspaceId, params.messageId)
+      await applyMessageAction(workspaceId, params.messageId, 'archive')
+      return c.json({ ok: true, result: { ok: true } })
+    }
+
+    const nativeMessageActions = {
+      'mail.messages.markRead': 'markRead',
+      'mail.messages.markUnread': 'markUnread',
+      'mail.messages.star': 'star',
+      'mail.messages.unstar': 'unstar',
+      'mail.messages.trash': 'trash',
+    } as const
+    if (body.method in nativeMessageActions) {
+      const params = openMessageParamsSchema.parse(body.params)
+      await getMessage(workspaceId, params.messageId)
+      await applyMessageAction(
+        workspaceId,
+        params.messageId,
+        nativeMessageActions[body.method as keyof typeof nativeMessageActions],
+      )
+      return c.json({ ok: true, result: { ok: true } })
+    }
+
+    if (body.method === 'mail.drafts.create') {
+      const params = createDraftParamsSchema.parse(body.params)
+      const draft = await saveGmailDraft(workspaceId, {
+        draftId: params.draftId,
+        to: params.to ?? '',
+        cc: params.cc ?? '',
+        bcc: params.bcc ?? '',
+        subject: params.subject ?? '',
+        body: params.body ?? '',
+        threadId: params.threadId,
+      })
+      return c.json({ ok: true, result: { draft, sent: false } })
+    }
+
+    if (body.method === 'mail.drafts.delete') {
+      const params = z
+        .object({ draftId: z.string().trim().min(1) })
+        .strict()
+        .parse(body.params)
+      await deleteGmailDraft(workspaceId, params.draftId)
+      return c.json({ ok: true, result: { ok: true } })
+    }
+
+    if (body.method === 'mail.messages.send') {
+      const params = nativeSendParamsSchema.parse(body.params)
+      let result
+      if (params.draftId) {
+        const draft = await saveGmailDraft(workspaceId, {
+          draftId: params.draftId,
+          to: params.to,
+          cc: params.cc,
+          bcc: params.bcc,
+          subject: params.subject ?? '',
+          body: params.body ?? '',
+          threadId: params.threadId,
+        })
+        result = await sendGmailDraft(workspaceId, draft.id)
+      } else {
+        result = await sendMessage(workspaceId, {
+          to: params.to,
+          cc: params.cc,
+          bcc: params.bcc,
+          subject: params.subject ?? '',
+          body: params.body ?? '',
+          threadId: params.threadId,
+        })
+      }
+      return c.json({ ok: true, result: { ...result, sent: true } })
+    }
+
+    if (body.method === 'mail.ui.read') {
+      const params = mailUiReadParamsSchema.parse(body.params)
+      if (params?.entityId) {
+        const message = await getMessage(workspaceId, params.entityId)
+        return c.json({
+          ok: true,
+          result: {
+            view: 'message',
+            message: speakableMessage(message),
+          },
+        })
+      }
+      if (params?.view === 'message') {
+        throw new z.ZodError([
+          {
+            code: 'custom',
+            path: ['entityId'],
+            message: 'Reading the message view requires an entityId.',
+          },
+        ])
+      }
+      const cached = (await readCachedMessages(workspaceId))
+        .filter((message) => message.labelIds.includes('INBOX'))
+        .sort((a, b) => b.internalDate - a.internalDate)
+      return c.json({
+        ok: true,
+        result: {
+          view: 'inbox',
+          summary: {
+            messageCount: cached.length,
+            unreadCount: cached.filter((message) => message.unread).length,
+            importantCount: cached.filter((message) => message.important)
+              .length,
+          },
+          messages: cached.map(rpcMessageSummary),
+        },
+      })
+    }
+
+    if (body.method === 'mail.native.mailboxes') {
+      emptyParamsSchema.parse(body.params)
+      const [cached, drafts] = await Promise.all([
+        readCachedMessages(workspaceId),
+        listGmailDrafts(workspaceId).catch(() => []),
+      ])
+      const countFor = (mailbox: (typeof NATIVE_MAILBOXES)[number]) => {
+        if (mailbox.id === 'drafts') return drafts.length
+        if (mailbox.id === 'all') return cached.length
+        if (mailbox.id === 'unread') {
+          return cached.filter(
+            (message) => message.labelIds.includes('INBOX') && message.unread,
+          ).length
+        }
+        return cached.filter((message) =>
+          mailbox.labelId ? message.labelIds.includes(mailbox.labelId) : true,
+        ).length
+      }
+      const mailboxes = NATIVE_MAILBOXES.map((mailbox) => ({
+        id: mailbox.id,
+        title: mailbox.title,
+        icon: mailbox.icon,
+        countLabel: countFor(mailbox).toLocaleString(),
+      }))
+      return c.json({
+        ok: true,
+        result: {
+          connected: await isAuthenticated(workspaceId),
+          mailboxes,
+          triageMailboxes: mailboxes.filter((mailbox) =>
+            ['inbox', 'unread'].includes(mailbox.id),
+          ),
+          draftMailboxes: mailboxes.filter(
+            (mailbox) => mailbox.id === 'drafts',
+          ),
+          otherMailboxes: mailboxes.filter(
+            (mailbox) => !['inbox', 'unread', 'drafts'].includes(mailbox.id),
+          ),
+          composeDestinations: [{}],
+          searchDestinations: [{}],
+        },
+      })
+    }
+
+    if (body.method === 'mail.native.compose') {
+      const params = nativeComposeParamsSchema.parse(body.params)
+      if (params?.draftId) {
+        const draft = await getGmailDraft(workspaceId, params.draftId)
+        return c.json({
+          ok: true,
+          result: {
+            heading: 'Edit draft',
+            draft: draft.composer,
+            deleteActions: [{ draftId: draft.id }],
+          },
+        })
+      }
+      if (!params?.replyTo) {
+        return c.json({
+          ok: true,
+          result: {
+            heading: 'New message',
+            draft: {
+              to: '',
+              cc: '',
+              bcc: '',
+              subject: '',
+              body: '',
+              threadId: '',
+            },
+            deleteActions: [],
+          },
+        })
+      }
+      const message = await getMessage(workspaceId, params.replyTo)
+      return c.json({
+        ok: true,
+        result: {
+          heading: `Reply to ${senderName(message.from)}`,
+          draft: {
+            to: senderAddress(message.from),
+            cc: '',
+            bcc: '',
+            subject: /^re:/i.test(message.subject.trim())
+              ? message.subject.trim()
+              : `Re: ${message.subject.trim() || '(No subject)'}`,
+            body: '',
+            threadId: message.threadId,
+          },
+          deleteActions: [],
+        },
+      })
+    }
+
+    if (body.method === 'mail.native.drafts') {
+      emptyParamsSchema.parse(body.params)
+      const drafts = await listGmailDrafts(workspaceId)
+      return c.json({
+        ok: true,
+        result: {
+          title: 'Drafts',
+          subtitle: `${drafts.length} ${drafts.length === 1 ? 'draft' : 'drafts'}`,
+          drafts: drafts.map((draft) => ({
+            id: draft.id,
+            recipient: draft.composer.to.trim() || 'No recipient',
+            subjectDisplay: draft.composer.subject.trim() || '(No subject)',
+            snippet: draft.composer.body.trim() || 'Empty draft',
+            dateLabel: formatMailDate(
+              new Date(draft.updatedAt).toISOString(),
+              draft.updatedAt,
+            ),
+          })),
+          emptyStates:
+            drafts.length === 0
+              ? [
+                  {
+                    title: 'No saved drafts',
+                    description: 'Drafts saved on iPhone or Mac appear here.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
+
     if (
-      body.method === 'messages.search' ||
-      body.method === 'messages.unread'
+      body.method === 'mail.messages.search' ||
+      body.method === 'mail.messages.unread'
     ) {
       const params = messageSearchParamsSchema.parse(body.params)
       const query =
-        body.method === 'messages.unread'
+        body.method === 'mail.messages.unread'
           ? ['is:unread', params?.query].filter(Boolean).join(' ')
           : params?.query
       const result = await listMessages(workspaceId, {
@@ -1354,11 +2006,86 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: result.messages })
     }
 
-    if (body.method === 'messages.list' || body.method === 'messages.inbox') {
+    if (body.method === 'mail.native.messages') {
+      const params = nativeMessageListParamsSchema.parse(body.params)
+      const mailbox =
+        params.view === 'search' ? null : nativeMailbox(params.view)
+      const query =
+        params.view === 'unread'
+          ? 'is:unread'
+          : params.view === 'search'
+            ? params.query
+            : undefined
+      try {
+        const result = await listMessages(workspaceId, {
+          labelId: mailbox?.labelId,
+          query,
+          maxResults: params.maxResults ?? 30,
+        })
+        const messages = result.messages.map(rpcMessageSummary)
+        return c.json({
+          ok: true,
+          result: {
+            connected: true,
+            messages,
+            title: params.view === 'search' ? 'Search results' : mailbox?.title,
+            subtitle: `${messages.length} ${messages.length === 1 ? 'message' : 'messages'}${params.view === 'search' ? ` for “${params.query}”` : ''}`,
+            emptyStates:
+              messages.length === 0
+                ? [
+                    {
+                      title:
+                        params.view === 'search'
+                          ? 'No matching mail'
+                          : params.view === 'unread'
+                            ? 'You are all caught up'
+                            : `No ${mailbox?.title.toLowerCase() ?? 'mail'}`,
+                      description:
+                        params.view === 'search'
+                          ? 'Try another sender, subject, or Gmail query.'
+                          : 'There are no messages in this view.',
+                    },
+                  ]
+                : [],
+          },
+        })
+      } catch (error) {
+        if (
+          isAuthError(error) ||
+          (error instanceof Error && error.name === 'GmailNotConnected')
+        ) {
+          return c.json({
+            ok: true,
+            result: {
+              connected: false,
+              messages: [],
+              title:
+                params.view === 'search'
+                  ? 'Search results'
+                  : nativeMailbox(params.view).title,
+              subtitle: 'Mail needs attention',
+              emptyStates: [
+                {
+                  title: 'Connect Mail on your Mac',
+                  description:
+                    'Open Mail on desktop to reconnect your Gmail account.',
+                },
+              ],
+            },
+          })
+        }
+        throw error
+      }
+    }
+
+    if (
+      body.method === 'mail.messages.list' ||
+      body.method === 'mail.messages.inbox'
+    ) {
       const params = messageListParamsSchema.parse(body.params)
       const result = await listMessages(workspaceId, {
         labelId:
-          body.method === 'messages.inbox'
+          body.method === 'mail.messages.inbox'
             ? 'INBOX'
             : (params?.labelId ?? 'INBOX'),
         query: params?.query,
@@ -1378,15 +2105,15 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'messages.get') {
+    if (body.method === 'mail.messages.get') {
       const params = messageGetParamsSchema.parse(body.params)
       return c.json({
         ok: true,
-        result: await getMessage(workspaceId, params.id),
+        result: nativeMailMessage(await getMessage(workspaceId, params.id)),
       })
     }
 
-    if (body.method === 'triage.rules.list') {
+    if (body.method === 'mail.triage.rules.list') {
       const params = triageRulesListParamsSchema.parse(body.params)
       const account = await resolveTriageAccount(workspaceId, params?.account)
       return c.json({
@@ -1395,7 +2122,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'triage.rules.upsert') {
+    if (body.method === 'mail.triage.rules.upsert') {
       const params = triageRuleUpsertParamsSchema.parse(body.params)
       const account = await resolveTriageAccount(workspaceId, params.account)
       const rule = await upsertTriageRule(workspaceId, account, {
@@ -1414,7 +2141,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: { rule, account } })
     }
 
-    if (body.method === 'triage.rules.archive') {
+    if (body.method === 'mail.triage.rules.archive') {
       const params = triageRuleArchiveParamsSchema.parse(body.params)
       const account = await resolveTriageAccount(workspaceId, params.account)
       return c.json({
@@ -1426,14 +2153,14 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'triage.cache.clear') {
+    if (body.method === 'mail.triage.cache.clear') {
       const params = triageCacheClearParamsSchema.parse(body.params)
       const account = await resolveTriageAccount(workspaceId, params?.account)
       await clearActionSuggestionsCache(workspaceId, account)
       return c.json({ ok: true, result: { cleared: true, account } })
     }
 
-    if (body.method === 'triage.reclassify.messages') {
+    if (body.method === 'mail.triage.reclassify.messages') {
       const params = triageClassifyMessagesParamsSchema.parse(body.params)
       const [labels, messages] = await Promise.all([
         getLabels(workspaceId).then(normalizeRpcLabels),
@@ -1461,14 +2188,14 @@ app.post('/api/moldable/rpc', async (c) => {
     }
 
     if (
-      body.method === 'triage.classify' ||
-      body.method === 'triage.reclassify.inbox'
+      body.method === 'mail.triage.classify' ||
+      body.method === 'mail.triage.reclassify.inbox'
     ) {
       const params = triageClassifyParamsSchema.parse(body.params)
       const labels = normalizeRpcLabels(await getLabels(workspaceId))
       const list = await listMessages(workspaceId, {
         labelId:
-          body.method === 'triage.reclassify.inbox'
+          body.method === 'mail.triage.reclassify.inbox'
             ? 'INBOX'
             : (params?.labelId ?? 'INBOX'),
         query: params?.query,
@@ -1481,7 +2208,8 @@ app.post('/api/moldable/rpc', async (c) => {
           messages: list.messages,
           labels,
           account,
-          force: params?.force ?? body.method === 'triage.reclassify.inbox',
+          force:
+            params?.force ?? body.method === 'mail.triage.reclassify.inbox',
         },
         workspaceId,
       )

@@ -8,6 +8,11 @@ import {
   useRef,
   useState,
 } from 'react'
+import {
+  type AppCommand,
+  useMoldableAppCommands,
+  useMoldableCommands,
+} from '@moldable-ai/ui'
 import { createApi } from './lib/api'
 import {
   isInMoldable,
@@ -20,6 +25,7 @@ import {
 import { publishArtifact } from './lib/publish'
 import { ArtifactGrid } from './components/artifact-grid'
 import type { Artifact, ArtifactKind, ArtifactSummary } from '../shared/types'
+import type { ArtifactsUiIntent } from '../shared/ui-intent'
 
 const DeckEditor = lazy(() =>
   import('./components/deck-editor').then((module) => ({
@@ -66,12 +72,14 @@ export function App() {
   const api = useMemo(() => createApi(fetchWithWorkspace), [fetchWithWorkspace])
 
   const [openId, setOpenId] = useState<string | null>(null)
+  const [driveIntent, setDriveIntent] = useState<ArtifactsUiIntent | null>(null)
   const [picking, setPicking] = useState(false)
   const [creating, setCreating] = useState(false)
   const [publishStates, setPublishStates] = useState<
     Record<string, PublishState>
   >({})
   const inFlight = useRef<Set<string>>(new Set())
+  const seenIntentIds = useRef<Set<string>>(new Set())
 
   const artifactsQuery = useQuery({
     queryKey: ['artifacts', workspaceId],
@@ -87,7 +95,9 @@ export function App() {
   })
 
   const invalidate = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: ['artifacts', workspaceId] })
+    void queryClient.invalidateQueries({
+      queryKey: ['artifacts', workspaceId],
+    })
     void queryClient.invalidateQueries({ queryKey: ['artifact', workspaceId] })
   }, [queryClient, workspaceId])
 
@@ -108,28 +118,6 @@ export function App() {
     },
     [queryClient, workspaceId],
   )
-
-  // Live updates: when chat mutates an artifact via an RPC capability, the host
-  // posts `moldable:app-api-changed` into this iframe. Invalidate immediately.
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.data?.type !== 'moldable:app-api-changed') return
-      const { targetAppId, method } = event.data as {
-        targetAppId?: string
-        method?: string
-      }
-      if (targetAppId && targetAppId !== 'artifacts') return
-      if (
-        typeof method === 'string' &&
-        method &&
-        !method.startsWith('artifacts.')
-      )
-        return
-      invalidate()
-    }
-    window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
-  }, [invalidate])
 
   const setPub = useCallback((id: string, state: PublishState) => {
     setPublishStates((prev) => ({ ...prev, [id]: state }))
@@ -211,21 +199,83 @@ export function App() {
     [api, invalidate, setPub],
   )
 
-  // Use the host navigation stack (its back affordance) rather than an in-app
-  // back button. Opening an artifact pushes; the host back gesture pops.
+  // Keep the host navigation stack and the in-app toolbar in sync. A host back
+  // request has already popped its own entry, so its handler only updates the
+  // local view; the toolbar back button explicitly pops before doing the same.
   useEffect(() => {
     resetMoldableNavigation()
   }, [])
   useMoldableNavigationPop(() => setOpenId(null))
 
   const openArtifact = useCallback((id: string, title: string) => {
-    pushMoldableNavigation({ id: `artifact:${id}`, title: title || 'Artifact' })
+    pushMoldableNavigation({
+      id: `artifact:${id}`,
+      title: title || 'Artifact',
+    })
     setOpenId(id)
   }, [])
+
+  const consumeUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as ArtifactsUiIntent | null
+    if (!intent || seenIntentIds.current.has(intent.id)) return
+
+    if (intent.view === 'library') {
+      resetMoldableNavigation()
+      setOpenId(null)
+      setDriveIntent(intent)
+    } else if (intent.entityId) {
+      const artifact = await api.getArtifact(intent.entityId)
+      openArtifact(artifact.id, artifact.title)
+      setDriveIntent(intent)
+    } else {
+      // present.next/prev intentionally target the deck already on screen.
+      setDriveIntent(intent)
+    }
+
+    seenIntentIds.current.add(intent.id)
+    await fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [api, fetchWithWorkspace, openArtifact])
+
+  // A1 + A2: invalidate workspace-scoped data and consume the last-wins UI
+  // intent immediately. Polling remains as a fallback for ordinary data.
+  useEffect(() => {
+    void consumeUiIntent()
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: string
+        workspaceId?: string
+        targetAppId?: string
+        method?: string
+      }
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'artifacts' || data.workspaceId !== workspaceId)
+        return
+      if (
+        typeof data.method === 'string' &&
+        data.method.startsWith('artifacts.')
+      ) {
+        invalidate()
+      }
+      void consumeUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [consumeUiIntent, invalidate, workspaceId])
 
   const closeArtifact = useCallback(() => {
     popMoldableNavigation()
     setOpenId(null)
+  }, [])
+
+  const beginNewArtifact = useCallback(() => {
+    resetMoldableNavigation()
+    setOpenId(null)
+    setPicking(true)
   }, [])
 
   const createArtifact = useCallback(
@@ -258,6 +308,49 @@ export function App() {
   const currentArtifact: Artifact | undefined = openId
     ? (artifactQuery.data ?? undefined)
     : undefined
+
+  const commandMenuCommands = useMemo<AppCommand[]>(
+    () => [
+      {
+        id: 'artifacts.new',
+        label: 'New artifact',
+        shortcut: 'n',
+        icon: 'plus',
+        group: 'Artifacts',
+        action: { type: 'message', command: 'artifacts.new', payload: {} },
+      },
+      ...(currentArtifact?.kind === 'deck'
+        ? [
+            {
+              id: 'artifacts.present',
+              label: 'Present deck',
+              shortcut: 'p',
+              icon: 'play',
+              group: 'Artifacts',
+              action: {
+                type: 'message' as const,
+                command: 'artifacts.present',
+                payload: {},
+              },
+            },
+          ]
+        : []),
+    ],
+    [currentArtifact?.kind],
+  )
+  useMoldableAppCommands('artifacts', commandMenuCommands)
+  useMoldableCommands({
+    'artifacts.new': beginNewArtifact,
+    'artifacts.present': () => {
+      if (currentArtifact?.kind !== 'deck') return
+      setDriveIntent({
+        id: `command:${Date.now()}`,
+        view: 'presentation',
+        entityId: currentArtifact.id,
+        createdAt: new Date().toISOString(),
+      })
+    },
+  })
 
   // The open artifact was deleted out from under us (e.g. via chat): its own
   // fetch 404s.
@@ -309,6 +402,7 @@ export function App() {
             workspaceId={workspaceId}
             api={api}
             publishState={publishState}
+            onBack={closeArtifact}
             onChanged={invalidate}
             onPublish={publishOne}
             onUnpublish={unpublishOne}
@@ -317,8 +411,10 @@ export function App() {
           <DeckEditor
             deck={currentArtifact}
             workspaceId={workspaceId}
+            driveIntent={driveIntent}
             api={api}
             publishState={publishState}
+            onBack={closeArtifact}
             onChanged={invalidate}
             onDeckUpdated={updateCachedArtifact}
             onPublish={publishOne}
@@ -330,12 +426,12 @@ export function App() {
   }
 
   return (
-    <main className="bg-background text-foreground h-full overflow-y-auto">
+    <div className="text-foreground h-full overflow-y-auto bg-transparent">
       <ArtifactGrid
         artifacts={artifacts}
         workspaceId={workspaceId}
         onOpen={openArtifact}
-        onNew={() => setPicking(true)}
+        onNew={beginNewArtifact}
         onDelete={deleteArtifact}
         creating={creating}
       />
@@ -351,10 +447,10 @@ export function App() {
           />
         </Suspense>
       ) : null}
-    </main>
+    </div>
   )
 }
 
 function FullScreenLoading() {
-  return <main className="bg-background h-full" />
+  return <div className="h-full bg-transparent" />
 }

@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   BookOpen,
   Check,
   ListChecks,
@@ -23,6 +24,10 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarTitle,
   cn,
 } from '@moldable-ai/ui'
 import type { GuitarInstrumentPack } from '../../shared/audio'
@@ -538,6 +543,7 @@ export function PracticeView({
   soundLoadingLabel,
   isSongLoading,
   isSongError,
+  onBack,
   onTogglePlay,
   onRestart,
   onSeek,
@@ -780,26 +786,43 @@ export function PracticeView({
       className="animate-guitar-view-forward relative flex h-full min-h-0 flex-col overflow-hidden"
     >
       {/* Top chrome */}
-      <header className="animate-guitar-chrome-in border-border/40 bg-background/85 z-20 flex h-12 shrink-0 items-center gap-3 border-b px-3 backdrop-blur-xl">
-        <div className="min-w-0 flex-1">
-          <h2 className="guitar-serif truncate text-[15px] font-semibold leading-tight tracking-tight">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="animate-guitar-chrome-in border-border/40 bg-background/85 gap-3 border-b backdrop-blur-xl"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onBack}
+          aria-label={courseContext ? 'Back to course' : 'Back to library'}
+          className="size-8 shrink-0 cursor-pointer rounded-full"
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+        <ToolbarContent>
+          <ToolbarTitle className="guitar-serif font-semibold tracking-tight">
             {song.title}
-          </h2>
-        </div>
-        <div className="text-muted-foreground/80 guitar-mono hidden text-[11px] sm:block">
-          {song.notes.length} notes · {getTempoLabel(song)} ·{' '}
-          {getMeterLabel(song)}
-        </div>
-        <SoundPicker
-          packs={instrumentPacks}
-          activePackId={activePackId}
-          activeInstrumentId={activeInstrumentId}
-          onActiveInstrumentChange={onActiveInstrumentChange}
-          onInstallPack={onInstallPack}
-          installingPackIds={installingPackIds}
-          isLoading={isAudioOptionsLoading}
-        />
-      </header>
+          </ToolbarTitle>
+        </ToolbarContent>
+        <ToolbarActions className="gap-3">
+          <div className="text-muted-foreground/80 guitar-mono hidden text-[11px] sm:block">
+            {song.notes.length} notes · {getTempoLabel(song)} ·{' '}
+            {getMeterLabel(song)}
+          </div>
+          <SoundPicker
+            packs={instrumentPacks}
+            activePackId={activePackId}
+            activeInstrumentId={activeInstrumentId}
+            onActiveInstrumentChange={onActiveInstrumentChange}
+            onInstallPack={onInstallPack}
+            installingPackIds={installingPackIds}
+            isLoading={isAudioOptionsLoading}
+          />
+        </ToolbarActions>
+      </Toolbar>
 
       {/* Overlay toasts — absolute so they don't shift the stage layout */}
       {soundLoadingLabel || loadState.status === 'loading' ? (

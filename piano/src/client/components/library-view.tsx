@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeft,
   BookOpen,
   Folder as FolderIcon,
   FolderPlus,
@@ -31,6 +30,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Toolbar,
+  ToolbarActions,
+  ToolbarBackButton,
+  ToolbarButton,
+  ToolbarContent,
   cn,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -621,9 +625,11 @@ function CoursesTabContent({
 function EditableFolderTitle({
   folder,
   onRename,
+  compact = false,
 }: {
   folder: Folder
   onRename: (name: string) => void
+  compact?: boolean
 }) {
   const ref = useRef<HTMLHeadingElement>(null)
   const [editing, setEditing] = useState(false)
@@ -703,7 +709,8 @@ function EditableFolderTitle({
         }
       }}
       className={cn(
-        'piano-serif text-foreground text-3xl font-semibold tracking-tight',
+        'piano-serif text-foreground font-semibold tracking-tight',
+        compact ? 'text-[15px]' : 'text-3xl',
         'inline cursor-text whitespace-pre-wrap break-words outline-none',
       )}
     />
@@ -1126,8 +1133,90 @@ export function LibraryView({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {openFolder ? (
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="animate-piano-chrome-in !absolute inset-x-0 top-0 border-0"
+        >
+          <ToolbarBackButton
+            onClick={() => {
+              setFilter('')
+              onCloseFolder()
+            }}
+            label="Back to library"
+            className="shrink-0"
+          />
+          <ToolbarContent>
+            <EditableFolderTitle
+              compact
+              folder={openFolder}
+              onRename={(name) => {
+                void renameFolder(openFolder.id, name)
+              }}
+            />
+          </ToolbarContent>
+          <ToolbarActions className="gap-2">
+            <ToolbarButton
+              type="button"
+              material="ultra-thin"
+              className="text-muted-foreground hover:text-destructive cursor-pointer"
+              onClick={() => setFolderPendingDelete(openFolder)}
+            >
+              <Trash2 className="size-4" />
+              Delete
+            </ToolbarButton>
+            <ToolbarButton
+              type="button"
+              material="ultra-thin"
+              className="cursor-pointer"
+              onClick={() => setCatalogOpen(true)}
+            >
+              <Search className="size-4" />
+              Find sheet music
+            </ToolbarButton>
+          </ToolbarActions>
+        </Toolbar>
+      ) : (
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="animate-piano-chrome-in"
+        >
+          <ToolbarContent />
+          {view === 'library' ? (
+            <ToolbarActions className="gap-2">
+              <ToolbarButton
+                type="button"
+                material="ultra-thin"
+                className="cursor-pointer"
+                onClick={handleNewFolderClick}
+              >
+                <FolderPlus className="size-4" />
+                New folder
+              </ToolbarButton>
+              <ToolbarButton
+                type="button"
+                material="ultra-thin"
+                className="cursor-pointer"
+                onClick={() => setCatalogOpen(true)}
+              >
+                <Search className="size-4" />
+                Find sheet music
+              </ToolbarButton>
+            </ToolbarActions>
+          ) : null}
+        </Toolbar>
+      )}
       <div className="piano-no-scrollbar min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-5xl px-6 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-10">
+        <div
+          className={cn(
+            'mx-auto w-full max-w-5xl px-6 pb-[calc(var(--chat-safe-padding,0px)+4rem)]',
+            openFolder ? 'pt-24' : 'pt-4',
+          )}
+        >
           {!openFolder && courseSummaries.length > 0 ? (
             <div className="animate-piano-chrome-in mb-8 flex items-center gap-1">
               <button
@@ -1176,62 +1265,8 @@ export function LibraryView({
             />
           ) : null}
 
-          {!openFolder && view === 'courses' ? null : openFolder ? (
+          {!openFolder && view !== 'courses' ? (
             <section className="animate-piano-chrome-in mb-10">
-              <button
-                type="button"
-                onClick={() => {
-                  setFilter('')
-                  onCloseFolder()
-                }}
-                className="text-muted-foreground hover:text-foreground -ml-1.5 mb-2 inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs transition-colors"
-              >
-                <ArrowLeft className="size-3.5" />
-                Library
-              </button>
-              <div className="flex items-end justify-between gap-4">
-                <div className="min-w-0">
-                  <p
-                    className="mb-2 text-[10px] font-medium uppercase tracking-[0.18em]"
-                    style={{ color: openFolder.tone }}
-                  >
-                    {totalSongsInScope === 1
-                      ? '1 song'
-                      : `${totalSongsInScope} songs`}
-                  </p>
-                  <EditableFolderTitle
-                    folder={openFolder}
-                    onRename={(name) => {
-                      void renameFolder(openFolder.id, name)
-                    }}
-                  />
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground hover:text-destructive cursor-pointer gap-1.5 rounded-full px-3 text-[12px]"
-                    onClick={() => setFolderPendingDelete(openFolder)}
-                  >
-                    <Trash2 className="size-3.5" />
-                    Delete folder
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
-                    onClick={() => setCatalogOpen(true)}
-                  >
-                    <Search className="size-3.5" />
-                    Find sheet music
-                  </Button>
-                </div>
-              </div>
-            </section>
-          ) : (
-            <section className="animate-piano-chrome-in mb-10 flex items-end justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="piano-serif text-foreground text-3xl font-semibold tracking-tight">
                   Tap a song to play it.
@@ -1241,30 +1276,8 @@ export function LibraryView({
                   MIDI files here to convert them automatically.
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
-                  onClick={handleNewFolderClick}
-                >
-                  <FolderPlus className="size-3.5" />
-                  New folder
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
-                  onClick={() => setCatalogOpen(true)}
-                >
-                  <Search className="size-3.5" />
-                  Find sheet music
-                </Button>
-              </div>
             </section>
-          )}
+          ) : null}
 
           {!openFolder && view === 'courses' ? null : (
             <>

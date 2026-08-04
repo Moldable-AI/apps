@@ -39,6 +39,8 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Toolbar,
+  ToolbarActions,
   cn,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -597,132 +599,134 @@ export function MeetingView({
 
   return (
     <div className="bg-background relative flex h-full flex-col overflow-hidden">
-      <div className="pointer-events-none absolute right-4 top-3 z-20 flex items-center gap-3">
-        <SaveIndicator isSaving={isSaving} lastSaved={lastSaved} />
-        <div className="pointer-events-auto flex items-center gap-3">
-          {canFindReplace ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                setIsFindReplaceOpen((open) => !open)
-                setIsMenuOpen(false)
-              }}
-              className={cn(
-                'hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full',
-                isFindReplaceOpen
-                  ? 'bg-muted text-foreground'
-                  : 'text-muted-foreground',
-              )}
-              title="Find in notes"
-            >
-              <Search className="size-4" />
-            </Button>
-          ) : null}
-          {onMoveToTrash ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
-                  title="Meeting actions"
-                >
-                  <MoreHorizontal className="size-5" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44">
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive cursor-pointer"
-                  onClick={onMoveToTrash}
-                >
-                  <Trash2 className="mr-2 size-4" />
-                  Move to trash
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-          <div className="relative">
-            <div className="bg-muted flex h-10 items-center gap-0.5 rounded-full p-0.5">
-              <div className="flex items-center">
-                <ChromeButton
-                  active={activeView === 'manual'}
-                  icon={List}
-                  title="Notes"
-                  onClick={() => {
-                    setActiveView('manual')
-                    setIsMenuOpen(false)
-                    setIsFindReplaceOpen(false)
-                  }}
-                />
-                <div className="relative">
-                  <EnhancedNotesButton
-                    active={activeView === 'enhanced'}
-                    open={isMenuOpen}
+      <Toolbar position="top" variant="plain" material="none" className="px-4">
+        {onBack ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            disabled={backDisabled}
+            className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs disabled:pointer-events-none disabled:opacity-45"
+            title="Back to meetings"
+          >
+            <ArrowLeft className="size-3.5" />
+            <span>Meetings</span>
+          </Button>
+        ) : null}
+        <ToolbarActions className="gap-3">
+          <SaveIndicator isSaving={isSaving} lastSaved={lastSaved} />
+          <div className="flex items-center gap-3">
+            {canFindReplace ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  setIsFindReplaceOpen((open) => !open)
+                  setIsMenuOpen(false)
+                }}
+                className={cn(
+                  'hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full',
+                  isFindReplaceOpen
+                    ? 'bg-muted text-foreground'
+                    : 'text-muted-foreground',
+                )}
+                title="Find in notes"
+              >
+                <Search className="size-4" />
+              </Button>
+            ) : null}
+            {onMoveToTrash ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
+                    title="Meeting actions"
+                  >
+                    <MoreHorizontal className="size-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive cursor-pointer"
+                    onClick={onMoveToTrash}
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    Move to trash
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+            <div className="relative">
+              <div className="bg-muted flex h-10 items-center gap-0.5 rounded-full p-0.5">
+                <div className="flex items-center">
+                  <ChromeButton
+                    active={activeView === 'manual'}
+                    icon={List}
+                    title="Notes"
                     onClick={() => {
-                      if (activeView === 'enhanced') {
-                        setIsMenuOpen((open) => !open)
-                      } else {
-                        setActiveView('enhanced')
-                        setIsMenuOpen(false)
-                      }
+                      setActiveView('manual')
+                      setIsMenuOpen(false)
+                      setIsFindReplaceOpen(false)
                     }}
                   />
-                  <TemplateDropdownMenu
-                    open={isMenuOpen}
-                    templates={templates}
-                    selectedTemplate={selectedTemplate}
-                    selectedTemplateId={selectedTemplateId}
-                    generated={hasGeneratedEnhancedNotes}
-                    generatingTemplateId={generatingTemplateId}
-                    onGenerateTemplate={(template) =>
-                      void handleGenerateTemplate(template)
-                    }
-                    onOpenAllTemplates={() => {
+                  <div className="relative">
+                    <EnhancedNotesButton
+                      active={activeView === 'enhanced'}
+                      open={isMenuOpen}
+                      onClick={() => {
+                        if (activeView === 'enhanced') {
+                          setIsMenuOpen((open) => !open)
+                        } else {
+                          setActiveView('enhanced')
+                          setIsMenuOpen(false)
+                        }
+                      }}
+                    />
+                    <TemplateDropdownMenu
+                      open={isMenuOpen}
+                      templates={templates}
+                      selectedTemplate={selectedTemplate}
+                      selectedTemplateId={selectedTemplateId}
+                      generated={hasGeneratedEnhancedNotes}
+                      generatingTemplateId={generatingTemplateId}
+                      onGenerateTemplate={(template) =>
+                        void handleGenerateTemplate(template)
+                      }
+                      onOpenAllTemplates={() => {
+                        setIsMenuOpen(false)
+                        setIsTemplatesModalOpen(true)
+                      }}
+                      onCreateTemplate={handleCreateTemplate}
+                    />
+                  </div>
+                  <ChromeButton
+                    active={activeView === 'transcript'}
+                    icon={Captions}
+                    title="Transcript"
+                    onClick={() => {
+                      setActiveView('transcript')
                       setIsMenuOpen(false)
-                      setIsTemplatesModalOpen(true)
+                      setIsFindReplaceOpen(false)
                     }}
-                    onCreateTemplate={handleCreateTemplate}
                   />
                 </div>
-                <ChromeButton
-                  active={activeView === 'transcript'}
-                  icon={Captions}
-                  title="Transcript"
-                  onClick={() => {
-                    setActiveView('transcript')
-                    setIsMenuOpen(false)
-                    setIsFindReplaceOpen(false)
-                  }}
-                />
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
       <div
         ref={scrollContainerRef}
         className="min-h-0 flex-1 overflow-auto px-6 pb-[var(--chat-safe-padding)] sm:px-10 lg:px-16"
       >
-        <div className="mx-auto min-h-full w-full max-w-[44rem] pt-[54px]">
+        <div className="mx-auto min-h-full w-full max-w-[44rem] pt-8">
           <header className="mb-8">
-            {onBack ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={onBack}
-                disabled={backDisabled}
-                className="text-muted-foreground hover:bg-muted hover:text-foreground -ml-2 mb-6 h-8 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs disabled:pointer-events-none disabled:opacity-45"
-                title="Back to meetings"
-              >
-                <ArrowLeft className="size-3.5" />
-                <span>Meetings</span>
-              </Button>
-            ) : null}
             <Input
               value={titleDraft}
               onChange={(event) => handleTitleChange(event.target.value)}

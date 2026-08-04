@@ -12,6 +12,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Progress,
   Spinner,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarDescription,
+  ToolbarTitle,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -539,7 +544,13 @@ function captureSpeedReaderTextByPage(
   })
 }
 
-export function ReaderView({ bookId, onClose }: ReaderViewProps) {
+export function ReaderView({
+  bookId,
+  navigationId,
+  navigationCursor,
+  navigationPageIndex,
+  onClose,
+}: ReaderViewProps) {
   const bookQuery = useBook(bookId)
   const { settings, update } = useReaderSettings()
   const { fetchWithWorkspace } = useWorkspace()
@@ -577,18 +588,37 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
   // Initialize from saved progress once the book has loaded.
   const initializedBookIdRef = useRef<string | null>(null)
   const pendingInitialScrollRatioRef = useRef<number | null>(null)
+  const pendingInitialPageRatioRef = useRef<number | null>(null)
+  const pendingInitialPageIndexRef = useRef<number | null>(null)
   useEffect(() => {
-    if (!book || initializedBookIdRef.current === book.id) return
-    initializedBookIdRef.current = book.id
+    if (!book) return
+    const initializationKey = `${book.id}:${navigationId ?? 'local'}`
+    if (initializedBookIdRef.current === initializationKey) return
+    initializedBookIdRef.current = initializationKey
     readingPaceSampleRef.current = null
     const startChapter = Math.min(
-      Math.max(0, initialProgress?.chapterIndex ?? 0),
+      Math.max(
+        0,
+        navigationCursor?.chapterIndex ?? initialProgress?.chapterIndex ?? 0,
+      ),
       Math.max(0, chapterCount - 1),
     )
-    const blockIndex = Math.max(0, initialProgress?.blockIndex ?? 0)
+    const wordIndex = Math.max(
+      0,
+      navigationCursor?.wordIndex ?? initialProgress?.wordIndex ?? 0,
+    )
+    const chapterWordCount = Math.max(
+      1,
+      book.chapters[startChapter]?.wordCount ?? 0,
+    )
+    const initialRatio = Math.min(1, wordIndex / chapterWordCount)
     setChapterIndex(startChapter)
-    setPageIndex(blockIndex)
-    pendingInitialScrollRatioRef.current = Math.min(1, blockIndex / 1000)
+    setPageIndex(0)
+    pendingInitialScrollRatioRef.current = initialRatio
+    pendingInitialPageRatioRef.current =
+      typeof navigationPageIndex === 'number' ? null : initialRatio
+    pendingInitialPageIndexRef.current =
+      typeof navigationPageIndex === 'number' ? navigationPageIndex : null
     setSpeedAutoResume(false)
     if (initialProgress?.readerMode === 'speed') {
       resumeSpeedWordIndexRef.current = Math.max(
@@ -600,7 +630,14 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
       resumeSpeedWordIndexRef.current = null
       setSpeedOpen(false)
     }
-  }, [book, initialProgress, chapterCount])
+  }, [
+    book,
+    initialProgress,
+    chapterCount,
+    navigationCursor,
+    navigationId,
+    navigationPageIndex,
+  ])
 
   const chapterQuery = useChapter(bookId, book ? chapterIndex : null)
   const chapter = chapterQuery.data ?? null
@@ -621,6 +658,7 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
     useState<PendingSearchJump | null>(null)
   const [pageWidth, setPageWidth] = useState(0)
   const [animate, setAnimate] = useState(false)
+  const lastAppliedNavigationIdRef = useRef<string | undefined>(undefined)
 
   const columnGap = PAGE_PADDING_X * 2
 
@@ -644,8 +682,43 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
 
     setPageWidth(width)
     setPageCount(count)
-    setPageIndex((current) => Math.min(current, count - 1))
+    setPageIndex((current) => {
+      const initialPageIndex = pendingInitialPageIndexRef.current
+      if (initialPageIndex !== null) {
+        pendingInitialPageIndexRef.current = null
+        pendingInitialScrollRatioRef.current = null
+        return Math.min(count - 1, Math.max(0, initialPageIndex))
+      }
+      const initialRatio = pendingInitialPageRatioRef.current
+      if (initialRatio !== null) {
+        pendingInitialPageRatioRef.current = null
+        pendingInitialScrollRatioRef.current = null
+        return Math.min(
+          count - 1,
+          Math.max(0, Math.round(initialRatio * Math.max(0, count - 1))),
+        )
+      }
+      return Math.min(current, count - 1)
+    })
   }, [columnGap])
+
+  // A page-turn RPC is a visible command, not merely a saved-position update.
+  // Apply its explicit rendered page after every pagination pass. This also
+  // covers a warm Reader frame where React keeps the same book view mounted.
+  useEffect(() => {
+    if (
+      !navigationId ||
+      typeof navigationPageIndex !== 'number' ||
+      lastAppliedNavigationIdRef.current === navigationId ||
+      pageCount < 1
+    )
+      return
+    lastAppliedNavigationIdRef.current = navigationId
+    pendingInitialPageIndexRef.current = null
+    pendingInitialPageRatioRef.current = null
+    setAnimate(false)
+    setPageIndex(Math.min(pageCount - 1, Math.max(0, navigationPageIndex)))
+  }, [navigationId, navigationPageIndex, pageCount])
 
   // Recompute on resize.
   useEffect(() => {
@@ -1491,6 +1564,30 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
     ],
   )
 
+  // The server uses this rendered page map for voice handoff. It is refreshed
+  // whenever typography, pagination, or the visible page changes, so the page
+  // being narrated is exactly the page visible in this window.
+  useEffect(() => {
+    if (!book || !chapter || settings.layout !== 'paginated' || pageWidth <= 0)
+      return
+    const timer = window.setTimeout(() => {
+      saveSpeedReaderDebugSnapshot(
+        'voice-page-map',
+        pageIndex,
+        currentRenderedWordCapture(),
+      )
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [
+    book,
+    chapter,
+    currentRenderedWordCapture,
+    pageIndex,
+    pageWidth,
+    saveSpeedReaderDebugSnapshot,
+    settings.layout,
+  ])
+
   const handleOpenSpeedReader = useCallback(() => {
     const capture = currentRenderedWordCapture()
     const renderedStartIndex = capture?.firstVisibleWordIndex ?? null
@@ -1554,10 +1651,13 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
   if (isLoading && !book) {
     return (
       <div
-        className="flex h-full min-h-0 items-center justify-center overflow-hidden"
+        className="flex h-full min-h-0 flex-col overflow-hidden"
         style={{ backgroundColor: theme.bg, color: theme.fg }}
       >
-        <Spinner className="size-6" />
+        <Toolbar position="top" variant="plain" material="none" />
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <Spinner className="size-6" />
+        </div>
       </div>
     )
   }
@@ -1565,15 +1665,20 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
   if (hasError || !book) {
     return (
       <div
-        className="flex h-full min-h-0 flex-col items-center justify-center gap-4 overflow-hidden px-6 text-center"
+        className="flex h-full min-h-0 flex-col overflow-hidden"
         style={{ backgroundColor: theme.bg, color: theme.fg }}
       >
-        <p className="text-sm" style={{ color: theme.muted }}>
-          {chapterCount === 0 && book
-            ? 'This book has no readable chapters.'
-            : 'This book could not be loaded.'}
-        </p>
-        <div className="flex items-center gap-2">
+        <Toolbar position="top" variant="plain" material="none">
+          <ChromeButton label="Back to library" theme={theme} onClick={onClose}>
+            <ChevronLeft className="size-5" aria-hidden />
+          </ChromeButton>
+        </Toolbar>
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+          <p className="text-sm" style={{ color: theme.muted }}>
+            {chapterCount === 0 && book
+              ? 'This book has no readable chapters.'
+              : 'This book could not be loaded.'}
+          </p>
           <button
             type="button"
             onClick={() => {
@@ -1584,14 +1689,6 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
           >
             <RotateCw className="size-4" aria-hidden />
             Retry
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="border-border bg-background text-foreground hover:bg-muted inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-sm"
-          >
-            <ChevronLeft className="size-4" aria-hidden />
-            Library
           </button>
         </div>
       </div>
@@ -1615,25 +1712,23 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
         style={{ backgroundColor: theme.bg, color: theme.fg }}
       >
         {/* Top bar */}
-        <header
-          className="flex shrink-0 items-center gap-3 px-3 py-2.5"
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="gap-3"
           style={{ borderBottom: `1px solid ${theme.muted}22` }}
         >
           <ChromeButton label="Back to library" theme={theme} onClick={onClose}>
             <ChevronLeft className="size-5" aria-hidden />
           </ChromeButton>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium leading-tight">
-              {book.title}
-            </p>
-            <p
-              className="truncate text-xs leading-tight"
-              style={{ color: theme.muted }}
-            >
+          <ToolbarContent>
+            <ToolbarTitle>{book.title}</ToolbarTitle>
+            <ToolbarDescription style={{ color: theme.muted }}>
               {chapter?.title ?? chapters[chapterIndex]?.title ?? ''}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
+            </ToolbarDescription>
+          </ToolbarContent>
+          <ToolbarActions>
             {searchHistory.length > 0 ? (
               <ChromeButton
                 label={
@@ -1689,8 +1784,8 @@ export function ReaderView({ bookId, onClose }: ReaderViewProps) {
             >
               <Zap className="size-5" aria-hidden />
             </ChromeButton>
-          </div>
-        </header>
+          </ToolbarActions>
+        </Toolbar>
 
         {/* Reading surface */}
         <div className="relative min-h-0 flex-1 overflow-hidden">

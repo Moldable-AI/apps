@@ -1,3 +1,9 @@
+import {
+  getAppDataDir,
+  readJson,
+  safePath,
+  writeJson,
+} from '@moldable-ai/storage'
 import { composeArtifactHtml, escapeHtml } from '../shared/render'
 import {
   MAX_RUNTIME_STATE_BYTES,
@@ -10,6 +16,11 @@ import {
   templateTheme,
 } from '../shared/templates'
 import type { Artifact, PublishedInfo } from '../shared/types'
+import {
+  ARTIFACTS_UI_VIEWS,
+  type ArtifactsUiIntent,
+  type ArtifactsUiView,
+} from '../shared/ui-intent'
 import { createPublishBundle } from './hosting/bundle'
 import { contentTypeFor } from './hosting/content-type'
 import { HostingError } from './hosting/errors'
@@ -60,6 +71,41 @@ import {
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { cors } from 'hono/cors'
+import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
+
+type ZodParser<T> = {
+  parse(value: unknown): T
+  optional(): ZodParser<T | undefined>
+}
+type ZodStringParser = ZodParser<string> & {
+  trim(): ZodStringParser
+  min(value: number): ZodStringParser
+  max(value: number): ZodStringParser
+}
+type ZodShape = Record<string, ZodParser<unknown>>
+type ParsedShape<T extends ZodShape> = {
+  [K in keyof T]: T[K] extends ZodParser<infer V> ? V : never
+}
+type ZodApi = {
+  string(): ZodStringParser
+  unknown(): ZodParser<unknown>
+  enum<const T extends readonly [string, ...string[]]>(
+    values: T,
+  ): ZodParser<T[number]>
+  object<T extends ZodShape>(shape: T): ZodParser<ParsedShape<T>>
+  record<T>(
+    key: ZodParser<string>,
+    value: ZodParser<T>,
+  ): ZodParser<Record<string, T>>
+}
+
+// zod is supplied by @moldable-ai/ui. Resolve it from that package so the
+// frozen app dependency manifests remain byte-identical.
+const requireFromMoldableUi = createRequire(
+  import.meta.resolve('@moldable-ai/ui'),
+)
+const { z } = requireFromMoldableUi('zod') as { z: ZodApi }
 
 export const app = new Hono()
 
@@ -123,6 +169,225 @@ app.route('/api', hostingRoutes)
 
 app.get('/api/moldable/health', (c) => {
   return c.json({ appId: APP_ID, status: 'ok' })
+})
+
+app.get('/api/moldable/commands', (c) => {
+  return c.json({
+    commands: [
+      {
+        id: 'artifacts.new',
+        label: 'New artifact',
+        shortcut: 'n',
+        icon: 'plus',
+        group: 'Artifacts',
+        action: {
+          type: 'message',
+          command: 'artifacts.new',
+          payload: {},
+        },
+      },
+    ],
+  })
+})
+
+class DriveError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly status: 400 | 404 | 422 = 400,
+  ) {
+    super(message)
+  }
+}
+
+const ARTIFACTS_UI_DESCRIPTIONS = [
+  {
+    id: 'library',
+    name: 'Artifact library',
+    description:
+      'The grid of page and slide-deck artifacts in the active workspace. Takes no entityId.',
+  },
+  {
+    id: 'artifact',
+    name: 'Artifact editor and preview',
+    description:
+      'Open one page or slide deck. entityId is an artifact id from artifacts.list.',
+    params: {
+      slideIndex:
+        'For decks, optionally select a zero-based slide index after opening.',
+    },
+  },
+  {
+    id: 'presentation',
+    name: 'Deck presentation',
+    description:
+      'Open a slide deck and enter its full-screen presentation overlay. entityId must identify a deck artifact.',
+    params: {
+      slideIndex: 'Optional zero-based starting slide index.',
+    },
+  },
+] satisfies Array<{
+  id: ArtifactsUiView
+  name: string
+  description: string
+  params?: Record<string, string>
+}>
+
+const emptyParamsSchema = z.object({})
+const uiNavigateSchema = z.object({
+  view: z.enum(ARTIFACTS_UI_VIEWS),
+  entityId: z.string().trim().min(1).max(160).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const artifactIdSchema = z.object({
+  artifactId: z.string().trim().min(1).max(160),
+})
+const uiReadSchema = z.object({
+  view: z.enum(ARTIFACTS_UI_VIEWS).optional(),
+  entityId: z.string().trim().min(1).max(160).optional(),
+})
+const nativeReadSchema = z.object({
+  route: z.enum(['library', 'artifact']),
+  id: z.string().trim().min(1).max(160).optional(),
+})
+
+function uiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+function isArtifactsUiView(value: unknown): value is ArtifactsUiView {
+  return (
+    typeof value === 'string' &&
+    (ARTIFACTS_UI_VIEWS as readonly string[]).includes(value)
+  )
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<ArtifactsUiIntent | null> {
+  const intent = await readJson<ArtifactsUiIntent | null>(
+    uiIntentPath(workspaceId),
+    null,
+  )
+  if (
+    !intent ||
+    typeof intent.id !== 'string' ||
+    !isArtifactsUiView(intent.view)
+  ) {
+    return null
+  }
+  return intent
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  target: Omit<ArtifactsUiIntent, 'id' | 'createdAt'>,
+): Promise<ArtifactsUiIntent> {
+  const intent: ArtifactsUiIntent = {
+    ...target,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(uiIntentPath(workspaceId), intent)
+  return intent
+}
+
+async function validateArtifactTarget(
+  workspaceId: string | undefined,
+  view: ArtifactsUiView,
+  entityId?: string,
+): Promise<Artifact | undefined> {
+  if (view === 'library') {
+    if (entityId) {
+      throw new DriveError(
+        'unexpected_entity_id',
+        'The library view does not take an entityId.',
+      )
+    }
+    return undefined
+  }
+  if (!entityId) {
+    throw new DriveError(
+      'entity_id_required',
+      `The ${view} view requires an artifact entityId.`,
+    )
+  }
+  const artifact = await getArtifact(workspaceId, entityId)
+  if (!artifact) {
+    throw new DriveError('artifact_not_found', `No artifact: ${entityId}`, 404)
+  }
+  if (view === 'presentation' && artifact.kind !== 'deck') {
+    throw new DriveError(
+      'artifact_not_presentable',
+      `Artifact ${entityId} is a page, not a slide deck.`,
+      422,
+    )
+  }
+  return artifact
+}
+
+function visibleText(html: string): string {
+  return html
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function readableArtifact(artifact: Artifact) {
+  const base = {
+    id: artifact.id,
+    title: artifact.title,
+    subtitle: artifact.subtitle ?? null,
+    kind: artifact.kind,
+    updatedAt: artifact.updatedAt,
+  }
+  if (artifact.kind === 'page') {
+    return {
+      ...base,
+      content: visibleText(artifact.page?.html ?? ''),
+    }
+  }
+  return {
+    ...base,
+    slides: artifact.slides.map((slide, index) => ({
+      index,
+      id: slide.id,
+      name: slide.name,
+      content: visibleText(slide.bodyHtml),
+      notes: slide.notes ?? '',
+    })),
+  }
+}
+
+function isZodError(error: unknown): error is { issues: unknown[] } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'issues' in error &&
+    Array.isArray(error.issues)
+  )
+}
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getWorkspaceId(c)))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const id = c.req.query('id')
+  if (!id) return jsonError(c, 'An intent id query parameter is required', 400)
+  const workspaceId = getWorkspaceId(c)
+  const current = await readUiIntent(workspaceId)
+  const deleted = current?.id === id
+  if (deleted) await writeJson(uiIntentPath(workspaceId), null)
+  return c.json({ ok: true, deleted })
 })
 
 // Quiet by default: surface a gentle resume for the latest artifact, no
@@ -727,6 +992,25 @@ app.post('/api/moldable/rpc', async (c) => {
         error.status as 400,
       )
     }
+    if (error instanceof DriveError) {
+      return c.json(
+        { ok: false, error: { code: error.code, message: error.message } },
+        error.status,
+      )
+    }
+    if (isZodError(error)) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'validation_error',
+            message: 'Invalid drive method parameters.',
+            issues: error.issues,
+          },
+        },
+        400,
+      )
+    }
     return c.json(
       {
         ok: false,
@@ -759,6 +1043,176 @@ async function dispatch(
   }
 
   switch (method) {
+    case 'artifacts.native.read': {
+      const params = nativeReadSchema.parse(p)
+      if (params.route === 'library') {
+        const allArtifacts = await listArtifacts(workspaceId)
+        const artifacts = allArtifacts.slice(0, 24).map((artifact) => {
+          const summary = summarize(artifact)
+          const kindLabel = artifact.kind === 'deck' ? 'Slide deck' : 'Web page'
+          return {
+            ...summary,
+            kindLabel,
+            listSubtitle: artifact.subtitle?.trim()
+              ? `${kindLabel} · ${artifact.subtitle.trim().slice(0, 120)}`
+              : kindLabel,
+            statusLabel: artifact.publishPending
+              ? 'Publishing'
+              : artifact.published
+                ? 'Published'
+                : 'Draft',
+          }
+        })
+        return {
+          artifacts,
+          emptyStates:
+            artifacts.length === 0
+              ? [
+                  {
+                    title: 'No artifacts yet',
+                    description:
+                      'Create a page or deck with Moldable and it will appear here.',
+                  },
+                ]
+              : [],
+          truncationNote:
+            allArtifacts.length > artifacts.length
+              ? `Showing the ${artifacts.length} most recently updated artifacts.`
+              : '',
+        }
+      }
+      if (!params.id) {
+        throw new OperationError(
+          'missing_artifact_id',
+          'id is required for the artifact route',
+        )
+      }
+      const artifact = await getArtifact(workspaceId, params.id)
+      if (!artifact) {
+        throw new OperationError(
+          'artifact_not_found',
+          `No artifact: ${params.id}`,
+          404,
+        )
+      }
+      const sections =
+        artifact.kind === 'page'
+          ? [
+              {
+                title: 'Page content',
+                content: visibleText(artifact.page?.html ?? '').slice(0, 3_200),
+                notesSections: [],
+              },
+            ]
+          : artifact.slides.slice(0, 12).map((slide, index) => ({
+              title: slide.name || `Slide ${index + 1}`,
+              content: visibleText(slide.bodyHtml).slice(0, 900),
+              notesSections: slide.notes?.trim()
+                ? [{ text: slide.notes.trim().slice(0, 800) }]
+                : [],
+            }))
+      return {
+        id: artifact.id,
+        title: artifact.title,
+        subtitle: artifact.subtitle ?? '',
+        kindLabel: artifact.kind === 'deck' ? 'Slide deck' : 'Web page',
+        statusLabel: artifact.publishPending
+          ? 'Publishing'
+          : artifact.published
+            ? 'Published'
+            : 'Draft',
+        publishActions:
+          !artifact.publishPending && !artifact.published
+            ? [{ id: artifact.id, label: 'Publish artifact' }]
+            : [],
+        unpublishActions:
+          !artifact.publishPending && artifact.published
+            ? [{ id: artifact.id, label: 'Unpublish artifact' }]
+            : [],
+        updatedAt: new Date(artifact.updatedAt).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+        sections,
+        sectionEmptyStates:
+          sections.length === 0
+            ? [
+                {
+                  title: 'No readable content yet',
+                  description: 'This deck does not contain any slides yet.',
+                },
+              ]
+            : [],
+        truncationNote:
+          artifact.kind === 'deck' && artifact.slides.length > sections.length
+            ? `Showing the first ${sections.length} of ${artifact.slides.length} slides.`
+            : artifact.kind === 'page' &&
+                visibleText(artifact.page?.html ?? '').length > 3_200
+              ? 'Showing a mobile excerpt. Open the artifact on Mac for the complete visual page.'
+              : '',
+      }
+    }
+    // ---- drive contract ----
+    case 'artifacts.ui.describe':
+      emptyParamsSchema.parse(p)
+      return {
+        views: ARTIFACTS_UI_DESCRIPTIONS,
+        entities:
+          'Use artifact ids from artifacts.list. Only deck artifacts can target presentation.',
+      }
+    case 'artifacts.ui.navigate': {
+      const params = uiNavigateSchema.parse(p)
+      await validateArtifactTarget(workspaceId, params.view, params.entityId)
+      const intent = await writeUiIntent(workspaceId, params)
+      return { ok: true, intentId: intent.id }
+    }
+    case 'artifacts.ui.openArtifact': {
+      const params = artifactIdSchema.parse(p)
+      await validateArtifactTarget(workspaceId, 'artifact', params.artifactId)
+      const intent = await writeUiIntent(workspaceId, {
+        view: 'artifact',
+        entityId: params.artifactId,
+      })
+      return { ok: true, intentId: intent.id }
+    }
+    case 'artifacts.present.start': {
+      const params = artifactIdSchema.parse(p)
+      await validateArtifactTarget(
+        workspaceId,
+        'presentation',
+        params.artifactId,
+      )
+      const intent = await writeUiIntent(workspaceId, {
+        view: 'presentation',
+        entityId: params.artifactId,
+        params: { presentation: 'start' },
+      })
+      return { ok: true, intentId: intent.id }
+    }
+    case 'artifacts.present.next':
+    case 'artifacts.present.prev': {
+      emptyParamsSchema.parse(p)
+      const presentation = method === 'artifacts.present.next' ? 'next' : 'prev'
+      const intent = await writeUiIntent(workspaceId, {
+        view: 'presentation',
+        params: { presentation },
+      })
+      return { ok: true, intentId: intent.id }
+    }
+    case 'artifacts.ui.read': {
+      const params = uiReadSchema.parse(p)
+      if (!params.entityId) {
+        return (await listArtifacts(workspaceId)).map(summarize)
+      }
+      const artifact = await validateArtifactTarget(
+        workspaceId,
+        params.view ?? 'artifact',
+        params.entityId,
+      )
+      return readableArtifact(artifact as Artifact)
+    }
+
     // ---- artifact ----
     case 'artifacts.list':
       return (await listArtifacts(workspaceId)).map(summarize)

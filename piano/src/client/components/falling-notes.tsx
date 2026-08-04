@@ -1,4 +1,12 @@
-import { useMemo } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type { PianoNote } from '../../shared/song'
 import {
   BLACK_KEY_WIDTH,
@@ -7,10 +15,18 @@ import {
   WHITE_KEY_WIDTH,
   midiToTone,
 } from '../piano-utils'
+import {
+  findFirstNoteStartingAtOrAfter,
+  sortNotesForPlayback,
+} from '../playback-performance'
+import type { PlaybackTimeline } from '../playback-timeline'
 
 interface FallingNotesProps {
   notes: PianoNote[]
-  cursor: number
+  timeline: PlaybackTimeline
+  activeNoteIds: Set<string>
+  isPlaying: boolean
+  playbackSpeed: number
   lookAheadSeconds?: number
   height?: number
   /** Bumps the reveal-animation key — set to song id to retrigger on lesson change. */
@@ -18,6 +34,15 @@ interface FallingNotesProps {
 }
 
 const KEY_BY_MIDI = new Map(PIANO_KEYS.map((key) => [key.midi, key]))
+const TRACK_OVERSCAN_SECONDS = 3
+const TRACK_RECENTER_SECONDS = 2
+const TRACK_ANIMATION_HORIZON_SECONDS = 120
+const TRACK_DRIFT_CHECK_INTERVAL_MS = 500
+const TRACK_DRIFT_TOLERANCE_SECONDS = 0.05
+const BLACK_KEYS = PIANO_KEYS.filter((key) => key.isBlack)
+const OCTAVE_DIVIDER_KEYS = PIANO_KEYS.filter(
+  (key) => key.label === 'C' && !key.isBlack,
+)
 
 function noteGeometry(midi: number) {
   const key = KEY_BY_MIDI.get(midi)
@@ -71,36 +96,265 @@ function ActiveKeyEffect({
   )
 }
 
-export function FallingNotes({
+interface VisibleFallingNote {
+  note: PianoNote
+  x: number
+  width: number
+  height: number
+  top: number
+  tone: string
+}
+
+const FallingNoteBars = memo(function FallingNoteBars({
   notes,
-  cursor,
+}: {
+  notes: VisibleFallingNote[]
+}) {
+  return (
+    <>
+      {/* A wider translucent underlay preserves the glow without an SVG blur
+          filter that would force the moving layer to repaint every frame. */}
+      {notes.map(({ note, x, width, height, top, tone }) => (
+        <rect
+          key={`glow-${note.id}`}
+          x={x - 3}
+          y={top - 1}
+          width={width + 6}
+          height={height + 2}
+          rx="9"
+          fill={tone}
+          opacity="0.22"
+        />
+      ))}
+
+      {notes.map(({ note, x, width, height, top, tone }) => {
+        const gradientId = `note-grad-${note.id}`
+        return (
+          <g key={note.id}>
+            <defs>
+              <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor={tone} stopOpacity="0.98" />
+                <stop offset="100%" stopColor={tone} stopOpacity="0.78" />
+              </linearGradient>
+            </defs>
+            <rect
+              x={x}
+              y={top}
+              width={width}
+              height={height}
+              rx="5"
+              fill={`url(#${gradientId})`}
+              stroke="rgba(255,255,255,0.35)"
+              strokeWidth="0.6"
+            />
+            <rect
+              x={x + 1}
+              y={top + 1}
+              width={width - 2}
+              height={Math.min(6, height - 2)}
+              rx="3"
+              fill="rgba(255,255,255,0.28)"
+            />
+            {height > 22 && width > 14 ? (
+              <text
+                x={x + width / 2}
+                y={top + height - 6}
+                textAnchor="middle"
+                fontSize="8.5"
+                fontWeight="600"
+                fill="white"
+                opacity="0.78"
+                style={{ letterSpacing: 0.2 }}
+              >
+                {note.pitch.replace(/\d/, '')}
+              </text>
+            ) : null}
+          </g>
+        )
+      })}
+    </>
+  )
+})
+
+export const FallingNotes = memo(function FallingNotes({
+  notes,
+  timeline,
+  activeNoteIds,
+  isPlaying,
+  playbackSpeed,
   lookAheadSeconds = 5.5,
   height = 380,
   revealKey,
 }: FallingNotesProps) {
   const hitLine = height - 1
   const pixelsPerSecond = (hitLine - 8) / lookAheadSeconds
+  const trackRef = useRef<SVGGElement | null>(null)
+  const trackAnimationRef = useRef<Animation | null>(null)
+  const animationStartCursorRef = useRef(0)
+  const lastTimelineCursorRef = useRef(0)
+  const lastTimelineUpdateRef = useRef(0)
+  const lastDriftCheckRef = useRef(0)
+  const recenterPendingRef = useRef(false)
+  const [renderCursor, setRenderCursor] = useState(() => timeline.getCursor())
+  const renderCursorRef = useRef(renderCursor)
 
-  const visibleNotes = useMemo(
-    () =>
-      notes.filter(
-        (note) =>
-          note.start + note.duration >= cursor - 0.15 &&
-          note.start <= cursor + lookAheadSeconds,
-      ),
-    [notes, cursor, lookAheadSeconds],
+  const sortedNotes = useMemo(() => sortNotesForPlayback(notes), [notes])
+  const maxDuration = useMemo(() => {
+    let maximum = 0
+    for (const note of sortedNotes) {
+      maximum = Math.max(maximum, note.duration)
+    }
+    return maximum
+  }, [sortedNotes])
+
+  const visibleNotes = useMemo(() => {
+    const windowStart = renderCursor - TRACK_OVERSCAN_SECONDS
+    const windowEnd = renderCursor + lookAheadSeconds + TRACK_OVERSCAN_SECONDS
+    const firstNoteIndex = findFirstNoteStartingAtOrAfter(
+      sortedNotes,
+      windowStart - maxDuration,
+    )
+    const visible: VisibleFallingNote[] = []
+
+    for (
+      let noteIndex = firstNoteIndex;
+      noteIndex < sortedNotes.length;
+      noteIndex += 1
+    ) {
+      const note = sortedNotes[noteIndex]
+      if (note.start > windowEnd) break
+      if (note.start + note.duration < windowStart) continue
+
+      const { x, width } = noteGeometry(note.midi)
+      const noteHeight = Math.max(10, note.duration * pixelsPerSecond)
+      const timeUntilStart = note.start - renderCursor
+      visible.push({
+        note,
+        x,
+        width,
+        height: noteHeight,
+        top: hitLine - (timeUntilStart + note.duration) * pixelsPerSecond,
+        tone: note.color ?? midiToTone(note.midi),
+      })
+    }
+
+    return visible
+  }, [
+    hitLine,
+    lookAheadSeconds,
+    maxDuration,
+    pixelsPerSecond,
+    renderCursor,
+    sortedNotes,
+  ])
+  const activeVisibleNotes = useMemo(() => {
+    const active = []
+    for (const visibleNote of visibleNotes) {
+      if (activeNoteIds.has(visibleNote.note.id)) active.push(visibleNote)
+    }
+    return active
+  }, [activeNoteIds, visibleNotes])
+
+  const applyTrackMotion = useCallback(
+    (cursor: number) => {
+      const track = trackRef.current
+      if (!track) return
+
+      trackAnimationRef.current?.cancel()
+      trackAnimationRef.current = null
+      const startOffset = (cursor - renderCursorRef.current) * pixelsPerSecond
+      const startTransform = `translate3d(0, ${startOffset}px, 0)`
+      track.style.transform = startTransform
+      animationStartCursorRef.current = cursor
+
+      if (!isPlaying || typeof track.animate !== 'function') return
+      const endOffset =
+        startOffset +
+        pixelsPerSecond * playbackSpeed * TRACK_ANIMATION_HORIZON_SECONDS
+      trackAnimationRef.current = track.animate(
+        [
+          { transform: startTransform },
+          { transform: `translate3d(0, ${endOffset}px, 0)` },
+        ],
+        {
+          duration: TRACK_ANIMATION_HORIZON_SECONDS * 1000,
+          easing: 'linear',
+          fill: 'forwards',
+        },
+      )
+    },
+    [isPlaying, pixelsPerSecond, playbackSpeed],
   )
 
-  const activeNotes = useMemo(() => {
-    return notes.filter(
-      (note) => cursor >= note.start && cursor < note.start + note.duration,
-    )
-  }, [cursor, notes])
+  // The browser compositor owns continuous velocity between clock syncs, so a
+  // busy React/main-thread frame cannot become a visible position step.
+  useLayoutEffect(() => {
+    renderCursorRef.current = renderCursor
+    recenterPendingRef.current = false
+    applyTrackMotion(timeline.getCursor())
+  }, [applyTrackMotion, renderCursor, revealKey, timeline])
+
+  useEffect(() => {
+    lastTimelineCursorRef.current = timeline.getCursor()
+    lastTimelineUpdateRef.current = performance.now()
+    lastDriftCheckRef.current = lastTimelineUpdateRef.current
+
+    return timeline.subscribe((cursor) => {
+      const now = performance.now()
+      const elapsedSeconds =
+        Math.max(0, now - lastTimelineUpdateRef.current) / 1000
+      const expectedDelta = elapsedSeconds * playbackSpeed
+      const actualDelta = cursor - lastTimelineCursorRef.current
+      const clockJumped =
+        Math.abs(actualDelta - expectedDelta) > TRACK_DRIFT_TOLERANCE_SECONDS
+
+      if (!isPlaying || clockJumped || !trackAnimationRef.current) {
+        applyTrackMotion(cursor)
+      } else if (
+        now - lastDriftCheckRef.current >=
+        TRACK_DRIFT_CHECK_INTERVAL_MS
+      ) {
+        lastDriftCheckRef.current = now
+        const animationTime = trackAnimationRef.current?.currentTime
+        if (typeof animationTime === 'number') {
+          const animatedCursor =
+            animationStartCursorRef.current +
+            (animationTime / 1000) * playbackSpeed
+          if (
+            Math.abs(animatedCursor - cursor) > TRACK_DRIFT_TOLERANCE_SECONDS
+          ) {
+            applyTrackMotion(cursor)
+          }
+        }
+      }
+
+      lastTimelineCursorRef.current = cursor
+      lastTimelineUpdateRef.current = now
+      if (
+        !recenterPendingRef.current &&
+        Math.abs(cursor - renderCursorRef.current) >= TRACK_RECENTER_SECONDS
+      ) {
+        recenterPendingRef.current = true
+        setRenderCursor(cursor)
+      }
+    })
+  }, [applyTrackMotion, isPlaying, playbackSpeed, timeline])
+
+  useEffect(
+    () => () => {
+      trackAnimationRef.current?.cancel()
+    },
+    [],
+  )
 
   return (
     <div
       className="relative shrink-0 overflow-hidden"
-      style={{ width: KEYBOARD_WIDTH, height }}
+      style={{
+        width: KEYBOARD_WIDTH,
+        height,
+        contain: 'layout paint style',
+      }}
       aria-label="falling note practice roll"
     >
       <svg
@@ -133,14 +387,6 @@ export function FallingNotes({
             />
           </linearGradient>
 
-          <filter id="note-glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="2.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-
           <filter id="hit-bloom" x="-160%" y="-160%" width="420%" height="420%">
             <feGaussianBlur stdDeviation="3.2" result="blur" />
             <feColorMatrix
@@ -166,7 +412,7 @@ export function FallingNotes({
         />
 
         {/* black key lanes — subtle vertical bands */}
-        {PIANO_KEYS.filter((key) => key.isBlack).map((key) => (
+        {BLACK_KEYS.map((key) => (
           <rect
             key={`lane-${key.midi}`}
             x={key.left}
@@ -179,124 +425,26 @@ export function FallingNotes({
         ))}
 
         {/* octave dividers at every C */}
-        {PIANO_KEYS.filter((key) => key.label === 'C' && !key.isBlack).map(
-          (key) => (
-            <line
-              key={`div-${key.midi}`}
-              x1={key.left}
-              x2={key.left}
-              y1={0}
-              y2={hitLine}
-              stroke="var(--border)"
-              strokeOpacity="0.4"
-              strokeWidth="1"
-            />
-          ),
-        )}
+        {OCTAVE_DIVIDER_KEYS.map((key) => (
+          <line
+            key={`div-${key.midi}`}
+            x1={key.left}
+            x2={key.left}
+            y1={0}
+            y2={hitLine}
+            stroke="var(--border)"
+            strokeOpacity="0.4"
+            strokeWidth="1"
+          />
+        ))}
 
         {/* The note bars + their glows are wrapped in a group keyed by
             revealKey so they re-fire the reveal animation on lesson change.
             The grid, hit-line, dividers, and lanes stay still. */}
         <g key={revealKey} className="animate-piano-notes-reveal">
-          {/* glow underlay for each note */}
-          {visibleNotes.map((note) => {
-            const { x, width } = noteGeometry(note.midi)
-            const timeUntilStart = note.start - cursor
-            const noteHeight = Math.max(10, note.duration * pixelsPerSecond)
-            const topRaw =
-              hitLine - (timeUntilStart + note.duration) * pixelsPerSecond
-            const top = topRaw
-            const tone = note.color ?? midiToTone(note.midi)
-            const active =
-              cursor >= note.start && cursor < note.start + note.duration
-            const opacity = active ? 0.5 : 0.22
-
-            return (
-              <rect
-                key={`glow-${note.id}`}
-                x={x - 3}
-                y={top - 1}
-                width={width + 6}
-                height={noteHeight + 2}
-                rx="9"
-                fill={tone}
-                opacity={opacity}
-                filter="url(#note-glow)"
-              />
-            )
-          })}
-
-          {/* notes */}
-          {visibleNotes.map((note) => {
-            const { x, width } = noteGeometry(note.midi)
-            const timeUntilStart = note.start - cursor
-            const noteHeight = Math.max(10, note.duration * pixelsPerSecond)
-            const topRaw =
-              hitLine - (timeUntilStart + note.duration) * pixelsPerSecond
-            const top = topRaw
-            const tone = note.color ?? midiToTone(note.midi)
-            const active =
-              cursor >= note.start && cursor < note.start + note.duration
-
-            const gradientId = `note-grad-${note.id}`
-
-            return (
-              <g key={note.id}>
-                <defs>
-                  <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor={tone} stopOpacity="0.98" />
-                    <stop offset="100%" stopColor={tone} stopOpacity="0.78" />
-                  </linearGradient>
-                </defs>
-                <rect
-                  x={x}
-                  y={top}
-                  width={width}
-                  height={noteHeight}
-                  rx="5"
-                  fill={`url(#${gradientId})`}
-                  stroke="rgba(255,255,255,0.35)"
-                  strokeWidth="0.6"
-                />
-                {/* glossy highlight */}
-                <rect
-                  x={x + 1}
-                  y={top + 1}
-                  width={width - 2}
-                  height={Math.min(6, noteHeight - 2)}
-                  rx="3"
-                  fill="rgba(255,255,255,0.28)"
-                />
-                {active ? (
-                  <rect
-                    x={x - 2}
-                    y={top - 2}
-                    width={width + 4}
-                    height={noteHeight + 4}
-                    rx="6"
-                    fill="none"
-                    stroke="rgba(255,255,255,0.85)"
-                    strokeWidth="1.1"
-                  />
-                ) : null}
-                {/* pitch label, only if tall enough */}
-                {noteHeight > 22 && width > 14 ? (
-                  <text
-                    x={x + width / 2}
-                    y={top + noteHeight - 6}
-                    textAnchor="middle"
-                    fontSize="8.5"
-                    fontWeight="600"
-                    fill="white"
-                    opacity="0.78"
-                    style={{ letterSpacing: 0.2 }}
-                  >
-                    {note.pitch.replace(/\d/, '')}
-                  </text>
-                ) : null}
-              </g>
-            )
-          })}
+          <g ref={trackRef} className="piano-falling-note-track">
+            <FallingNoteBars notes={visibleNotes} />
+          </g>
         </g>
 
         {/* hit line — luminous bar */}
@@ -315,17 +463,14 @@ export function FallingNotes({
           fill="url(#hit-glow)"
         />
 
-        {activeNotes.map((note) => {
-          const { x, width } = noteGeometry(note.midi)
-          return (
-            <ActiveKeyEffect
-              key={`active-effect-${note.id}`}
-              centerX={x + width / 2}
-              hitLine={hitLine}
-              tone={note.color ?? midiToTone(note.midi)}
-            />
-          )
-        })}
+        {activeVisibleNotes.map(({ note, x, width, tone }) => (
+          <ActiveKeyEffect
+            key={`active-effect-${note.id}`}
+            centerX={x + width / 2}
+            hitLine={hitLine}
+            tone={tone}
+          />
+        ))}
 
         {/* top fade so notes appear out of nothing */}
         <rect
@@ -336,4 +481,4 @@ export function FallingNotes({
       </svg>
     </div>
   )
-}
+})

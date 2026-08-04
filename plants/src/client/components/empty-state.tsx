@@ -4,7 +4,7 @@ import { Plus, Sprout } from 'lucide-react'
 import type { JSX } from 'react'
 import { Button } from '@moldable-ai/ui'
 
-type Variant = 'all' | 'room' | 'favorites' | 'today'
+type Variant = 'all' | 'room' | 'favorites' | 'today' | 'wishlist'
 
 const COPY: Record<Variant, { title: string; body: string }> = {
   all: {
@@ -22,6 +22,10 @@ const COPY: Record<Variant, { title: string; body: string }> = {
   today: {
     title: 'All watered',
     body: 'Nothing needs water right now.',
+  },
+  wishlist: {
+    title: 'No future plants',
+    body: 'Save a plant you would like to grow someday.',
   },
 }
 

@@ -338,13 +338,7 @@ async function parseEpub(
   }
 
   // 5. Title map from nav / ncx
-  const titleByPath = buildTitleMap(
-    parser,
-    fileMap,
-    manifestById,
-    spineNode,
-    opfDir,
-  )
+  const titleByPath = buildTitleMap(parser, fileMap, manifestById, spineNode)
 
   // Track resources, deduped by path.
   const resourceMap = new Map<string, ParsedResource>()
@@ -527,7 +521,6 @@ function buildTitleMap(
   fileMap: Map<string, Uint8Array>,
   manifestById: Map<string, ManifestItem>,
   spineNode: unknown,
-  opfDir: string,
 ): Map<string, string> {
   const map = new Map<string, string>()
 

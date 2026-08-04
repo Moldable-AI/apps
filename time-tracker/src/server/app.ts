@@ -15,6 +15,7 @@ import {
 import { format } from 'date-fns'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { z } from 'zod'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -99,6 +100,256 @@ function getRpcWorkspaceId(request: Request): string | undefined {
     getWorkspaceFromRequest(request)
   )
 }
+
+// --- Drive contract: UI views, navigation intents, and speakable reads ---
+
+const UI_VIEW_IDS = ['list', 'calendar', 'projects'] as const
+
+type UiViewId = (typeof UI_VIEW_IDS)[number]
+
+type UiIntent = {
+  id: string
+  view: UiViewId
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+const UI_VIEWS: {
+  id: UiViewId
+  name: string
+  description: string
+  params?: Record<string, string>
+}[] = [
+  {
+    id: 'list',
+    name: 'Weekly list',
+    description:
+      'The default view: time entries for one week, listed day by day with project, description, and duration. entityId is not used. Pass params.date (YYYY-MM-DD) to jump to the week containing that date; omit it to stay on the currently shown week.',
+    params: {
+      date: 'Optional YYYY-MM-DD date. Navigates to the week containing this date.',
+    },
+  },
+  {
+    id: 'calendar',
+    name: 'Week calendar',
+    description:
+      'A week calendar grid with one column per day; selecting a day filters the entry list below it to that day. entityId may be a YYYY-MM-DD date to select that day (params.date works the same way and wins if both are given). Omit both to open the calendar on the current selection.',
+    params: {
+      date: 'Optional YYYY-MM-DD date. Selects this day and navigates to its week.',
+    },
+  },
+  {
+    id: 'projects',
+    name: 'Manage projects',
+    description:
+      'A sheet listing every project where projects can be renamed, recolored, archived, or deleted. entityId and params are not used.',
+  },
+]
+
+const uiNavigateSchema = z.object({
+  view: z.enum(UI_VIEW_IDS),
+  entityId: z.string().optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+
+const uiReadSchema = z.object({
+  view: z.enum(UI_VIEW_IDS).optional(),
+  entityId: z.string().optional(),
+})
+
+const nativeReadSchema = z
+  .object({
+    view: z.enum([
+      'dashboard',
+      'timer',
+      'entries',
+      'entry',
+      'summary',
+      'projects',
+      'project',
+    ]),
+    entryId: z.string().trim().min(1).optional(),
+    projectId: z.string().trim().min(1).optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.view === 'entry' && !value.entryId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['entryId'],
+        message: 'entryId is required for the entry view.',
+      })
+    }
+    if (value.view === 'project' && !value.projectId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['projectId'],
+        message: 'projectId is required for the project view.',
+      })
+    }
+  })
+
+const timerStartSchema = z.object({
+  projectId: z.string().optional(),
+  projectName: z.string().optional(),
+  description: z.string().optional(),
+})
+
+const timerStopSchema = z.object({})
+
+function getUiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(workspaceId?: string): Promise<UiIntent | null> {
+  const intent = await readJson<UiIntent | null>(
+    getUiIntentPath(workspaceId),
+    null,
+  )
+  if (!intent || typeof intent !== 'object') return null
+  if (typeof intent.id !== 'string' || typeof intent.view !== 'string') {
+    return null
+  }
+  return intent
+}
+
+function zodIssues(error: z.ZodError): string {
+  return error.issues
+    .map((issue) =>
+      issue.path.length > 0
+        ? `${issue.path.join('.')}: ${issue.message}`
+        : issue.message,
+    )
+    .join('; ')
+}
+
+function pickProjectColor(projects: Project[], color?: string): string {
+  if (color) return color
+  const usedColors = new Set(projects.map((project) => project.color))
+  return (
+    PROJECT_COLORS.find((projectColor) => !usedColors.has(projectColor)) ??
+    PROJECT_COLORS[projects.length % PROJECT_COLORS.length]!
+  )
+}
+
+function speakableDuration(seconds: number): string {
+  const totalMinutes = Math.floor(seconds / 60)
+  if (totalMinutes < 1) return 'less than a minute'
+  const hours = Math.floor(totalMinutes / 60)
+  const minutes = totalMinutes % 60
+  const parts: string[] = []
+  if (hours > 0) parts.push(hours === 1 ? '1 hour' : `${hours} hours`)
+  if (minutes > 0) {
+    parts.push(minutes === 1 ? '1 minute' : `${minutes} minutes`)
+  }
+  return parts.join(' and ')
+}
+
+function stopRunningTimer(
+  timer: TimerState,
+  entries: TimeEntry[],
+): TimeEntry | null {
+  if (!timer.isRunning || !timer.startTime || !timer.projectId) return null
+
+  const endTime = new Date().toISOString()
+  const duration = Math.floor(
+    (new Date(endTime).getTime() - new Date(timer.startTime).getTime()) / 1000,
+  )
+  const entry: TimeEntry = {
+    id: crypto.randomUUID(),
+    projectId: timer.projectId,
+    description: timer.description,
+    startTime: timer.startTime,
+    endTime,
+    duration,
+  }
+  entries.push(entry)
+  return entry
+}
+
+function buildSpeakableText(
+  timer: TimerState,
+  projects: Project[],
+  entries: TimeEntry[],
+  view?: UiViewId,
+  entityId?: string,
+): string {
+  const projectName = (id: string | null | undefined) =>
+    projects.find((project) => project.id === id)?.name ?? 'an unknown project'
+  const sentences: string[] = []
+
+  if (timer.isRunning && timer.startTime) {
+    const elapsed = Math.max(
+      0,
+      Math.floor((Date.now() - new Date(timer.startTime).getTime()) / 1000),
+    )
+    let sentence = `The timer is running on ${projectName(timer.projectId)} with ${speakableDuration(elapsed)} on the clock`
+    if (timer.description) {
+      sentence += `, working on ${timer.description}`
+    }
+    sentences.push(`${sentence}.`)
+  } else {
+    sentences.push('No timer is running.')
+  }
+
+  const isDate = entityId && /^\d{4}-\d{2}-\d{2}$/.test(entityId)
+  const targetDate = isDate ? entityId : format(new Date(), 'yyyy-MM-dd')
+  const dayLabel = isDate
+    ? `On ${format(new Date(`${targetDate}T00:00:00`), 'EEEE MMMM d')}`
+    : 'Today'
+  const dayEntries = entries.filter(
+    (entry) =>
+      entry.endTime &&
+      format(new Date(entry.startTime), 'yyyy-MM-dd') === targetDate,
+  )
+  const daySeconds = dayEntries.reduce(
+    (sum, entry) => sum + (entry.duration ?? 0),
+    0,
+  )
+
+  if (dayEntries.length === 0) {
+    sentences.push(`${dayLabel} has no completed time entries yet.`)
+  } else {
+    const entryCount =
+      dayEntries.length === 1 ? '1 entry' : `${dayEntries.length} entries`
+    sentences.push(
+      `${dayLabel} you have logged ${speakableDuration(daySeconds)} across ${entryCount}.`,
+    )
+  }
+
+  if (view === 'projects') {
+    const active = projects.filter((project) => !project.archived)
+    if (active.length === 0) {
+      sentences.push('There are no active projects yet.')
+    } else {
+      sentences.push(
+        `Active projects: ${active.map((project) => project.name).join(', ')}.`,
+      )
+    }
+  }
+
+  return sentences.join(' ')
+}
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getRpcWorkspaceId(c.req.raw)
+  return c.json(await readUiIntent(workspaceId))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getRpcWorkspaceId(c.req.raw)
+  const id = c.req.query('id')
+  const intent = await readUiIntent(workspaceId)
+
+  if (!id || !intent || intent.id !== id) {
+    return c.json({ ok: true, cleared: false })
+  }
+
+  await writeJson(getUiIntentPath(workspaceId), null)
+  return c.json({ ok: true, cleared: true })
+})
 
 function asParams(value: unknown): RpcParams {
   return value && typeof value === 'object' ? (value as RpcParams) : {}
@@ -229,6 +480,36 @@ function summarizeTime(
   }
 }
 
+function formatTrackedDuration(seconds: number) {
+  const safe = Math.max(0, Math.round(seconds || 0))
+  const hours = Math.floor(safe / 3600)
+  const minutes = Math.floor((safe % 3600) / 60)
+  if (hours > 0) return `${hours}h ${minutes}m`
+  if (minutes > 0) return `${minutes}m`
+  return `${safe}s`
+}
+
+function formatTrackedDate(value: string | null) {
+  if (!value) return 'Not available'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+
+function localDateKey(value: Date) {
+  return [
+    value.getFullYear(),
+    String(value.getMonth() + 1).padStart(2, '0'),
+    String(value.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+
 app.get('/api/moldable/health', (c) => {
   const portRaw = process.env.MOLDABLE_PORT
   const port = portRaw ? Number(portRaw) : null
@@ -297,7 +578,11 @@ app.get('/api/moldable/today', async (c) => {
       priority: forgotten ? 92 : 95,
       dismissible: false,
       actions: [
-        { type: 'rpc', label: 'Stop', method: 'time.timer.stop' },
+        {
+          type: 'rpc',
+          label: 'Stop',
+          method: 'time-tracker.timer.stopAndSave',
+        },
         { type: 'open-app', label: 'Open' },
       ],
     })
@@ -691,7 +976,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(error.body, error.status)
     }
 
-    if (method === 'time.projects.list') {
+    if (method === 'time-tracker.projects.list') {
       const projects = await readProjects(workspaceId)
       const includeArchived = booleanParam(params, 'includeArchived') ?? false
       const query = stringParam(params, 'query')?.toLowerCase()
@@ -702,7 +987,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: limited(filtered, params) })
     }
 
-    if (method === 'time.projects.create') {
+    if (method === 'time-tracker.projects.create') {
       const name = stringParam(params, 'name')?.trim()
       if (!name) {
         const error = rpcError('invalid_params', 'name is required')
@@ -727,7 +1012,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: project })
     }
 
-    if (method === 'time.projects.update') {
+    if (method === 'time-tracker.projects.update') {
       const id = stringParam(params, 'id')
       const projects = await readProjects(workspaceId)
       const index = projects.findIndex((project) => project.id === id)
@@ -756,12 +1041,12 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: projects[index] })
     }
 
-    if (method === 'time.entries.list') {
+    if (method === 'time-tracker.entries.list') {
       const entries = await readEntries(workspaceId)
       return c.json({ ok: true, result: filterEntries(entries, params) })
     }
 
-    if (method === 'time.entries.create') {
+    if (method === 'time-tracker.entries.create') {
       const projectId = stringParam(params, 'projectId')
       const startTime = stringParam(params, 'startTime')
       if (!projectId || !startTime) {
@@ -773,6 +1058,32 @@ app.post('/api/moldable/rpc', async (c) => {
       }
 
       const endTime = stringParam(params, 'endTime')
+      const projects = await readProjects(workspaceId)
+      if (
+        !projects.some(
+          (project) => project.id === projectId && !project.archived,
+        )
+      ) {
+        const error = rpcError(
+          'project_not_found',
+          'Choose an active project.',
+          404,
+        )
+        return c.json(error.body, error.status)
+      }
+      const startMillis = new Date(startTime).getTime()
+      const endMillis = endTime ? new Date(endTime).getTime() : undefined
+      if (
+        !Number.isFinite(startMillis) ||
+        (endMillis !== undefined &&
+          (!Number.isFinite(endMillis) || endMillis < startMillis))
+      ) {
+        const error = rpcError(
+          'invalid_params',
+          'Choose valid start and end times; end must not be before start.',
+        )
+        return c.json(error.body, error.status)
+      }
       const entry: TimeEntry = {
         id: crypto.randomUUID(),
         projectId,
@@ -795,13 +1106,26 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: entry })
     }
 
-    if (method === 'time.entries.update') {
+    if (method === 'time-tracker.entries.update') {
       const id = stringParam(params, 'id')
       const entries = await readEntries(workspaceId)
       const index = entries.findIndex((entry) => entry.id === id)
       if (!id || index === -1) {
         const error = rpcError('entry_not_found', 'Entry was not found', 404)
         return c.json(error.body, error.status)
+      }
+
+      const nextProjectId = stringParam(params, 'projectId')
+      if (nextProjectId !== undefined) {
+        const projects = await readProjects(workspaceId)
+        if (!projects.some((project) => project.id === nextProjectId)) {
+          const error = rpcError(
+            'project_not_found',
+            'Project was not found',
+            404,
+          )
+          return c.json(error.body, error.status)
+        }
       }
 
       entries[index] = {
@@ -823,6 +1147,22 @@ app.post('/api/moldable/rpc', async (c) => {
           : {}),
       }
 
+      const startMillis = new Date(entries[index]!.startTime).getTime()
+      const endMillis = entries[index]!.endTime
+        ? new Date(entries[index]!.endTime!).getTime()
+        : undefined
+      if (
+        !Number.isFinite(startMillis) ||
+        (endMillis !== undefined &&
+          (!Number.isFinite(endMillis) || endMillis < startMillis))
+      ) {
+        const error = rpcError(
+          'invalid_params',
+          'Choose valid start and end times; end must not be before start.',
+        )
+        return c.json(error.body, error.status)
+      }
+
       if (entries[index]!.endTime) {
         const start = new Date(entries[index]!.startTime).getTime()
         const end = new Date(entries[index]!.endTime!).getTime()
@@ -833,7 +1173,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: entries[index] })
     }
 
-    if (method === 'time.entries.delete') {
+    if (method === 'time-tracker.entries.delete') {
       const id = stringParam(params, 'id')
       const entries = await readEntries(workspaceId)
       const filtered = entries.filter((entry) => entry.id !== id)
@@ -845,15 +1185,35 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: { deleted: true, id } })
     }
 
-    if (method === 'time.timer.get') {
+    if (method === 'time-tracker.timer.get') {
       return c.json({ ok: true, result: await readTimer(workspaceId) })
     }
 
-    if (method === 'time.timer.start') {
+    if (method === 'time-tracker.timer.startByProjectId') {
       const projectId = stringParam(params, 'projectId')
       if (!projectId) {
         const error = rpcError('invalid_params', 'projectId is required')
         return c.json(error.body, error.status)
+      }
+
+      const [currentTimer, projects] = await Promise.all([
+        readTimer(workspaceId),
+        readProjects(workspaceId),
+      ])
+      if (currentTimer.isRunning) {
+        const error = rpcError(
+          'timer_already_running',
+          'Stop the current timer before starting another one.',
+        )
+        return c.json(error.body, 409)
+      }
+      if (
+        !projects.some(
+          (project) => project.id === projectId && !project.archived,
+        )
+      ) {
+        const error = rpcError('project_not_found', 'Choose an active project.')
+        return c.json(error.body, 404)
       }
 
       const timer: TimerState = {
@@ -867,7 +1227,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: timer })
     }
 
-    if (method === 'time.timer.update') {
+    if (method === 'time-tracker.timer.update') {
       const timer = await readTimer(workspaceId)
       const updated: TimerState = {
         ...timer,
@@ -882,7 +1242,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: updated })
     }
 
-    if (method === 'time.timer.stop') {
+    if (method === 'time-tracker.timer.stopAndSave') {
       const timer = await readTimer(workspaceId)
       if (!timer.isRunning || !timer.startTime || !timer.projectId) {
         const error = rpcError('timer_not_running', 'No timer is running', 400)
@@ -912,7 +1272,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: { entry, timer: resetTimer } })
     }
 
-    if (method === 'time.summary') {
+    if (method === 'time-tracker.summary') {
       const [entries, projects] = await Promise.all([
         readEntries(workspaceId),
         readProjects(workspaceId),
@@ -920,6 +1280,389 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: summarizeTime(entries, projects, params),
+      })
+    }
+
+    if (method === 'time-tracker.ui.describe') {
+      return c.json({ ok: true, result: { views: UI_VIEWS } })
+    }
+
+    if (method === 'time-tracker.ui.navigate') {
+      const parsed = uiNavigateSchema.safeParse(params)
+      if (!parsed.success) {
+        const error = rpcError('invalid_params', zodIssues(parsed.error))
+        return c.json(error.body, error.status)
+      }
+
+      const intent: UiIntent = {
+        id: crypto.randomUUID(),
+        view: parsed.data.view,
+        ...(parsed.data.entityId !== undefined
+          ? { entityId: parsed.data.entityId }
+          : {}),
+        ...(parsed.data.params !== undefined
+          ? { params: parsed.data.params }
+          : {}),
+        createdAt: new Date().toISOString(),
+      }
+      await writeJson(getUiIntentPath(workspaceId), intent)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (method === 'time-tracker.ui.read') {
+      const parsed = uiReadSchema.safeParse(params)
+      if (!parsed.success) {
+        const error = rpcError('invalid_params', zodIssues(parsed.error))
+        return c.json(error.body, error.status)
+      }
+
+      const [timer, projects, entries] = await Promise.all([
+        readTimer(workspaceId),
+        readProjects(workspaceId),
+        readEntries(workspaceId),
+      ])
+      const text = buildSpeakableText(
+        timer,
+        projects,
+        entries,
+        parsed.data.view,
+        parsed.data.entityId,
+      )
+      return c.json({ ok: true, result: { text } })
+    }
+
+    if (method === 'time-tracker.native.read') {
+      const parsed = nativeReadSchema.safeParse(params)
+      if (!parsed.success) {
+        const error = rpcError('invalid_params', zodIssues(parsed.error))
+        return c.json(error.body, error.status)
+      }
+      const [timer, projects, entries] = await Promise.all([
+        readTimer(workspaceId),
+        readProjects(workspaceId),
+        readEntries(workspaceId),
+      ])
+      const projectMap = new Map(
+        projects.map((project) => [project.id, project]),
+      )
+      const activeProjects = projects.filter((project) => !project.archived)
+
+      if (parsed.data.view === 'dashboard') {
+        const todayKey = localDateKey(new Date())
+        const todayEntries = entries.filter(
+          (entry) => localDateKey(new Date(entry.startTime)) === todayKey,
+        )
+        const todaySeconds = todayEntries.reduce(
+          (total, entry) => total + (entry.duration ?? 0),
+          0,
+        )
+        return c.json({
+          ok: true,
+          result: {
+            title: timer.isRunning ? 'Timer running' : 'Ready when you are',
+            message: timer.isRunning
+              ? timer.description.trim() ||
+                'An untitled timer is running on your Mac.'
+              : todayEntries.length > 0
+                ? `${formatTrackedDuration(todaySeconds)} tracked across ${todayEntries.length} ${todayEntries.length === 1 ? 'entry' : 'entries'} today.`
+                : 'No timer is running and no time has been logged today.',
+            timerStatus: timer.isRunning ? 'Running' : 'Stopped',
+            todayDurationLabel: formatTrackedDuration(todaySeconds),
+            todayEntriesLabel: String(todayEntries.length),
+            activeProjectsLabel: String(activeProjects.length),
+          },
+        })
+      }
+
+      if (parsed.data.view === 'timer') {
+        const timerItems = timer.isRunning
+          ? [
+              {
+                ...timer,
+                statusLabel: 'Running',
+                descriptionDisplay:
+                  timer.description.trim() || 'No description',
+                startLabel: formatTrackedDate(timer.startTime),
+                projectName: timer.projectId
+                  ? (projectMap.get(timer.projectId)?.name ?? 'Unknown project')
+                  : 'None',
+              },
+            ]
+          : []
+        return c.json({
+          ok: true,
+          result: {
+            timers: timerItems,
+            stopActions: timer.isRunning ? [{ label: 'Stop and save' }] : [],
+            startRoutes: timer.isRunning ? [] : [{ label: 'Start a timer' }],
+            emptyStates: timer.isRunning
+              ? []
+              : [
+                  {
+                    title: 'No timer is running',
+                    description: 'Choose Start a timer below.',
+                  },
+                ],
+          },
+        })
+      }
+
+      if (parsed.data.view === 'entries') {
+        const recentEntries = filterEntries(entries, {
+          limit: parsed.data.limit ?? 50,
+        }).map((entry) => ({
+          ...entry,
+          descriptionDisplay: entry.description.trim() || 'Untitled session',
+          projectName:
+            projectMap.get(entry.projectId)?.name ?? 'Unknown project',
+          durationHours: Number(formatHoursDecimal(entry.duration ?? 0)),
+          durationLabel: formatTrackedDuration(entry.duration ?? 0),
+          startLabel: formatTrackedDate(entry.startTime),
+        }))
+        return c.json({
+          ok: true,
+          result: {
+            entries: recentEntries,
+            subtitle: `${recentEntries.length} recent ${recentEntries.length === 1 ? 'entry' : 'entries'}`,
+            emptyStates:
+              recentEntries.length === 0
+                ? [
+                    {
+                      title: 'No tracked time yet',
+                      description: 'Completed timer sessions will appear here.',
+                    },
+                  ]
+                : [],
+          },
+        })
+      }
+
+      if (parsed.data.view === 'entry') {
+        const entry = entries.find(
+          (candidate) => candidate.id === parsed.data.entryId,
+        )
+        if (!entry) {
+          const error = rpcError('entry_not_found', 'Entry was not found', 404)
+          return c.json(error.body, error.status)
+        }
+        return c.json({
+          ok: true,
+          result: {
+            ...entry,
+            descriptionDraft: entry.description,
+            startTimeDraft: entry.startTime,
+            endTimeDraft: entry.endTime ?? '',
+            descriptionDisplay: entry.description.trim() || 'Untitled session',
+            projectName:
+              projectMap.get(entry.projectId)?.name ?? 'Unknown project',
+            durationLabel: formatTrackedDuration(entry.duration ?? 0),
+            startLabel: formatTrackedDate(entry.startTime),
+            endLabel: entry.endTime
+              ? formatTrackedDate(entry.endTime)
+              : 'No end time',
+          },
+        })
+      }
+
+      if (parsed.data.view === 'summary') {
+        const summary = summarizeTime(entries, projects, {})
+        const projectSummaries = summary.byProject.slice(0, 50)
+        return c.json({
+          ok: true,
+          result: {
+            ...summary,
+            totalHoursLabel: formatTrackedDuration(summary.totalSeconds),
+            entriesLabel: String(summary.entries),
+            byProject: projectSummaries.map((project) => ({
+              ...project,
+              durationLabel: formatTrackedDuration(project.seconds),
+            })),
+            truncationNotice:
+              summary.byProject.length > projectSummaries.length
+                ? `Showing the first ${projectSummaries.length} projects.`
+                : '',
+            emptyStates:
+              summary.entries === 0
+                ? [
+                    {
+                      title: 'Nothing to summarize yet',
+                      description:
+                        'Finish a timer session to build your time summary.',
+                    },
+                  ]
+                : [],
+          },
+        })
+      }
+
+      if (parsed.data.view === 'project') {
+        const project = projects.find(
+          (candidate) => candidate.id === parsed.data.projectId,
+        )
+        if (!project) {
+          const error = rpcError(
+            'project_not_found',
+            'Project was not found',
+            404,
+          )
+          return c.json(error.body, error.status)
+        }
+        return c.json({
+          ok: true,
+          result: {
+            ...project,
+            nameDraft: project.name,
+            colorDraft: project.color,
+            createdAtLabel: formatTrackedDate(project.createdAt),
+            statusLabel: project.archived ? 'Archived' : 'Active',
+            archiveActions: project.archived
+              ? []
+              : [{ label: 'Archive project' }],
+          },
+        })
+      }
+
+      const visibleProjects = activeProjects.slice(0, parsed.data.limit ?? 100)
+      return c.json({
+        ok: true,
+        result: {
+          projects: visibleProjects.map((project) => ({
+            ...project,
+            createdAtLabel: formatTrackedDate(project.createdAt),
+          })),
+          subtitle: `${visibleProjects.length} active ${visibleProjects.length === 1 ? 'project' : 'projects'}`,
+          emptyStates:
+            visibleProjects.length === 0
+              ? [
+                  {
+                    title: 'No active projects',
+                    description:
+                      'Create a project from Time Tracker on your Mac.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
+
+    if (method === 'time-tracker.timer.start') {
+      const parsed = timerStartSchema.safeParse(params)
+      if (!parsed.success) {
+        const error = rpcError('invalid_params', zodIssues(parsed.error))
+        return c.json(error.body, error.status)
+      }
+
+      const { projectId, projectName, description } = parsed.data
+      const projects = await readProjects(workspaceId)
+      const timer = await readTimer(workspaceId)
+      let project: Project | undefined
+      let createdProject = false
+
+      if (projectId) {
+        project = projects.find((candidate) => candidate.id === projectId)
+        if (!project) {
+          const error = rpcError(
+            'project_not_found',
+            'Project was not found',
+            404,
+          )
+          return c.json(error.body, error.status)
+        }
+      } else if (projectName?.trim()) {
+        const needle = projectName.trim().toLowerCase()
+        project =
+          projects.find(
+            (candidate) =>
+              !candidate.archived && candidate.name.toLowerCase() === needle,
+          ) ??
+          projects.find((candidate) => candidate.name.toLowerCase() === needle)
+        if (!project) {
+          project = {
+            id: crypto.randomUUID(),
+            name: projectName.trim(),
+            color: pickProjectColor(projects),
+            createdAt: new Date().toISOString(),
+          }
+          await writeProjects([...projects, project], workspaceId)
+          createdProject = true
+        }
+      } else {
+        project = projects.find(
+          (candidate) => candidate.id === timer.lastProjectId,
+        )
+        if (!project) {
+          const error = rpcError(
+            'invalid_params',
+            'Provide projectId or projectName; there is no previous project to resume.',
+          )
+          return c.json(error.body, error.status)
+        }
+      }
+
+      const entries = await readEntries(workspaceId)
+      const stoppedEntry = stopRunningTimer(timer, entries)
+      if (stoppedEntry) {
+        await writeEntries(entries, workspaceId)
+      }
+
+      const nextTimer: TimerState = {
+        isRunning: true,
+        projectId: project.id,
+        description: description ?? '',
+        startTime: new Date().toISOString(),
+        lastProjectId: project.id,
+      }
+      await writeJson(getTimerPath(workspaceId), nextTimer)
+      return c.json({
+        ok: true,
+        result: {
+          timer: nextTimer,
+          project,
+          createdProject,
+          stoppedEntry,
+        },
+      })
+    }
+
+    if (method === 'time-tracker.timer.stop') {
+      const parsed = timerStopSchema.safeParse(params)
+      if (!parsed.success) {
+        const error = rpcError('invalid_params', zodIssues(parsed.error))
+        return c.json(error.body, error.status)
+      }
+
+      const timer = await readTimer(workspaceId)
+      const entries = await readEntries(workspaceId)
+      const entry = stopRunningTimer(timer, entries)
+      if (!entry) {
+        const error = rpcError('timer_not_running', 'No timer is running', 400)
+        return c.json(error.body, error.status)
+      }
+
+      await writeEntries(entries, workspaceId)
+      const resetTimer: TimerState = {
+        ...defaultTimer,
+        lastProjectId: timer.projectId,
+      }
+      await writeJson(getTimerPath(workspaceId), resetTimer)
+
+      const projects = await readProjects(workspaceId)
+      const project = projects.find(
+        (candidate) => candidate.id === entry.projectId,
+      )
+      const projectName = project?.name ?? 'an unknown project'
+      const durationSeconds = entry.duration ?? 0
+
+      return c.json({
+        ok: true,
+        result: {
+          entry,
+          timer: resetTimer,
+          projectName,
+          durationSeconds,
+          durationText: speakableDuration(durationSeconds),
+          summary: `Stopped the timer on ${projectName} after ${speakableDuration(durationSeconds)}${entry.description ? `, working on ${entry.description}` : ''}.`,
+        },
       })
     }
 

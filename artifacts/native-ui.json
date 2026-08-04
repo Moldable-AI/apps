@@ -1,0 +1,603 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Review artifact pages and decks, their publish state, and readable content",
+  "entryRoute": "library",
+  "routes": [
+    {
+      "id": "library",
+      "title": "Artifacts",
+      "root": "root",
+      "query": {
+        "method": "artifacts.native.read",
+        "params": {
+          "route": "library"
+        }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "New artifact",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create",
+                "displayLabel": "New artifact"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "section",
+            "artifact-list",
+            "artifact-empty-states",
+            "truncation-note"
+          ]
+        },
+        {
+          "id": "section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Recent work",
+          "subtitle": "Tap an artifact to review its readable content"
+        },
+        {
+          "id": "artifact-list",
+          "component": "List",
+          "children": {
+            "path": "/data/artifacts",
+            "componentId": "artifact-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "artifact-button",
+          "component": "Button",
+          "child": "artifact-row",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "artifact",
+                "artifactId": {
+                  "path": "id"
+                },
+                "displayLabel": {
+                  "path": "title"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "artifact-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "listSubtitle"
+          },
+          "trailingText": {
+            "path": "statusLabel"
+          },
+          "disclosureIndicator": true
+        },
+        {
+          "id": "artifact-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "artifact-empty-state"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "artifact-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "doc.richtext",
+          "compact": true
+        },
+        {
+          "id": "truncation-note",
+          "component": "Text",
+          "text": {
+            "path": "/data/truncationNote"
+          },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "artifact",
+      "title": "Artifact",
+      "root": "root",
+      "query": {
+        "method": "artifacts.native.read",
+        "params": {
+          "route": "artifact",
+          "id": {
+            "$route": "artifactId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "title",
+            "subtitle",
+            "facts",
+            "status",
+            "edit-open",
+            "publish-actions",
+            "unpublish-actions",
+            "content-heading",
+            "section-list",
+            "section-empty-states",
+            "truncation-note",
+            "desktop-note",
+            "delete-artifact"
+          ]
+        },
+        {
+          "id": "title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/title"
+          },
+          "level": 1
+        },
+        {
+          "id": "subtitle",
+          "component": "Text",
+          "text": {
+            "path": "/data/subtitle"
+          }
+        },
+        {
+          "id": "facts",
+          "component": "Column",
+          "children": ["kind", "updated"]
+        },
+        {
+          "id": "kind",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Format",
+          "value": {
+            "path": "/data/kindLabel"
+          },
+          "icon": "rectangle.stack"
+        },
+        {
+          "id": "updated",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Updated",
+          "value": {
+            "path": "/data/updatedAt"
+          },
+          "icon": "clock"
+        },
+        {
+          "id": "status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/statusLabel"
+          },
+          "tone": "info",
+          "icon": "checkmark.seal"
+        },
+        {
+          "id": "edit-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "edit-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit",
+                "artifactId": { "path": "/data/id" },
+                "displayLabel": "Edit artifact details"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Edit details",
+          "subtitle": "Change title or subtitle",
+          "leadingIcon": "square.and.pencil"
+        },
+        {
+          "id": "publish-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/publishActions",
+            "componentId": "publish-button"
+          }
+        },
+        {
+          "id": "publish-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "publish-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "publish-artifact",
+                "artifactId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "publish-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "unpublish-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/unpublishActions",
+            "componentId": "unpublish-button"
+          }
+        },
+        {
+          "id": "unpublish-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "unpublish-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "unpublish-artifact",
+                "artifactId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "unpublish-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "content-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Readable content",
+          "subtitle": "Bounded for a fast mobile review"
+        },
+        {
+          "id": "section-list",
+          "component": "List",
+          "children": {
+            "path": "/data/sections",
+            "componentId": "section-card"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "section-card",
+          "component": "Card",
+          "child": "section-content"
+        },
+        {
+          "id": "section-content",
+          "component": "Column",
+          "children": ["section-title", "section-copy", "section-notes-list"]
+        },
+        {
+          "id": "section-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "title"
+          },
+          "level": 2
+        },
+        {
+          "id": "section-copy",
+          "component": "Text",
+          "text": {
+            "path": "content"
+          }
+        },
+        {
+          "id": "section-notes-list",
+          "component": "List",
+          "children": {
+            "path": "notesSections",
+            "componentId": "section-notes"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "section-notes",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "text"
+          },
+          "attribution": "Speaker notes"
+        },
+        {
+          "id": "section-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/sectionEmptyStates",
+            "componentId": "section-empty-state"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "section-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "doc.text",
+          "compact": true
+        },
+        {
+          "id": "truncation-note",
+          "component": "Text",
+          "text": {
+            "path": "/data/truncationNote"
+          },
+          "variant": "caption"
+        },
+        {
+          "id": "desktop-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Visual canvas stays on Mac",
+          "message": "The iPhone app provides a readable semantic view. Full HTML, interactive previews, rich canvas editing, and presenting remain on the desktop surface.",
+          "tone": "neutral",
+          "icon": "desktopcomputer"
+        },
+        {
+          "id": "delete-artifact",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-artifact-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-artifact",
+                "artifactId": { "path": "/data/id" },
+                "displayLabel": "Delete artifact"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-artifact-label",
+          "component": "Text",
+          "text": "Delete artifact"
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "New artifact",
+      "root": "create-root",
+      "initialData": { "draft": { "title": "", "kind": "page" } },
+      "components": [
+        {
+          "id": "create-root",
+          "component": "Column",
+          "children": [
+            "create-title",
+            "create-kind",
+            "create-submit",
+            "create-note"
+          ]
+        },
+        {
+          "id": "create-title",
+          "component": "TextField",
+          "label": "Title",
+          "placeholder": "Untitled artifact",
+          "value": { "path": "/draft/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-kind",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Format",
+          "value": { "path": "/draft/kind" },
+          "options": [
+            { "label": "Page", "value": "page" },
+            { "label": "Deck", "value": "deck" }
+          ]
+        },
+        {
+          "id": "create-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/title" } }
+              },
+              "message": "Enter an artifact title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-artifact",
+                "title": { "path": "/draft/title" },
+                "kind": { "path": "/draft/kind" },
+                "displayLabel": "Create artifact"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-submit-label",
+          "component": "Text",
+          "text": "Create artifact"
+        },
+        {
+          "id": "create-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Creates an empty authoritative artifact. Build its rich visual content with Moldable on either device.",
+          "icon": "sparkles",
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Edit artifact",
+      "root": "edit-root",
+      "query": {
+        "method": "artifacts.native.read",
+        "params": { "route": "artifact", "id": { "$route": "artifactId" } }
+      },
+      "components": [
+        {
+          "id": "edit-root",
+          "component": "Column",
+          "children": ["edit-title", "edit-subtitle", "edit-submit"]
+        },
+        {
+          "id": "edit-title",
+          "component": "TextField",
+          "label": "Title",
+          "value": { "path": "/data/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-subtitle",
+          "component": "TextField",
+          "label": "Subtitle",
+          "value": { "path": "/data/subtitle" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/title" } }
+              },
+              "message": "Enter an artifact title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "save-artifact",
+                "artifactId": { "path": "/data/id" },
+                "title": { "path": "/data/title" },
+                "subtitle": { "path": "/data/subtitle" },
+                "displayLabel": "Save artifact details"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-submit-label",
+          "component": "Text",
+          "text": "Save details"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "create-artifact",
+      "method": "artifacts.create",
+      "params": {
+        "title": { "$context": "title" },
+        "kind": { "$context": "kind" }
+      },
+      "risk": "important",
+      "refreshRoute": "library",
+      "successMessage": "Artifact created."
+    },
+    {
+      "id": "save-artifact",
+      "method": "artifacts.update",
+      "params": {
+        "id": { "$context": "artifactId" },
+        "title": { "$context": "title" },
+        "subtitle": { "$context": "subtitle" }
+      },
+      "risk": "important",
+      "refreshRoute": "artifact",
+      "successMessage": "Artifact details saved."
+    },
+    {
+      "id": "publish-artifact",
+      "method": "artifacts.publish",
+      "params": { "id": { "$context": "artifactId" } },
+      "risk": "important",
+      "successMessage": "Artifact publishing started.",
+      "refreshRoute": "artifact"
+    },
+    {
+      "id": "unpublish-artifact",
+      "method": "artifacts.unpublish",
+      "params": { "id": { "$context": "artifactId" } },
+      "risk": "important",
+      "successMessage": "Artifact is now private.",
+      "refreshRoute": "artifact"
+    },
+    {
+      "id": "delete-artifact",
+      "method": "artifacts.delete",
+      "params": { "id": { "$context": "artifactId" } },
+      "risk": "destructive",
+      "refreshRoute": "library",
+      "confirmation": {
+        "title": "Delete artifact?",
+        "message": "This permanently deletes the artifact and its workspace assets.",
+        "confirmLabel": "Delete artifact"
+      },
+      "successMessage": "Artifact deleted."
+    }
+  ],
+  "limitations": [
+    "The iPhone app shows semantic artifact content rather than executing artifact HTML, CSS, JavaScript, games, or 3D scenes.",
+    "Rich content editing, template/style changes, version reverts, and presentation controls remain conversational or Mac-based because they need richer authoring or preview flows.",
+    "Artifact preview imagery is not exposed as a verified app asset by the current typed API."
+  ]
+}

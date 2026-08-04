@@ -315,12 +315,15 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = rpcRequestSchema.parse(await c.req.json())
     const recipes = await loadRecipes(workspaceId)
 
-    if (body.method === 'recipes.list' || body.method === 'recipes.search') {
+    if (
+      body.method === 'recipes-app.list' ||
+      body.method === 'recipes-app.search'
+    ) {
       const params = recipesListParamsSchema.parse(body.params)
       return c.json({ ok: true, result: filterRecipes(recipes, params) })
     }
 
-    if (body.method === 'recipes.get') {
+    if (body.method === 'recipes-app.get') {
       const params = recipeGetParamsSchema.parse(body.params)
       const recipe = recipes.find((item) => item.id === params.id)
 
@@ -340,7 +343,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: recipe })
     }
 
-    if (body.method === 'recipes.create') {
+    if (body.method === 'recipes-app.create') {
       const params = recipeCreateParamsSchema.parse(body.params)
       const now = new Date().toISOString()
       const recipe: Recipe = {
@@ -368,9 +371,9 @@ app.post('/api/moldable/rpc', async (c) => {
     }
 
     if (
-      body.method === 'recipes.update' ||
-      body.method === 'recipes.favorite' ||
-      body.method === 'recipes.delete'
+      body.method === 'recipes-app.update' ||
+      body.method === 'recipes-app.favorite' ||
+      body.method === 'recipes-app.delete'
     ) {
       const params = recipeUpdateParamsSchema.parse(body.params)
       const index = recipes.findIndex((item) => item.id === params.id)
@@ -406,7 +409,7 @@ app.post('/api/moldable/rpc', async (c) => {
         ...('sourceUrl' in params ? { sourceUrl: params.sourceUrl } : {}),
         ...('tags' in params ? { tags: params.tags } : {}),
         ...('isFavorite' in params ? { isFavorite: params.isFavorite } : {}),
-        ...(body.method === 'recipes.delete'
+        ...(body.method === 'recipes-app.delete'
           ? { isDeleted: true }
           : 'isDeleted' in params
             ? { isDeleted: params.isDeleted }
@@ -415,7 +418,7 @@ app.post('/api/moldable/rpc', async (c) => {
       }
 
       await saveRecipes(recipes, workspaceId)
-      if (body.method === 'recipes.delete') {
+      if (body.method === 'recipes-app.delete') {
         await pruneRecipeFromFolders(workspaceId, params.id)
       }
       return c.json({ ok: true, result: recipes[index] })

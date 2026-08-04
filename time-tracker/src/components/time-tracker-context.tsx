@@ -111,6 +111,19 @@ export function TimeTrackerProvider({ children }: { children: ReactNode }) {
     setSelectedProjectId,
   ])
 
+  // If a timer starts remotely (e.g. via the host RPC) on a different project,
+  // follow it so the header shows the project actually being tracked.
+  useEffect(() => {
+    if (!hasInitialized) return
+    if (
+      timer?.isRunning &&
+      timer.projectId &&
+      timer.projectId !== selectedProjectId
+    ) {
+      setSelectedProjectIdState(timer.projectId)
+    }
+  }, [timer?.isRunning, timer?.projectId, selectedProjectId, hasInitialized])
+
   // When projects change (e.g., a new one is added), check if we need to auto-select
   useEffect(() => {
     if (!hasInitialized) return

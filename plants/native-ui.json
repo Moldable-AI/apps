@@ -1,0 +1,1669 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Keep up with watering, browse plant spaces, and follow each plant’s care and growth",
+  "entryRoute": "home",
+  "routes": [
+    {
+      "id": "home",
+      "title": "Plants",
+      "root": "home-root",
+      "query": {
+        "method": "plants.native.read",
+        "params": {
+          "route": "home"
+        }
+      },
+      "headerActions": [
+        {
+          "id": "add",
+          "label": "Add plant",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create",
+                "displayLabel": "Add plant"
+              }
+            }
+          }
+        },
+        {
+          "id": "search",
+          "label": "Search plants",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "displayLabel": "Search plants"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "home-root",
+          "component": "Column",
+          "children": [
+            "home-action-notices",
+            "home-alerts",
+            "home-section",
+            "home-folders",
+            "home-folder-notices",
+            "home-empty-states"
+          ]
+        },
+        {
+          "id": "home-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "home-action-notice"
+          }
+        },
+        {
+          "id": "home-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "home-alerts",
+          "component": "List",
+          "children": {
+            "path": "/data/waterAlerts",
+            "componentId": "home-alert-stack"
+          }
+        },
+        {
+          "id": "home-alert-stack",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "home-water-notice",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "collection",
+                "view": "needswater",
+                "room": "",
+                "query": "",
+                "displayLabel": "Review plants that need water"
+              }
+            }
+          }
+        },
+        {
+          "id": "home-water-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "message": {
+            "path": "message"
+          },
+          "icon": "drop.fill",
+          "tone": "info"
+        },
+        {
+          "id": "home-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Your spaces",
+          "subtitle": {
+            "path": "/data/collectionSummary"
+          }
+        },
+        {
+          "id": "home-folders",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/folders",
+            "componentId": "home-folder-tile"
+          },
+          "columns": 2,
+          "spacing": 16
+        },
+        {
+          "id": "home-folder-tile",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "heroImageUrl"
+          },
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "subtitle"
+          },
+          "placeholderIcon": "leaf.fill",
+          "aspectRatio": 1,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "collection",
+                "view": {
+                  "path": "view"
+                },
+                "room": {
+                  "path": "room"
+                },
+                "query": "",
+                "displayLabel": "Open plant space"
+              }
+            }
+          }
+        },
+        {
+          "id": "home-folder-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/folderNotices",
+            "componentId": "home-folder-notice"
+          }
+        },
+        {
+          "id": "home-folder-notice",
+          "component": "Text",
+          "text": { "path": "text" },
+          "variant": "caption"
+        },
+        {
+          "id": "home-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "home-empty-state"
+          }
+        },
+        {
+          "id": "home-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "leaf",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search plants",
+      "root": "search-root",
+      "initialData": {
+        "draft": { "query": "" }
+      },
+      "components": [
+        {
+          "id": "search-root",
+          "component": "Column",
+          "children": ["search-field", "search-submit", "search-help"]
+        },
+        {
+          "id": "search-field",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Plants",
+          "placeholder": "Name, room, or growing spot",
+          "value": { "path": "/draft/query" }
+        },
+        {
+          "id": "search-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "search-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/query" } }
+              },
+              "message": "Enter something to search for."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "collection",
+                "view": "search",
+                "room": "",
+                "query": { "path": "/draft/query" },
+                "displayLabel": "Search plants"
+              }
+            }
+          }
+        },
+        {
+          "id": "search-submit-label",
+          "component": "Text",
+          "text": "Search"
+        },
+        {
+          "id": "search-help",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Search your collection",
+          "message": "Matches common and scientific names, nicknames, rooms, families, and growing spots.",
+          "icon": "magnifyingglass",
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "Add plant",
+      "root": "create-root",
+      "initialData": {
+        "draft": {
+          "commonName": "",
+          "scientificName": "",
+          "room": "",
+          "ownershipStatus": "owned"
+        }
+      },
+      "components": [
+        {
+          "id": "create-root",
+          "component": "Column",
+          "children": [
+            "create-title",
+            "create-name",
+            "create-scientific-name",
+            "create-room",
+            "create-status",
+            "create-submit",
+            "create-note"
+          ]
+        },
+        {
+          "id": "create-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Add a plant",
+          "level": 1
+        },
+        {
+          "id": "create-name",
+          "component": "TextField",
+          "label": "Common name",
+          "placeholder": "Golden pothos",
+          "value": { "path": "/draft/commonName" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-scientific-name",
+          "component": "TextField",
+          "label": "Scientific name (optional)",
+          "placeholder": "Epipremnum aureum",
+          "value": { "path": "/draft/scientificName" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-room",
+          "component": "TextField",
+          "label": "Room (optional)",
+          "placeholder": "Living room",
+          "value": { "path": "/draft/room" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-status",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Collection",
+          "value": { "path": "/draft/ownershipStatus" },
+          "options": [
+            { "label": "My plants", "value": "owned" },
+            { "label": "Future plants", "value": "wishlist" }
+          ]
+        },
+        {
+          "id": "create-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/commonName" } }
+              },
+              "message": "Enter a common name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-plant",
+                "commonName": { "path": "/draft/commonName" },
+                "scientificName": { "path": "/draft/scientificName" },
+                "room": { "path": "/draft/room" },
+                "ownershipStatus": { "path": "/draft/ownershipStatus" },
+                "displayLabel": "Create plant"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-submit-label",
+          "component": "Text",
+          "text": "Create plant"
+        },
+        {
+          "id": "create-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Photo identification can be added later from desktop; this creates an authoritative workspace plant now.",
+          "icon": "leaf",
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "collection",
+      "title": "Collection",
+      "root": "collection-root",
+      "query": {
+        "method": "plants.native.read",
+        "params": {
+          "route": "collection",
+          "view": {
+            "$route": "view"
+          },
+          "room": {
+            "$route": "room"
+          },
+          "query": {
+            "$route": "query"
+          },
+          "limit": 16
+        }
+      },
+      "components": [
+        {
+          "id": "collection-root",
+          "component": "Column",
+          "children": [
+            "collection-action-notices",
+            "collection-title",
+            "collection-header",
+            "collection-grid",
+            "collection-empty-states",
+            "collection-truncation-notices"
+          ]
+        },
+        {
+          "id": "collection-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "collection-action-notice"
+          }
+        },
+        {
+          "id": "collection-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "collection-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/title"
+          },
+          "level": 1
+        },
+        {
+          "id": "collection-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "/data/sectionTitle"
+          },
+          "subtitle": {
+            "path": "/data/subtitle"
+          }
+        },
+        {
+          "id": "collection-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/plants",
+            "componentId": "collection-plant-tile"
+          },
+          "columns": 2,
+          "spacing": 16
+        },
+        {
+          "id": "collection-plant-tile",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "heroImageUrl"
+          },
+          "title": {
+            "path": "commonName"
+          },
+          "subtitle": {
+            "path": "waterStatus"
+          },
+          "placeholderIcon": "leaf.fill",
+          "aspectRatio": 1,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "plant",
+                "plantId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open plant"
+              }
+            }
+          },
+          "menuActions": [
+            {
+              "label": {
+                "path": "favoriteLabel"
+              },
+              "icon": "heart",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "favorite-collection",
+                    "plantId": {
+                      "path": "id"
+                    },
+                    "isFavorite": {
+                      "path": "favoriteValue"
+                    },
+                    "displayLabel": "Change plant favorite"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "collection-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "collection-empty-state"
+          }
+        },
+        {
+          "id": "collection-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "leaf",
+          "compact": false
+        },
+        {
+          "id": "collection-truncation-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/truncationNotices",
+            "componentId": "collection-truncation-notice"
+          }
+        },
+        {
+          "id": "collection-truncation-notice",
+          "component": "Text",
+          "text": { "path": "text" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "plant",
+      "title": "Plant",
+      "root": "plant-root",
+      "query": {
+        "method": "plants.native.read",
+        "params": {
+          "route": "plant",
+          "id": {
+            "$route": "plantId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "plant-root",
+          "component": "Column",
+          "children": [
+            "plant-action-notices",
+            "plant-hero",
+            "plant-title",
+            "plant-species-list",
+            "plant-tags",
+            "plant-water-info-panels",
+            "plant-water-success-panels",
+            "plant-water-actions",
+            "plant-snooze-actions",
+            "plant-favorite-actions",
+            "plant-acquire-actions",
+            "plant-identification-header",
+            "plant-identification-actions",
+            "plant-identification-candidates",
+            "plant-water-history-sections",
+            "plant-notes",
+            "plant-divider",
+            "plant-destinations",
+            "plant-edit-actions",
+            "plant-delete-actions"
+          ]
+        },
+        {
+          "id": "plant-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "plant-action-notice"
+          }
+        },
+        {
+          "id": "plant-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "plant-hero",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "/data/heroImageUrl"
+          },
+          "description": {
+            "path": "/data/commonName"
+          },
+          "placeholderIcon": "leaf.fill",
+          "aspectRatio": 1.35
+        },
+        {
+          "id": "plant-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/commonName"
+          },
+          "level": 1
+        },
+        {
+          "id": "plant-species-list",
+          "component": "List",
+          "children": {
+            "path": "/data/scientificNames",
+            "componentId": "plant-species"
+          }
+        },
+        {
+          "id": "plant-species",
+          "component": "Text",
+          "text": { "path": "text" },
+          "variant": "body"
+        },
+        {
+          "id": "plant-tags",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "tags": {
+            "path": "/data/statusTags"
+          },
+          "tone": "neutral"
+        },
+        {
+          "id": "plant-water-info-panels",
+          "component": "List",
+          "children": {
+            "path": "/data/waterInfoPanels",
+            "componentId": "plant-water-info-panel"
+          }
+        },
+        {
+          "id": "plant-water-info-panel",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "message": {
+            "path": "message"
+          },
+          "icon": "drop.fill",
+          "tone": "info"
+        },
+        {
+          "id": "plant-water-success-panels",
+          "component": "List",
+          "children": {
+            "path": "/data/waterSuccessPanels",
+            "componentId": "plant-water-success-panel"
+          }
+        },
+        {
+          "id": "plant-water-success-panel",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "message": {
+            "path": "message"
+          },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "plant-water-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/waterActions",
+            "componentId": "plant-water-button"
+          }
+        },
+        {
+          "id": "plant-water-label",
+          "component": "Text",
+          "text": {
+            "path": "label"
+          }
+        },
+        {
+          "id": "plant-water-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "plant-water-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "water-plant",
+                "plantId": {
+                  "path": "plantId"
+                },
+                "displayLabel": "Water plant"
+              }
+            }
+          }
+        },
+        {
+          "id": "plant-favorite-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/favoriteActions",
+            "componentId": "plant-favorite-button"
+          }
+        },
+        {
+          "id": "plant-snooze-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/snoozeActions",
+            "componentId": "plant-snooze-button"
+          }
+        },
+        {
+          "id": "plant-snooze-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "plant-snooze-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "plant-snooze-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "snooze-plant",
+                "plantId": { "path": "plantId" },
+                "days": { "path": "days" },
+                "displayLabel": "Delay watering reminder"
+              }
+            }
+          }
+        },
+        {
+          "id": "plant-favorite-label",
+          "component": "Text",
+          "text": {
+            "path": "label"
+          }
+        },
+        {
+          "id": "plant-favorite-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "plant-favorite-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "favorite-plant",
+                "plantId": {
+                  "path": "plantId"
+                },
+                "isFavorite": {
+                  "path": "isFavorite"
+                },
+                "displayLabel": "Change plant favorite"
+              }
+            }
+          }
+        },
+        {
+          "id": "plant-acquire-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/acquireActions",
+            "componentId": "plant-acquire-button"
+          }
+        },
+        {
+          "id": "plant-acquire-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "plant-acquire-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "plant-acquire-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "acquire-plant",
+                "plantId": { "path": "plantId" },
+                "displayLabel": "Add wishlist plant to my plants"
+              }
+            }
+          }
+        },
+        {
+          "id": "plant-water-history-sections",
+          "component": "List",
+          "children": {
+            "path": "/data/waterHistorySections",
+            "componentId": "plant-water-history-section"
+          }
+        },
+        {
+          "id": "plant-identification-header",
+          "component": "List",
+          "children": {
+            "path": "/data/identificationSections",
+            "componentId": "plant-identification-heading"
+          }
+        },
+        {
+          "id": "plant-identification-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": "Choose the current match or a suggested candidate"
+        },
+        {
+          "id": "plant-identification-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/identificationActions",
+            "componentId": "plant-identification-button"
+          }
+        },
+        {
+          "id": "plant-identification-candidates",
+          "component": "List",
+          "children": {
+            "path": "/data/identificationCandidates",
+            "componentId": "plant-identification-button"
+          }
+        },
+        {
+          "id": "plant-identification-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "plant-identification-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "plant-identification-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "confirm-identification",
+                "plantId": { "path": "plantId" },
+                "scientificName": { "path": "scientificName" },
+                "commonName": { "path": "commonName" },
+                "displayLabel": "Confirm plant identification"
+              }
+            }
+          }
+        },
+        {
+          "id": "plant-water-history-section",
+          "component": "Column",
+          "children": ["plant-water-history-header", "plant-water-history"]
+        },
+        {
+          "id": "plant-water-history-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Recent waterings"
+        },
+        {
+          "id": "plant-water-history",
+          "component": "List",
+          "children": {
+            "path": "items",
+            "componentId": "plant-water-history-item"
+          }
+        },
+        {
+          "id": "plant-water-history-item",
+          "component": "TimelineItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "timestamp": {
+            "path": "timestamp"
+          },
+          "icon": "drop",
+          "tone": "success"
+        },
+        {
+          "id": "plant-notes",
+          "component": "List",
+          "children": {
+            "path": "/data/notes",
+            "componentId": "plant-note-card"
+          }
+        },
+        {
+          "id": "plant-note-card",
+          "component": "Card",
+          "child": "plant-note-content"
+        },
+        {
+          "id": "plant-note-content",
+          "component": "Column",
+          "children": ["plant-note-title", "plant-note-text"]
+        },
+        {
+          "id": "plant-note-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "title"
+          },
+          "level": 3
+        },
+        {
+          "id": "plant-note-text",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "text"
+          }
+        },
+        {
+          "id": "plant-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "plant-destinations",
+          "component": "Row",
+          "children": ["plant-care-button", "plant-journal-button"]
+        },
+        {
+          "id": "plant-care-label",
+          "component": "Text",
+          "text": "Care guide"
+        },
+        {
+          "id": "plant-care-button",
+          "component": "Button",
+          "child": "plant-care-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "care",
+                "plantId": {
+                  "path": "/data/id"
+                },
+                "displayLabel": "Open care guide"
+              }
+            }
+          }
+        },
+        {
+          "id": "plant-journal-label",
+          "component": "Text",
+          "text": "Journal"
+        },
+        {
+          "id": "plant-journal-button",
+          "component": "Button",
+          "child": "plant-journal-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "journal",
+                "plantId": {
+                  "path": "/data/id"
+                },
+                "displayLabel": "Open growth journal"
+              }
+            }
+          }
+        },
+        {
+          "id": "plant-edit-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/editActions",
+            "componentId": "plant-edit-button"
+          }
+        },
+        {
+          "id": "plant-edit-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "plant-edit-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "plant-edit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit",
+                "plantId": { "path": "plantId" },
+                "displayLabel": "Edit plant"
+              }
+            }
+          }
+        },
+        {
+          "id": "plant-delete-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/deleteActions",
+            "componentId": "plant-delete-button"
+          }
+        },
+        {
+          "id": "plant-delete-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "plant-delete-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "plant-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-plant",
+                "plantId": { "path": "plantId" },
+                "displayLabel": "Delete plant"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Edit plant",
+      "root": "edit-root",
+      "query": {
+        "method": "plants.native.read",
+        "params": {
+          "route": "plant",
+          "id": { "$route": "plantId" }
+        }
+      },
+      "components": [
+        {
+          "id": "edit-root",
+          "component": "Column",
+          "children": [
+            "edit-common-name",
+            "edit-scientific-name",
+            "edit-room",
+            "edit-location",
+            "edit-notes",
+            "edit-water-interval",
+            "edit-submit"
+          ]
+        },
+        {
+          "id": "edit-common-name",
+          "component": "TextField",
+          "label": "Common name",
+          "value": { "path": "/data/commonNameDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-scientific-name",
+          "component": "TextField",
+          "label": "Scientific name",
+          "value": { "path": "/data/scientificNameDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-room",
+          "component": "TextField",
+          "label": "Room",
+          "value": { "path": "/data/roomDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-location",
+          "component": "TextField",
+          "label": "Growing spot",
+          "value": { "path": "/data/locationDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-notes",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Notes",
+          "placeholder": "Anything to remember…",
+          "value": { "path": "/data/notesDraft" },
+          "minimumHeight": 140,
+          "maximumLength": 12000,
+          "showsCount": false
+        },
+        {
+          "id": "edit-water-interval",
+          "component": "Stepper",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Water every",
+          "value": { "path": "/data/waterIntervalDaysDraft" },
+          "minimum": 0,
+          "maximum": 365,
+          "step": 1,
+          "unit": "days"
+        },
+        {
+          "id": "edit-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/commonNameDraft" } }
+              },
+              "message": "Enter a common name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "save-plant",
+                "plantId": { "path": "/data/id" },
+                "commonName": { "path": "/data/commonNameDraft" },
+                "scientificName": { "path": "/data/scientificNameDraft" },
+                "room": { "path": "/data/roomDraft" },
+                "location": { "path": "/data/locationDraft" },
+                "notes": { "path": "/data/notesDraft" },
+                "waterIntervalDays": { "path": "/data/waterIntervalDaysDraft" },
+                "displayLabel": "Save plant"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-submit-label",
+          "component": "Text",
+          "text": "Save"
+        }
+      ]
+    },
+    {
+      "id": "care",
+      "title": "Care guide",
+      "root": "care-root",
+      "query": {
+        "method": "plants.native.read",
+        "params": {
+          "route": "care",
+          "id": {
+            "$route": "plantId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "care-root",
+          "component": "Column",
+          "children": [
+            "care-action-notices",
+            "care-title",
+            "care-section",
+            "care-empty-states",
+            "care-summaries",
+            "care-tiles",
+            "care-guide-sections",
+            "care-problems",
+            "care-generated-labels",
+            "care-generate-actions"
+          ]
+        },
+        {
+          "id": "care-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "care-action-notice"
+          }
+        },
+        {
+          "id": "care-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "care-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/commonName"
+          },
+          "level": 1
+        },
+        {
+          "id": "care-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "At a glance",
+          "subtitle": "Watering, light, feeding and more"
+        },
+        {
+          "id": "care-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/careEmptyStates",
+            "componentId": "care-empty-state"
+          }
+        },
+        {
+          "id": "care-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "book",
+          "compact": true
+        },
+        {
+          "id": "care-summaries",
+          "component": "List",
+          "children": {
+            "path": "/data/careSummary",
+            "componentId": "care-summary"
+          }
+        },
+        {
+          "id": "care-summary",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": {
+            "path": "message"
+          },
+          "icon": "leaf",
+          "tone": "success"
+        },
+        {
+          "id": "care-tiles",
+          "component": "List",
+          "children": {
+            "path": "/data/careTiles",
+            "componentId": "care-tile"
+          }
+        },
+        {
+          "id": "care-tile",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "label"
+          },
+          "subtitle": {
+            "path": "value"
+          }
+        },
+        {
+          "id": "care-guide-sections",
+          "component": "List",
+          "children": {
+            "path": "/data/careGuideSections",
+            "componentId": "care-guide-disclosure"
+          }
+        },
+        {
+          "id": "care-guide-disclosure",
+          "component": "DisclosureGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "children": ["care-guide-text"],
+          "initiallyExpanded": false
+        },
+        {
+          "id": "care-guide-text",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "text"
+          }
+        },
+        {
+          "id": "care-problems",
+          "component": "List",
+          "children": {
+            "path": "/data/careProblems",
+            "componentId": "care-problem-tags"
+          }
+        },
+        {
+          "id": "care-problem-tags",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Troubleshooting",
+          "tags": {
+            "path": "tags"
+          },
+          "tone": "warning"
+        },
+        {
+          "id": "care-generated-labels",
+          "component": "List",
+          "children": {
+            "path": "/data/careGeneratedLabels",
+            "componentId": "care-generated-label"
+          }
+        },
+        {
+          "id": "care-generated-label",
+          "component": "Text",
+          "text": { "path": "text" },
+          "variant": "caption"
+        },
+        {
+          "id": "care-generate-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/generateCareActions",
+            "componentId": "care-generate-button"
+          }
+        },
+        {
+          "id": "care-generate-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "care-generate-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "care-generate-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "generate-care",
+                "plantId": { "path": "plantId" },
+                "displayLabel": "Generate plant care guide"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "journal",
+      "title": "Journal",
+      "root": "journal-root",
+      "query": {
+        "method": "plants.native.read",
+        "params": {
+          "route": "journal",
+          "id": {
+            "$route": "plantId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "journal-root",
+          "component": "Column",
+          "children": [
+            "journal-action-notices",
+            "journal-title",
+            "journal-section",
+            "journal-notice",
+            "journal-grid",
+            "journal-empty-states"
+          ]
+        },
+        {
+          "id": "journal-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "journal-action-notice"
+          }
+        },
+        {
+          "id": "journal-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "journal-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/commonName"
+          },
+          "level": 1
+        },
+        {
+          "id": "journal-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Growth photos",
+          "subtitle": {
+            "path": "/data/photoCountLabel"
+          }
+        },
+        {
+          "id": "journal-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": {
+            "path": "/data/journalNotice"
+          },
+          "icon": "photo.on.rectangle",
+          "tone": "info"
+        },
+        {
+          "id": "journal-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/photos",
+            "componentId": "journal-photo-tile"
+          },
+          "columns": 2,
+          "spacing": 16
+        },
+        {
+          "id": "journal-photo-tile",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "path"
+          },
+          "title": {
+            "path": "caption"
+          },
+          "subtitle": {
+            "path": "dateLabel"
+          },
+          "badge": {
+            "path": "heroLabel"
+          },
+          "placeholderIcon": "leaf.fill",
+          "aspectRatio": 1,
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "set-plant-portrait",
+                "plantId": { "path": "plantId" },
+                "path": { "path": "path" },
+                "displayLabel": { "path": "setHeroLabel" }
+              }
+            }
+          }
+        },
+        {
+          "id": "journal-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/journalEmptyStates",
+            "componentId": "journal-empty-state"
+          }
+        },
+        {
+          "id": "journal-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "photo",
+          "compact": false
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "favorite-collection",
+      "method": "plants.native.mutate",
+      "params": {
+        "action": "favorite",
+        "id": {
+          "$context": "plantId"
+        },
+        "isFavorite": {
+          "$context": "isFavorite"
+        }
+      },
+      "risk": "low",
+      "refreshRoute": "collection"
+    },
+    {
+      "id": "water-plant",
+      "method": "plants.native.mutate",
+      "params": {
+        "action": "water",
+        "id": {
+          "$context": "plantId"
+        }
+      },
+      "risk": "low",
+      "refreshRoute": "plant"
+    },
+    {
+      "id": "favorite-plant",
+      "method": "plants.native.mutate",
+      "params": {
+        "action": "favorite",
+        "id": {
+          "$context": "plantId"
+        },
+        "isFavorite": {
+          "$context": "isFavorite"
+        }
+      },
+      "risk": "low",
+      "refreshRoute": "plant"
+    },
+    {
+      "id": "acquire-plant",
+      "method": "plants.native.acquire",
+      "params": {
+        "id": { "$context": "plantId" }
+      },
+      "risk": "important",
+      "refreshRoute": "plant",
+      "successMessage": "Plant added to your collection"
+    },
+    {
+      "id": "generate-care",
+      "method": "plants.native.generateCare",
+      "params": {
+        "id": { "$context": "plantId" }
+      },
+      "risk": "important",
+      "refreshRoute": "care",
+      "successMessage": "Care guide generated"
+    },
+    {
+      "id": "create-plant",
+      "method": "plants.native.create",
+      "params": {
+        "commonName": { "$context": "commonName" },
+        "scientificName": { "$context": "scientificName" },
+        "room": { "$context": "room" },
+        "ownershipStatus": { "$context": "ownershipStatus" }
+      },
+      "risk": "important",
+      "refreshRoute": "home",
+      "successMessage": "Plant created"
+    },
+    {
+      "id": "save-plant",
+      "method": "plants.native.update",
+      "params": {
+        "id": { "$context": "plantId" },
+        "commonName": { "$context": "commonName" },
+        "scientificName": { "$context": "scientificName" },
+        "room": { "$context": "room" },
+        "location": { "$context": "location" },
+        "notes": { "$context": "notes" },
+        "waterIntervalDays": { "$context": "waterIntervalDays" }
+      },
+      "risk": "important",
+      "refreshRoute": "plant",
+      "successMessage": "Plant saved"
+    },
+    {
+      "id": "snooze-plant",
+      "method": "plants.native.snooze",
+      "params": {
+        "id": { "$context": "plantId" },
+        "days": { "$context": "days" }
+      },
+      "risk": "important",
+      "refreshRoute": "plant",
+      "successMessage": "Watering reminder moved by two days"
+    },
+    {
+      "id": "set-plant-portrait",
+      "method": "plants.native.setHero",
+      "params": {
+        "id": { "$context": "plantId" },
+        "path": { "$context": "path" }
+      },
+      "risk": "low",
+      "refreshRoute": "journal"
+    },
+    {
+      "id": "confirm-identification",
+      "method": "plants.native.confirmIdentification",
+      "params": {
+        "id": { "$context": "plantId" },
+        "scientificName": { "$context": "scientificName" },
+        "commonName": { "$context": "commonName" }
+      },
+      "risk": "important",
+      "refreshRoute": "plant",
+      "successMessage": "Plant identification confirmed"
+    },
+    {
+      "id": "delete-plant",
+      "method": "plants.native.delete",
+      "params": {
+        "id": { "$context": "plantId" }
+      },
+      "risk": "destructive",
+      "refreshRoute": "home",
+      "confirmation": {
+        "title": "Delete this plant?",
+        "message": "The plant, its notes, and watering history will be removed. This cannot be undone.",
+        "confirmLabel": "Delete"
+      },
+      "successMessage": "Plant deleted"
+    }
+  ],
+  "limitations": [
+    "Adding or identifying from a new photo remains on desktop until NativeUI has a verified picker and upload/import contract; existing journal photos can be selected as the portrait on iPhone.",
+    "Water-all and notification scheduling remain on desktop until NativeUI has a previewable batch-action receipt and a shared notification permission/scheduling contract.",
+    "Photo collections show at most 16 recently updated items until the shared native app contract supports cursor pagination."
+  ]
+}

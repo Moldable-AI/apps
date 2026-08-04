@@ -18,18 +18,22 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import {
   type AppCommand,
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  IconButton,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  Toolbar,
+  ToolbarActions,
+  ToolbarGroup,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -102,6 +106,14 @@ const MIN_SQL_EDITOR_HEIGHT = 96
 const MAX_SQL_EDITOR_HEIGHT = 520
 const SQL_QUERY_COMMAND_LIMIT = 10
 const SIDEBAR_MODE_STORAGE_PREFIX = 'db-browser:sidebar-mode:'
+
+type DbUiIntent = {
+  id: string
+  view: 'connections' | 'table' | 'query' | 'dashboard'
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
 
 function isSidebarMode(value: unknown): value is SidebarMode {
   return value === 'objects' || value === 'dashboards' || value === 'sql'
@@ -192,6 +204,7 @@ function connectionFormFromSummary(
 export function App() {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
+  const seenIntentIds = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     resetMoldableNavigation()
@@ -333,7 +346,7 @@ export function App() {
     window.parent.postMessage(
       {
         type: 'moldable:set-chat-instructions',
-        text: `DB Browser can help write database queries and analytics dashboards through app-owned APIs. Use listMoldableAppApi/callMoldableAppApi with the database-generic db.* methods exposed by this app. Prefer reading schema context first. When fixing existing SQL, prefer db.sqlTabs.edit with exact oldString/newString for surgical edits in the active editor; use db.sqlTabs.update only when a whole-tab rewrite is explicitly appropriate. For analytics views, use db.dashboards.* and db.dashboardCharts.* so dashboards and chart-backed read-only SQL are saved in the app. Dashboard/chart methods accept unique dashboardName and chartName as well as ids; prefer names when the user references visible titles, and use db.dashboardCharts.edit for surgical SQL changes. Only run db.query.runReadonly when the user explicitly asks to execute a read-only query. Do not run writes, admin commands, imports, exports, or transaction workflows through Chat. ${activeContext}`,
+        text: `Database can help write database queries and analytics dashboards through app-owned APIs. Use listMoldableAppApi/callMoldableAppApi with the db-browser.* methods exposed by this app. Prefer reading schema context first. When fixing existing SQL, prefer db-browser.sqlTabs.edit with exact oldString/newString for surgical edits in the active editor; use db-browser.sqlTabs.update only when a whole-tab rewrite is explicitly appropriate. For analytics views, use db-browser.dashboards.* and db-browser.dashboardCharts.* so dashboards and chart-backed read-only SQL are saved in the app. Dashboard/chart methods accept unique dashboardName and chartName as well as ids; prefer names when the user references visible titles, and use db-browser.dashboardCharts.edit for surgical SQL changes. Only run db-browser.query.runReadonly when the user explicitly asks to execute a read-only query. Do not run writes, admin commands, imports, exports, or transaction workflows through Chat. ${activeContext}`,
       },
       '*',
     )
@@ -478,21 +491,86 @@ export function App() {
 
   const queryHistory = queryHistoryQuery.data ?? []
 
+  const consumeUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as DbUiIntent | null
+    if (!intent || seenIntentIds.current.has(intent.id)) return
+
+    const connectionId =
+      typeof intent.params?.connectionId === 'string'
+        ? intent.params.connectionId
+        : null
+    if (connectionId) {
+      setActiveConnectionId(connectionId)
+      persistActiveConnectionId(connectionId)
+    }
+
+    if (intent.view === 'connections') {
+      setLeftPanelOpen(true)
+      setSelectedTable(null)
+    } else if (intent.view === 'table') {
+      const schema =
+        typeof intent.params?.schema === 'string' ? intent.params.schema : ''
+      const table =
+        typeof intent.params?.table === 'string' ? intent.params.table : ''
+      if (schema && table) {
+        setSidebarMode('objects')
+        setSelectedSchema(schema)
+        setSelectedTable({ schema, table })
+        setPreviewOffset(0)
+        setResultMode('preview')
+        setResultsPanelOpen(true)
+      }
+    } else if (intent.view === 'query') {
+      setSidebarMode('sql')
+      if (intent.entityId) setActiveSqlTabId(intent.entityId)
+      setResultMode('query')
+      setResultsPanelOpen(true)
+    } else {
+      setSidebarMode('dashboards')
+      if (intent.entityId) setActiveDashboardId(intent.entityId)
+    }
+
+    seenIntentIds.current.add(intent.id)
+    await fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [fetchWithWorkspace, persistActiveConnectionId])
+
   useEffect(() => {
+    void consumeUiIntent()
     function handleAppApiChanged(event: MessageEvent) {
       if (event.data?.type !== 'moldable:app-api-changed') return
-      if (event.data?.targetAppId && event.data.targetAppId !== 'db-browser')
-        return
+      if (event.data?.targetAppId !== 'db-browser') return
+      if (event.data?.workspaceId !== workspaceId) return
 
       const method =
         typeof event.data.method === 'string' ? event.data.method : ''
-      if (!method.startsWith('db.')) return
+      if (!method.startsWith('db-browser.')) return
 
       void queryClient.invalidateQueries({
         queryKey: ['db-browser-preferences', workspaceId],
       })
 
-      if (method === 'db.query.runReadonly') {
+      if (method.startsWith('db-browser.')) {
+        void queryClient.invalidateQueries({
+          queryKey: ['db-browser-explorer', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['db-browser-preview', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['db-browser-query-history', workspaceId],
+        })
+        void consumeUiIntent()
+      }
+
+      if (
+        method === 'db-browser.query.runReadonly' ||
+        method === 'db-browser.query.run'
+      ) {
         void queryClient.invalidateQueries({
           queryKey: [
             'db-browser-query-history',
@@ -502,7 +580,7 @@ export function App() {
         })
       }
 
-      if (method.startsWith('db.sqlTabs.')) {
+      if (method.startsWith('db-browser.sqlTabs.')) {
         void queryClient.invalidateQueries({
           queryKey: [
             'db-browser-sql-workspace',
@@ -513,8 +591,8 @@ export function App() {
       }
 
       if (
-        method.startsWith('db.dashboards.') ||
-        method.startsWith('db.dashboardCharts.')
+        method.startsWith('db-browser.dashboards.') ||
+        method.startsWith('db-browser.dashboardCharts.')
       ) {
         void queryClient.invalidateQueries({
           queryKey: [
@@ -525,7 +603,10 @@ export function App() {
         })
       }
 
-      if (method === 'db.connections.list' || method.startsWith('db.schema.')) {
+      if (
+        method === 'db-browser.connections.list' ||
+        method.startsWith('db-browser.schema.')
+      ) {
         void queryClient.invalidateQueries({
           queryKey: ['db-browser-connections', workspaceId],
         })
@@ -537,7 +618,7 @@ export function App() {
 
     window.addEventListener('message', handleAppApiChanged)
     return () => window.removeEventListener('message', handleAppApiChanged)
-  }, [activeConnectionId, queryClient, workspaceId])
+  }, [activeConnectionId, consumeUiIntent, queryClient, workspaceId])
 
   useEffect(() => {
     if (!activeConnectionId) {
@@ -1537,10 +1618,10 @@ export function App() {
   const showingDashboard = sidebarMode === 'dashboards'
 
   return (
-    <main className="bg-background text-foreground h-full min-h-0 overflow-hidden">
+    <div className="bg-background text-foreground h-full min-h-0 overflow-hidden">
       <div className="flex h-full min-h-0 flex-col">
-        <header className="border-border/70 bg-background/95 z-30 border-b backdrop-blur">
-          <div className="flex h-11 items-center gap-2 px-2">
+        <Toolbar position="top" variant="panel" material="none">
+          <ToolbarGroup>
             <PanelToggleButton
               label={leftPanelOpen ? 'Hide sidebar' : 'Show sidebar'}
               onClick={() => setLeftPanelOpen((open) => !open)}
@@ -1559,20 +1640,19 @@ export function App() {
               onNew={openNewConnectionDialog}
               onEdit={openEditConnectionDialog}
             />
-
-            <div className="flex-1" />
-
+          </ToolbarGroup>
+          <ToolbarActions>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
+                <IconButton
+                  label="Connection actions"
                   type="button"
                   variant="ghost"
-                  size="icon-sm"
+                  size="sm"
                   className="text-muted-foreground cursor-pointer"
-                  aria-label="Connection actions"
                 >
                   <MoreVertical className="size-4" />
-                </Button>
+                </IconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem
@@ -1634,8 +1714,8 @@ export function App() {
                 )}
               </PanelToggleButton>
             ) : null}
-          </div>
-        </header>
+          </ToolbarActions>
+        </Toolbar>
 
         <div className="min-h-0 flex-1">
           <ResizablePanelGroup
@@ -1862,7 +1942,7 @@ export function App() {
           onClose={() => setShowHistoryDialog(false)}
         />
       ) : null}
-    </main>
+    </div>
   )
 }
 
@@ -1878,16 +1958,16 @@ function PanelToggleButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button
+        <IconButton
+          label={label}
           type="button"
           variant="ghost"
-          size="icon-sm"
+          size="sm"
           className="text-muted-foreground hover:text-foreground cursor-pointer"
           onClick={onClick}
-          aria-label={label}
         >
           {children}
-        </Button>
+        </IconButton>
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>

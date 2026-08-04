@@ -7,14 +7,30 @@ import {
   Loader2,
   MessageSquarePlus,
   Palette,
-  Play,
   Plus,
   RotateCcw,
   Trash2,
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { Api, VersionMeta } from '../lib/api'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarProvider,
+  ToolbarButton,
+  ToolbarControlGroup,
+  ToolbarIconButton,
+  ToolbarOverflowMenu,
+  ToolbarSidebarToggle,
+  ToolbarTitleField,
+  useSidebar,
+} from '@moldable-ai/ui'
+import type { Api } from '../lib/api'
 import { Button } from '../lib/moldable-ui'
 import {
   IMAGE_PRESETS,
@@ -25,12 +41,13 @@ import {
   presetImageStyle,
 } from '../../shared/templates'
 import type { Artifact, Slide } from '../../shared/types'
+import type { ArtifactsUiIntent } from '../../shared/ui-intent'
 import { ConfirmDialog } from './confirm-dialog'
 import {
+  ArtifactEditorTitlebar,
   HistoryPanel,
   PublishMenu,
   type PublishState,
-  ToolBtn,
   postToMoldable,
 } from './editor-shared'
 import { PresentOverlay } from './present-overlay'
@@ -40,8 +57,10 @@ import { TemplatePicker } from './template-picker'
 interface DeckEditorProps {
   deck: Artifact
   workspaceId?: string
+  driveIntent?: ArtifactsUiIntent | null
   api: Api
   publishState: PublishState
+  onBack: () => void
   onChanged: () => void
   onDeckUpdated: (deck: Artifact) => void
   onPublish: (id: string) => Promise<{ url: string } | void>
@@ -170,14 +189,17 @@ function replaceImageSrc(
 export function DeckEditor({
   deck,
   workspaceId,
+  driveIntent,
   api,
   publishState,
+  onBack,
   onChanged,
   onDeckUpdated,
   onPublish,
   onUnpublish,
 }: DeckEditorProps) {
   const [selected, setSelected] = useState(0)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [presenting, setPresenting] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [assetsOpen, setAssetsOpen] = useState(false)
@@ -217,6 +239,21 @@ export function DeckEditor({
   const clampedSelected = Math.min(selected, Math.max(0, slides.length - 1))
 
   useEffect(() => setTitle(deck.title), [deck.title])
+
+  useEffect(() => {
+    if (!driveIntent) return
+    if (driveIntent.entityId && driveIntent.entityId !== deck.id) return
+    const requestedIndex = driveIntent.params?.slideIndex
+    if (
+      typeof requestedIndex === 'number' &&
+      Number.isInteger(requestedIndex) &&
+      requestedIndex >= 0 &&
+      requestedIndex < slides.length
+    ) {
+      setSelected(requestedIndex)
+    }
+    if (driveIntent.view === 'presentation') setPresenting(true)
+  }, [deck.id, driveIntent, slides.length])
 
   useEffect(() => {
     if (locallyPatchedDeckVersion.current === deck.updatedAt) {
@@ -348,201 +385,248 @@ export function DeckEditor({
   }
 
   return (
-    <div className="bg-background flex h-screen flex-col pb-[var(--chat-safe-padding)]">
-      {/* Top bar — names the open deck (scope), not the app. The host titlebar
-          shows the app name and the back affordance. */}
-      <header className="border-border flex items-center gap-3 border-b px-4 py-2.5">
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-          }}
-          className="min-w-0 flex-1 truncate bg-transparent text-base font-semibold outline-none"
-          aria-label="Artifact title"
-        />
-
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Grouped secondary actions — icon-only with tooltips, mirroring the
-              Redecorate detail bar. */}
-          <div className="border-border bg-muted/40 flex items-center gap-0.5 rounded-full border p-1">
-            <ToolBtn
-              label={template ? `Style: ${template.name}` : 'Choose a style'}
-              onClick={() => setStylePickerOpen(true)}
+    <SidebarProvider
+      open={sidebarOpen}
+      onOpenChange={setSidebarOpen}
+      className="relative h-screen !min-h-0 flex-col bg-transparent pb-[var(--chat-safe-padding)]"
+      style={
+        {
+          '--sidebar-width': '15rem',
+        } as React.CSSProperties
+      }
+    >
+      <ArtifactEditorTitlebar
+        onBack={onBack}
+        leading={<DeckSidebarToggle />}
+        title={
+          <ToolbarTitleField
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+            }}
+            className="w-[clamp(8rem,24vw,24rem)]"
+            aria-label="Artifact title"
+          />
+        }
+        actions={
+          <>
+            <ToolbarControlGroup
+              aria-label="Editing tools"
+              className="rounded-pill"
             >
-              <Palette className="size-4" />
-            </ToolBtn>
-            <ToolBtn
-              label="Edit in chat"
-              onClick={() =>
-                postToMoldable({
-                  type: 'moldable:set-chat-input',
-                  text: `Edit the "${deck.title}" slide deck: `,
-                })
-              }
+              <ToolbarIconButton
+                label={template ? `Style: ${template.name}` : 'Choose a style'}
+                onClick={() => setStylePickerOpen(true)}
+              >
+                <Palette />
+              </ToolbarIconButton>
+              <ToolbarIconButton
+                label="Edit in chat"
+                onClick={() =>
+                  postToMoldable({
+                    type: 'moldable:set-chat-input',
+                    text: `Edit the "${deck.title}" slide deck: `,
+                  })
+                }
+              >
+                <MessageSquarePlus />
+              </ToolbarIconButton>
+              <ToolbarIconButton
+                label="Assets"
+                onClick={() => setAssetsOpen(true)}
+              >
+                <ImageIcon />
+              </ToolbarIconButton>
+            </ToolbarControlGroup>
+            <ToolbarControlGroup
+              aria-label="History and sharing"
+              className="rounded-pill"
             >
-              <MessageSquarePlus className="size-4" />
-            </ToolBtn>
-            <ToolBtn
-              label="Version history"
-              onClick={() => setHistoryOpen(true)}
+              <ToolbarOverflowMenu
+                items={[
+                  {
+                    id: 'history',
+                    label: 'Version history',
+                    icon: History,
+                  },
+                ]}
+                onSelectItem={(id) => {
+                  if (id === 'history') setHistoryOpen(true)
+                }}
+              />
+              <PublishMenu
+                artifact={deck}
+                api={api}
+                canPublish={slides.length > 0}
+                publishState={publishState}
+                onPublish={onPublish}
+                onUnpublish={onUnpublish}
+              />
+            </ToolbarControlGroup>
+            <ToolbarButton
+              disabled={slides.length === 0}
+              onClick={() => setPresenting(true)}
+              title="Present full screen"
+              variant="default"
+              className="rounded-pill"
             >
-              <History className="size-4" />
-            </ToolBtn>
-            <ToolBtn
-              label="Assets (images)"
-              onClick={() => setAssetsOpen(true)}
-            >
-              <ImageIcon className="size-4" />
-            </ToolBtn>
-            <PublishMenu
-              artifact={deck}
-              api={api}
-              canPublish={slides.length > 0}
-              publishState={publishState}
-              onPublish={onPublish}
-              onUnpublish={onUnpublish}
-            />
-          </div>
-
-          {/* Primary action */}
-          <button
-            type="button"
-            disabled={slides.length === 0}
-            onClick={() => setPresenting(true)}
-            title="Present full screen"
-            className="bg-primary text-primary-foreground inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium shadow-sm transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
-          >
-            <Play className="size-4" /> Present
-          </button>
-        </div>
-      </header>
+              Present
+            </ToolbarButton>
+          </>
+        }
+      />
 
       {publishState.error ? (
-        <div className="bg-destructive/10 text-destructive border-destructive/20 border-b px-4 py-2 text-xs">
+        <div className="border-destructive/20 bg-destructive/10 text-destructive border-b px-4 py-2 text-xs">
           {publishState.error}
         </div>
       ) : null}
 
-      {/* Body: rail + canvas */}
-      <div className="flex min-h-0 flex-1">
-        <aside className="border-border bg-muted/30 w-56 shrink-0 overflow-y-auto border-r p-3">
-          <div className="space-y-2">
-            {slides.map((slide, i) => (
-              <div
-                key={slide.id}
-                className={`group relative overflow-hidden rounded-lg border transition-all ${
-                  i === clampedSelected
-                    ? 'border-primary ring-primary/30 ring-2'
-                    : 'border-border hover:border-primary/40'
-                }`}
-              >
-                <button
-                  onClick={() => setSelected(i)}
-                  className="block w-full cursor-pointer text-left"
-                >
-                  <div className="bg-card relative aspect-[16/9] w-full">
-                    <SlideFrame
-                      workspaceId={workspaceId}
-                      deckId={deck.id}
-                      version={slideVersion(slide)}
-                      active={i}
-                      thumb
-                      className="pointer-events-none h-full w-full border-0"
-                      title={`Slide ${i + 1}`}
-                    />
-                    <span className="bg-background/80 text-foreground absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums">
-                      {i + 1}
-                    </span>
-                  </div>
-                  <div className="text-foreground truncate px-2 py-1.5 text-xs font-medium">
-                    {slide.name}
-                  </div>
-                </button>
-                <div className="absolute right-1 top-1 hidden gap-0.5 group-hover:flex">
-                  <RailIconButton
-                    title="Move up"
-                    disabled={i === 0 || busy}
-                    onClick={() => moveSlide(i, -1)}
-                  >
-                    <ChevronUp className="size-3.5" />
-                  </RailIconButton>
-                  <RailIconButton
-                    title="Move down"
-                    disabled={i === slides.length - 1 || busy}
-                    onClick={() => moveSlide(i, 1)}
-                  >
-                    <ChevronDown className="size-3.5" />
-                  </RailIconButton>
-                  <RailIconButton
-                    title="Delete slide"
-                    disabled={busy}
-                    onClick={() => setConfirmDeleteSlideId(slide.id)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </RailIconButton>
-                </div>
-              </div>
-            ))}
+      {/* Body: floating object-browser sidebar + canvas */}
+      <div className="relative flex min-h-0 flex-1">
+        <Sidebar
+          sidebarStyle="floating"
+          collapsible="offcanvas"
+          aria-label="Slides"
+          className="!absolute !inset-y-0 !h-full [&_[data-slot=sidebar-inner]]:overflow-hidden"
+          style={
+            {
+              '--sidebar': 'var(--material-thin-fill)',
+            } as React.CSSProperties
+          }
+        >
+          <SidebarContent className="scrollbar-hide pb-[calc(var(--chat-safe-padding,0px)+0.5rem)]">
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-2">
+                  {slides.map((slide, i) => (
+                    <SidebarMenuItem key={slide.id}>
+                      <div
+                        className={`bg-card group relative overflow-hidden rounded-lg border transition-all ${
+                          i === clampedSelected
+                            ? 'border-primary ring-primary/30 ring-2'
+                            : 'border-border hover:border-primary/40'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          aria-current={
+                            i === clampedSelected ? 'true' : undefined
+                          }
+                          onClick={() => setSelected(i)}
+                          className="block w-full cursor-pointer text-left"
+                        >
+                          <div className="relative aspect-[16/9] w-full">
+                            <SlideFrame
+                              workspaceId={workspaceId}
+                              deckId={deck.id}
+                              version={slideVersion(slide)}
+                              active={i}
+                              thumb
+                              className="pointer-events-none h-full w-full border-0"
+                              title={`Slide ${i + 1}`}
+                            />
+                            <span className="bg-background/80 text-foreground absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums">
+                              {i + 1}
+                            </span>
+                          </div>
+                          <div className="text-foreground truncate px-2 py-1.5 text-xs font-medium">
+                            {slide.name}
+                          </div>
+                        </button>
+                        <div className="absolute right-1 top-1 hidden gap-0.5 group-focus-within:flex group-hover:flex">
+                          <RailIconButton
+                            title="Move up"
+                            disabled={i === 0 || busy}
+                            onClick={() => moveSlide(i, -1)}
+                          >
+                            <ChevronUp className="size-3.5" />
+                          </RailIconButton>
+                          <RailIconButton
+                            title="Move down"
+                            disabled={i === slides.length - 1 || busy}
+                            onClick={() => moveSlide(i, 1)}
+                          >
+                            <ChevronDown className="size-3.5" />
+                          </RailIconButton>
+                          <RailIconButton
+                            title="Delete slide"
+                            disabled={busy}
+                            onClick={() => setConfirmDeleteSlideId(slide.id)}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </RailIconButton>
+                        </div>
+                      </div>
+                    </SidebarMenuItem>
+                  ))}
+                  <SidebarMenuItem>
+                    <button
+                      type="button"
+                      onClick={addSlide}
+                      disabled={busy}
+                      className="border-border text-muted-foreground hover:border-primary/50 hover:text-foreground flex aspect-[16/9] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Plus className="size-4" /> Add slide
+                    </button>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+        </Sidebar>
 
-            <button
-              onClick={addSlide}
-              disabled={busy}
-              className="border-border text-muted-foreground hover:border-primary/50 hover:text-foreground flex aspect-[16/9] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed text-xs transition-colors"
-            >
-              <Plus className="size-4" /> Add slide
-            </button>
-          </div>
-        </aside>
-
-        <main className="bg-muted/20 relative min-w-0 flex-1 p-6">
-          {slides.length === 0 ? (
-            <EmptyCanvas
-              onAdd={addSlide}
-              onChat={() =>
-                postToMoldable({
-                  type: 'moldable:set-chat-input',
-                  text: `Add slides to the "${deck.title}" deck: `,
-                })
-              }
-            />
-          ) : (
-            <div className="ring-border mx-auto aspect-[16/9] w-full max-w-5xl overflow-hidden rounded-xl bg-black shadow-2xl ring-1">
-              <SlideFrame
-                workspaceId={workspaceId}
-                deckId={deck.id}
-                version={canvasVersion}
-                active={clampedSelected}
-                interactive
-                edit
-                slidePatch={canvasPatch}
-                onSlideChange={setSelected}
-                className="h-full w-full border-0"
-                title="Artifact canvas"
-              />
-            </div>
-          )}
-          {slides.length > 0 ? (
-            <div className="text-muted-foreground mt-3 flex items-center justify-center gap-3 text-xs">
-              <span className="tabular-nums">
-                Slide {clampedSelected + 1} of {slides.length}
-              </span>
-              <span aria-hidden>·</span>
-              <button
-                className="hover:text-foreground inline-flex cursor-pointer items-center gap-1"
-                onClick={() =>
+        <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-transparent">
+          <section className="bg-muted/20 relative min-h-0 min-w-0 flex-1 overflow-auto p-6">
+            {slides.length === 0 ? (
+              <EmptyCanvas
+                onAdd={addSlide}
+                onChat={() =>
                   postToMoldable({
                     type: 'moldable:set-chat-input',
-                    text: `Generate an AI image for slide ${clampedSelected + 1} of the "${deck.title}" deck: `,
+                    text: `Add slides to the "${deck.title}" deck: `,
                   })
                 }
-              >
-                <ImageIcon className="size-3.5" /> Add image
-              </button>
-            </div>
-          ) : null}
-        </main>
+              />
+            ) : (
+              <div className="ring-border mx-auto aspect-[16/9] w-full max-w-5xl overflow-hidden rounded-xl bg-black shadow-2xl ring-1">
+                <SlideFrame
+                  workspaceId={workspaceId}
+                  deckId={deck.id}
+                  version={canvasVersion}
+                  active={clampedSelected}
+                  interactive
+                  edit
+                  slidePatch={canvasPatch}
+                  onSlideChange={setSelected}
+                  className="h-full w-full border-0"
+                  title="Artifact canvas"
+                />
+              </div>
+            )}
+            {slides.length > 0 ? (
+              <div className="text-muted-foreground mt-3 flex items-center justify-center gap-3 text-xs">
+                <span className="tabular-nums">
+                  Slide {clampedSelected + 1} of {slides.length}
+                </span>
+                <span aria-hidden>·</span>
+                <button
+                  className="hover:text-foreground inline-flex cursor-pointer items-center gap-1"
+                  onClick={() =>
+                    postToMoldable({
+                      type: 'moldable:set-chat-input',
+                      text: `Generate an AI image for slide ${clampedSelected + 1} of the "${deck.title}" deck: `,
+                    })
+                  }
+                >
+                  <ImageIcon className="size-3.5" /> Add image
+                </button>
+              </div>
+            ) : null}
+          </section>
+        </SidebarInset>
       </div>
 
       <ConfirmDialog
@@ -607,10 +691,23 @@ export function DeckEditor({
           deckId={deck.id}
           version={deck.updatedAt}
           startIndex={clampedSelected}
+          driveIntent={driveIntent}
           onClose={() => setPresenting(false)}
         />
       ) : null}
-    </div>
+    </SidebarProvider>
+  )
+}
+
+function DeckSidebarToggle() {
+  const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar()
+  const expanded = isMobile ? openMobile : open
+
+  return (
+    <ToolbarSidebarToggle
+      expanded={expanded}
+      onExpandedChange={isMobile ? setOpenMobile : setOpen}
+    />
   )
 }
 
@@ -914,7 +1011,7 @@ function AssetsPanel({
       onClick={onClose}
     >
       <div
-        className="bg-background border-border flex h-full w-96 flex-col border-l shadow-xl"
+        className="border-border bg-background flex h-full w-96 flex-col border-l shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="border-border flex items-center justify-between border-b px-4 py-3">

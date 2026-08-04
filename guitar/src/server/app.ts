@@ -22,6 +22,11 @@ import {
   type SongWorkspacePracticeSettings,
   getSongDuration,
 } from '../shared/song'
+import {
+  GUITAR_UI_VIEWS,
+  type GuitarUiIntent,
+  type GuitarUiView,
+} from '../shared/ui-intent'
 import { defaultCourseIds, defaultCourses } from './courses'
 import {
   defaultClassicsIds,
@@ -42,6 +47,20 @@ import {
   rebuildMutopiaGuitarIndex,
   searchMutopiaGuitarIndex,
 } from './mutopia-catalog'
+import {
+  NativeUiParamsError,
+  parseNativeDeleteParams,
+  parseNativeLibraryUpdateParams,
+  parseNativeMutateParams,
+  parseNativeReadParams,
+  projectNativeCourse,
+  projectNativeCourses,
+  projectNativeHome,
+  projectNativeLesson,
+  projectNativeSong,
+  projectNativeSongSearch,
+  projectNativeSongs,
+} from './native-ui-api'
 import { readSfzInstrumentPreset } from './sfz-preset'
 import { midiBytesToSong } from './song-importer'
 import { Hono } from 'hono'
@@ -56,7 +75,39 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { basename, extname, parse } from 'node:path'
+
+type ZodParser<T> = {
+  parse(value: unknown): T
+  optional(): ZodParser<T | undefined>
+}
+type ZodStringParser = ZodParser<string> & {
+  trim(): ZodStringParser
+  min(value: number): ZodStringParser
+  max(value: number): ZodStringParser
+}
+type ZodShape = Record<string, ZodParser<unknown>>
+type ParsedShape<T extends ZodShape> = {
+  [K in keyof T]: T[K] extends ZodParser<infer V> ? V : never
+}
+type ZodApi = {
+  string(): ZodStringParser
+  unknown(): ZodParser<unknown>
+  enum<const T extends readonly [string, ...string[]]>(
+    values: T,
+  ): ZodParser<T[number]>
+  object<T extends ZodShape>(shape: T): ZodParser<ParsedShape<T>>
+  record<T>(
+    key: ZodParser<string>,
+    value: ZodParser<T>,
+  ): ZodParser<Record<string, T>>
+}
+
+const requireFromMoldableUi = createRequire(
+  import.meta.resolve('@moldable-ai/ui'),
+)
+const { z } = requireFromMoldableUi('zod') as { z: ZodApi }
 
 export const app = new Hono()
 
@@ -1802,6 +1853,184 @@ app.get('/api/moldable/today', async (c) => {
   return c.json({ items: [], resume, generatedAt: new Date().toISOString() })
 })
 
+const GUITAR_UI_DESCRIPTIONS = [
+  {
+    id: 'library',
+    name: 'Song library',
+    description: 'The home song grid and folder shelves. Takes no entityId.',
+  },
+  {
+    id: 'courses',
+    name: 'Courses',
+    description: 'The structured guitar courses tab. Takes no entityId.',
+  },
+  {
+    id: 'folder',
+    name: 'Song folder',
+    description:
+      'Open one song folder. entityId is a folder id from guitar.folders.list.',
+  },
+  {
+    id: 'course',
+    name: 'Course outline',
+    description: 'Open one course outline. entityId is a course id.',
+  },
+  {
+    id: 'lesson',
+    name: 'Course lesson',
+    description:
+      'Open one interactive course lesson. entityId is a lesson id and params.courseId can disambiguate it.',
+  },
+  {
+    id: 'practice',
+    name: 'Song practice',
+    description:
+      'Open one song in the falling-note fretboard practice view. entityId is a song id from guitar.songs.list.',
+  },
+] satisfies Array<{
+  id: GuitarUiView
+  name: string
+  description: string
+}>
+
+const uiDescribeParamsSchema = z.object({})
+const uiNavigateParamsSchema = z.object({
+  view: z.enum(GUITAR_UI_VIEWS),
+  entityId: z.string().trim().min(1).max(160).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const songIdParamsSchema = z.object({
+  songId: z.string().trim().min(1).max(160),
+})
+const uiReadParamsSchema = z.object({
+  view: z.enum(GUITAR_UI_VIEWS).optional(),
+  entityId: z.string().trim().min(1).max(160).optional(),
+})
+
+function uiIntentPath(dataDir: string) {
+  return safePath(dataDir, 'ui-intent.json')
+}
+
+async function readUiIntent(dataDir: string): Promise<GuitarUiIntent | null> {
+  return readJson<GuitarUiIntent | null>(uiIntentPath(dataDir), null)
+}
+
+async function setUiIntent(
+  dataDir: string,
+  target: Omit<GuitarUiIntent, 'id' | 'createdAt'>,
+) {
+  const intent: GuitarUiIntent = {
+    ...target,
+    id: generateId(),
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(uiIntentPath(dataDir), intent)
+  return intent
+}
+
+async function resolveGuitarNavigation(
+  dataDir: string,
+  request: {
+    view: GuitarUiView
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+) {
+  if (request.view === 'library' || request.view === 'courses') {
+    if (request.entityId) {
+      throw new SongWriteError(
+        `${request.view} does not accept an entityId`,
+        'entity_id_not_allowed',
+        400,
+      )
+    }
+    return request
+  }
+  if (!request.entityId) {
+    throw new SongWriteError(
+      `${request.view} requires an entityId`,
+      'entity_id_required',
+      400,
+    )
+  }
+  if (request.view === 'practice') {
+    await ensureSeedSongs(dataDir)
+    const song = await readJson<GuitarSong | null>(
+      songPath(dataDir, request.entityId),
+      null,
+    )
+    if (!song) throw new SongWriteError('Song not found', 'song_not_found', 404)
+    return request
+  }
+  if (request.view === 'folder') {
+    const folder = (await readFolders(dataDir)).find(
+      (item) => item.id === request.entityId,
+    )
+    if (!folder)
+      throw new SongWriteError('Folder not found', 'folder_not_found', 404)
+    return request
+  }
+  await ensureSeedCourses(dataDir)
+  const courses = await readCourses(dataDir)
+  if (request.view === 'course') {
+    if (!courses.some((course) => course.id === request.entityId)) {
+      throw new SongWriteError('Course not found', 'course_not_found', 404)
+    }
+    return request
+  }
+  const courseId =
+    typeof request.params?.courseId === 'string'
+      ? request.params.courseId
+      : undefined
+  const matches = courses.flatMap((course) =>
+    course.modules.flatMap((module) =>
+      module.lessons
+        .filter(
+          (lesson) =>
+            lesson.id === request.entityId &&
+            (!courseId || course.id === courseId),
+        )
+        .map((lesson) => ({ courseId: course.id, songId: lesson.songId })),
+    ),
+  )
+  if (matches.length !== 1) {
+    throw new SongWriteError(
+      matches.length ? 'Lesson is ambiguous' : 'Lesson not found',
+      matches.length ? 'lesson_ambiguous' : 'lesson_not_found',
+      matches.length ? 400 : 404,
+    )
+  }
+  return {
+    ...request,
+    params: { ...request.params, ...matches[0] },
+  }
+}
+
+function isZodError(error: unknown): error is { issues: unknown[] } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'issues' in error &&
+    Array.isArray(error.issues)
+  )
+}
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getDataDir(c)), 200, {
+    'Cache-Control': 'no-store',
+  })
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const id = c.req.query('id')
+  if (!id) return jsonError(c, 'An intent id is required', 400)
+  const dataDir = getDataDir(c)
+  const current = await readUiIntent(dataDir)
+  const deleted = current?.id === id
+  if (deleted) await writeJson(uiIntentPath(dataDir), null)
+  return c.json({ ok: true, deleted })
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   const body = (await c.req.json().catch(() => null)) as {
     method?: unknown
@@ -1824,16 +2053,494 @@ app.post('/api/moldable/rpc', async (c) => {
   try {
     const dataDir = getDataDir(c)
 
-    if (body.method === 'songs.list') {
+    if (body.method === 'guitar.native.read') {
+      const params = parseNativeReadParams(body.params)
+      await Promise.all([ensureSeedSongs(dataDir), ensureSeedCourses(dataDir)])
+      const [songs, folders, courses, progress] = await Promise.all([
+        readSongs(dataDir),
+        readFolders(dataDir),
+        readCourses(dataDir),
+        readAllCourseProgress(dataDir),
+      ])
+      if (params.route === 'home') {
+        return c.json({
+          ok: true,
+          result: projectNativeHome(
+            songs.map(summarizeSong),
+            folders,
+            courses,
+            progress,
+          ),
+        })
+      }
+      if (params.route === 'songs') {
+        if (
+          params.folderId &&
+          !folders.some((folder) => folder.id === params.folderId)
+        ) {
+          return c.json(
+            {
+              ok: false,
+              error: { code: 'folder_not_found', message: 'Folder not found.' },
+            },
+            404,
+          )
+        }
+        return c.json({
+          ok: true,
+          result: projectNativeSongs(songs.map(summarizeSong), folders, params),
+        })
+      }
+      if (params.route === 'song') {
+        const song = songs.find((item) => item.id === params.songId)
+        if (!song) {
+          return c.json(
+            {
+              ok: false,
+              error: { code: 'song_not_found', message: 'Song not found.' },
+            },
+            404,
+          )
+        }
+        return c.json({ ok: true, result: projectNativeSong(song, folders) })
+      }
+      if (params.route === 'courses') {
+        return c.json({
+          ok: true,
+          result: projectNativeCourses(courses, progress),
+        })
+      }
+      const course = courses.find((item) => item.id === params.courseId)
+      if (!course) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'course_not_found', message: 'Course not found.' },
+          },
+          404,
+        )
+      }
+      if (params.route === 'course') {
+        return c.json({
+          ok: true,
+          result: projectNativeCourse(course, progress[course.id]),
+        })
+      }
+      const lesson = course.modules
+        .flatMap((module) => module.lessons)
+        .find((item) => item.id === params.lessonId)
+      if (!lesson) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'lesson_not_found', message: 'Lesson not found.' },
+          },
+          404,
+        )
+      }
+      const song = songs.find((item) => item.id === lesson.songId)
+      if (!song) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'song_not_found',
+              message: 'Lesson song not found.',
+            },
+          },
+          404,
+        )
+      }
+      return c.json({
+        ok: true,
+        result: projectNativeLesson(
+          course,
+          lesson.id,
+          song,
+          progress[course.id],
+        ),
+      })
+    }
+
+    if (body.method === 'guitar.native.mutate') {
+      const params = parseNativeMutateParams(body.params)
+      await ensureSeedCourses(dataDir)
+      const course = await readCourse(dataDir, params.courseId)
+      if (!course) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'course_not_found', message: 'Course not found.' },
+          },
+          404,
+        )
+      }
+      if (!courseHasLesson(course, params.lessonId)) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'lesson_not_found',
+              message: 'Lesson not found in course.',
+            },
+          },
+          404,
+        )
+      }
+      const progress = await updateCourseProgress(
+        dataDir,
+        course.id,
+        (current) => {
+          const completed = new Set(current.completedLessonIds)
+          if (params.completed) completed.add(params.lessonId)
+          else completed.delete(params.lessonId)
+          return {
+            ...current,
+            completedLessonIds: [...completed],
+            currentLessonId: params.completed
+              ? nextUncompleted(course, completed, params.lessonId)
+              : params.lessonId,
+            updatedAt: new Date().toISOString(),
+          }
+        },
+      )
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          courseId: course.id,
+          lessonId: params.lessonId,
+          completed: progress.completedLessonIds.includes(params.lessonId),
+        },
+      })
+    }
+
+    if (body.method === 'guitar.native.search') {
+      const query =
+        body.params &&
+        typeof body.params === 'object' &&
+        typeof (body.params as { query?: unknown }).query === 'string'
+          ? (body.params as { query: string }).query.trim()
+          : ''
+      if (query.length < 1 || query.length > 80)
+        throw new NativeUiParamsError(
+          'query must contain 1 through 80 characters.',
+        )
+      const songs = await readSongs(dataDir)
+      return c.json({
+        ok: true,
+        result: projectNativeSongSearch(songs.map(summarizeSong), query),
+      })
+    }
+
+    if (body.method === 'guitar.native.library.update') {
+      const params = parseNativeLibraryUpdateParams(body.params)
+      const folders = await readFolders(dataDir)
+      const now = new Date().toISOString()
+      if (params.action === 'create-folder') {
+        const folder: Folder = {
+          id: generateId(),
+          name: params.name,
+          tone: toneFromSeed(params.name),
+          songIds: [],
+          sortOrder: nextFolderSortOrder(folders),
+          createdAt: now,
+          updatedAt: now,
+        }
+        await writeFolders(dataDir, sortFolders([folder, ...folders]))
+        return c.json({
+          ok: true,
+          result: {
+            ok: true,
+            notices: [
+              { title: 'Folder created', message: `${folder.name} is ready.` },
+            ],
+          },
+        })
+      }
+      if (params.action === 'rename-folder') {
+        const folder = folders.find((item) => item.id === params.folderId)
+        if (!folder)
+          return c.json(
+            {
+              ok: false,
+              error: { code: 'folder_not_found', message: 'Folder not found.' },
+            },
+            404,
+          )
+        folder.name = params.name
+        folder.updatedAt = now
+        await writeFolders(dataDir, folders)
+        return c.json({
+          ok: true,
+          result: {
+            ok: true,
+            notices: [
+              { title: 'Folder renamed', message: `Now named ${folder.name}.` },
+            ],
+          },
+        })
+      }
+      if (
+        !(await readJson<GuitarSong | null>(
+          songPath(dataDir, params.songId),
+          null,
+        ))
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'song_not_found', message: 'Song not found.' },
+          },
+          404,
+        )
+      }
+      if (
+        params.folderId &&
+        !folders.some((folder) => folder.id === params.folderId)
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'folder_not_found', message: 'Folder not found.' },
+          },
+          404,
+        )
+      }
+      const updated = folders.map((folder) => ({
+        ...folder,
+        songIds:
+          folder.id === params.folderId
+            ? [
+                ...folder.songIds.filter((id) => id !== params.songId),
+                params.songId,
+              ]
+            : folder.songIds.filter((id) => id !== params.songId),
+        updatedAt:
+          folder.songIds.includes(params.songId) ||
+          folder.id === params.folderId
+            ? now
+            : folder.updatedAt,
+      }))
+      await writeFolders(dataDir, updated)
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          notices: [
+            {
+              title: 'Song moved',
+              message: params.folderId
+                ? 'Folder updated.'
+                : 'Moved to Library.',
+            },
+          ],
+        },
+      })
+    }
+
+    if (body.method === 'guitar.native.delete') {
+      const params = parseNativeDeleteParams(body.params)
+      if (params.action === 'delete-folder') {
+        const folders = await readFolders(dataDir)
+        const next = folders.filter((folder) => folder.id !== params.folderId)
+        if (next.length === folders.length)
+          return c.json(
+            {
+              ok: false,
+              error: { code: 'folder_not_found', message: 'Folder not found.' },
+            },
+            404,
+          )
+        await writeFolders(dataDir, next)
+        return c.json({ ok: true, result: { ok: true } })
+      }
+      const existing = await readJson<GuitarSong | null>(
+        songPath(dataDir, params.songId),
+        null,
+      )
+      if (!existing)
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'song_not_found', message: 'Song not found.' },
+          },
+          404,
+        )
+      await rm(songPath(dataDir, params.songId), { force: true })
+      const folders = await readFolders(dataDir)
+      await writeFolders(
+        dataDir,
+        folders.map((folder) => ({
+          ...folder,
+          songIds: folder.songIds.filter((id) => id !== params.songId),
+        })),
+      )
+      return c.json({ ok: true, result: { ok: true, id: params.songId } })
+    }
+
+    if (body.method === 'guitar.native.course.reset') {
+      const params =
+        body.params && typeof body.params === 'object'
+          ? (body.params as { courseId?: unknown })
+          : {}
+      if (typeof params.courseId !== 'string')
+        throw new NativeUiParamsError('courseId is required.')
+      const course = await readCourse(dataDir, params.courseId)
+      if (!course)
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'course_not_found', message: 'Course not found.' },
+          },
+          404,
+        )
+      const progress = await updateCourseProgress(dataDir, course.id, () =>
+        defaultCourseProgress(course.id),
+      )
+      return c.json({
+        ok: true,
+        result: { ok: true, courseId: course.id, progress },
+      })
+    }
+
+    if (body.method === 'guitar.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params ?? {})
+      return c.json({
+        ok: true,
+        result: {
+          views: GUITAR_UI_DESCRIPTIONS,
+          entities:
+            'Song ids come from guitar.songs.list; folder ids from guitar.folders.list; course and lesson ids from the courses view data.',
+        },
+      })
+    }
+
+    if (body.method === 'guitar.ui.navigate') {
+      const request = uiNavigateParamsSchema.parse(body.params)
+      const resolved = await resolveGuitarNavigation(dataDir, request)
+      const intent = await setUiIntent(dataDir, resolved)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'guitar.ui.openSong') {
+      const request = songIdParamsSchema.parse(body.params)
+      const resolved = await resolveGuitarNavigation(dataDir, {
+        view: 'practice',
+        entityId: request.songId,
+      })
+      const intent = await setUiIntent(dataDir, resolved)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'guitar.ui.practiceMode') {
+      const request = songIdParamsSchema.parse(body.params)
+      const resolved = await resolveGuitarNavigation(dataDir, {
+        view: 'practice',
+        entityId: request.songId,
+        params: { mode: 'practice' },
+      })
+      const intent = await setUiIntent(dataDir, resolved)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'guitar.ui.read') {
+      const request = uiReadParamsSchema.parse(body.params ?? {})
+      if (!request.entityId) {
+        const [songs, folders] = await Promise.all([
+          readSongs(dataDir),
+          readFolders(dataDir),
+        ])
+        await ensureSeedCourses(dataDir)
+        return c.json({
+          ok: true,
+          result: {
+            view: request.view ?? 'library',
+            songs: songs.map(summarizeSong),
+            folders,
+            courses: await readCourses(dataDir),
+          },
+        })
+      }
+      const resolved = await resolveGuitarNavigation(dataDir, {
+        view: request.view ?? 'practice',
+        entityId: request.entityId,
+      })
+      if (resolved.view === 'folder') {
+        const folder = (await readFolders(dataDir)).find(
+          (item) => item.id === request.entityId,
+        )
+        const songs = await readSongs(dataDir)
+        return c.json({
+          ok: true,
+          result: {
+            view: 'folder',
+            folder,
+            songs: songs
+              .filter((song) => folder?.songIds.includes(song.id))
+              .map(summarizeSong),
+          },
+        })
+      }
+      if (resolved.view === 'course') {
+        const course = await readCourse(dataDir, request.entityId)
+        const progress = await readAllCourseProgress(dataDir)
+        return c.json({
+          ok: true,
+          result: {
+            view: 'course',
+            course,
+            progress:
+              progress[request.entityId] ??
+              defaultCourseProgress(request.entityId),
+          },
+        })
+      }
+      if (resolved.view === 'lesson') {
+        const courseId = String(resolved.params?.courseId)
+        const songId = String(resolved.params?.songId)
+        const course = await readCourse(dataDir, courseId)
+        const lesson = course?.modules
+          .flatMap((module) => module.lessons)
+          .find((item) => item.id === request.entityId)
+        const song = await readJson<GuitarSong | null>(
+          songPath(dataDir, songId),
+          null,
+        )
+        return c.json({
+          ok: true,
+          result: { view: 'lesson', courseId, lesson, song },
+        })
+      }
+      const song = await readJson<GuitarSong | null>(
+        songPath(dataDir, request.entityId),
+        null,
+      )
+      if (!song)
+        throw new SongWriteError('Song not found', 'song_not_found', 404)
+      return c.json({
+        ok: true,
+        result: {
+          view: 'practice',
+          song,
+          practiceSettings: await readSongWorkspaceSettings(
+            dataDir,
+            request.entityId,
+          ),
+        },
+      })
+    }
+
+    if (body.method === 'guitar.songs.list') {
       const songs = await readSongs(dataDir)
       return c.json({ ok: true, result: songs.map(summarizeSong) })
     }
 
-    if (body.method === 'folders.list') {
+    if (body.method === 'guitar.folders.list') {
       return c.json({ ok: true, result: await readFolders(dataDir) })
     }
 
-    if (body.method === 'songs.get') {
+    if (body.method === 'guitar.songs.get') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as { songId?: unknown })
@@ -1870,7 +2577,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: song })
     }
 
-    if (body.method === 'songs.getSoundSettings') {
+    if (body.method === 'guitar.songs.getSoundSettings') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as { songId?: unknown })
@@ -1893,7 +2600,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'songs.setSoundSettings') {
+    if (body.method === 'guitar.songs.setSoundSettings') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as {
@@ -1946,7 +2653,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'songs.importMidiFile') {
+    if (body.method === 'guitar.songs.importMidiFile') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as ImportMidiFileParams)
@@ -1954,7 +2661,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: await importMidiFile(dataDir, params) })
     }
 
-    if (body.method === 'songs.upsert') {
+    if (body.method === 'guitar.songs.upsert') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as UpsertSongParams)
@@ -1962,7 +2669,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: await upsertSong(dataDir, params) })
     }
 
-    if (body.method === 'songs.upsertFromFile') {
+    if (body.method === 'guitar.songs.upsertFromFile') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as UpsertSongFromFileParams)
@@ -1973,7 +2680,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'songs.patch') {
+    if (body.method === 'guitar.songs.patch') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as PatchSongParams)
@@ -1981,7 +2688,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: await patchSong(dataDir, params) })
     }
 
-    if (body.method === 'songs.patchFromFile') {
+    if (body.method === 'guitar.songs.patchFromFile') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as PatchSongFromFileParams)
@@ -1992,7 +2699,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'library.revision') {
+    if (body.method === 'guitar.library.revision') {
       return c.json({ ok: true, result: await readLibraryRevision(dataDir) })
     }
 
@@ -2007,6 +2714,28 @@ app.post('/api/moldable/rpc', async (c) => {
       404,
     )
   } catch (error) {
+    if (error instanceof NativeUiParamsError) {
+      return c.json(
+        {
+          ok: false,
+          error: { code: 'invalid_params', message: error.message },
+        },
+        400,
+      )
+    }
+    if (isZodError(error)) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Guitar received invalid drive parameters.',
+            issues: error.issues,
+          },
+        },
+        400,
+      )
+    }
     if (error instanceof ImportMidiError || error instanceof SongWriteError) {
       return c.json(
         {

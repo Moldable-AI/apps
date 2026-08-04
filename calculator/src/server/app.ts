@@ -115,6 +115,110 @@ async function appendEntry(
   return record
 }
 
+function nativeHistoryEntry(entry: HistoryEntry) {
+  return {
+    ...entry,
+    kindLabel: entry.kind === 'calc' ? 'Calculation' : 'Conversion',
+    createdLabel: new Date(entry.createdAt).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// UI intents (drive contract) — a single per-workspace slot the client polls
+// ---------------------------------------------------------------------------
+
+const UI_VIEW_IDS = ['calc', 'convert', 'history'] as const
+
+type UiViewId = (typeof UI_VIEW_IDS)[number]
+
+interface UiIntent {
+  id: string
+  view: UiViewId
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+/** Model-readable catalog of every navigable surface in the client UI. */
+const UI_VIEWS: {
+  id: UiViewId
+  name: string
+  description: string
+  params?: Record<string, string>
+}[] = [
+  {
+    id: 'calc',
+    name: 'Calculator',
+    description:
+      'The keypad view for everyday and scientific math: type or tap an expression and evaluate it. Optional params.expression prefills the input buffer with an expression string. Optional entityId (a history entry id from calculator.ui.read or calculator.history.recent) loads that past calculation into the keypad instead.',
+    params: {
+      expression:
+        'Optional expression string to prefill the keypad with, e.g. "2*(3+4)".',
+    },
+  },
+  {
+    id: 'convert',
+    name: 'Convert',
+    description:
+      'The unit and currency conversion view: pick a category, enter a value, and choose from/to units. Optional params.category selects the active category: length, mass, temperature, volume, area, speed, data, time, or currency. Takes no entityId.',
+    params: {
+      category:
+        'Optional category id: length, mass, temperature, volume, area, speed, data, time, or currency.',
+    },
+  },
+  {
+    id: 'history',
+    name: 'History',
+    description:
+      'The slide-over panel listing past calculations and conversions, newest first, with search. Opens on top of whichever mode is active. Optional params.query prefills the history search box. Takes no entityId.',
+    params: {
+      query: 'Optional free-text search string to prefill the search box.',
+    },
+  },
+]
+
+function getUiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(workspaceId?: string): Promise<UiIntent | null> {
+  return readJson<UiIntent | null>(getUiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  intent: UiIntent | null,
+): Promise<void> {
+  await writeJson(getUiIntentPath(workspaceId), intent)
+}
+
+/** Queue a navigation intent. Single slot: the newest intent replaces any unacked one. */
+async function setUiIntent(
+  workspaceId: string | undefined,
+  input: {
+    view: UiViewId
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+): Promise<UiIntent> {
+  const intent: UiIntent = {
+    id: generateId(),
+    view: input.view,
+    ...(input.entityId ? { entityId: input.entityId } : {}),
+    ...(input.params && Object.keys(input.params).length > 0
+      ? { params: input.params }
+      : {}),
+    createdAt: new Date().toISOString(),
+  }
+  await writeUiIntent(workspaceId, intent)
+  return intent
+}
+
 const angleModeSchema = z.enum(['deg', 'rad'])
 
 const rpcRequestSchema = z.object({
@@ -163,6 +267,26 @@ const searchParamsSchema = z.object({
   query: z.string().min(1),
   limit: z.number().int().min(1).max(HISTORY_LIMIT).optional(),
 })
+
+const historyDeleteParamsSchema = z.object({ id: z.string().min(1) })
+
+const uiDescribeParamsSchema = z.object({}).optional()
+
+const uiNavigateParamsSchema = z.object({
+  view: z.enum(UI_VIEW_IDS),
+  entityId: z.string().min(1).optional(),
+  params: z.record(z.unknown()).optional(),
+})
+
+const uiShowHistoryParamsSchema = z.object({}).optional()
+
+const uiReadParamsSchema = z
+  .object({
+    view: z.enum(UI_VIEW_IDS).optional(),
+    entityId: z.string().min(1).optional(),
+    query: z.string().optional(),
+  })
+  .optional()
 
 function searchHistory(entries: HistoryEntry[], query: string): HistoryEntry[] {
   const q = query.trim().toLowerCase()
@@ -305,6 +429,36 @@ app.get('/api/rates', async (c) => {
   }
 })
 
+// UI intent slot (drive contract). The client fetches the current intent and
+// acks it by id once the navigation has been applied visibly.
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    const workspaceId = getRequestWorkspaceId(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    return c.json(intent, 200, { 'Cache-Control': 'no-store' })
+  } catch (error) {
+    console.error('Failed to read UI intent:', error)
+    return c.json({ error: 'Failed to read UI intent' }, 500)
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id?.trim()) {
+      return c.json({ error: 'Missing id query parameter' }, 400)
+    }
+    const workspaceId = getRequestWorkspaceId(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    const cleared = intent?.id === id
+    if (cleared) await writeUiIntent(workspaceId, null)
+    return c.json({ ok: true, cleared })
+  } catch (error) {
+    console.error('Failed to ack UI intent:', error)
+    return c.json({ error: 'Failed to ack UI intent' }, 500)
+  }
+})
+
 // Today contribution. Calculator is a tool, not a source of obligations, so it
 // is quiet by default. The single thing worth a glanceable "resume" is the last
 // calculation done *today* — letting you pick the running thread back up. Stale
@@ -372,7 +526,7 @@ app.post('/api/moldable/rpc', async (c) => {
   }
 
   try {
-    if (body.method === 'compute.evaluate') {
+    if (body.method === 'calculator.compute.evaluate') {
       const params = evaluateParamsSchema.parse(body.params)
       const evald = runEvaluate(params.expression, params.angleMode ?? 'deg')
       if (params.record !== false) {
@@ -383,17 +537,42 @@ app.post('/api/moldable/rpc', async (c) => {
           resultValue: evald.value,
         })
       }
+      const recentEntries = (await readHistory(workspaceId))
+        .slice(0, 5)
+        .map(nativeHistoryEntry)
       return c.json({
         ok: true,
         result: {
           expression: evald.expression,
           result: evald.value,
           formatted: evald.formatted,
+          resultPanels: [
+            {
+              label: 'Result',
+              value: evald.formatted,
+              detail: evald.expression,
+            },
+          ],
+          emptyStates: [],
+          successNotices: [
+            {
+              title: 'Calculated',
+              message:
+                params.record === false
+                  ? 'Result is ready.'
+                  : 'Result is ready and saved to history.',
+            },
+          ],
+          recentEntries,
+          recentSections:
+            recentEntries.length > 0
+              ? [{ title: 'Recent', subtitle: 'Saved automatically' }]
+              : [],
         },
       })
     }
 
-    if (body.method === 'convert.units') {
+    if (body.method === 'calculator.convert.units') {
       const params = convertParamsSchema.parse(body.params)
       // Currency needs live rates; other categories convert offline.
       const isCurrency =
@@ -418,6 +597,9 @@ app.post('/api/moldable/rpc', async (c) => {
           resultValue: conv.resultValue,
         })
       }
+      const recentEntries = (await readHistory(workspaceId))
+        .slice(0, 5)
+        .map(nativeHistoryEntry)
       return c.json({
         ok: true,
         result: {
@@ -427,17 +609,39 @@ app.post('/api/moldable/rpc', async (c) => {
           category: conv.category,
           result: conv.resultValue,
           formatted: conv.label,
+          resultPanels: [
+            {
+              label: 'Converted value',
+              value: conv.label,
+              detail: conv.expression,
+            },
+          ],
+          emptyStates: [],
+          successNotices: [
+            {
+              title: 'Converted',
+              message:
+                params.record === false
+                  ? 'Conversion is ready.'
+                  : 'Conversion is ready and saved to history.',
+            },
+          ],
+          recentEntries,
+          recentSections:
+            recentEntries.length > 0
+              ? [{ title: 'Recent', subtitle: 'Saved automatically' }]
+              : [],
         },
       })
     }
 
-    if (body.method === 'history.recent') {
+    if (body.method === 'calculator.history.recent') {
       const params = recentParamsSchema.parse(body.params)
       const history = await readHistory(workspaceId)
       return c.json({ ok: true, result: history.slice(0, params?.limit ?? 20) })
     }
 
-    if (body.method === 'history.search') {
+    if (body.method === 'calculator.history.search') {
       const params = searchParamsSchema.parse(body.params)
       const history = await readHistory(workspaceId)
       const matches = searchHistory(history, params.query).slice(
@@ -447,9 +651,173 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: matches })
     }
 
-    if (body.method === 'history.clear') {
+    if (body.method === 'calculator.history.delete') {
+      const params = historyDeleteParamsSchema.parse(body.params)
+      const history = await readHistory(workspaceId)
+      const next = history.filter((entry) => entry.id !== params.id)
+      if (next.length === history.length) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'not_found',
+              message: `No history entry with id ${params.id}.`,
+            },
+          },
+          404,
+        )
+      }
+      await writeHistory(workspaceId, next)
+      return c.json({ ok: true, result: { deleted: true, id: params.id } })
+    }
+
+    if (body.method === 'calculator.history.clear') {
       await writeHistory(workspaceId, [])
       return c.json({ ok: true, result: { cleared: true } })
+    }
+
+    if (body.method === 'calculator.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params)
+      return c.json({ ok: true, result: { views: UI_VIEWS } })
+    }
+
+    if (body.method === 'calculator.ui.navigate') {
+      const params = uiNavigateParamsSchema.parse(body.params)
+      const intentParams: Record<string, unknown> = { ...(params.params ?? {}) }
+      if (params.entityId) {
+        const history = await readHistory(workspaceId)
+        const entry = history.find((e) => e.id === params.entityId)
+        if (!entry) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'not_found',
+                message: `No history entry with id ${params.entityId}.`,
+              },
+            },
+            404,
+          )
+        }
+        // Resolve the entry into a keypad seed so the client can apply the
+        // navigation without a second lookup (mirrors the History "reuse" tap).
+        if (
+          params.view === 'calc' &&
+          typeof intentParams.expression !== 'string'
+        ) {
+          intentParams.expression =
+            entry.kind === 'calc' ? entry.expression : String(entry.resultValue)
+        }
+      }
+      if (
+        params.view === 'convert' &&
+        intentParams.category !== undefined &&
+        !CATEGORIES.some((cat) => cat.id === intentParams.category)
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: `Unknown conversion category: ${String(intentParams.category)}`,
+            },
+          },
+          400,
+        )
+      }
+      const intent = await setUiIntent(workspaceId, {
+        view: params.view,
+        entityId: params.entityId,
+        params: intentParams,
+      })
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'calculator.ui.showHistory') {
+      uiShowHistoryParamsSchema.parse(body.params)
+      const intent = await setUiIntent(workspaceId, { view: 'history' })
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'calculator.ui.read') {
+      const params = uiReadParamsSchema.parse(body.params) ?? {}
+      const history = await readHistory(workspaceId)
+      if (params.entityId) {
+        const entry = history.find((e) => e.id === params.entityId)
+        if (!entry) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'not_found',
+                message: `No history entry with id ${params.entityId}.`,
+              },
+            },
+            404,
+          )
+        }
+        return c.json({
+          ok: true,
+          result: {
+            entry: nativeHistoryEntry(entry),
+            emptyStates: [],
+          },
+        })
+      }
+      const view = params.view ?? 'history'
+      if (view === 'calc' || view === 'convert') {
+        return c.json({
+          ok: true,
+          result: {
+            view,
+            resultPanels: [],
+            successNotices: [],
+            emptyStates: [
+              {
+                title:
+                  view === 'calc' ? 'Ready to calculate' : 'Ready to convert',
+                description:
+                  view === 'calc'
+                    ? 'Enter an expression, choose the angle mode, then calculate.'
+                    : 'Set a value and choose one of the common conversion pairs.',
+              },
+            ],
+            recentEntries: history.slice(0, 5).map(nativeHistoryEntry),
+            recentSections:
+              history.length > 0
+                ? [{ title: 'Recent', subtitle: 'Saved automatically' }]
+                : [],
+          },
+        })
+      }
+      const entries = params.query
+        ? searchHistory(history, params.query)
+        : history
+      return c.json({
+        ok: true,
+        result: {
+          view,
+          entries: entries.map(nativeHistoryEntry),
+          queryLabel: params.query?.trim()
+            ? `Results for “${params.query.trim()}”`
+            : 'All calculations',
+          clearActions:
+            history.length > 0 ? [{ label: 'Clear calculation history' }] : [],
+          emptyStates:
+            entries.length === 0
+              ? [
+                  {
+                    title: params.query
+                      ? 'No matching calculations'
+                      : 'No calculations yet',
+                    description: params.query
+                      ? 'Try a different expression or result.'
+                      : 'Your calculations and conversions will appear here.',
+                  },
+                ]
+              : [],
+        },
+      })
     }
 
     return c.json(

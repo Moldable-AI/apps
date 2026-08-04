@@ -12,6 +12,14 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import {
+  Toolbar,
+  ToolbarActions,
+  ToolbarBackButton,
+  ToolbarControlGroup,
+  ToolbarControlSeparator,
+  ToolbarIconButton,
+} from '@moldable-ai/ui'
 import type { Api, VersionMeta } from '../lib/api'
 import { Button, Input, Switch } from '../lib/moldable-ui'
 import type { Artifact } from '../../shared/types'
@@ -39,39 +47,40 @@ export function postToMoldable(message: Record<string, unknown>) {
   window.parent.postMessage(message, '*')
 }
 
-// Unified toolbar icon button — round, tooltip via native title, hover fill.
-export function ToolBtn({
-  label,
-  onClick,
-  disabled,
-  active,
-  destructive,
-  children,
+export function ArtifactEditorTitlebar({
+  title,
+  onBack,
+  actions,
+  leading,
 }: {
-  label: string
-  onClick: () => void
-  disabled?: boolean
-  active?: boolean
-  destructive?: boolean
-  children: React.ReactNode
+  title: React.ReactNode
+  onBack: () => void
+  actions: React.ReactNode
+  leading?: React.ReactNode
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={`inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-default disabled:opacity-40 ${
-        destructive
-          ? 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
-          : active
-            ? 'text-foreground hover:bg-muted'
-            : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-      }`}
+    <Toolbar
+      position="top"
+      variant="plain"
+      material="none"
+      className="border-border gap-2 border-b"
     >
-      {children}
-    </button>
+      {leading ? (
+        <ToolbarControlGroup aria-label="Navigation" className="rounded-pill">
+          {leading}
+          <ToolbarControlSeparator />
+          <ToolbarBackButton label="Back to artifacts" onClick={onBack} />
+        </ToolbarControlGroup>
+      ) : (
+        <ToolbarBackButton
+          label="Back to artifacts"
+          className="rounded-pill"
+          onClick={onBack}
+        />
+      )}
+      {title}
+      <ToolbarActions>{actions}</ToolbarActions>
+    </Toolbar>
   )
 }
 
@@ -168,7 +177,7 @@ export function PublishMenu({
 
   return (
     <div ref={ref} className="relative">
-      <ToolBtn
+      <ToolbarIconButton
         label={
           dirty
             ? 'Edited since publishing — republish'
@@ -176,22 +185,21 @@ export function PublishMenu({
               ? 'Published — manage link'
               : 'Publish & share'
         }
-        active={open}
+        aria-expanded={open}
+        className={open ? 'bg-control-selected' : undefined}
         onClick={() => setOpen((v) => !v)}
       >
         {busy ? (
           <Loader2 className="size-4 animate-spin" />
         ) : (
           <span className="relative inline-flex">
-            <Globe
-              className={`size-4 ${published ? 'text-emerald-500' : ''}`}
-            />
+            <Globe className={`size-4 ${published ? 'text-success' : ''}`} />
             {dirty ? (
-              <span className="ring-background absolute -right-1 -top-1 size-2 rounded-full bg-red-500 ring-2" />
+              <span className="bg-warning ring-background absolute -right-1 -top-1 size-2 rounded-full ring-2" />
             ) : null}
           </span>
         )}
-      </ToolBtn>
+      </ToolbarIconButton>
 
       {open ? (
         <div className="border-border bg-popover absolute right-0 z-50 mt-2 w-80 rounded-xl border p-3 shadow-xl">
@@ -207,7 +215,7 @@ export function PublishMenu({
             <ProviderRow
               icon={
                 <Globe
-                  className={`size-4 ${published ? 'text-emerald-500' : 'text-muted-foreground'}`}
+                  className={`size-4 ${published ? 'text-success' : 'text-muted-foreground'}`}
                 />
               }
               name="Moldable"
@@ -218,12 +226,12 @@ export function PublishMenu({
                   {busy ? (
                     <Loader2 className="text-muted-foreground size-3.5 animate-spin" />
                   ) : dirty ? (
-                    <span className="text-[11px] font-medium text-red-500">
+                    <span className="text-warning-foreground text-[11px] font-medium">
                       Edited
                     </span>
                   ) : published ? (
-                    <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-500">
-                      <span className="size-1.5 rounded-full bg-emerald-500" />
+                    <span className="text-success flex items-center gap-1.5 text-[11px] font-medium">
+                      <span className="bg-success size-1.5 rounded-full" />
                       Live
                     </span>
                   ) : null}
@@ -241,7 +249,7 @@ export function PublishMenu({
               {published ? (
                 <>
                   {dirty ? (
-                    <p className="mb-2 text-xs font-medium text-red-500">
+                    <p className="text-warning-foreground mb-2 text-xs font-medium">
                       Edited since publishing — not live yet.
                     </p>
                   ) : null}
@@ -260,7 +268,7 @@ export function PublishMenu({
                       className="border-border hover:bg-muted inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
                     >
                       {copied ? (
-                        <Check className="size-3.5 text-emerald-500" />
+                        <Check className="text-success size-3.5" />
                       ) : (
                         <Copy className="size-3.5" />
                       )}
@@ -292,7 +300,7 @@ export function PublishMenu({
                         <span className="relative inline-flex">
                           <RotateCcw className="size-3.5" />
                           {dirty ? (
-                            <span className="ring-background absolute -right-1 -top-1 size-1.5 rounded-full bg-red-500 ring-2" />
+                            <span className="bg-warning ring-background absolute -right-1 -top-1 size-1.5 rounded-full ring-2" />
                           ) : null}
                         </span>
                       )}
@@ -377,7 +385,7 @@ export function HistoryPanel({
       onClick={onClose}
     >
       <div
-        className="bg-background border-border flex h-full w-80 flex-col border-l shadow-xl"
+        className="border-border bg-background flex h-full w-80 flex-col border-l shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="border-border flex items-center justify-between border-b px-4 py-3">

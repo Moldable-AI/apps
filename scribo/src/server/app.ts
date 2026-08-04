@@ -2,12 +2,13 @@ import {
   ensureDir,
   getAppDataDir,
   getWorkspaceFromRequest,
+  readJson,
   safePath,
   sanitizeId,
   writeJson,
 } from '@moldable-ai/storage'
 import { invokeAivaultRaw } from '../lib/aivault'
-import type { Language } from '../lib/languages'
+import { LANGUAGES, type Language } from '../lib/languages'
 import {
   applyTranslatedXml,
   callDeepL,
@@ -15,6 +16,7 @@ import {
 } from '../lib/translation-service'
 import { DEFAULT_VOICE_ID, MULTILINGUAL_MODEL } from '../lib/tts/voice-ids'
 import type { JournalEntry, TranslationCache } from '../lib/types'
+import { SCRIBO_UI_VIEW_IDS, type ScriboUiIntent } from '../lib/ui-intent'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import fs from 'node:fs/promises'
@@ -23,6 +25,29 @@ import { z } from 'zod'
 interface FreeDictionaryLanguage {
   code: string
   name: string
+}
+
+function languageName(language: Language): string {
+  return LANGUAGES[language]?.name ?? language
+}
+
+function nativeEntrySummary(entry: JournalEntry) {
+  return {
+    id: entry.id,
+    title: entry.title.trim() || 'Untitled',
+    sourceLanguage: entry.sourceLanguage,
+    targetLanguage: entry.targetLanguage,
+    sourceLanguageLabel: languageName(entry.sourceLanguage),
+    targetLanguageLabel: languageName(entry.targetLanguage),
+    languagePairLabel: `${languageName(entry.sourceLanguage)} → ${languageName(entry.targetLanguage)}`,
+    createdAt: entry.createdAt,
+    updatedAt: entry.updatedAt,
+    updatedLabel: new Date(entry.updatedAt).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    }),
+  }
 }
 
 interface FreeDictionaryTranslation {
@@ -120,6 +145,25 @@ const entryUpdateParamsSchema = entryCreateParamsSchema.partial().extend({
   id: z.string().min(1),
 })
 
+const uiDescribeParamsSchema = z.object({}).strict().optional()
+const uiNavigateParamsSchema = z
+  .object({
+    view: z.enum(SCRIBO_UI_VIEW_IDS),
+    entityId: z.string().min(1).optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict()
+const uiReadParamsSchema = z
+  .object({
+    view: z.enum(SCRIBO_UI_VIEW_IDS).optional(),
+    entityId: z.string().min(1).optional(),
+  })
+  .strict()
+  .optional()
+const uiOpenDocumentParamsSchema = z
+  .object({ documentId: z.string().min(1) })
+  .strict()
+
 export const app = new Hono()
 
 app.use('/api/moldable/today', async (c, next) => {
@@ -161,6 +205,43 @@ function getEntriesDir(workspaceId?: string): string {
 function getEntryPath(id: string, workspaceId?: string): string {
   const safeId = sanitizeId(id)
   return safePath(getEntriesDir(workspaceId), `${safeId}.json`)
+}
+
+function getUiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<ScriboUiIntent | null> {
+  return readJson<ScriboUiIntent | null>(getUiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  input: Omit<ScriboUiIntent, 'id' | 'createdAt'>,
+): Promise<ScriboUiIntent> {
+  const intent: ScriboUiIntent = {
+    ...input,
+    id: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(getUiIntentPath(workspaceId), intent)
+  return intent
+}
+
+function findEntryOrThrow(entries: JournalEntry[], id: string): JournalEntry {
+  const entry = entries.find((item) => item.id === id)
+  if (!entry) {
+    throw new EntryNotFoundError(id)
+  }
+  return entry
+}
+
+class EntryNotFoundError extends Error {
+  constructor(readonly entryId: string) {
+    super(`Entry ${entryId} was not found.`)
+  }
 }
 
 function getRpcWorkspaceId(request: Request): string | undefined {
@@ -659,12 +740,170 @@ app.post('/api/tts', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getRpcWorkspaceId(c.req.raw)))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getRpcWorkspaceId(c.req.raw)
+  const intent = await readUiIntent(workspaceId)
+  const id = c.req.query('id')
+  const deleted = Boolean(intent && id && intent.id === id)
+  if (deleted) {
+    await writeJson(getUiIntentPath(workspaceId), null)
+  }
+  return c.json({ ok: true, deleted })
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   const workspaceId = getRpcWorkspaceId(c.req.raw)
 
   try {
     const body = rpcRequestSchema.parse(await c.req.json())
     const entries = await loadEntries(workspaceId)
+
+    if (body.method === 'scribo.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: {
+          appId: 'scribo',
+          summary:
+            'A language-learning journal where each document has source text, a translation, and a language pair.',
+          views: [
+            {
+              id: 'documents',
+              description:
+                'The journal document list. Use this view to browse all entries and choose a document.',
+              entityId: 'Not used.',
+            },
+            {
+              id: 'document',
+              description:
+                'The editor for one journal document, showing its title, source text, translation, and language pair.',
+              entityId: 'Required journal entry ID.',
+            },
+          ],
+        },
+      })
+    }
+
+    if (body.method === 'scribo.ui.navigate') {
+      const params = uiNavigateParamsSchema.parse(body.params)
+      if (params.view === 'document' && !params.entityId) {
+        throw new z.ZodError([
+          {
+            code: 'custom',
+            path: ['entityId'],
+            message: 'entityId is required for the document view.',
+          },
+        ])
+      }
+      if (params.entityId) findEntryOrThrow(entries, params.entityId)
+      const intent = await writeUiIntent(workspaceId, params)
+      return c.json({ ok: true, result: { intentId: intent.id } })
+    }
+
+    if (body.method === 'scribo.ui.openDocument') {
+      const params = uiOpenDocumentParamsSchema.parse(body.params)
+      findEntryOrThrow(entries, params.documentId)
+      const intent = await writeUiIntent(workspaceId, {
+        view: 'document',
+        entityId: params.documentId,
+      })
+      return c.json({
+        ok: true,
+        result: { documentId: params.documentId, intentId: intent.id },
+      })
+    }
+
+    if (body.method === 'scribo.ui.read') {
+      const params = uiReadParamsSchema.parse(body.params) ?? {}
+      const view = params.view ?? (params.entityId ? 'document' : 'documents')
+      if (view === 'document') {
+        if (!params.entityId) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['entityId'],
+              message: 'entityId is required to read a document.',
+            },
+          ])
+        }
+        const entry = findEntryOrThrow(entries, params.entityId)
+        const nativeSummary = nativeEntrySummary(entry)
+        return c.json({
+          ok: true,
+          result: {
+            view,
+            document: {
+              id: entry.id,
+              title: entry.title,
+              text: entry.content,
+              translation: entry.translation,
+              sourceLanguage: entry.sourceLanguage,
+              targetLanguage: entry.targetLanguage,
+              sourceLanguageLabel: nativeSummary.sourceLanguageLabel,
+              targetLanguageLabel: nativeSummary.targetLanguageLabel,
+              languagePairLabel: nativeSummary.languagePairLabel,
+              createdAt: entry.createdAt,
+              updatedAt: entry.updatedAt,
+              updatedLabel: nativeSummary.updatedLabel,
+            },
+            sourceSections: [
+              {
+                title: `Original · ${nativeSummary.sourceLanguageLabel}`,
+                text: entry.content,
+              },
+            ],
+            translationSections: entry.translation
+              ? [
+                  {
+                    title: `Translation · ${nativeSummary.targetLanguageLabel}`,
+                    text: entry.translation,
+                  },
+                ]
+              : [],
+            translationEmptyStates: entry.translation
+              ? []
+              : [
+                  {
+                    title: 'Translation not ready',
+                    description:
+                      'Open this entry on desktop to translate and continue editing.',
+                  },
+                ],
+          },
+        })
+      }
+      return c.json({
+        ok: true,
+        result: {
+          view,
+          documents: entries.map(nativeEntrySummary),
+          documentCount: entries.length,
+          documentSections:
+            entries.length > 0
+              ? [
+                  {
+                    title: 'Your writing',
+                    subtitle: `${entries.length.toLocaleString()} ${entries.length === 1 ? 'entry' : 'entries'} · Recently updated`,
+                  },
+                ]
+              : [],
+          emptyStates:
+            entries.length === 0
+              ? [
+                  {
+                    title: 'Start your language journal',
+                    description:
+                      'Create a first entry to capture writing and its translation.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
 
     if (
       body.method === 'scribo.entries.list' ||
@@ -789,6 +1028,19 @@ app.post('/api/moldable/rpc', async (c) => {
       404,
     )
   } catch (error) {
+    if (error instanceof EntryNotFoundError) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'entry_not_found',
+            message: error.message,
+          },
+        },
+        404,
+      )
+    }
+
     if (error instanceof z.ZodError) {
       return c.json(
         {

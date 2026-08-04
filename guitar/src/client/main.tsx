@@ -2,13 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
+  AppFrame,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
 import { App } from './app'
 import './globals.css'
-import './moldable-chat-safe-area'
 import { QueryProvider } from './query-provider'
 
 installMoldableFrameLifecycle()
@@ -19,7 +19,9 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider>
         <WorkspaceProvider>
           <QueryProvider>
-            <App />
+            <AppFrame>
+              <App />
+            </AppFrame>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

@@ -17,3 +17,15 @@ export interface TodoList {
   createdAt: Date
   updatedAt: Date
 }
+
+export const TODO_UI_VIEWS = ['all', 'active', 'completed'] as const
+
+export type TodoUiView = (typeof TODO_UI_VIEWS)[number]
+
+export interface TodoUiIntent {
+  id: string
+  view: TodoUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}

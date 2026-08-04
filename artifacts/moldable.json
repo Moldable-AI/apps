@@ -1,6 +1,7 @@
 {
   "name": "Artifacts",
   "version": "0.1.4",
+  "nativeUI": "native-ui.json",
   "aliases": [
     "artifact",
     "dashboard",
@@ -28,8 +29,14 @@
     "publish",
     "slides"
   ],
+  "window": {
+    "titlebar": "app",
+    "nativeMaterial": {
+      "background": true
+    }
+  },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -41,13 +48,35 @@
         "description": "Create, edit, and publish web-page and slide-deck artifacts in the active workspace.",
         "scopes": [
           {
+            "id": "artifacts.native.read",
+            "name": "Read mobile artifact views",
+            "description": "Read bounded, display-ready artifact library and detail views for NativeUI.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["route"],
+              "properties": {
+                "route": {
+                  "type": "string",
+                  "enum": ["library", "artifact"]
+                },
+                "id": {
+                  "type": "string"
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
             "id": "artifacts.list",
             "name": "List artifacts",
             "description": "List all artifacts with title, kind, and publish status.",
             "inputSchema": {
               "type": "object",
               "properties": {}
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.get",
@@ -61,7 +90,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.create",
@@ -97,7 +128,9 @@
                   "description": "For decks only: { libs, js, connectOrigins, frameOrigins }."
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.update",
@@ -115,7 +148,9 @@
                   "description": "For decks only: { libs, js, connectOrigins, frameOrigins }."
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.replace",
@@ -133,7 +168,9 @@
                   "description": "For decks only: { libs, js, connectOrigins, frameOrigins }."
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.text.replace",
@@ -171,7 +208,9 @@
                   "type": "boolean"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.delete",
@@ -185,7 +224,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.page.set",
@@ -217,7 +258,25 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "artifacts.page.get",
+            "name": "Get page document",
+            "description": "Read a page artifact's complete page document, including html, css, js, fontLinks, libs, and background.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.page.text.replace",
@@ -244,7 +303,9 @@
                   "type": "boolean"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.add",
@@ -264,7 +325,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.update",
@@ -284,7 +347,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.text.replace",
@@ -314,7 +379,9 @@
                   "type": "boolean"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.remove",
@@ -331,7 +398,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.reorder",
@@ -348,7 +417,9 @@
                   "type": "array"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.move",
@@ -368,7 +439,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.templates.list",
@@ -377,7 +450,9 @@
             "inputSchema": {
               "type": "object",
               "properties": {}
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.templates.get",
@@ -391,7 +466,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.applyTemplate",
@@ -408,7 +485,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.images.list",
@@ -422,7 +501,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.images.generate",
@@ -448,7 +529,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.images.edit",
@@ -474,7 +557,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.versions.list",
@@ -488,7 +573,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.revert",
@@ -505,7 +592,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.publish",
@@ -519,7 +608,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.unpublish",
@@ -533,7 +624,140 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "artifacts.previewUrl",
+            "name": "Get artifact preview URL",
+            "description": "Return the workspace-relative preview URL for an artifact.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          }
+        ]
+      },
+      {
+        "id": "artifacts.drive",
+        "name": "Drive Artifacts",
+        "description": "Inspect and visibly navigate the Artifacts library, editors, previews, and deck presentation mode.",
+        "scopes": [
+          {
+            "id": "artifacts.ui.describe",
+            "name": "Describe Artifacts UI",
+            "description": "List every navigable Artifacts view with model-readable entity and parameter guidance. Call this before artifacts.ui.navigate when the target view is uncertain.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "artifacts.ui.navigate",
+            "name": "Navigate Artifacts UI",
+            "description": "Navigate the open Artifacts app. view is library, artifact, or presentation; artifact and presentation require an existing artifact entityId, and presentation accepts deck artifacts only. The client applies a last-wins workspace UI intent.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["view"],
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["library", "artifact", "presentation"]
+                },
+                "entityId": {
+                  "type": "string"
+                },
+                "params": {
+                  "type": "object",
+                  "description": "Optional view parameters. artifact/presentation accept a zero-based slideIndex."
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "artifacts.ui.openArtifact",
+            "name": "Open artifact",
+            "description": "Open an existing page or deck artifact in its editor/preview. artifactId comes from artifacts.list. This changes only the visible UI.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["artifactId"],
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "artifacts.present.start",
+            "name": "Start presentation",
+            "description": "Open an existing deck artifact and enter its full-screen presentation overlay. Page artifacts are rejected. This changes only the visible UI.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["artifactId"],
+              "properties": {
+                "artifactId": {
+                  "type": "string"
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "artifacts.present.next",
+            "name": "Next presentation slide",
+            "description": "Advance the deck currently open in presentation mode by one slide. Takes no parameters and changes only the visible UI.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "artifacts.present.prev",
+            "name": "Previous presentation slide",
+            "description": "Move the deck currently open in presentation mode back by one slide. Takes no parameters and changes only the visible UI.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "artifacts.ui.read",
+            "name": "Read artifact content",
+            "description": "Read faithful machine-readable content behind the target view. With entityId, returns clean visible page text or every deck slide's text and speaker notes; without entityId, returns the artifact library summary.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["library", "artifact", "presentation"]
+                },
+                "entityId": {
+                  "type": "string"
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           }
         ]
       }

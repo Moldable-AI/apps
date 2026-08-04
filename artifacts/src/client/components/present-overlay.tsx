@@ -1,5 +1,6 @@
 import { Maximize, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ArtifactsUiIntent } from '../../shared/ui-intent'
 import { SlideFrame } from './slide-frame'
 
 interface PresentOverlayProps {
@@ -7,6 +8,7 @@ interface PresentOverlayProps {
   deckId: string
   version: string | number
   startIndex: number
+  driveIntent?: ArtifactsUiIntent | null
   onClose: () => void
 }
 
@@ -69,6 +71,7 @@ export function PresentOverlay({
   deckId,
   version,
   startIndex,
+  driveIntent,
   onClose,
 }: PresentOverlayProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -101,6 +104,16 @@ export function PresentOverlay({
       ?.querySelector('iframe')
       ?.contentWindow?.postMessage({ type: 'deck:key', key }, '*')
   }, [])
+
+  useEffect(() => {
+    const command = driveIntent?.params?.presentation
+    if (command !== 'next' && command !== 'prev') return
+    const timer = window.setTimeout(
+      () => postDeckKey(command === 'next' ? 'ArrowRight' : 'ArrowLeft'),
+      100,
+    )
+    return () => window.clearTimeout(timer)
+  }, [driveIntent, postDeckKey])
 
   // Escape closes from the parent, regardless of focus location.
   useEffect(() => {

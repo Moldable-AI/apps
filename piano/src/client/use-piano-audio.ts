@@ -42,6 +42,10 @@ export interface AudioLoadState {
   error: string | null
 }
 
+export type AudioPrepareResult =
+  | { status: 'ready' }
+  | { status: 'interaction-required'; message: string }
+
 function createAudioContext() {
   return new AudioContext()
 }
@@ -290,6 +294,15 @@ export function usePianoAudio(
     )
     await resume()
     await loadPreset(presetId, activePack)
+    const audioContext = audioContextRef.current
+    if (!audioContext || !isPlayableAudioContext(audioContext)) {
+      return {
+        status: 'interaction-required',
+        message:
+          'Piano is ready, but this browser requires one press of Play before it can produce audio.',
+      } satisfies AudioPrepareResult
+    }
+    return { status: 'ready' } satisfies AudioPrepareResult
   }, [activePack, loadPreset, presetId, resetAudioGraph, resume])
 
   const prewarm = useCallback(async () => {

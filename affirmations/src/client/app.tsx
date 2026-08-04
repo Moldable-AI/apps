@@ -1,5 +1,6 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ChevronRight,
@@ -15,6 +16,7 @@ import {
   pushMoldableNavigation,
   resetMoldableNavigation,
   useMoldableNavigationPop,
+  useWorkspace,
 } from '@moldable-ai/ui'
 import {
   type Category,
@@ -40,6 +42,16 @@ import {
 
 const DAILY_CATEGORY_ID = 'daily'
 
+// Host-driven navigation intent queued by the server (drive contract). The
+// client fetches the single slot, applies the newest unseen intent, and acks it.
+type UiIntent = {
+  id: string
+  view: string
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
 function dateFromDayKey(dayKey: string) {
   const [year, month, day] = dayKey.split('-').map(Number)
   return new Date(year, month - 1, day)
@@ -61,6 +73,8 @@ function shuffle<T>(input: T[]): T[] {
 }
 
 export default function DailyAffirmations() {
+  const queryClient = useQueryClient()
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const { data: favorites = [], isLoading, isError } = useFavorites()
   const { mutate: setFavorite } = useSetFavorite()
   const updateFavoritesCache = useUpdateFavoritesCache()
@@ -72,6 +86,8 @@ export default function DailyAffirmations() {
   const [deckPosition, setDeckPosition] = useState(0)
   const [showFavorites, setShowFavorites] = useState(false)
   const [dayKey, setDayKey] = useState(() => getDayKey())
+  const [pendingIntent, setPendingIntent] = useState<UiIntent | null>(null)
+  const seenIntentIds = useRef<Set<string>>(new Set())
   const streak = useStreak(dayKey)
 
   // A shuffled deck per category. The cursor is the index of the affirmation
@@ -237,6 +253,106 @@ export default function DailyAffirmations() {
   useEffect(() => {
     resetMoldableNavigation()
   }, [])
+
+  // --- Drive contract: fetch the queued UI intent (single slot, last-wins). ---
+  const refreshUiIntent = useCallback(async () => {
+    try {
+      const res = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!res.ok) return
+      const intent = (await res.json()) as UiIntent | null
+      if (!intent?.id || seenIntentIds.current.has(intent.id)) return
+      setPendingIntent(intent)
+    } catch {
+      // Best-effort: ignore transient fetch failures.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void refreshUiIntent()
+  }, [refreshUiIntent])
+
+  // --- Live updates: chat mutations post `moldable:app-api-changed`. Only
+  // react to events targeting this app in the active workspace, then refetch
+  // the workspace-scoped queries and check for a queued navigation intent. ---
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as
+        | { type?: string; targetAppId?: string; workspaceId?: string }
+        | null
+        | undefined
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'affirmations') return
+      if (data.workspaceId && data.workspaceId !== workspaceId) return
+      void queryClient.invalidateQueries({
+        queryKey: ['affirmations-favorites', workspaceId],
+      })
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [queryClient, workspaceId, refreshUiIntent])
+
+  // --- Drive contract: apply a queued navigation intent so the UI visibly
+  // changes (open today's card, a theme deck, or the favorites overlay). ---
+  const applyUiIntent = useCallback(
+    (intent: UiIntent) => {
+      if (intent.view === 'favorites') {
+        if (!showFavorites) openFavorites()
+        return
+      }
+      if (showFavorites) closeFavorites('pop')
+
+      if (intent.view === 'daily') {
+        if (selectedCategory) popMoldableNavigation()
+        openDaily()
+        return
+      }
+
+      if (intent.view === 'category') {
+        const category = categories.find((item) => item.id === intent.entityId)
+        if (!category) {
+          // The category is gone or unknown — fall back to the dashboard.
+          if (selectedCategory) closeCategory('pop')
+          return
+        }
+        if (selectedCategory) popMoldableNavigation()
+        openCategory(category.id)
+        // Best-effort: surface the requested affirmation from the fresh deck.
+        const text = intent.params?.text
+        if (typeof text === 'string') {
+          const index = deckRef.current.indexOf(text)
+          if (index >= 0) showAt(index)
+        }
+        return
+      }
+
+      // 'home' and anything unrecognized: return to the dashboard.
+      if (selectedCategory) closeCategory('pop')
+    },
+    [
+      showFavorites,
+      selectedCategory,
+      openFavorites,
+      closeFavorites,
+      openDaily,
+      openCategory,
+      closeCategory,
+      showAt,
+    ],
+  )
+
+  // Apply the unseen intent visibly, then ack it so it is not replayed.
+  useEffect(() => {
+    if (!pendingIntent) return
+    const intent = pendingIntent
+    seenIntentIds.current.add(intent.id)
+    setPendingIntent(null)
+    applyUiIntent(intent)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    ).catch(() => undefined)
+  }, [pendingIntent, applyUiIntent, fetchWithWorkspace])
 
   // Keyboard navigation in the category viewer: ← / → step through the deck,
   // r jumps to a random affirmation. Disabled for the single-card daily and

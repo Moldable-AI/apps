@@ -1,0 +1,859 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Browse presentation decks, read their outline, and review speaker notes",
+  "entryRoute": "library",
+  "routes": [
+    {
+      "id": "library",
+      "title": "Slides",
+      "root": "library-root",
+      "query": {
+        "method": "slides.native.read",
+        "params": { "route": "library", "limit": 24 }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "New deck",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create",
+                "displayLabel": "New deck"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "library-root",
+          "component": "Column",
+          "children": [
+            "library-header",
+            "library-list",
+            "library-empty",
+            "library-truncation"
+          ]
+        },
+        {
+          "id": "library-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Your decks",
+          "subtitle": { "path": "/data/summary" }
+        },
+        {
+          "id": "library-list",
+          "component": "List",
+          "children": { "path": "/data/decks", "componentId": "library-button" }
+        },
+        {
+          "id": "library-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "library-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "deck",
+                "deckId": { "path": "id" },
+                "displayLabel": "Open deck"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "trailingText": { "path": "status" }
+        },
+        {
+          "id": "library-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "library-empty-item"
+          }
+        },
+        {
+          "id": "library-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "rectangle.stack",
+          "compact": true
+        },
+        {
+          "id": "library-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "deck",
+      "title": "Deck",
+      "root": "deck-root",
+      "query": {
+        "method": "slides.native.read",
+        "params": {
+          "route": "deck",
+          "deckId": { "$route": "deckId" },
+          "limit": 24
+        }
+      },
+      "components": [
+        {
+          "id": "deck-root",
+          "component": "Column",
+          "children": [
+            "deck-title",
+            "deck-subtitle",
+            "deck-status",
+            "deck-detail",
+            "edit-open",
+            "publish-actions",
+            "unpublish-actions",
+            "deck-header",
+            "add-slide",
+            "deck-slides",
+            "deck-empty",
+            "deck-truncation",
+            "delete-deck"
+          ]
+        },
+        {
+          "id": "deck-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "deck-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "body"
+        },
+        {
+          "id": "deck-status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/publishLabel" },
+          "tone": "neutral",
+          "icon": "rectangle.stack"
+        },
+        {
+          "id": "deck-detail",
+          "component": "Text",
+          "text": { "path": "/data/detail" },
+          "variant": "caption"
+        },
+        {
+          "id": "edit-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "edit-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-deck",
+                "deckId": { "path": "/data/id" },
+                "displayLabel": "Edit deck details"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Edit deck details",
+          "subtitle": "Change title or subtitle",
+          "leadingIcon": "square.and.pencil"
+        },
+        {
+          "id": "publish-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/publishActions",
+            "componentId": "publish-button"
+          }
+        },
+        {
+          "id": "publish-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "publish-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "publish-deck",
+                "deckId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "publish-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "unpublish-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/unpublishActions",
+            "componentId": "unpublish-button"
+          }
+        },
+        {
+          "id": "unpublish-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "unpublish-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "unpublish-deck",
+                "deckId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "unpublish-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "deck-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Outline",
+          "subtitle": "Tap a slide to read it"
+        },
+        {
+          "id": "add-slide",
+          "component": "Button",
+          "variant": "default",
+          "child": "add-slide-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "add-slide",
+                "deckId": { "path": "/data/id" },
+                "displayLabel": "Add slide"
+              }
+            }
+          }
+        },
+        {
+          "id": "add-slide-label",
+          "component": "Text",
+          "text": "Add blank slide"
+        },
+        {
+          "id": "deck-slides",
+          "component": "List",
+          "children": {
+            "path": "/data/slides",
+            "componentId": "deck-slide-button"
+          }
+        },
+        {
+          "id": "deck-slide-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "deck-slide-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "slide",
+                "deckId": { "path": "deckId" },
+                "slideIndex": { "path": "index" },
+                "displayLabel": "Open slide"
+              }
+            }
+          }
+        },
+        {
+          "id": "deck-slide-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "summary" },
+          "trailingText": { "path": "number" }
+        },
+        {
+          "id": "deck-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "deck-empty-item"
+          }
+        },
+        {
+          "id": "deck-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "rectangle.stack",
+          "compact": true
+        },
+        {
+          "id": "deck-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        },
+        {
+          "id": "delete-deck",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-deck-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-deck",
+                "deckId": { "path": "/data/id" },
+                "displayLabel": "Delete deck"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-deck-label",
+          "component": "Text",
+          "text": "Delete deck"
+        }
+      ]
+    },
+    {
+      "id": "slide",
+      "title": "Slide",
+      "root": "slide-root",
+      "query": {
+        "method": "slides.native.read",
+        "params": {
+          "route": "slide",
+          "deckId": { "$route": "deckId" },
+          "slideIndex": { "$route": "slideIndex" }
+        }
+      },
+      "components": [
+        {
+          "id": "slide-root",
+          "component": "Column",
+          "children": [
+            "slide-deck",
+            "slide-title",
+            "slide-position",
+            "slide-summary-card",
+            "slide-notes",
+            "slide-notes-empty",
+            "edit-slide-open",
+            "slide-previous",
+            "slide-next",
+            "delete-slide"
+          ]
+        },
+        {
+          "id": "slide-deck",
+          "component": "Text",
+          "text": { "path": "/data/deckTitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "slide-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "slide-position",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/position" },
+          "tone": "info",
+          "icon": "rectangle.stack"
+        },
+        {
+          "id": "slide-summary-card",
+          "component": "Card",
+          "child": "slide-summary"
+        },
+        {
+          "id": "slide-summary",
+          "component": "Text",
+          "text": { "path": "/data/summary" },
+          "variant": "body"
+        },
+        {
+          "id": "slide-notes",
+          "component": "List",
+          "children": {
+            "path": "/data/noteSections",
+            "componentId": "slide-note-group"
+          }
+        },
+        {
+          "id": "slide-note-group",
+          "component": "DisclosureGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "children": ["slide-note-text"],
+          "initiallyExpanded": true
+        },
+        {
+          "id": "slide-note-text",
+          "component": "Text",
+          "text": { "path": "text" },
+          "variant": "body"
+        },
+        {
+          "id": "slide-notes-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/noteEmptyStates",
+            "componentId": "slide-notes-empty-item"
+          }
+        },
+        {
+          "id": "slide-notes-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "text.bubble",
+          "compact": true
+        },
+        {
+          "id": "edit-slide-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "edit-slide-open-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-slide",
+                "deckId": { "path": "/data/deckId" },
+                "slideIndex": { "path": "/data/slideIndex" },
+                "displayLabel": "Edit slide details"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-slide-open-label",
+          "component": "Text",
+          "text": "Edit slide title and notes"
+        },
+        {
+          "id": "slide-previous",
+          "component": "List",
+          "children": {
+            "path": "/data/previousRoutes",
+            "componentId": "slide-previous-button"
+          }
+        },
+        {
+          "id": "slide-previous-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "slide-previous-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "slide",
+                "deckId": { "path": "deckId" },
+                "slideIndex": { "path": "slideIndex" },
+                "displayLabel": "Previous slide"
+              }
+            }
+          }
+        },
+        {
+          "id": "slide-previous-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "slide-next",
+          "component": "List",
+          "children": {
+            "path": "/data/nextRoutes",
+            "componentId": "slide-next-button"
+          }
+        },
+        {
+          "id": "slide-next-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "slide-next-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "slide",
+                "deckId": { "path": "deckId" },
+                "slideIndex": { "path": "slideIndex" },
+                "displayLabel": "Next slide"
+              }
+            }
+          }
+        },
+        {
+          "id": "slide-next-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "delete-slide",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-slide-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-slide",
+                "deckId": { "path": "/data/deckId" },
+                "slideId": { "path": "/data/slideId" },
+                "displayLabel": "Delete slide"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-slide-label",
+          "component": "Text",
+          "text": "Delete slide"
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "New deck",
+      "root": "create-root",
+      "initialData": { "draft": { "title": "" } },
+      "components": [
+        {
+          "id": "create-root",
+          "component": "Column",
+          "children": ["create-title", "create-submit", "create-note"]
+        },
+        {
+          "id": "create-title",
+          "component": "TextField",
+          "label": "Title",
+          "placeholder": "Untitled deck",
+          "value": { "path": "/draft/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/title" } }
+              },
+              "message": "Enter a deck title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-deck",
+                "title": { "path": "/draft/title" },
+                "displayLabel": "Create deck"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-submit-label",
+          "component": "Text",
+          "text": "Create deck"
+        },
+        {
+          "id": "create-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Creates an empty deck. Add slides here or ask Moldable to author the presentation.",
+          "icon": "rectangle.stack.badge.plus",
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "edit-deck",
+      "title": "Edit deck",
+      "root": "edit-deck-root",
+      "query": {
+        "method": "slides.native.read",
+        "params": {
+          "route": "deck",
+          "deckId": { "$route": "deckId" },
+          "limit": 24
+        }
+      },
+      "components": [
+        {
+          "id": "edit-deck-root",
+          "component": "Column",
+          "children": [
+            "edit-deck-title",
+            "edit-deck-subtitle",
+            "edit-deck-submit"
+          ]
+        },
+        {
+          "id": "edit-deck-title",
+          "component": "TextField",
+          "label": "Title",
+          "value": { "path": "/data/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-deck-subtitle",
+          "component": "TextField",
+          "label": "Subtitle",
+          "value": { "path": "/data/subtitle" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-deck-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-deck-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/title" } }
+              },
+              "message": "Enter a deck title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "save-deck",
+                "deckId": { "path": "/data/id" },
+                "title": { "path": "/data/title" },
+                "subtitle": { "path": "/data/subtitle" },
+                "displayLabel": "Save deck details"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-deck-submit-label",
+          "component": "Text",
+          "text": "Save details"
+        }
+      ]
+    },
+    {
+      "id": "edit-slide",
+      "title": "Edit slide",
+      "root": "edit-slide-root",
+      "query": {
+        "method": "slides.native.read",
+        "params": {
+          "route": "slide",
+          "deckId": { "$route": "deckId" },
+          "slideIndex": { "$route": "slideIndex" }
+        }
+      },
+      "components": [
+        {
+          "id": "edit-slide-root",
+          "component": "Column",
+          "children": [
+            "edit-slide-title",
+            "edit-slide-notes",
+            "edit-slide-submit"
+          ]
+        },
+        {
+          "id": "edit-slide-title",
+          "component": "TextField",
+          "label": "Slide title",
+          "value": { "path": "/data/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-slide-notes",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Speaker notes",
+          "value": { "path": "/data/notes" },
+          "minimumHeight": 180,
+          "maximumLength": 12000,
+          "showsCount": true
+        },
+        {
+          "id": "edit-slide-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-slide-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/title" } }
+              },
+              "message": "Enter a slide title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "save-slide",
+                "deckId": { "path": "/data/deckId" },
+                "slideId": { "path": "/data/slideId" },
+                "title": { "path": "/data/title" },
+                "notes": { "path": "/data/notes" },
+                "displayLabel": "Save slide details"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-slide-submit-label",
+          "component": "Text",
+          "text": "Save slide"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "create-deck",
+      "method": "slides.decks.create",
+      "params": { "title": { "$context": "title" } },
+      "risk": "important",
+      "successMessage": "Deck created.",
+      "refreshRoute": "library"
+    },
+    {
+      "id": "save-deck",
+      "method": "slides.decks.update",
+      "params": {
+        "id": { "$context": "deckId" },
+        "title": { "$context": "title" },
+        "subtitle": { "$context": "subtitle" }
+      },
+      "risk": "important",
+      "successMessage": "Deck details saved.",
+      "refreshRoute": "deck"
+    },
+    {
+      "id": "add-slide",
+      "method": "slides.slides.add",
+      "params": {
+        "id": { "$context": "deckId" },
+        "slide": {
+          "name": "New slide",
+          "transition": "fade",
+          "bodyHtml": "<div style=\"display:flex;height:100%;align-items:center;justify-content:center;font-family:system-ui\"><h2>New slide</h2></div>"
+        }
+      },
+      "risk": "important",
+      "successMessage": "Slide added.",
+      "refreshRoute": "deck"
+    },
+    {
+      "id": "save-slide",
+      "method": "slides.slides.update",
+      "params": {
+        "id": { "$context": "deckId" },
+        "slideId": { "$context": "slideId" },
+        "slide": {
+          "name": { "$context": "title" },
+          "notes": { "$context": "notes" }
+        }
+      },
+      "risk": "important",
+      "successMessage": "Slide details saved.",
+      "refreshRoute": "slide"
+    },
+    {
+      "id": "publish-deck",
+      "method": "slides.deck.publish",
+      "params": { "id": { "$context": "deckId" } },
+      "risk": "important",
+      "successMessage": "Deck publishing started.",
+      "refreshRoute": "deck"
+    },
+    {
+      "id": "unpublish-deck",
+      "method": "slides.deck.unpublish",
+      "params": { "id": { "$context": "deckId" } },
+      "risk": "important",
+      "successMessage": "Deck is now private.",
+      "refreshRoute": "deck"
+    },
+    {
+      "id": "delete-slide",
+      "method": "slides.slides.remove",
+      "params": {
+        "id": { "$context": "deckId" },
+        "slideId": { "$context": "slideId" }
+      },
+      "risk": "destructive",
+      "confirmation": {
+        "title": "Delete slide?",
+        "message": "This permanently removes the selected slide from the deck.",
+        "confirmLabel": "Delete slide"
+      },
+      "successMessage": "Slide deleted.",
+      "refreshRoute": "deck"
+    },
+    {
+      "id": "delete-deck",
+      "method": "slides.decks.delete",
+      "params": { "id": { "$context": "deckId" } },
+      "risk": "destructive",
+      "confirmation": {
+        "title": "Delete deck?",
+        "message": "This permanently deletes the deck, its slides, and workspace assets.",
+        "confirmLabel": "Delete deck"
+      },
+      "successMessage": "Deck deleted.",
+      "refreshRoute": "library"
+    }
+  ],
+  "limitations": [
+    "The iPhone app supports reading, metadata and notes edits, deck/slide creation and deletion, and publishing. Authored HTML/CSS playback, rich visual editing, reordering, and version reverts remain on desktop or in conversation."
+  ]
+}

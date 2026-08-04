@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query'
 import {
   AppWindow,
+  ArrowLeft,
   ArrowUp,
   ArrowUpFromLine,
   Ban,
@@ -71,6 +72,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Separator,
+  Toolbar,
+  ToolbarActions,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -163,6 +166,14 @@ interface GitData {
   branches: string[]
   isClean?: boolean
   pullRequest?: PullRequestStatus
+}
+
+type GitUiIntent = {
+  id: string
+  view: 'repositories' | 'repository' | 'changes' | 'history'
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
 }
 
 interface DetectedEditor {
@@ -439,6 +450,7 @@ export default function GitFlowPage() {
   const fileFilterInputRef = useRef<HTMLInputElement | null>(null)
   const selectionAnchorRef = useRef<string | null>(null)
   const initializedSelectionRepoRef = useRef<string | null>(null)
+  const seenIntentIds = useRef<Set<string>>(new Set())
 
   // Query for Git data (status, branches, etc)
   const {
@@ -1491,11 +1503,7 @@ export default function GitFlowPage() {
     setSelectedCommitFile(null)
   }
 
-  const handleChangesTabSelect = (syncValue?: 'pop' | 'none' | unknown) => {
-    const sync = syncValue === 'none' ? 'none' : 'pop'
-    if (sync === 'pop' && view === 'history') {
-      popMoldableNavigation('history')
-    }
+  const handleChangesTabSelect = () => {
     const nextPath = filteredFiles[0]?.path ?? data?.files?.[0]?.path ?? null
     setView('changes')
     setSelectedCommit(null)
@@ -1506,9 +1514,6 @@ export default function GitFlowPage() {
   }
 
   const handleHistoryTabSelect = () => {
-    if (view !== 'history') {
-      pushMoldableNavigation({ id: 'history', title: 'History' })
-    }
     setView('history')
     setSelectedFile(null)
     setSelectedActionFiles(new Set())
@@ -1526,10 +1531,6 @@ export default function GitFlowPage() {
       setSelectedCommit(null)
       setSelectedCommitFile(null)
       return
-    }
-
-    if (entryId === 'history' || view === 'history') {
-      handleChangesTabSelect('none')
     }
   })
 
@@ -1789,6 +1790,15 @@ export default function GitFlowPage() {
     repoMutation.mutate(repoPath)
   }
 
+  const handleRepoBack = () => {
+    popMoldableNavigation('repo')
+    setScreen('home')
+    setView('changes')
+    setSelectedFile(null)
+    setSelectedCommit(null)
+    setSelectedCommitFile(null)
+  }
+
   const handleBranchChange = (branch: string) => {
     if (repositoryControlsDisabled || branch === data?.currentBranch) return
 
@@ -1931,6 +1941,63 @@ export default function GitFlowPage() {
   // { type: 'moldable:navigate', path } — switch straight to that repo.
   const handleRepoChangeRef = useRef(handleRepoChange)
   handleRepoChangeRef.current = handleRepoChange
+
+  const consumeUiIntent = useCallback(async () => {
+    if (repositoryControlsDisabled) return
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as GitUiIntent | null
+    if (!intent || seenIntentIds.current.has(intent.id)) return
+
+    if (intent.view === 'repositories') {
+      if (screen === 'detail') popMoldableNavigation('repo')
+      setScreen('home')
+      setView('changes')
+    } else if (intent.entityId) {
+      handleRepoChangeRef.current(intent.entityId)
+      if (intent.view === 'history') {
+        setView('history')
+      } else {
+        setView('changes')
+      }
+    }
+
+    seenIntentIds.current.add(intent.id)
+    await fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [fetchWithWorkspace, repositoryControlsDisabled, screen])
+
+  useEffect(() => {
+    void consumeUiIntent()
+    const handleAppApiChanged = (event: MessageEvent) => {
+      const payload = event.data as {
+        type?: string
+        workspaceId?: string
+        targetAppId?: string
+        method?: string
+      }
+      if (payload.type !== 'moldable:app-api-changed') return
+      if (
+        payload.targetAppId !== 'git-flow' ||
+        payload.workspaceId !== workspaceId
+      )
+        return
+      if (payload.method?.startsWith('git-flow.')) {
+        void queryClient.invalidateQueries({
+          queryKey: ['git-status', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['git-history', workspaceId],
+        })
+      }
+      void consumeUiIntent()
+    }
+    window.addEventListener('message', handleAppApiChanged)
+    return () => window.removeEventListener('message', handleAppApiChanged)
+  }, [consumeUiIntent, queryClient, workspaceId])
+
   useEffect(() => {
     const handler = (event: MessageEvent) => {
       const data = event.data as { type?: string; path?: unknown } | null
@@ -2376,12 +2443,20 @@ export default function GitFlowPage() {
 
   if (loading && !data) {
     return (
-      <div className="bg-background flex h-screen items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <RefreshCw className="text-primary/40 size-8 animate-spin" />
-          <p className="text-muted-foreground animate-pulse text-sm font-medium tracking-tight">
-            Accessing Git Repository...
-          </p>
+      <div className="bg-background flex h-screen flex-col">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="border-0"
+        />
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <div className="flex flex-col items-center gap-4">
+            <RefreshCw className="text-primary/40 size-8 animate-spin" />
+            <p className="text-muted-foreground animate-pulse text-sm font-medium tracking-tight">
+              Accessing Git Repository...
+            </p>
+          </div>
         </div>
       </div>
     )
@@ -2431,12 +2506,19 @@ export default function GitFlowPage() {
 
     return (
       <div className="bg-background text-foreground flex h-screen flex-col overflow-hidden">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="border-0"
+        >
+          <ToolbarActions>{homeActions}</ToolbarActions>
+        </Toolbar>
         <div className="relative min-h-0 flex-1 overflow-y-auto">
           {renderErrorOverlay()}
 
           {!hasRepos ? (
             <div className="relative flex h-full flex-col items-center justify-center gap-4 px-8 text-center">
-              <div className="absolute right-2 top-2">{homeActions}</div>
               <div className="flex size-16 items-center justify-center rounded-full bg-green-500/10 text-green-600 dark:text-green-400">
                 <CheckCircle2 className="size-9" />
               </div>
@@ -2457,8 +2539,6 @@ export default function GitFlowPage() {
             </div>
           ) : (
             <div className="mx-auto w-full max-w-2xl space-y-3 p-3 sm:p-4">
-              {homeActions}
-
               {shipFeedback && (
                 <div className="bg-primary/10 text-primary border-primary/20 animate-in fade-in slide-in-from-top-1 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold">
                   <CheckCircle2 className="size-3.5" />
@@ -2741,8 +2821,17 @@ export default function GitFlowPage() {
       </AlertDialog>
 
       {/* Header */}
-      <header className="bg-muted/30 flex h-12 shrink-0 items-center justify-between border-b pl-2 pr-4 backdrop-blur-md">
+      <Toolbar position="top" variant="panel" material="none">
         <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleRepoBack}
+            title="Back to repositories"
+            aria-label="Back to repositories"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors"
+          >
+            <ArrowLeft className="size-4" />
+          </button>
           <div className="flex min-w-0 items-center gap-2">
             <Select
               value={data?.repoPath || undefined}
@@ -2883,7 +2972,7 @@ export default function GitFlowPage() {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-3">
+        <ToolbarActions className="gap-3">
           {canViewPullRequest || canOpenPullRequest ? (
             <button
               onClick={() => {
@@ -2945,8 +3034,8 @@ export default function GitFlowPage() {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-        </div>
-      </header>
+        </ToolbarActions>
+      </Toolbar>
 
       <div className="relative flex flex-1 overflow-hidden">
         {/* Commit Hook Error HUD */}

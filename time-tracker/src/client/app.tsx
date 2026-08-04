@@ -1,20 +1,24 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, List } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AppFrame,
+  AppFrameContent,
   Button,
   ScrollArea,
+  SegmentedControl,
+  SegmentedControlItem,
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
-  popMoldableNavigation,
-  pushMoldableNavigation,
-  resetMoldableNavigation,
-  useMoldableNavigationPop,
+  Toolbar,
+  ToolbarActions,
+  ToolbarGroup,
+  useWorkspace,
 } from '@moldable-ai/ui'
-import { cn } from '@/lib/utils'
 import { ExportDialog } from '@/components/export-dialog'
 import { NewProjectDialog } from '@/components/new-project-dialog'
 import { ProjectManager } from '@/components/project-manager'
@@ -25,7 +29,41 @@ import { addWeeks, endOfWeek, format, startOfWeek, subWeeks } from 'date-fns'
 
 type ViewMode = 'list' | 'calendar'
 
+const APP_ID = 'time-tracker'
+
+type UiIntent = {
+  id: string
+  view: 'list' | 'calendar' | 'projects'
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+type AppApiChangedMessage = {
+  type?: unknown
+  workspaceId?: unknown
+  targetAppId?: unknown
+  method?: unknown
+}
+
+// Which query families an RPC method touches. Unknown methods invalidate
+// everything workspace-scoped so remote writes are never missed.
+function queryKeysForMethod(method: string): string[] {
+  if (method.includes('.projects.')) return ['projects']
+  if (method.includes('.entries.')) return ['entries']
+  // The signature start may auto-create a project and close out a running
+  // entry, so it touches all three families.
+  if (method === 'time-tracker.timer.start') {
+    return ['timer', 'entries', 'projects']
+  }
+  // Stopping a timer creates an entry; keep entries fresh for all timer ops.
+  if (method.includes('.timer.')) return ['timer', 'entries']
+  return ['projects', 'entries', 'timer']
+}
+
 export default function HomePage() {
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const queryClient = useQueryClient()
   const [currentWeek, setCurrentWeek] = useState(() =>
     startOfWeek(new Date(), { weekStartsOn: 0 }),
   )
@@ -33,10 +71,6 @@ export default function HomePage() {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date())
   const [showProjectManager, setShowProjectManager] = useState(false)
   const [showNewProject, setShowNewProject] = useState(false)
-
-  useEffect(() => {
-    resetMoldableNavigation()
-  }, [])
 
   const weekEnd = endOfWeek(currentWeek, { weekStartsOn: 0 })
   const startDate = format(currentWeek, 'yyyy-MM-dd')
@@ -67,52 +101,127 @@ export default function HomePage() {
 
   const openProjectManager = useCallback(() => {
     if (showProjectManager) return
-    pushMoldableNavigation({ id: 'projects', title: 'Projects' })
     setShowProjectManager(true)
   }, [showProjectManager])
 
-  const closeProjectManager = useCallback((sync: 'pop' | 'none' = 'pop') => {
-    if (sync === 'pop') popMoldableNavigation()
+  const closeProjectManager = useCallback(() => {
     setShowProjectManager(false)
   }, [])
 
   const selectViewMode = useCallback(
     (mode: ViewMode) => {
       if (mode === viewMode) return
-      if (mode === 'calendar') {
-        pushMoldableNavigation({ id: 'calendar', title: 'Week' })
-      } else {
-        popMoldableNavigation('calendar')
-      }
       setViewMode(mode)
     },
     [viewMode],
   )
 
-  useMoldableNavigationPop(() => {
-    if (showProjectManager) {
-      closeProjectManager('none')
-      return
+  // --- Drive contract: apply host navigation intents and live updates ---
+
+  const applyUiIntent = useCallback(
+    (intent: UiIntent) => {
+      const rawDate =
+        typeof intent.params?.date === 'string'
+          ? intent.params.date
+          : intent.entityId
+      if (rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+        const date = new Date(`${rawDate}T00:00:00`)
+        if (!Number.isNaN(date.getTime())) {
+          setCurrentWeek(startOfWeek(date, { weekStartsOn: 0 }))
+          setSelectedDate(date)
+        }
+      }
+
+      if (intent.view === 'projects') {
+        openProjectManager()
+        return
+      }
+
+      if (showProjectManager) closeProjectManager()
+      selectViewMode(intent.view)
+    },
+    [
+      openProjectManager,
+      closeProjectManager,
+      showProjectManager,
+      selectViewMode,
+    ],
+  )
+
+  // Keep a ref so intent consumption doesn't re-subscribe listeners whenever
+  // view state (and therefore applyUiIntent) changes.
+  const applyUiIntentRef = useRef(applyUiIntent)
+  useEffect(() => {
+    applyUiIntentRef.current = applyUiIntent
+  }, [applyUiIntent])
+
+  const seenIntentIdsRef = useRef(new Set<string>())
+
+  const consumeUiIntent = useCallback(async () => {
+    try {
+      const res = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!res.ok) return
+      const intent = (await res.json()) as UiIntent | null
+      if (!intent || typeof intent.id !== 'string') return
+      if (seenIntentIdsRef.current.has(intent.id)) return
+      seenIntentIdsRef.current.add(intent.id)
+      applyUiIntentRef.current(intent)
+      await fetchWithWorkspace(
+        `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+        { method: 'DELETE' },
+      )
+    } catch {
+      // Intent polling is best-effort; ignore transient fetch failures.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void consumeUiIntent()
+  }, [consumeUiIntent, workspaceId])
+
+  // Chat/host mutations post `moldable:app-api-changed`; invalidate the
+  // queries the method touched and pick up any pending navigation intent.
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const data = event.data as AppApiChangedMessage | null
+      if (!data || data.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== APP_ID) return
+      if (
+        typeof data.workspaceId === 'string' &&
+        data.workspaceId !== workspaceId
+      ) {
+        return
+      }
+
+      const method = typeof data.method === 'string' ? data.method : ''
+      for (const key of queryKeysForMethod(method)) {
+        void queryClient.invalidateQueries({
+          predicate: (query) =>
+            query.queryKey[0] === key && query.queryKey[1] === workspaceId,
+        })
+      }
+      void consumeUiIntent()
     }
 
-    if (viewMode === 'calendar') {
-      setViewMode('list')
-    }
-  })
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [queryClient, workspaceId, consumeUiIntent])
 
   return (
-    <div className="bg-background flex h-screen flex-col">
-      {/* Header with Timer */}
-      <header className="border-border shrink-0 border-b px-6 py-3">
-        <div className="flex items-center gap-4">
+    <AppFrame>
+      {/* Unified native titlebar with the primary timer controls. */}
+      <Toolbar position="top" className="gap-4 px-6">
+        <ToolbarGroup className="min-w-0 flex-[0_1_48rem] gap-4">
           <Timer
             onNewProject={() => setShowNewProject(true)}
             onManageProjects={openProjectManager}
           />
-          <div className="bg-border h-8 w-px shrink-0" />
+        </ToolbarGroup>
+        <div className="min-w-8 flex-1" aria-hidden="true" />
+        <ToolbarActions>
           <ExportDialog />
-        </div>
-      </header>
+        </ToolbarActions>
+      </Toolbar>
 
       {/* New Project Dialog */}
       <NewProjectDialog
@@ -125,7 +234,7 @@ export default function HomePage() {
         open={showProjectManager}
         onOpenChange={(open) => {
           if (open) openProjectManager()
-          else closeProjectManager('pop')
+          else closeProjectManager()
         }}
       >
         <SheetContent className="flex flex-col px-6">
@@ -139,86 +248,76 @@ export default function HomePage() {
       </Sheet>
 
       {/* Main content */}
-      <div className="flex min-h-0 flex-1">
-        {/* Main area */}
-        <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {/* View controls */}
-          <div className="border-border flex shrink-0 items-center justify-between border-b px-6 py-3">
-            <div className="flex items-center gap-2">
-              {/* Week navigation */}
-              <Button variant="ghost" size="icon" onClick={goToPrevWeek}>
-                <ChevronLeft className="size-4" />
-              </Button>
-              <span className="min-w-[180px] text-center text-sm font-medium">
-                {format(currentWeek, 'MMM d')} –{' '}
-                {format(weekEnd, 'MMM d, yyyy')}
-              </span>
-              <Button variant="ghost" size="icon" onClick={goToNextWeek}>
-                <ChevronRight className="size-4" />
-              </Button>
-              <Button variant="outline" size="sm" onClick={goToToday}>
-                Today
-              </Button>
-            </div>
+      <AppFrameContent scrollable={false} chatSafe={false}>
+        <div className="flex h-full min-h-0">
+          {/* Main area */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {/* View controls */}
+            <Toolbar className="justify-between px-6 py-3">
+              <div className="flex items-center gap-2">
+                {/* Week navigation */}
+                <Button variant="ghost" size="icon" onClick={goToPrevWeek}>
+                  <ChevronLeft className="size-4" />
+                </Button>
+                <span className="min-w-[180px] text-center text-sm font-medium">
+                  {format(currentWeek, 'MMM d')} –{' '}
+                  {format(weekEnd, 'MMM d, yyyy')}
+                </span>
+                <Button variant="ghost" size="icon" onClick={goToNextWeek}>
+                  <ChevronRight className="size-4" />
+                </Button>
+                <Button variant="outline" size="sm" onClick={goToToday}>
+                  Today
+                </Button>
+              </div>
 
-            {/* View toggle */}
-            <div className="bg-muted flex rounded-lg p-1">
-              <button
-                onClick={() => selectViewMode('list')}
-                className={cn(
-                  'flex cursor-pointer items-center gap-1.5 rounded px-3 py-1.5 text-sm transition-colors',
-                  viewMode === 'list'
-                    ? 'bg-background text-foreground shadow'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
+              {/* View toggle */}
+              <SegmentedControl
+                aria-label="Time entry view"
+                value={viewMode}
+                onValueChange={(value) => selectViewMode(value as ViewMode)}
               >
-                <List className="size-4" />
-                List
-              </button>
-              <button
-                onClick={() => selectViewMode('calendar')}
-                className={cn(
-                  'flex cursor-pointer items-center gap-1.5 rounded px-3 py-1.5 text-sm transition-colors',
-                  viewMode === 'calendar'
-                    ? 'bg-background text-foreground shadow'
-                    : 'text-muted-foreground hover:text-foreground',
+                <SegmentedControlItem value="list">
+                  <List className="size-4" />
+                  List
+                </SegmentedControlItem>
+                <SegmentedControlItem value="calendar">
+                  <CalendarDays className="size-4" />
+                  Week
+                </SegmentedControlItem>
+              </SegmentedControl>
+            </Toolbar>
+
+            {/* Content area */}
+            <ScrollArea className="min-h-0 flex-1">
+              <div className="p-6 pb-[var(--chat-safe-padding)]">
+                {viewMode === 'calendar' && (
+                  <div className="mb-6">
+                    <WeekCalendar
+                      weekStart={currentWeek}
+                      selectedDate={selectedDate}
+                      onSelectDate={setSelectedDate}
+                    />
+                  </div>
                 )}
-              >
-                <CalendarDays className="size-4" />
-                Week
-              </button>
-            </div>
+
+                {viewMode === 'calendar' && selectedDate && (
+                  <div className="mb-4">
+                    <h3 className="text-muted-foreground text-sm font-medium">
+                      Entries for {format(selectedDate, 'EEEE, MMMM d')}
+                    </h3>
+                  </div>
+                )}
+
+                <TimeList
+                  startDate={listDates.startDate}
+                  endDate={listDates.endDate}
+                />
+              </div>
+            </ScrollArea>
           </div>
-
-          {/* Content area */}
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="p-6 pb-[var(--chat-safe-padding)]">
-              {viewMode === 'calendar' && (
-                <div className="mb-6">
-                  <WeekCalendar
-                    weekStart={currentWeek}
-                    selectedDate={selectedDate}
-                    onSelectDate={setSelectedDate}
-                  />
-                </div>
-              )}
-
-              {viewMode === 'calendar' && selectedDate && (
-                <div className="mb-4">
-                  <h3 className="text-muted-foreground text-sm font-medium">
-                    Entries for {format(selectedDate, 'EEEE, MMMM d')}
-                  </h3>
-                </div>
-              )}
-
-              <TimeList
-                startDate={listDates.startDate}
-                endDate={listDates.endDate}
-              />
-            </div>
-          </ScrollArea>
-        </main>
-      </div>
-    </div>
+        </div>
+      </AppFrameContent>
+    </AppFrame>
   )
 }

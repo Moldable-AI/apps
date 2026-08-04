@@ -72,3 +72,15 @@ export interface TasksData {
 export interface ProjectWithTasks extends Project {
   tasks: Task[]
 }
+
+export const TASKS_UI_VIEWS = ['projects', 'project', 'task'] as const
+
+export type TasksUiView = (typeof TASKS_UI_VIEWS)[number]
+
+export interface TasksUiIntent {
+  id: string
+  view: TasksUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}

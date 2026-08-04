@@ -18,12 +18,12 @@
     "version": 1,
     "capabilities": [
       {
-        "id": "recipes.recipes",
+        "id": "recipes-app.recipes",
         "name": "Recipes",
         "description": "Read and manage saved recipes in this workspace.",
         "scopes": [
           {
-            "id": "recipes.list",
+            "id": "recipes-app.list",
             "name": "List recipes",
             "description": "List recipes with optional filters for text, category, difficulty, favorites, and deleted state.",
             "inputSchema": {
@@ -54,7 +54,7 @@
             }
           },
           {
-            "id": "recipes.search",
+            "id": "recipes-app.search",
             "name": "Search recipes",
             "description": "Search recipe titles, descriptions, categories, ingredients, and instructions.",
             "inputSchema": {
@@ -72,7 +72,7 @@
             }
           },
           {
-            "id": "recipes.get",
+            "id": "recipes-app.get",
             "name": "Get recipe",
             "description": "Get one recipe by ID.",
             "inputSchema": {
@@ -86,7 +86,7 @@
             }
           },
           {
-            "id": "recipes.create",
+            "id": "recipes-app.create",
             "name": "Create recipe",
             "description": "Create a new recipe. `instructions` accepts Markdown (use a numbered list for steps — each item becomes a Cook Mode step); `ingredients` is one item per array entry; `servings`, `prepTime`, `cookingTime`, `sourceUrl`, and `tags` are optional.",
             "inputSchema": {
@@ -143,7 +143,7 @@
             }
           },
           {
-            "id": "recipes.update",
+            "id": "recipes-app.update",
             "name": "Update recipe",
             "description": "Update recipe fields.",
             "inputSchema": {
@@ -206,7 +206,7 @@
             }
           },
           {
-            "id": "recipes.favorite",
+            "id": "recipes-app.favorite",
             "name": "Favorite recipe",
             "description": "Set a recipe favorite state.",
             "inputSchema": {
@@ -223,7 +223,7 @@
             }
           },
           {
-            "id": "recipes.delete",
+            "id": "recipes-app.delete",
             "name": "Delete recipe",
             "description": "Move one recipe to deleted state.",
             "inputSchema": {

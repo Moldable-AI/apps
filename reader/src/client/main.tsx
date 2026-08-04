@@ -3,15 +3,18 @@ import { type Root, createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
   type AppErrorSource,
+  AppFrame,
+  AppFrameContent,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
 import './globals.css'
-import './moldable-chat-safe-area'
+import { installMoldableDeliveryLifecycle } from './moldable-delivery-lifecycle'
 import { QueryProvider } from './query-provider'
 
 installMoldableFrameLifecycle()
+installMoldableDeliveryLifecycle()
 
 function toError(value: unknown): Error {
   if (value instanceof Error) return value
@@ -54,7 +57,11 @@ async function startReader() {
           <ThemeProvider>
             <WorkspaceProvider>
               <QueryProvider>
-                <App />
+                <AppFrame>
+                  <AppFrameContent scrollable={false} chatSafe={false}>
+                    <App />
+                  </AppFrameContent>
+                </AppFrame>
               </QueryProvider>
             </WorkspaceProvider>
           </ThemeProvider>

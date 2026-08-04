@@ -28,6 +28,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -47,6 +48,11 @@ import {
   DialogHeader,
   DialogTitle,
   Slider,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarDescription,
+  ToolbarTitle,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -78,6 +84,22 @@ import type {
 type ViewKind = 'worlds' | 'world' | 'specimen'
 type PromptGenerateHandler = (prompt: string, categoryId?: string) => void
 type NavigationSync = 'push' | 'pop' | 'reset' | 'none'
+
+type MicroscopeUiIntent = {
+  id: string
+  view: 'library' | 'category' | 'entry'
+  entityId?: string
+  createdAt: string
+}
+
+type AppApiChangedMessage = {
+  type: 'moldable:app-api-changed'
+  workspaceId?: string
+  callerAppId?: string
+  targetAppId?: string
+  method?: string
+  scopes?: string[]
+}
 
 const QUALITY_OPTIONS: Array<{
   id: MicroscopeSettings['quality']
@@ -769,76 +791,96 @@ function WorldView({
   )
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-6">
-      <div className="mx-auto w-full max-w-5xl">
-        <div className="animate-chrome-in mb-6">
-          <button
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="animate-chrome-in border-border/40 border-b"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onBack}
+          aria-label="Back to worlds"
+          className="size-8 shrink-0 cursor-pointer rounded-full"
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+        <ToolbarContent>
+          <ToolbarTitle>{category.name}</ToolbarTitle>
+          <ToolbarDescription>{category.description}</ToolbarDescription>
+        </ToolbarContent>
+        <ToolbarActions>
+          <Button
             type="button"
-            onClick={onBack}
-            className="text-muted-foreground hover:text-foreground -ml-1.5 mb-2 inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs transition-colors"
+            variant="ghost"
+            size="sm"
+            onClick={onGenerate}
+            className="cursor-pointer gap-1.5"
           >
-            <ArrowLeft className="size-3.5" />
-            Worlds
-          </button>
-          <h1 className="text-foreground text-2xl font-semibold tracking-tight">
-            {category.name}
-          </h1>
-          <p className="text-muted-foreground mt-1 max-w-2xl text-sm leading-5">
-            {category.description}
-          </p>
-        </div>
+            <Sparkles className="size-3.5" />
+            Generate
+          </Button>
+        </ToolbarActions>
+      </Toolbar>
 
-        {inWorld.length === 0 ? (
-          <div className="border-border/60 mt-6 rounded-xl border border-dashed p-10 text-center">
-            <p className="text-foreground text-sm">Nothing here yet.</p>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Generate the first exploration for {category.name.toLowerCase()}.
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onGenerate}
-              className="mt-4 cursor-pointer"
-            >
-              <Sparkles className="mr-1.5 size-3.5" />
-              Generate
-            </Button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {inWorld.map((item, index) => (
-              <SpecimenCard
-                key={item.id}
-                exploration={item}
-                index={index}
-                onSelect={() => onSpecimen(item.id)}
-              />
-            ))}
-          </div>
-        )}
-
-        {category.prompts.length > 0 ? (
-          <section className="mt-10">
-            <h2 className="text-muted-foreground mb-3 text-[10px] font-medium uppercase tracking-wider">
-              Try
-            </h2>
-            <div className="flex flex-col">
-              {category.prompts.slice(0, 18).map((item, index) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => onPromptGenerate(item, category.id)}
-                  style={{ animationDelay: `${index * 20}ms` }}
-                  className="animate-card-in text-foreground/85 hover:text-foreground hover:bg-muted/50 group flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-[13px] leading-5 transition-colors"
-                >
-                  <Sparkles className="text-muted-foreground/70 group-hover:text-primary size-3.5 shrink-0 transition-colors" />
-                  <span>{item}</span>
-                </button>
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-6">
+        <div className="mx-auto w-full max-w-5xl">
+          {inWorld.length === 0 ? (
+            <div className="border-border/60 mt-6 rounded-xl border border-dashed p-10 text-center">
+              <p className="text-foreground text-sm">Nothing here yet.</p>
+              <p className="text-muted-foreground mt-1 text-xs">
+                Generate the first exploration for {category.name.toLowerCase()}
+                .
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onGenerate}
+                className="mt-4 cursor-pointer"
+              >
+                <Sparkles className="mr-1.5 size-3.5" />
+                Generate
+              </Button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {inWorld.map((item, index) => (
+                <SpecimenCard
+                  key={item.id}
+                  exploration={item}
+                  index={index}
+                  onSelect={() => onSpecimen(item.id)}
+                />
               ))}
             </div>
-          </section>
-        ) : null}
+          )}
+
+          {category.prompts.length > 0 ? (
+            <section className="mt-10">
+              <h2 className="text-muted-foreground mb-3 text-[10px] font-medium uppercase tracking-wider">
+                Try
+              </h2>
+              <div className="flex flex-col">
+                {category.prompts.slice(0, 18).map((item, index) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => onPromptGenerate(item, category.id)}
+                    style={{ animationDelay: `${index * 20}ms` }}
+                    className="animate-card-in text-foreground/85 hover:text-foreground hover:bg-muted/50 group flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-left text-[13px] leading-5 transition-colors"
+                  >
+                    <Sparkles className="text-muted-foreground/70 group-hover:text-primary size-3.5 shrink-0 transition-colors" />
+                    <span>{item}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
       </div>
       <FloatingGenerate onClick={onGenerate} sample={samplePrompt} />
     </div>
@@ -1063,38 +1105,34 @@ function SpecimenView({
         />
       </div>
 
-      <div className="animate-chrome-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-3 p-4">
-        <div className="pointer-events-auto flex min-w-0 max-w-[60%] items-start gap-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="bg-background/70 hover:bg-background/95 size-8 shrink-0 cursor-pointer rounded-full backdrop-blur-md"
-                onClick={onBack}
-                aria-label="Back"
-              >
-                <ArrowLeft className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              Back to {category?.name ?? 'library'}
-            </TooltipContent>
-          </Tooltip>
-          <div className="min-w-0">
-            {category ? (
-              <p className="text-muted-foreground mb-0.5 truncate text-[10px] font-medium uppercase tracking-wider">
-                {category.name}
-              </p>
-            ) : null}
-            <h1 className="text-foreground truncate text-lg font-semibold tracking-tight">
-              {exploration.title}
-            </h1>
-          </div>
-        </div>
-
-        <div className="pointer-events-auto flex shrink-0 items-center gap-1">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="animate-chrome-in pointer-events-auto absolute inset-x-0 top-0 z-10 gap-2 border-0 bg-transparent"
+      >
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="bg-background/70 hover:bg-background/95 size-8 shrink-0 cursor-pointer rounded-full backdrop-blur-md"
+              onClick={onBack}
+              aria-label="Back"
+            >
+              <ArrowLeft className="size-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Back to {category?.name ?? 'library'}</TooltipContent>
+        </Tooltip>
+        <ToolbarContent>
+          <ToolbarTitle>{exploration.title}</ToolbarTitle>
+          {category ? (
+            <ToolbarDescription>{category.name}</ToolbarDescription>
+          ) : null}
+        </ToolbarContent>
+        <ToolbarActions>
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -1117,8 +1155,8 @@ function SpecimenView({
                 : 'About this'}
             </TooltipContent>
           </Tooltip>
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
       {generating ? (
         <div
@@ -2557,6 +2595,9 @@ export function App() {
   const [trackedIds, setTrackedIds] = useState<Set<string>>(() => new Set())
   const [pendingSubmissions, setPendingSubmissions] = useState<string[]>([])
   const [dockOpen, setDockOpen] = useState(false)
+  const [pendingUiIntent, setPendingUiIntent] =
+    useState<MicroscopeUiIntent | null>(null)
+  const seenUiIntentIds = useRef<Set<string>>(new Set())
 
   const libraryQuery = useQuery({
     queryKey: ['microscope-library', workspaceId],
@@ -2583,6 +2624,59 @@ export function App() {
   })
 
   const settings = { ...DEFAULT_SETTINGS, ...settingsQuery.data }
+
+  const refreshUiIntent = useCallback(async () => {
+    try {
+      const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!response.ok) return
+      const intent = (await response.json()) as MicroscopeUiIntent | null
+      if (!intent?.id || seenUiIntentIds.current.has(intent.id)) return
+      setPendingUiIntent(intent)
+    } catch {
+      // Best-effort; retry when the host reports another app API call.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void refreshUiIntent()
+  }, [refreshUiIntent])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as AppApiChangedMessage | null
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'microscope') return
+      if (data.workspaceId && data.workspaceId !== workspaceId) return
+
+      const touched = new Set([data.method, ...(data.scopes ?? [])])
+      if (
+        [...touched].some(
+          (method) =>
+            method?.startsWith('microscope.') &&
+            method !== 'microscope.settings' &&
+            !method.startsWith('microscope.ui.'),
+        )
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ['microscope-library', workspaceId],
+        })
+      }
+      if (
+        [...touched].some(
+          (method) =>
+            method === 'microscope.settings' ||
+            method === 'microscope.updateSettings',
+        )
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ['microscope-settings', workspaceId],
+        })
+      }
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [queryClient, refreshUiIntent, workspaceId])
 
   useEffect(() => {
     if (!generateOpen) {
@@ -3043,6 +3137,44 @@ export function App() {
     [allExplorations, selectExploration],
   )
 
+  useEffect(() => {
+    if (!pendingUiIntent) return
+    if (pendingUiIntent.view === 'entry') {
+      const entry = allExplorations.find(
+        (candidate) => candidate.id === pendingUiIntent.entityId,
+      )
+      if (!entry) {
+        void queryClient.invalidateQueries({
+          queryKey: ['microscope-library', workspaceId],
+        })
+        return
+      }
+      selectExploration(entry, 'none')
+    } else if (pendingUiIntent.view === 'category') {
+      if (!pendingUiIntent.entityId) return
+      goWorld(pendingUiIntent.entityId, 'none')
+    } else {
+      goWorlds('none')
+    }
+
+    const intentId = pendingUiIntent.id
+    seenUiIntentIds.current.add(intentId)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intentId)}`,
+      { method: 'DELETE' },
+    )
+  }, [
+    allExplorations,
+    fetchWithWorkspace,
+    goWorld,
+    goWorlds,
+    pendingUiIntent,
+    queryClient,
+    selectExploration,
+    workspaceId,
+  ])
+
   useMoldableNavigationPop((message) => {
     const entryId = message.entry?.id ?? ''
 
@@ -3228,7 +3360,7 @@ export function App() {
   }
 
   return (
-    <main className="bg-background text-foreground flex h-full min-h-0 overflow-hidden">
+    <div className="bg-background text-foreground flex h-full min-h-0 overflow-hidden">
       {view === 'worlds' ? (
         <ViewShell direction={direction} keyId="worlds">
           <WorldsView
@@ -3368,6 +3500,6 @@ export function App() {
         onQuality={updateDefaultQuality}
         pending={settingsMutation.isPending}
       />
-    </main>
+    </div>
   )
 }

@@ -50,11 +50,10 @@ export type UpdateProjectInput = Partial<Omit<Project, 'id' | 'createdAt'>>
 // Default composition code for new projects
 // Note: Import statements are optional - Remotion exports are automatically available:
 // AbsoluteFill, useCurrentFrame, useVideoConfig, interpolate, spring, Sequence, Img
-export const DEFAULT_COMPOSITION_CODE = `// Remotion exports are automatically available (no imports needed)
+export const DEFAULT_COMPOSITION_CODE = `import { AbsoluteFill, Img, interpolate, useCurrentFrame } from 'remotion';
 
 export const MyComposition: React.FC = () => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
 
   // Entrance animations
   const textOpacity = interpolate(frame, [0, 20], [0, 1], { extrapolateRight: 'clamp' });

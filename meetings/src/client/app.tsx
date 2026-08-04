@@ -1,9 +1,14 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Settings } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AppFrameContent,
   Button,
+  IconButton,
+  Toolbar,
+  ToolbarActions,
   isInMoldable,
   popMoldableNavigation,
   pushMoldableNavigation,
@@ -74,6 +79,22 @@ function calendarErrorMessage(code: string | undefined, error: unknown) {
 
 type AudioSource = 'microphone' | 'both' | 'system'
 type NativeAudioSource = 'microphone' | 'system'
+
+type MeetingsUiIntent = {
+  id: string
+  view: 'list' | 'meeting'
+  entityId?: string
+  createdAt: string
+}
+
+type AppApiChangedMessage = {
+  type: 'moldable:app-api-changed'
+  workspaceId?: string
+  callerAppId?: string
+  targetAppId?: string
+  method?: string
+  scopes?: string[]
+}
 
 type AudioSourceManifestSource = {
   chunks: number
@@ -528,6 +549,7 @@ function findRecoverableRecording(meetings: Meeting[]) {
 export default function MeetingsPage() {
   // Workspace
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const queryClient = useQueryClient()
 
   // State
   const [settings, setSettings] = useState<MeetingSettings | null>(null)
@@ -563,6 +585,11 @@ export default function MeetingsPage() {
   const [isRecordingStartPending, setIsRecordingStartPending] = useState(false)
   const [hostRecordingStatus, setHostRecordingStatus] =
     useState<HostMeetingRecordingStatus | null>(null)
+  const selectedMeetingNavigationIdRef = useRef<string | null>(null)
+  const activeMeetingNavigationIdRef = useRef<string | null>(null)
+  const [pendingUiIntent, setPendingUiIntent] =
+    useState<MeetingsUiIntent | null>(null)
+  const seenUiIntentIds = useRef<Set<string>>(new Set())
   const [calendarEvents, setCalendarEvents] = useState<CalendarEventsState>({
     status: 'loading',
     events: [],
@@ -642,17 +669,25 @@ export default function MeetingsPage() {
   }, [])
 
   const closeSelectedMeeting = useCallback((sync: 'pop' | 'none' = 'pop') => {
-    if (sync === 'pop') popMoldableNavigation()
+    const navigationId = selectedMeetingNavigationIdRef.current
+    selectedMeetingNavigationIdRef.current = null
     setSelectedMeeting(null)
     setPreferredDetailView(null)
+    if (sync === 'pop' && navigationId) {
+      popMoldableNavigation(navigationId)
+    }
   }, [])
 
   const closeActiveMeetingDetail = useCallback(
     (sync: 'pop' | 'none' = 'pop') => {
-      if (sync === 'pop') popMoldableNavigation()
+      const navigationId = activeMeetingNavigationIdRef.current
+      activeMeetingNavigationIdRef.current = null
       setIsActiveMeetingDetailOpen(false)
       setSelectedMeeting(null)
       setPreferredDetailView(null)
+      if (sync === 'pop' && navigationId) {
+        popMoldableNavigation(navigationId)
+      }
     },
     [],
   )
@@ -663,9 +698,10 @@ export default function MeetingsPage() {
       preferredView: MeetingViewMode | null = null,
       sync: 'push' | 'none' = 'push',
     ) => {
-      if (sync === 'push') {
-        pushMoldableNavigation({
-          id: `active-meeting:${active.id}`,
+      if (sync === 'push' && !activeMeetingNavigationIdRef.current) {
+        const navigationId = `active-meeting:${active.id}`
+        activeMeetingNavigationIdRef.current = pushMoldableNavigation({
+          id: navigationId,
           title: active.title,
         })
       }
@@ -682,9 +718,10 @@ export default function MeetingsPage() {
       preferredView: MeetingViewMode | null = null,
       sync: 'push' | 'none' = 'push',
     ) => {
-      if (sync === 'push') {
-        pushMoldableNavigation({
-          id: `meeting:${nextMeeting.id}`,
+      if (sync === 'push' && !selectedMeetingNavigationIdRef.current) {
+        const navigationId = `meeting:${nextMeeting.id}`
+        selectedMeetingNavigationIdRef.current = pushMoldableNavigation({
+          id: navigationId,
           title: nextMeeting.title,
         })
       }
@@ -717,6 +754,83 @@ export default function MeetingsPage() {
     updateMeeting,
     deleteMeeting,
   } = useMeetings()
+
+  const refreshUiIntent = useCallback(async () => {
+    try {
+      const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!response.ok) return
+      const intent = (await response.json()) as MeetingsUiIntent | null
+      if (!intent?.id || seenUiIntentIds.current.has(intent.id)) return
+      setPendingUiIntent(intent)
+    } catch {
+      // Best-effort; retry on the next host event.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void refreshUiIntent()
+  }, [refreshUiIntent])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as AppApiChangedMessage | null
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'meetings') return
+      if (data.workspaceId && data.workspaceId !== workspaceId) return
+
+      const touched = new Set([data.method, ...(data.scopes ?? [])])
+      if (
+        [...touched].some(
+          (method) =>
+            method?.startsWith('meetings.') &&
+            !method.startsWith('meetings.ui.'),
+        )
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ['meetings', workspaceId],
+        })
+      }
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [queryClient, refreshUiIntent, workspaceId])
+
+  useEffect(() => {
+    if (!pendingUiIntent) return
+    if (pendingUiIntent.view === 'meeting') {
+      const target = meetings.find(
+        (candidate) => candidate.id === pendingUiIntent.entityId,
+      )
+      if (!target) {
+        void queryClient.invalidateQueries({
+          queryKey: ['meetings', workspaceId],
+        })
+        return
+      }
+      openSelectedMeeting(target)
+    } else {
+      closeSelectedMeeting('pop')
+      closeActiveMeetingDetail('pop')
+    }
+
+    const intentId = pendingUiIntent.id
+    seenUiIntentIds.current.add(intentId)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intentId)}`,
+      { method: 'DELETE' },
+    )
+  }, [
+    closeActiveMeetingDetail,
+    closeSelectedMeeting,
+    fetchWithWorkspace,
+    meetings,
+    openSelectedMeeting,
+    pendingUiIntent,
+    queryClient,
+    workspaceId,
+  ])
   const {
     meeting,
     startMeeting,
@@ -1578,7 +1692,7 @@ export default function MeetingsPage() {
       activeDurationBaseRef.current = recoverableMeeting.duration
       updateActiveMeeting(recoverableMeeting)
       setIsMeetingPaused(true)
-      openActiveMeetingDetail(recoverableMeeting, null, 'none')
+      openActiveMeetingDetail(recoverableMeeting)
       return
     }
 
@@ -1628,7 +1742,7 @@ export default function MeetingsPage() {
         await deepgram.disconnect({ drainFinal: false })
       } else {
         startRecordingBackgroundTask(recoverableMeeting)
-        openActiveMeetingDetail(recoverableMeeting, null, 'none')
+        openActiveMeetingDetail(recoverableMeeting)
       }
 
       recordingStartInFlightRef.current = false
@@ -1667,7 +1781,7 @@ export default function MeetingsPage() {
         const { timeMin, timeMax } = upcomingCalendarRange()
         const events = await callMoldableApp<CalendarEvent[]>(
           'calendar',
-          'events.list',
+          'calendar.events.list',
           {
             timeMin,
             timeMax,
@@ -1675,7 +1789,7 @@ export default function MeetingsPage() {
             maxResults: 25,
           },
           {
-            scopes: ['events.list'],
+            scopes: ['calendar.events.list'],
             timeoutMs: 45_000,
             requestAccess: options.requestAccess ?? false,
           },
@@ -1719,7 +1833,7 @@ export default function MeetingsPage() {
       try {
         return await callMoldableApp<CalendarEvent[]>(
           'calendar',
-          'events.list',
+          'calendar.events.list',
           {
             timeMin,
             timeMax,
@@ -1727,7 +1841,7 @@ export default function MeetingsPage() {
             maxResults: 20,
           },
           {
-            scopes: ['events.list'],
+            scopes: ['calendar.events.list'],
             timeoutMs: 12_000,
             requestAccess: false,
           },
@@ -1882,7 +1996,7 @@ export default function MeetingsPage() {
           detectionSessionKey:
             activeDetectionSessionKeyRef.current ?? undefined,
         })
-        openActiveMeetingDetail(startedMeeting, null, 'none')
+        openActiveMeetingDetail(startedMeeting)
       } catch (error) {
         console.error('[Meetings] Failed to start recording:', error)
         endRecordingBackgroundTask(newMeeting.id)
@@ -2001,7 +2115,7 @@ export default function MeetingsPage() {
         updateActiveMeeting(leasedMeeting)
         updateMeeting(leasedMeeting)
         startRecordingBackgroundTask(leasedMeeting)
-        openActiveMeetingDetail(leasedMeeting, 'transcript', 'none')
+        openActiveMeetingDetail(leasedMeeting, 'transcript')
         appendTranscriptActivatedAtRef.current = Date.now()
         setIsAppendingTranscript(true)
       } catch (error) {
@@ -2083,7 +2197,14 @@ export default function MeetingsPage() {
       }
 
       updateMeeting(stoppedMeeting)
-      openSelectedMeeting(stoppedMeeting, 'transcript')
+      const activeNavigationId = activeMeetingNavigationIdRef.current
+      selectedMeetingNavigationIdRef.current = activeNavigationId
+      activeMeetingNavigationIdRef.current = null
+      openSelectedMeeting(
+        stoppedMeeting,
+        'transcript',
+        activeNavigationId ? 'none' : 'push',
+      )
     }
 
     clearMeeting()
@@ -2363,9 +2484,13 @@ export default function MeetingsPage() {
       }
 
       updateMeeting(endedMeeting)
+      const activeNavigationId = activeMeetingNavigationIdRef.current
+      selectedMeetingNavigationIdRef.current = activeNavigationId
+      activeMeetingNavigationIdRef.current = null
       openSelectedMeeting(
         endedMeeting,
         isAppendingTranscript ? 'transcript' : 'enhanced',
+        activeNavigationId ? 'none' : 'push',
       )
       clearMeeting()
       setIsActiveMeetingDetailOpen(false)
@@ -2496,7 +2621,7 @@ export default function MeetingsPage() {
   const handleSelectMeeting = useCallback(
     (m: Meeting) => {
       if (meeting?.id === m.id) {
-        openActiveMeetingDetail(meeting, null, 'none')
+        openActiveMeetingDetail(meeting)
         return
       }
 
@@ -2675,33 +2800,47 @@ export default function MeetingsPage() {
       : readinessStatus
 
   return (
-    <div className="bg-background flex h-screen flex-col">
+    <AppFrameContent
+      scrollable={false}
+      chatSafe={false}
+      className="bg-background flex flex-col"
+    >
       {!isDetailOpen && (
-        <div className="shrink-0 px-5 py-3">
-          <div className="mx-auto flex w-full max-w-[44rem] justify-end gap-1">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={handleStartMeeting}
-              disabled={hasActiveMeeting}
-              className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer rounded-full px-3"
-            >
-              <Plus className="mr-1.5 size-4" />
-              New meeting
-            </Button>
-            <div className="ml-2">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          density="compact"
+          className="px-5"
+        >
+          <div className="mx-auto flex w-full max-w-[44rem]">
+            <ToolbarActions>
               <Button
+                size="sm"
                 variant="ghost"
-                size="icon"
-                onClick={() => setShowSettings(true)}
-                className="text-muted-foreground hover:bg-muted hover:text-foreground size-8 shrink-0 cursor-pointer rounded-full"
-                title="Settings"
+                onClick={handleStartMeeting}
+                disabled={hasActiveMeeting}
+                className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer rounded-full px-3"
               >
-                <Settings className="size-4" />
+                <Plus className="mr-1.5 size-4" />
+                New meeting
               </Button>
-            </div>
+              <div className="ml-2">
+                <IconButton
+                  label="Settings"
+                  tooltip
+                  variant="ghost"
+                  size="sm"
+                  shape="circle"
+                  onClick={() => setShowSettings(true)}
+                  className="text-muted-foreground hover:bg-muted hover:text-foreground size-8 shrink-0 cursor-pointer rounded-full"
+                >
+                  <Settings className="size-4" />
+                </IconButton>
+              </div>
+            </ToolbarActions>
           </div>
-        </div>
+        </Toolbar>
       )}
 
       <SettingsModal
@@ -2750,7 +2889,7 @@ export default function MeetingsPage() {
               enhancement={enhancement}
               currentInterim={currentInterim}
               currentRecordingSessionId={activeRecordingSessionRef.current?.id}
-              onBack={() => closeActiveMeetingDetail('none')}
+              onBack={() => closeActiveMeetingDetail('pop')}
               onUpdateMeeting={handleUpdateMeeting}
               onResumeRecording={
                 isAppendingTranscript ? handleResume : undefined
@@ -2783,7 +2922,7 @@ export default function MeetingsPage() {
             }
             onSelectMeeting={handleSelectMeeting}
             onSelectActiveMeeting={() => {
-              if (meeting) openActiveMeetingDetail(meeting, null, 'none')
+              if (meeting) openActiveMeetingDetail(meeting)
             }}
             onDeleteMeeting={(meetingId) => void handleDeleteMeeting(meetingId)}
           />
@@ -2807,11 +2946,11 @@ export default function MeetingsPage() {
           onOpenDetails={
             isViewingActiveMeeting || !meeting
               ? undefined
-              : () => openActiveMeetingDetail(meeting, null, 'none')
+              : () => openActiveMeetingDetail(meeting)
           }
           disabled={!hasActiveMeeting}
         />
       )}
-    </div>
+    </AppFrameContent>
   )
 }

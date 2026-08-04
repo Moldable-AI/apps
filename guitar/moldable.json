@@ -11,10 +11,11 @@
   "category": "music",
   "tags": [],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "env": [],
+  "nativeUI": "native-ui.json",
   "appApi": {
     "version": 1,
     "capabilities": [
@@ -24,7 +25,9 @@
         "description": "Read and import Guitar song data in the active workspace.",
         "scopes": [
           {
-            "id": "songs.list",
+            "id": "guitar.songs.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List songs",
             "description": "List installed Guitar songs with summary metadata.",
             "inputSchema": {
@@ -33,7 +36,9 @@
             }
           },
           {
-            "id": "songs.get",
+            "id": "guitar.songs.get",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Get song",
             "description": "Read one complete Guitar song JSON document, including notes and tempo/meter maps.",
             "inputSchema": {
@@ -48,7 +53,9 @@
             }
           },
           {
-            "id": "songs.getSoundSettings",
+            "id": "guitar.songs.getSoundSettings",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Get song sound settings",
             "description": "Get a song's suggested/default sound, user override, and effective sound choice.",
             "inputSchema": {
@@ -63,7 +70,9 @@
             }
           },
           {
-            "id": "songs.setSoundSettings",
+            "id": "guitar.songs.setSoundSettings",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Set song sound settings",
             "description": "Set or clear a song's suggested/default sound and user override sound choice.",
             "inputSchema": {
@@ -106,7 +115,9 @@
             }
           },
           {
-            "id": "songs.importMidiFile",
+            "id": "guitar.songs.importMidiFile",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Import MIDI file",
             "description": "Import an existing local .mid or .midi file as a deterministic Guitar song JSON document.",
             "inputSchema": {
@@ -167,7 +178,9 @@
             }
           },
           {
-            "id": "songs.upsert",
+            "id": "guitar.songs.upsert",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Create or replace song",
             "description": "Create or replace a complete Guitar song JSON document and optionally place it in a folder. Use this for chat-created lessons and manual song/note edits instead of writing files directly.",
             "inputSchema": {
@@ -195,7 +208,7 @@
                 },
                 "allowEmpty": {
                   "type": "boolean",
-                  "description": "Allow creating a temporary song shell with zero notes. Useful before songs.patch appends notes in chunks."
+                  "description": "Allow creating a temporary song shell with zero notes. Useful before guitar.songs.patch appends notes in chunks."
                 },
                 "soundSettings": {
                   "type": "object",
@@ -206,7 +219,9 @@
             }
           },
           {
-            "id": "songs.upsertFromFile",
+            "id": "guitar.songs.upsertFromFile",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Create or replace song from JSON file",
             "description": "Read a local JSON file containing either a complete GuitarSong object or a { song, ...options } envelope, validate it, persist it as a Guitar song, and optionally place it in a folder. Use this for large chat-generated songs to avoid sending thousands of notes through RPC payloads.",
             "inputSchema": {
@@ -249,7 +264,9 @@
             }
           },
           {
-            "id": "songs.patch",
+            "id": "guitar.songs.patch",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Patch song notes",
             "description": "Apply surgical note operations to an existing song: append notes, replace all notes, upsert notes by id, delete notes by id/time range, or replace a time range. Use this for piece-by-piece manual song creation/editing without resending the full song.",
             "inputSchema": {
@@ -296,9 +313,11 @@
             }
           },
           {
-            "id": "songs.patchFromFile",
+            "id": "guitar.songs.patchFromFile",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Patch song from JSON file",
-            "description": "Read a local JSON file containing a songs.patch request or an array of note operations, apply it, and persist once. Use this for large surgical edits so chat can write/pipeline a patch file instead of embedding huge note arrays in the RPC call.",
+            "description": "Read a local JSON file containing a guitar.songs.patch request or an array of note operations, apply it, and persist once. Use this for large surgical edits so chat can write/pipeline a patch file instead of embedding huge note arrays in the RPC call.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -344,7 +363,9 @@
             }
           },
           {
-            "id": "library.revision",
+            "id": "guitar.library.revision",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Read library revision",
             "description": "Read a lightweight revision token for song, folder, and song sound data so clients can refresh after external changes.",
             "inputSchema": {
@@ -360,12 +381,293 @@
         "description": "Read Guitar library folders in the active workspace.",
         "scopes": [
           {
-            "id": "folders.list",
+            "id": "guitar.folders.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List folders",
             "description": "List Guitar song folders and their song IDs.",
             "inputSchema": {
               "type": "object",
               "properties": {}
+            }
+          }
+        ]
+      },
+      {
+        "id": "guitar.native",
+        "name": "Guitar iPhone app",
+        "description": "Read bounded Guitar library and learning-guide projections for NativeUI.",
+        "scopes": [
+          {
+            "id": "guitar.native.read",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Read Guitar mobile view",
+            "description": "Read songs, folders, courses, and lesson reference material without exposing playback or MIDI controls.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "route": {
+                  "type": "string",
+                  "enum": [
+                    "home",
+                    "songs",
+                    "song",
+                    "courses",
+                    "course",
+                    "lesson"
+                  ]
+                },
+                "songId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                },
+                "folderId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                },
+                "courseId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                },
+                "lessonId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 24
+                }
+              },
+              "required": ["route"]
+            }
+          },
+          {
+            "id": "guitar.native.mutate",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Update Guitar lesson completion",
+            "description": "Set completion for one course lesson and return a bounded receipt.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": ["set-lesson-completed"]
+                },
+                "courseId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                },
+                "lessonId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9-]+$"
+                },
+                "completed": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["action", "courseId", "lessonId", "completed"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "guitar.native.search",
+            "risk": "low",
+            "surfaces": ["nativeUI"],
+            "name": "Search Guitar mobile library",
+            "description": "Search the saved song library by title, artist, composer, or source.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                }
+              },
+              "required": ["query"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "guitar.native.library.update",
+            "risk": "important",
+            "surfaces": ["nativeUI"],
+            "name": "Organize Guitar mobile library",
+            "description": "Create or rename a folder, or move one saved song.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": ["create-folder", "rename-folder", "move-song"]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "folderId": {
+                  "type": ["string", "null"]
+                },
+                "songId": {
+                  "type": "string"
+                }
+              },
+              "required": ["action"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "guitar.native.delete",
+            "risk": "destructive",
+            "surfaces": ["nativeUI"],
+            "name": "Delete Guitar mobile library item",
+            "description": "Delete one song or folder after host confirmation.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": ["delete-song", "delete-folder"]
+                },
+                "songId": {
+                  "type": "string"
+                },
+                "folderId": {
+                  "type": "string"
+                }
+              },
+              "required": ["action"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "guitar.native.course.reset",
+            "risk": "destructive",
+            "surfaces": ["nativeUI"],
+            "name": "Reset Guitar course progress",
+            "description": "Reset all lesson progress in one course after host confirmation.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "courseId": {
+                  "type": "string"
+                }
+              },
+              "required": ["courseId"],
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "guitar.drive",
+        "name": "Drive Guitar",
+        "description": "Describe, navigate, and read Guitar's library, courses, lessons, and practice experience.",
+        "scopes": [
+          {
+            "id": "guitar.ui.describe",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Describe Guitar views",
+            "description": "List Guitar's navigable views and explain the entity identifiers each view accepts.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "id": "guitar.ui.navigate",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Navigate Guitar",
+            "description": "Navigate Guitar to a validated library, courses, folder, course, lesson, or song practice view.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": [
+                    "library",
+                    "courses",
+                    "folder",
+                    "course",
+                    "lesson",
+                    "practice"
+                  ]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required for folder, course, lesson, and practice views."
+                },
+                "params": {
+                  "type": "object",
+                  "description": "Optional navigation metadata. params.courseId can disambiguate a lesson."
+                }
+              },
+              "required": ["view"]
+            }
+          },
+          {
+            "id": "guitar.ui.openSong",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Open a song",
+            "description": "Open an existing Guitar song in the practice view.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "songId": {
+                  "type": "string",
+                  "description": "An existing song id from guitar.songs.list."
+                }
+              },
+              "required": ["songId"]
+            }
+          },
+          {
+            "id": "guitar.ui.practiceMode",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Enter practice mode",
+            "description": "Open an existing song in Guitar's practice view with playback stopped at the beginning.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "songId": {
+                  "type": "string",
+                  "description": "An existing song id from guitar.songs.list."
+                }
+              },
+              "required": ["songId"]
+            }
+          },
+          {
+            "id": "guitar.ui.read",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Read Guitar state",
+            "description": "Read clean structured JSON for the Guitar library, folders, courses, or a complete target song with persisted practice settings.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": [
+                    "library",
+                    "courses",
+                    "folder",
+                    "course",
+                    "lesson",
+                    "practice"
+                  ]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "When supplied, identifies the existing entity to read."
+                }
+              }
             }
           }
         ]

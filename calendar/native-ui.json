@@ -1,0 +1,669 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "A focused iPhone calendar for today's agenda, upcoming events, bounded search, day drill-down, and event details.",
+  "entryRoute": "agenda",
+  "routes": [
+    {
+      "id": "agenda",
+      "title": "Today",
+      "root": "agenda-root",
+      "query": {
+        "method": "calendar.native.events",
+        "params": { "view": "today", "maxResults": 12 }
+      },
+      "headerActions": [
+        {
+          "id": "upcoming",
+          "label": "Upcoming events",
+          "icon": "event",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "upcoming",
+                "displayLabel": "Upcoming events"
+              }
+            }
+          }
+        },
+        {
+          "id": "search",
+          "label": "Search calendar",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "displayLabel": "Search calendar"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "agenda-root",
+          "component": "Column",
+          "children": [
+            "agenda-subtitle",
+            "agenda-section",
+            "agenda-list",
+            "agenda-empty"
+          ]
+        },
+        {
+          "id": "agenda-subtitle",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "agenda-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Schedule",
+          "subtitle": "All-day and timed events"
+        },
+        {
+          "id": "agenda-list",
+          "component": "List",
+          "children": { "path": "/data/events", "componentId": "agenda-item" }
+        },
+        {
+          "id": "agenda-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "agenda-empty-state"
+          }
+        },
+        {
+          "id": "agenda-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "calendar.badge.exclamationmark"
+        },
+        {
+          "id": "agenda-item",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "agenda-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "event",
+                "eventId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "agenda-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "locationLabel" },
+          "metadata": { "path": "startLabel" },
+          "leadingIcon": { "path": "leadingIcon" },
+          "disclosureIndicator": true
+        }
+      ]
+    },
+    {
+      "id": "upcoming",
+      "title": "Upcoming",
+      "root": "upcoming-root",
+      "query": {
+        "method": "calendar.native.events",
+        "params": { "view": "upcoming", "days": 14, "maxResults": 30 }
+      },
+      "components": [
+        {
+          "id": "upcoming-root",
+          "component": "Column",
+          "children": [
+            "upcoming-heading",
+            "upcoming-note",
+            "upcoming-list",
+            "upcoming-empty"
+          ]
+        },
+        {
+          "id": "upcoming-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Next 14 days",
+          "level": 1
+        },
+        {
+          "id": "upcoming-note",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "upcoming-list",
+          "component": "List",
+          "children": { "path": "/data/events", "componentId": "upcoming-item" }
+        },
+        {
+          "id": "upcoming-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "upcoming-empty-state"
+          }
+        },
+        {
+          "id": "upcoming-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "calendar"
+        },
+        {
+          "id": "upcoming-item",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "upcoming-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "event",
+                "eventId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "upcoming-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "locationLabel" },
+          "metadata": { "path": "startLabel" },
+          "leadingIcon": { "path": "leadingIcon" },
+          "disclosureIndicator": true
+        }
+      ]
+    },
+    {
+      "id": "day",
+      "title": "Day",
+      "root": "day-root",
+      "query": {
+        "method": "calendar.native.events",
+        "params": {
+          "view": "range",
+          "timeMin": { "$route": "timeMin" },
+          "timeMax": { "$route": "timeMax" },
+          "maxResults": 30
+        }
+      },
+      "components": [
+        {
+          "id": "day-root",
+          "component": "Column",
+          "children": ["day-heading", "day-range", "day-list", "day-empty"]
+        },
+        {
+          "id": "day-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Day agenda",
+          "level": 1
+        },
+        {
+          "id": "day-range",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "day-list",
+          "component": "List",
+          "children": { "path": "/data/events", "componentId": "day-item" }
+        },
+        {
+          "id": "day-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "day-empty-state"
+          }
+        },
+        {
+          "id": "day-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "calendar"
+        },
+        {
+          "id": "day-item",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "day-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "event",
+                "eventId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "day-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "locationLabel" },
+          "metadata": { "path": "startLabel" },
+          "leadingIcon": { "path": "leadingIcon" },
+          "disclosureIndicator": true
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search",
+      "root": "search-root",
+      "initialData": { "draft": { "query": "" } },
+      "components": [
+        {
+          "id": "search-root",
+          "component": "Column",
+          "children": [
+            "search-heading",
+            "search-field",
+            "search-submit",
+            "search-help"
+          ]
+        },
+        {
+          "id": "search-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Search events",
+          "level": 1
+        },
+        {
+          "id": "search-field",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Calendar",
+          "placeholder": "Title, guest, or location",
+          "value": { "path": "/draft/query" }
+        },
+        {
+          "id": "search-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "search-submit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search-results",
+                "query": { "path": "/draft/query" }
+              }
+            }
+          }
+        },
+        {
+          "id": "search-submit-label",
+          "component": "Text",
+          "text": "Search calendar"
+        },
+        {
+          "id": "search-help",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Search runs only when you tap Search calendar.",
+          "icon": "magnifyingglass",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "id": "search-results",
+      "title": "Results",
+      "root": "results-root",
+      "query": {
+        "method": "calendar.native.events",
+        "params": {
+          "view": "search",
+          "query": { "$route": "query" },
+          "maxResults": 30
+        }
+      },
+      "components": [
+        {
+          "id": "results-root",
+          "component": "Column",
+          "children": [
+            "results-heading",
+            "results-subtitle",
+            "results-list",
+            "results-empty"
+          ]
+        },
+        {
+          "id": "results-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Search results",
+          "level": 1
+        },
+        {
+          "id": "results-subtitle",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "results-list",
+          "component": "List",
+          "children": { "path": "/data/events", "componentId": "result-item" }
+        },
+        {
+          "id": "results-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "results-empty-state"
+          }
+        },
+        {
+          "id": "results-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "magnifyingglass"
+        },
+        {
+          "id": "result-item",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "result-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "event",
+                "eventId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "result-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "locationLabel" },
+          "metadata": { "path": "startLabel" },
+          "leadingIcon": { "path": "leadingIcon" },
+          "disclosureIndicator": true
+        }
+      ]
+    },
+    {
+      "id": "event",
+      "title": "Event",
+      "root": "event-root",
+      "query": {
+        "method": "calendar.events.get",
+        "params": { "id": { "$route": "eventId" } }
+      },
+      "components": [
+        {
+          "id": "event-root",
+          "component": "Column",
+          "children": [
+            "event-heading",
+            "event-status",
+            "event-time",
+            "event-end",
+            "event-location",
+            "event-organizer",
+            "conference",
+            "rsvp-open",
+            "attendees-heading",
+            "attendees",
+            "attendees-empty"
+          ]
+        },
+        {
+          "id": "event-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "event-status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/responseLabel" },
+          "icon": "person.crop.circle.badge.checkmark",
+          "tone": "info"
+        },
+        {
+          "id": "event-time",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Starts",
+          "value": { "path": "/data/startLabel" },
+          "icon": "clock"
+        },
+        {
+          "id": "event-end",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Ends",
+          "value": { "path": "/data/endLabel" },
+          "icon": "clock.badge.checkmark"
+        },
+        {
+          "id": "event-location",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Location",
+          "value": { "path": "/data/locationLabel" },
+          "icon": "mappin.and.ellipse"
+        },
+        {
+          "id": "event-organizer",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Organizer",
+          "value": { "path": "/data/organizerName" },
+          "detail": { "path": "/data/organizerEmail" },
+          "icon": "person"
+        },
+        {
+          "id": "conference",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Video meeting",
+          "value": { "path": "/data/conferenceLabel" },
+          "detail": "Open the desktop event for its verified join link",
+          "icon": "video"
+        },
+        {
+          "id": "attendees-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Guests",
+          "subtitle": { "path": "/data/attendeeSummary" }
+        },
+        {
+          "id": "attendees",
+          "component": "List",
+          "children": {
+            "path": "/data/attendees",
+            "componentId": "attendee-row"
+          }
+        },
+        {
+          "id": "attendee-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "displayName" },
+          "subtitle": { "path": "email" },
+          "trailingText": { "path": "responseLabel" },
+          "leadingIcon": "person.crop.circle"
+        },
+        {
+          "id": "attendees-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/attendeeEmptyStates",
+            "componentId": "attendees-empty-state"
+          }
+        },
+        {
+          "id": "attendees-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "person.2.slash",
+          "compact": true
+        },
+        {
+          "id": "rsvp-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "rsvp-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "rsvp",
+                "eventId": { "path": "/data/id" },
+                "displayLabel": "Change RSVP"
+              }
+            }
+          }
+        },
+        {
+          "id": "rsvp-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Change RSVP",
+          "subtitle": { "path": "/data/responseLabel" },
+          "leadingIcon": "checkmark.circle"
+        }
+      ]
+    },
+    {
+      "id": "rsvp",
+      "title": "RSVP",
+      "root": "rsvp-root",
+      "query": {
+        "method": "calendar.events.get",
+        "params": { "id": { "$route": "eventId" } }
+      },
+      "components": [
+        {
+          "id": "rsvp-root",
+          "component": "Column",
+          "children": [
+            "rsvp-title",
+            "rsvp-time",
+            "rsvp-choice",
+            "rsvp-submit",
+            "rsvp-help"
+          ]
+        },
+        {
+          "id": "rsvp-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "rsvp-time",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/startLabel" }
+        },
+        {
+          "id": "rsvp-choice",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Your response",
+          "value": { "path": "/data/responseStatusDraft" },
+          "options": [
+            { "label": "Yes", "value": "accepted" },
+            { "label": "Maybe", "value": "tentative" },
+            { "label": "No", "value": "declined" }
+          ]
+        },
+        {
+          "id": "rsvp-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "rsvp-submit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "update-rsvp",
+                "eventId": { "path": "/data/id" },
+                "responseStatus": { "path": "/data/responseStatusDraft" },
+                "displayLabel": "Update RSVP"
+              }
+            }
+          }
+        },
+        {
+          "id": "rsvp-submit-label",
+          "component": "Text",
+          "text": "Update RSVP"
+        },
+        {
+          "id": "rsvp-help",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Calendar reloads the event after your explicit update.",
+          "icon": "arrow.clockwise",
+          "tone": "neutral"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "update-rsvp",
+      "method": "calendar.events.rsvp",
+      "params": {
+        "eventId": { "$context": "eventId" },
+        "responseStatus": { "$context": "responseStatus" }
+      },
+      "risk": "important",
+      "refreshRoute": "event",
+      "successMessage": "RSVP updated"
+    }
+  ],
+  "limitations": [
+    "Creating, editing, moving, and deleting events remain on desktop because the authoritative Calendar API does not expose those mutations yet.",
+    "Calendar account connection and OAuth management remain on the Mac.",
+    "Conference URLs are not rendered as tappable links until verified external-link handoff is available.",
+    "The day route requires an explicit ISO time range from the launcher or a deep link; month-grid editing remains a desktop workflow."
+  ]
+}

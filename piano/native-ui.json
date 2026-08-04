@@ -1,0 +1,1297 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Browse your Piano library, courses, and lesson guides from iPhone",
+  "entryRoute": "home",
+  "routes": [
+    {
+      "id": "home",
+      "title": "Piano",
+      "root": "home-root",
+      "query": { "method": "piano.native.read", "params": { "route": "home" } },
+      "components": [
+        {
+          "id": "home-root",
+          "component": "Column",
+          "children": [
+            "home-action-notices",
+            "home-summary",
+            "home-destinations",
+            "continue-header",
+            "continue-list",
+            "continue-empty",
+            "folders-header",
+            "folder-list",
+            "folder-notice",
+            "folder-create-list"
+          ]
+        },
+        {
+          "id": "home-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "home-action-notice"
+          }
+        },
+        {
+          "id": "home-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "home-summary",
+          "component": "Text",
+          "text": { "path": "/data/summary" },
+          "variant": "body"
+        },
+        {
+          "id": "home-destinations",
+          "component": "Column",
+          "children": ["songs-button", "courses-button"]
+        },
+        {
+          "id": "songs-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "songs-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "songs",
+                "displayLabel": "Open song library"
+              }
+            }
+          }
+        },
+        {
+          "id": "songs-label",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Songs",
+          "subtitle": "Browse your library",
+          "leadingIcon": "music.note"
+        },
+        {
+          "id": "courses-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "courses-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "courses",
+                "displayLabel": "Open courses"
+              }
+            }
+          }
+        },
+        {
+          "id": "courses-label",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Courses",
+          "subtitle": "Open learning guides",
+          "leadingIcon": "graduationcap"
+        },
+        {
+          "id": "continue-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Continue learning",
+          "subtitle": "Your next guided lesson"
+        },
+        {
+          "id": "continue-list",
+          "component": "List",
+          "children": {
+            "path": "/data/continueItems",
+            "componentId": "continue-button"
+          }
+        },
+        {
+          "id": "continue-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "continue-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "lesson",
+                "courseId": { "path": "courseId" },
+                "lessonId": { "path": "lessonId" },
+                "displayLabel": "Open lesson guide"
+              }
+            }
+          }
+        },
+        {
+          "id": "continue-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "metadata" }
+        },
+        {
+          "id": "continue-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/continueEmptyStates",
+            "componentId": "continue-empty-state"
+          }
+        },
+        {
+          "id": "continue-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "music.note",
+          "compact": true
+        },
+        {
+          "id": "folders-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Folders",
+          "subtitle": "Jump into a collection"
+        },
+        {
+          "id": "folder-list",
+          "component": "List",
+          "children": {
+            "path": "/data/folders",
+            "componentId": "folder-button"
+          }
+        },
+        {
+          "id": "folder-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "folder-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "folder",
+                "folderId": { "path": "id" },
+                "displayLabel": "Open song folder"
+              }
+            }
+          }
+        },
+        {
+          "id": "folder-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" }
+        },
+        {
+          "id": "folder-notice",
+          "component": "Text",
+          "text": { "path": "/data/folderNotice" },
+          "variant": "caption"
+        },
+        {
+          "id": "folder-create-list",
+          "component": "List",
+          "children": {
+            "path": "/data/folderDrafts",
+            "componentId": "folder-create-column"
+          }
+        },
+        {
+          "id": "folder-create-column",
+          "component": "Column",
+          "children": ["folder-create-name", "folder-create-button"]
+        },
+        {
+          "id": "folder-create-name",
+          "component": "TextField",
+          "label": "New folder name",
+          "value": { "path": "name" },
+          "placeholder": "Practice set"
+        },
+        {
+          "id": "folder-create-label",
+          "component": "Text",
+          "text": "Create folder"
+        },
+        {
+          "id": "folder-create-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "folder-create-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-folder",
+                "name": { "path": "name" },
+                "displayLabel": "Create Piano folder"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "songs",
+      "title": "Songs",
+      "root": "songs-root",
+      "query": {
+        "method": "piano.native.read",
+        "params": { "route": "songs", "limit": 24 }
+      },
+      "components": [
+        {
+          "id": "songs-root",
+          "component": "Column",
+          "children": [
+            "songs-title",
+            "songs-subtitle",
+            "songs-search",
+            "songs-search-button",
+            "songs-search-notices",
+            "songs-search-results",
+            "songs-list",
+            "songs-empty",
+            "songs-truncation"
+          ]
+        },
+        {
+          "id": "songs-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "songs-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "songs-search",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "value": { "path": "/data/draftQuery" },
+          "placeholder": "Title, artist, or composer",
+          "label": "Search songs"
+        },
+        { "id": "songs-search-label", "component": "Text", "text": "Search" },
+        {
+          "id": "songs-search-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "songs-search-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "search-songs",
+                "query": { "path": "/data/draftQuery" },
+                "displayLabel": "Search Piano songs"
+              }
+            }
+          }
+        },
+        {
+          "id": "songs-search-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "songs-search-notice"
+          }
+        },
+        {
+          "id": "songs-search-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "magnifyingglass",
+          "tone": "neutral"
+        },
+        {
+          "id": "songs-search-results",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/results",
+            "componentId": "song-button"
+          }
+        },
+        {
+          "id": "songs-list",
+          "component": "List",
+          "children": { "path": "/data/songs", "componentId": "song-button" }
+        },
+        {
+          "id": "song-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "song-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "song",
+                "songId": { "path": "id" },
+                "displayLabel": "Open song details"
+              }
+            }
+          }
+        },
+        {
+          "id": "song-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "metadata" },
+          "trailingText": { "path": "trailingText" }
+        },
+        {
+          "id": "songs-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "songs-empty-state"
+          }
+        },
+        {
+          "id": "songs-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "music.note",
+          "compact": false
+        },
+        {
+          "id": "songs-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "folder",
+      "title": "Folder",
+      "root": "folder-root",
+      "query": {
+        "method": "piano.native.read",
+        "params": {
+          "route": "songs",
+          "folderId": { "$route": "folderId" },
+          "limit": 24
+        }
+      },
+      "components": [
+        {
+          "id": "folder-root",
+          "component": "Column",
+          "children": [
+            "folder-action-notices",
+            "folder-title",
+            "folder-subtitle",
+            "folder-edit-list",
+            "folder-delete-list",
+            "folder-songs",
+            "folder-empty",
+            "folder-truncation"
+          ]
+        },
+        {
+          "id": "folder-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "folder-action-notice"
+          }
+        },
+        {
+          "id": "folder-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "folder-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "folder-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "folder-edit-list",
+          "component": "List",
+          "children": {
+            "path": "/data/folderEdits",
+            "componentId": "folder-edit-column"
+          }
+        },
+        {
+          "id": "folder-edit-column",
+          "component": "Column",
+          "children": ["folder-edit-name", "folder-rename-button"]
+        },
+        {
+          "id": "folder-edit-name",
+          "component": "TextField",
+          "label": "Folder name",
+          "value": { "path": "name" }
+        },
+        {
+          "id": "folder-rename-label",
+          "component": "Text",
+          "text": "Rename folder"
+        },
+        {
+          "id": "folder-rename-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "folder-rename-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "rename-folder",
+                "folderId": { "path": "folderId" },
+                "name": { "path": "name" },
+                "displayLabel": "Rename Piano folder"
+              }
+            }
+          }
+        },
+        {
+          "id": "folder-delete-list",
+          "component": "List",
+          "children": {
+            "path": "/data/folderDeleteActions",
+            "componentId": "folder-delete-button"
+          }
+        },
+        {
+          "id": "folder-delete-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "folder-delete-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "folder-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-folder",
+                "folderId": { "path": "folderId" },
+                "displayLabel": "Delete Piano folder"
+              }
+            }
+          }
+        },
+        {
+          "id": "folder-songs",
+          "component": "List",
+          "children": {
+            "path": "/data/songs",
+            "componentId": "folder-song-button"
+          }
+        },
+        {
+          "id": "folder-song-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "folder-song-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "song",
+                "songId": { "path": "id" },
+                "displayLabel": "Open song details"
+              }
+            }
+          }
+        },
+        {
+          "id": "folder-song-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "metadata" },
+          "trailingText": { "path": "trailingText" }
+        },
+        {
+          "id": "folder-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "folder-empty-state"
+          }
+        },
+        {
+          "id": "folder-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "folder",
+          "compact": false
+        },
+        {
+          "id": "folder-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "song",
+      "title": "Song",
+      "root": "song-root",
+      "query": {
+        "method": "piano.native.read",
+        "params": { "route": "song", "songId": { "$route": "songId" } }
+      },
+      "components": [
+        {
+          "id": "song-root",
+          "component": "Column",
+          "children": [
+            "song-action-notices",
+            "song-title",
+            "song-credit",
+            "song-tags",
+            "song-move-header",
+            "song-move-actions",
+            "song-delete-actions",
+            "song-guide-header",
+            "song-tutorial-summaries",
+            "song-objectives",
+            "song-sections",
+            "song-guide-empty",
+            "song-desktop-notices"
+          ]
+        },
+        {
+          "id": "song-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "song-action-notice"
+          }
+        },
+        {
+          "id": "song-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "song-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "song-credit",
+          "component": "Text",
+          "text": { "path": "/data/credit" },
+          "variant": "body"
+        },
+        {
+          "id": "song-tags",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "tags": { "path": "/data/tags" },
+          "tone": "neutral"
+        },
+        {
+          "id": "song-move-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Organize",
+          "subtitle": "Move this song or remove it"
+        },
+        {
+          "id": "song-move-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/moveActions",
+            "componentId": "song-move-button"
+          }
+        },
+        {
+          "id": "song-move-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "song-move-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "song-move-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "move-song",
+                "songId": { "path": "songId" },
+                "folderId": { "path": "folderId" },
+                "displayLabel": { "path": "label" }
+              }
+            }
+          }
+        },
+        {
+          "id": "song-delete-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/deleteActions",
+            "componentId": "song-delete-button"
+          }
+        },
+        {
+          "id": "song-delete-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "song-delete-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "song-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-song",
+                "songId": { "path": "songId" },
+                "displayLabel": "Delete Piano song"
+              }
+            }
+          }
+        },
+        {
+          "id": "song-desktop-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/desktopNotices",
+            "componentId": "song-desktop-notice"
+          }
+        },
+        {
+          "id": "song-desktop-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "macbook",
+          "tone": "info"
+        },
+        {
+          "id": "song-guide-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Learning guide",
+          "subtitle": "Reference notes for this piece"
+        },
+        {
+          "id": "song-tutorial-summaries",
+          "component": "List",
+          "children": {
+            "path": "/data/tutorialSummaries",
+            "componentId": "song-tutorial-summary"
+          }
+        },
+        {
+          "id": "song-tutorial-summary",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": { "path": "message" },
+          "icon": "book",
+          "tone": "neutral"
+        },
+        {
+          "id": "song-objectives",
+          "component": "List",
+          "children": {
+            "path": "/data/objectives",
+            "componentId": "song-objective"
+          }
+        },
+        {
+          "id": "song-objective",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "leadingIcon": "checkmark.circle"
+        },
+        {
+          "id": "song-sections",
+          "component": "List",
+          "children": {
+            "path": "/data/sections",
+            "componentId": "song-section"
+          }
+        },
+        {
+          "id": "song-section",
+          "component": "DisclosureGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "children": ["song-section-text"],
+          "initiallyExpanded": false
+        },
+        {
+          "id": "song-section-text",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "text" }
+        },
+        {
+          "id": "song-guide-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/guideEmptyStates",
+            "componentId": "song-guide-empty-state"
+          }
+        },
+        {
+          "id": "song-guide-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "book.closed",
+          "compact": true
+        }
+      ]
+    },
+    {
+      "id": "courses",
+      "title": "Courses",
+      "root": "courses-root",
+      "query": {
+        "method": "piano.native.read",
+        "params": { "route": "courses" }
+      },
+      "components": [
+        {
+          "id": "courses-root",
+          "component": "Column",
+          "children": [
+            "courses-subtitle",
+            "courses-list",
+            "courses-empty",
+            "courses-truncation"
+          ]
+        },
+        {
+          "id": "courses-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "courses-list",
+          "component": "List",
+          "children": {
+            "path": "/data/courses",
+            "componentId": "course-button"
+          }
+        },
+        {
+          "id": "course-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "course-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "course",
+                "courseId": { "path": "id" },
+                "displayLabel": "Open course"
+              }
+            }
+          }
+        },
+        {
+          "id": "course-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "metadata" },
+          "trailingText": { "path": "trailingText" }
+        },
+        {
+          "id": "courses-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "courses-empty-state"
+          }
+        },
+        {
+          "id": "courses-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "graduationcap",
+          "compact": false
+        },
+        {
+          "id": "courses-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "course",
+      "title": "Course",
+      "root": "course-root",
+      "query": {
+        "method": "piano.native.read",
+        "params": { "route": "course", "courseId": { "$route": "courseId" } }
+      },
+      "components": [
+        {
+          "id": "course-root",
+          "component": "Column",
+          "children": [
+            "course-title",
+            "course-subtitle",
+            "course-description",
+            "course-tags",
+            "course-reset-actions",
+            "course-lessons-header",
+            "course-lessons",
+            "course-lessons-empty"
+          ]
+        },
+        {
+          "id": "course-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "course-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "body"
+        },
+        {
+          "id": "course-description",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/description" }
+        },
+        {
+          "id": "course-tags",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "tags": { "path": "/data/tags" },
+          "tone": "neutral"
+        },
+        {
+          "id": "course-reset-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/resetActions",
+            "componentId": "course-reset-button"
+          }
+        },
+        {
+          "id": "course-reset-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "course-reset-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "course-reset-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "reset-course",
+                "courseId": { "path": "courseId" },
+                "displayLabel": "Reset Piano course progress"
+              }
+            }
+          }
+        },
+        {
+          "id": "course-lessons-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Lessons",
+          "subtitle": "Tap for the reference guide"
+        },
+        {
+          "id": "course-lessons",
+          "component": "List",
+          "children": {
+            "path": "/data/lessons",
+            "componentId": "lesson-button"
+          }
+        },
+        {
+          "id": "lesson-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "lesson-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "lesson",
+                "courseId": { "path": "courseId" },
+                "lessonId": { "path": "id" },
+                "displayLabel": "Open lesson guide"
+              }
+            }
+          }
+        },
+        {
+          "id": "lesson-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "metadata" },
+          "trailingText": { "path": "trailingText" }
+        },
+        {
+          "id": "course-lessons-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/lessonEmptyStates",
+            "componentId": "course-lessons-empty-state"
+          }
+        },
+        {
+          "id": "course-lessons-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "music.note.list",
+          "compact": true
+        }
+      ]
+    },
+    {
+      "id": "lesson",
+      "title": "Lesson",
+      "root": "lesson-root",
+      "query": {
+        "method": "piano.native.read",
+        "params": {
+          "route": "lesson",
+          "courseId": { "$route": "courseId" },
+          "lessonId": { "$route": "lessonId" }
+        }
+      },
+      "components": [
+        {
+          "id": "lesson-root",
+          "component": "Column",
+          "children": [
+            "lesson-title",
+            "lesson-course",
+            "lesson-teaser",
+            "lesson-tags",
+            "lesson-completion-actions",
+            "lesson-objectives-header",
+            "lesson-objectives",
+            "lesson-sections-header",
+            "lesson-sections",
+            "lesson-guide-empty",
+            "lesson-desktop-notices"
+          ]
+        },
+        {
+          "id": "lesson-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "lesson-course",
+          "component": "Text",
+          "text": { "path": "/data/courseLabel" },
+          "variant": "caption"
+        },
+        {
+          "id": "lesson-teaser",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/teaser" }
+        },
+        {
+          "id": "lesson-tags",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "tags": { "path": "/data/tags" },
+          "tone": "neutral"
+        },
+        {
+          "id": "lesson-completion-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/completionActions",
+            "componentId": "lesson-completion-button"
+          }
+        },
+        {
+          "id": "lesson-completion-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "lesson-completion-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "lesson-completion-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "set-lesson-completed",
+                "courseId": { "path": "courseId" },
+                "lessonId": { "path": "lessonId" },
+                "completed": { "path": "completed" },
+                "displayLabel": { "path": "label" }
+              }
+            }
+          }
+        },
+        {
+          "id": "lesson-desktop-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/desktopNotices",
+            "componentId": "lesson-desktop-notice"
+          }
+        },
+        {
+          "id": "lesson-desktop-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "macbook",
+          "tone": "info"
+        },
+        {
+          "id": "lesson-objectives-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Objectives"
+        },
+        {
+          "id": "lesson-objectives",
+          "component": "List",
+          "children": {
+            "path": "/data/objectives",
+            "componentId": "lesson-objective"
+          }
+        },
+        {
+          "id": "lesson-objective",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "leadingIcon": "checkmark.circle"
+        },
+        {
+          "id": "lesson-sections-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Lesson guide"
+        },
+        {
+          "id": "lesson-sections",
+          "component": "List",
+          "children": {
+            "path": "/data/sections",
+            "componentId": "lesson-section"
+          }
+        },
+        {
+          "id": "lesson-section",
+          "component": "DisclosureGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "children": ["lesson-section-text"],
+          "initiallyExpanded": false
+        },
+        {
+          "id": "lesson-section-text",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "text" }
+        },
+        {
+          "id": "lesson-guide-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/guideEmptyStates",
+            "componentId": "lesson-guide-empty-state"
+          }
+        },
+        {
+          "id": "lesson-guide-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "book.closed",
+          "compact": true
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "set-lesson-completed",
+      "method": "piano.native.mutate",
+      "params": {
+        "action": "set-lesson-completed",
+        "courseId": { "$context": "courseId" },
+        "lessonId": { "$context": "lessonId" },
+        "completed": { "$context": "completed" }
+      },
+      "risk": "low",
+      "refreshRoute": "lesson"
+    },
+    {
+      "id": "search-songs",
+      "method": "piano.native.search",
+      "params": { "query": { "$context": "query" } },
+      "risk": "low",
+      "refreshRoute": "songs"
+    },
+    {
+      "id": "create-folder",
+      "method": "piano.native.library.update",
+      "params": { "action": "create-folder", "name": { "$context": "name" } },
+      "risk": "important",
+      "refreshRoute": "home",
+      "successMessage": "Folder created"
+    },
+    {
+      "id": "rename-folder",
+      "method": "piano.native.library.update",
+      "params": {
+        "action": "rename-folder",
+        "folderId": { "$context": "folderId" },
+        "name": { "$context": "name" }
+      },
+      "risk": "important",
+      "refreshRoute": "folder",
+      "successMessage": "Folder renamed"
+    },
+    {
+      "id": "move-song",
+      "method": "piano.native.library.update",
+      "params": {
+        "action": "move-song",
+        "songId": { "$context": "songId" },
+        "folderId": { "$context": "folderId" }
+      },
+      "risk": "important",
+      "refreshRoute": "song",
+      "successMessage": "Song moved"
+    },
+    {
+      "id": "delete-folder",
+      "method": "piano.native.delete",
+      "params": {
+        "action": "delete-folder",
+        "folderId": { "$context": "folderId" }
+      },
+      "risk": "destructive",
+      "refreshRoute": "home",
+      "confirmation": {
+        "title": "Delete this folder?",
+        "message": "The folder is removed. Its songs remain in your Piano library.",
+        "confirmLabel": "Delete folder"
+      },
+      "successMessage": "Folder deleted"
+    },
+    {
+      "id": "delete-song",
+      "method": "piano.native.delete",
+      "params": { "action": "delete-song", "songId": { "$context": "songId" } },
+      "risk": "destructive",
+      "refreshRoute": "songs",
+      "confirmation": {
+        "title": "Delete this song?",
+        "message": "This removes the saved song and its folder references from this workspace.",
+        "confirmLabel": "Delete song"
+      },
+      "successMessage": "Song deleted"
+    },
+    {
+      "id": "reset-course",
+      "method": "piano.native.course.reset",
+      "params": { "courseId": { "$context": "courseId" } },
+      "risk": "destructive",
+      "refreshRoute": "course",
+      "confirmation": {
+        "title": "Reset course progress?",
+        "message": "Every completed lesson in this course will be marked incomplete.",
+        "confirmLabel": "Reset progress"
+      },
+      "successMessage": "Course progress reset"
+    }
+  ],
+  "limitations": [
+    "Playback, keyboard visualization, MIDI input, audio controls, and recording require the Mac audio/MIDI runtime and remain in Piano on Mac.",
+    "MIDI import and external Mutopia catalog installation require a verified iPhone file-import/download contract.",
+    "Song lists are capped at 24 items per route and learning content is intentionally bounded for fast mobile loading."
+  ]
+}

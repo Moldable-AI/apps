@@ -1,0 +1,1384 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "A mobile Time Tracker app for checking the current timer, reviewing recent entries, totals, and projects.",
+  "limitations": [
+    "NativeUI supports project create/edit/archive and entry create/edit/confirmed delete alongside timer controls. Project deletion is not exposed because the authoritative store has no delete RPC; weekly calendar navigation and CSV export remain desktop workflows."
+  ],
+  "entryRoute": "dashboard",
+  "routes": [
+    {
+      "id": "dashboard",
+      "title": "Time Tracker",
+      "root": "dashboard-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "dashboard" }
+      },
+      "components": [
+        {
+          "id": "dashboard-root",
+          "component": "Column",
+          "children": [
+            "today-card",
+            "today-metrics",
+            "browse-label",
+            "timer-open",
+            "entries-open",
+            "summary-open",
+            "projects-open"
+          ]
+        },
+        {
+          "id": "today-card",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "/data/title" },
+          "message": { "path": "/data/message" },
+          "icon": "timer",
+          "tone": "info"
+        },
+        {
+          "id": "today-metrics",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "columns": 2,
+          "children": ["today-duration", "today-entries"]
+        },
+        {
+          "id": "today-duration",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Today",
+          "value": { "path": "/data/todayDurationLabel" },
+          "icon": "clock"
+        },
+        {
+          "id": "today-entries",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Entries",
+          "value": { "path": "/data/todayEntriesLabel" },
+          "icon": "list.bullet"
+        },
+        {
+          "id": "browse-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Browse",
+          "subtitle": "Review your latest tracking data"
+        },
+        {
+          "id": "timer-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "timer-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "current-timer" }
+            }
+          }
+        },
+        {
+          "id": "timer-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Current timer",
+          "subtitle": "Live state from your Mac",
+          "trailingText": { "path": "/data/timerStatus" },
+          "leadingIcon": "timer"
+        },
+        {
+          "id": "entries-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "entries-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "entries" }
+            }
+          }
+        },
+        {
+          "id": "entries-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Recent entries",
+          "subtitle": "Latest completed sessions",
+          "leadingIcon": "clock.arrow.circlepath"
+        },
+        {
+          "id": "summary-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "summary-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "summary" }
+            }
+          }
+        },
+        {
+          "id": "summary-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Time summary",
+          "subtitle": "Totals grouped by project",
+          "leadingIcon": "chart.bar"
+        },
+        {
+          "id": "projects-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "projects-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "projects" }
+            }
+          }
+        },
+        {
+          "id": "projects-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Projects",
+          "subtitle": "Active tracking categories",
+          "trailingText": { "path": "/data/activeProjectsLabel" },
+          "leadingIcon": "folder"
+        }
+      ]
+    },
+    {
+      "id": "current-timer",
+      "title": "Current Timer",
+      "root": "timer-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "timer" }
+      },
+      "components": [
+        {
+          "id": "timer-root",
+          "component": "Column",
+          "children": [
+            "timer-list",
+            "timer-stop-actions",
+            "timer-empty",
+            "timer-start-routes",
+            "timer-note"
+          ]
+        },
+        {
+          "id": "timer-list",
+          "component": "List",
+          "children": { "path": "/data/timers", "componentId": "timer-card" }
+        },
+        { "id": "timer-card", "component": "Card", "child": "timer-details" },
+        {
+          "id": "timer-details",
+          "component": "Column",
+          "children": [
+            "timer-running",
+            "timer-description",
+            "timer-start",
+            "timer-project"
+          ]
+        },
+        {
+          "id": "timer-running",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "statusLabel" },
+          "icon": "timer",
+          "tone": "success"
+        },
+        {
+          "id": "timer-description",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Description",
+          "value": { "path": "descriptionDisplay" }
+        },
+        {
+          "id": "timer-start",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Started",
+          "value": { "path": "startLabel" }
+        },
+        {
+          "id": "timer-project",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Project",
+          "value": { "path": "projectName" }
+        },
+        {
+          "id": "timer-stop-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/stopActions",
+            "componentId": "timer-stop"
+          }
+        },
+        {
+          "id": "timer-stop",
+          "component": "Button",
+          "variant": "primary",
+          "child": "timer-stop-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "stop-timer",
+                "displayLabel": "Stop and save timer"
+              }
+            }
+          }
+        },
+        {
+          "id": "timer-stop-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "timer-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "timer-empty-state"
+          }
+        },
+        {
+          "id": "timer-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "timer"
+        },
+        {
+          "id": "timer-start-routes",
+          "component": "List",
+          "children": {
+            "path": "/data/startRoutes",
+            "componentId": "timer-start-open"
+          }
+        },
+        {
+          "id": "timer-start-open",
+          "component": "Button",
+          "variant": "primary",
+          "child": "timer-start-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "start-timer",
+                "displayLabel": "Start timer"
+              }
+            }
+          }
+        },
+        {
+          "id": "timer-start-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "timer-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Timer changes are committed only after an explicit button tap, then reloaded from Time Tracker.",
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "entries",
+      "title": "Recent Entries",
+      "root": "entries-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "entries", "limit": 30 }
+      },
+      "components": [
+        {
+          "id": "entries-root",
+          "component": "Column",
+          "children": [
+            "entry-create-open",
+            "entries-note",
+            "entries-list",
+            "entries-empty"
+          ]
+        },
+        {
+          "id": "entry-create-open",
+          "component": "Button",
+          "variant": "primary",
+          "child": "entry-create-open-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "choose-entry-project",
+                "displayLabel": "Create time entry"
+              }
+            }
+          }
+        },
+        {
+          "id": "entry-create-open-label",
+          "component": "Text",
+          "text": "New time entry"
+        },
+        {
+          "id": "entries-note",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "entries-list",
+          "component": "List",
+          "children": { "path": "/data/entries", "componentId": "entry-button" }
+        },
+        {
+          "id": "entry-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "entry-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "entry",
+                "entryId": { "path": "id" },
+                "displayLabel": "Open time entry"
+              }
+            }
+          }
+        },
+        {
+          "id": "entry-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "descriptionDisplay" },
+          "subtitle": { "path": "startLabel" },
+          "metadata": { "path": "projectName" },
+          "trailingText": { "path": "durationLabel" }
+        },
+        {
+          "id": "entries-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "entries-empty-state"
+          }
+        },
+        {
+          "id": "entries-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "clock.badge.questionmark"
+        }
+      ]
+    },
+    {
+      "id": "entry",
+      "title": "Time Entry",
+      "root": "entry-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "entry", "entryId": { "$route": "entryId" } }
+      },
+      "components": [
+        {
+          "id": "entry-root",
+          "component": "Column",
+          "children": [
+            "entry-title",
+            "entry-project",
+            "entry-start",
+            "entry-end",
+            "entry-duration",
+            "entry-edit",
+            "entry-delete"
+          ]
+        },
+        {
+          "id": "entry-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/descriptionDisplay" },
+          "level": 1
+        },
+        {
+          "id": "entry-project",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Project",
+          "value": { "path": "/data/projectName" },
+          "icon": "folder"
+        },
+        {
+          "id": "entry-start",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Started",
+          "value": { "path": "/data/startLabel" },
+          "icon": "clock"
+        },
+        {
+          "id": "entry-end",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Ended",
+          "value": { "path": "/data/endLabel" }
+        },
+        {
+          "id": "entry-duration",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Duration",
+          "value": { "path": "/data/durationLabel" }
+        },
+        {
+          "id": "entry-edit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "entry-edit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-entry",
+                "entryId": { "path": "/data/id" },
+                "displayLabel": "Edit time entry"
+              }
+            }
+          }
+        },
+        { "id": "entry-edit-label", "component": "Text", "text": "Edit entry" },
+        {
+          "id": "entry-delete",
+          "component": "Button",
+          "variant": "default",
+          "child": "entry-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-entry",
+                "id": { "path": "/data/id" },
+                "displayLabel": "Delete time entry"
+              }
+            }
+          }
+        },
+        {
+          "id": "entry-delete-label",
+          "component": "Text",
+          "text": "Delete entry"
+        }
+      ]
+    },
+    {
+      "id": "choose-entry-project",
+      "title": "Choose Project",
+      "root": "choose-entry-project-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "projects", "limit": 50 }
+      },
+      "components": [
+        {
+          "id": "choose-entry-project-root",
+          "component": "Column",
+          "children": [
+            "choose-entry-project-heading",
+            "choose-entry-project-list",
+            "choose-entry-project-empty"
+          ]
+        },
+        {
+          "id": "choose-entry-project-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Choose an active project",
+          "subtitle": "The entry will be saved to this project"
+        },
+        {
+          "id": "choose-entry-project-list",
+          "component": "List",
+          "children": {
+            "path": "/data/projects",
+            "componentId": "choose-entry-project-button"
+          }
+        },
+        {
+          "id": "choose-entry-project-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "choose-entry-project-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create-entry",
+                "projectId": { "path": "id" },
+                "displayLabel": "Use project"
+              }
+            }
+          }
+        },
+        {
+          "id": "choose-entry-project-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "subtitle": "Create entry",
+          "leadingIcon": "folder"
+        },
+        {
+          "id": "choose-entry-project-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "choose-entry-project-empty-state"
+          }
+        },
+        {
+          "id": "choose-entry-project-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": "Create an active project first.",
+          "icon": "folder.badge.plus"
+        }
+      ]
+    },
+    {
+      "id": "create-entry",
+      "title": "New Time Entry",
+      "root": "create-entry-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "project", "projectId": { "$route": "projectId" } }
+      },
+      "initialData": {
+        "draft": { "description": "", "startTime": "", "endTime": "" }
+      },
+      "components": [
+        {
+          "id": "create-entry-root",
+          "component": "Column",
+          "children": [
+            "create-entry-project",
+            "create-entry-description",
+            "create-entry-start",
+            "create-entry-end",
+            "create-entry-submit"
+          ]
+        },
+        {
+          "id": "create-entry-project",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "/data/name" },
+          "subtitle": "Manual time entry"
+        },
+        {
+          "id": "create-entry-description",
+          "component": "TextField",
+          "label": "Description",
+          "placeholder": "What did you work on?",
+          "value": { "path": "/draft/description" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-entry-start",
+          "component": "DateTimeInput",
+          "label": "Start",
+          "value": { "path": "/draft/startTime" },
+          "enableDate": true,
+          "enableTime": true,
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/startTime" } }
+              },
+              "message": "Choose a start date and time."
+            }
+          ]
+        },
+        {
+          "id": "create-entry-end",
+          "component": "DateTimeInput",
+          "label": "End",
+          "value": { "path": "/draft/endTime" },
+          "enableDate": true,
+          "enableTime": true,
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/endTime" } }
+              },
+              "message": "Choose an end date and time."
+            }
+          ]
+        },
+        {
+          "id": "create-entry-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-entry-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/startTime" } }
+              },
+              "message": "Choose a start date and time."
+            },
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/endTime" } }
+              },
+              "message": "Choose an end date and time."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-entry",
+                "projectId": { "path": "/data/id" },
+                "description": { "path": "/draft/description" },
+                "startTime": { "path": "/draft/startTime" },
+                "endTime": { "path": "/draft/endTime" },
+                "displayLabel": "Create time entry"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-entry-submit-label",
+          "component": "Text",
+          "text": "Save entry"
+        }
+      ]
+    },
+    {
+      "id": "edit-entry",
+      "title": "Edit Time Entry",
+      "root": "edit-entry-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "entry", "entryId": { "$route": "entryId" } }
+      },
+      "components": [
+        {
+          "id": "edit-entry-root",
+          "component": "Column",
+          "children": [
+            "edit-entry-project",
+            "edit-entry-description",
+            "edit-entry-start",
+            "edit-entry-end",
+            "edit-entry-submit"
+          ]
+        },
+        {
+          "id": "edit-entry-project",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Project",
+          "value": { "path": "/data/projectName" },
+          "icon": "folder"
+        },
+        {
+          "id": "edit-entry-description",
+          "component": "TextField",
+          "label": "Description",
+          "value": { "path": "/data/descriptionDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-entry-start",
+          "component": "DateTimeInput",
+          "label": "Start",
+          "value": { "path": "/data/startTimeDraft" },
+          "enableDate": true,
+          "enableTime": true
+        },
+        {
+          "id": "edit-entry-end",
+          "component": "DateTimeInput",
+          "label": "End",
+          "value": { "path": "/data/endTimeDraft" },
+          "enableDate": true,
+          "enableTime": true
+        },
+        {
+          "id": "edit-entry-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-entry-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/startTimeDraft" } }
+              },
+              "message": "Choose a start date and time."
+            },
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/endTimeDraft" } }
+              },
+              "message": "Choose an end date and time."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "update-entry",
+                "id": { "path": "/data/id" },
+                "description": { "path": "/data/descriptionDraft" },
+                "startTime": { "path": "/data/startTimeDraft" },
+                "endTime": { "path": "/data/endTimeDraft" },
+                "displayLabel": "Save time entry"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-entry-submit-label",
+          "component": "Text",
+          "text": "Save entry"
+        }
+      ]
+    },
+    {
+      "id": "summary",
+      "title": "Summary",
+      "root": "summary-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "summary" }
+      },
+      "components": [
+        {
+          "id": "summary-root",
+          "component": "Column",
+          "children": [
+            "summary-title",
+            "summary-period",
+            "summary-metrics",
+            "project-summary-label",
+            "project-summary",
+            "summary-empty",
+            "summary-truncation"
+          ]
+        },
+        {
+          "id": "summary-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Time summary",
+          "level": 1
+        },
+        {
+          "id": "summary-period",
+          "component": "Text",
+          "text": "All tracked time",
+          "variant": "caption"
+        },
+        {
+          "id": "summary-metrics",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "columns": 2,
+          "children": ["summary-hours", "summary-entries"]
+        },
+        {
+          "id": "summary-hours",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Tracked",
+          "value": { "path": "/data/totalHoursLabel" }
+        },
+        {
+          "id": "summary-entries",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Entries",
+          "value": { "path": "/data/entriesLabel" }
+        },
+        {
+          "id": "project-summary-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "By project"
+        },
+        {
+          "id": "project-summary",
+          "component": "List",
+          "children": {
+            "path": "/data/byProject",
+            "componentId": "project-summary-row"
+          }
+        },
+        {
+          "id": "project-summary-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "projectName" },
+          "subtitle": "Tracked time",
+          "trailingText": { "path": "durationLabel" }
+        },
+        {
+          "id": "summary-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "summary-empty-state"
+          }
+        },
+        {
+          "id": "summary-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "chart.bar"
+        },
+        {
+          "id": "summary-truncation",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/truncationNotice" }
+        }
+      ]
+    },
+    {
+      "id": "start-timer",
+      "title": "Start timer",
+      "root": "start-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "projects", "limit": 50 }
+      },
+      "initialData": { "draft": { "description": "" } },
+      "components": [
+        {
+          "id": "start-root",
+          "component": "Column",
+          "children": [
+            "start-heading",
+            "start-description",
+            "start-projects",
+            "start-empty",
+            "start-help"
+          ]
+        },
+        {
+          "id": "start-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Choose a project",
+          "subtitle": "Tapping a project starts the timer immediately"
+        },
+        {
+          "id": "start-description",
+          "component": "TextField",
+          "label": "Description (optional)",
+          "placeholder": "What are you working on?",
+          "value": { "path": "/draft/description" },
+          "variant": "shortText"
+        },
+        {
+          "id": "start-projects",
+          "component": "List",
+          "children": {
+            "path": "/data/projects",
+            "componentId": "start-project"
+          }
+        },
+        {
+          "id": "start-project",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "start-project-row",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "start-timer",
+                "projectId": { "path": "id" },
+                "description": { "path": "/draft/description" },
+                "displayLabel": "Start timer"
+              }
+            }
+          }
+        },
+        {
+          "id": "start-project-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "subtitle": "Start tracking",
+          "leadingIcon": "play.circle"
+        },
+        {
+          "id": "start-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "start-empty-state"
+          }
+        },
+        {
+          "id": "start-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": "Create a project on the Mac before starting time.",
+          "icon": "folder.badge.plus"
+        },
+        {
+          "id": "start-help",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "An already-running timer is never overwritten.",
+          "icon": "shield.checkered",
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "title": "Projects",
+      "root": "projects-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "projects", "limit": 50 }
+      },
+      "components": [
+        {
+          "id": "projects-root",
+          "component": "Column",
+          "children": [
+            "project-create-open",
+            "projects-subtitle",
+            "projects-list",
+            "projects-empty"
+          ]
+        },
+        {
+          "id": "project-create-open",
+          "component": "Button",
+          "variant": "primary",
+          "child": "project-create-open-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create-project",
+                "displayLabel": "Create project"
+              }
+            }
+          }
+        },
+        {
+          "id": "project-create-open-label",
+          "component": "Text",
+          "text": "New project"
+        },
+        {
+          "id": "projects-subtitle",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "projects-list",
+          "component": "List",
+          "children": {
+            "path": "/data/projects",
+            "componentId": "project-button"
+          }
+        },
+        {
+          "id": "project-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "project-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "project",
+                "projectId": { "path": "id" },
+                "displayLabel": "Open project"
+              }
+            }
+          }
+        },
+        {
+          "id": "project-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "subtitle": { "path": "createdAtLabel" },
+          "trailingText": "Active",
+          "leadingIcon": "folder"
+        },
+        {
+          "id": "projects-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "projects-empty-state"
+          }
+        },
+        {
+          "id": "projects-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "folder"
+        }
+      ]
+    },
+    {
+      "id": "create-project",
+      "title": "New Project",
+      "root": "create-project-root",
+      "initialData": { "draft": { "name": "", "color": "#6366f1" } },
+      "components": [
+        {
+          "id": "create-project-root",
+          "component": "Column",
+          "children": [
+            "create-project-name",
+            "create-project-color",
+            "create-project-submit"
+          ]
+        },
+        {
+          "id": "create-project-name",
+          "component": "TextField",
+          "label": "Name",
+          "placeholder": "Project name",
+          "value": { "path": "/draft/name" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-project-color",
+          "component": "TextField",
+          "label": "Color (hex)",
+          "placeholder": "#6366f1",
+          "value": { "path": "/draft/color" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-project-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-project-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/name" } }
+              },
+              "message": "Enter a project name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-project",
+                "name": { "path": "/draft/name" },
+                "color": { "path": "/draft/color" },
+                "displayLabel": "Create project"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-project-submit-label",
+          "component": "Text",
+          "text": "Create project"
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "title": "Project",
+      "root": "project-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "project", "projectId": { "$route": "projectId" } }
+      },
+      "components": [
+        {
+          "id": "project-root",
+          "component": "Column",
+          "children": [
+            "project-title",
+            "project-created",
+            "project-status",
+            "project-edit",
+            "project-archive-actions"
+          ]
+        },
+        {
+          "id": "project-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/name" },
+          "level": 1
+        },
+        {
+          "id": "project-created",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Created",
+          "value": { "path": "/data/createdAtLabel" },
+          "icon": "calendar"
+        },
+        {
+          "id": "project-status",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Status",
+          "value": { "path": "/data/statusLabel" }
+        },
+        {
+          "id": "project-edit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "project-edit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-project",
+                "projectId": { "path": "/data/id" },
+                "displayLabel": "Edit project"
+              }
+            }
+          }
+        },
+        {
+          "id": "project-edit-label",
+          "component": "Text",
+          "text": "Edit project"
+        },
+        {
+          "id": "project-archive-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/archiveActions",
+            "componentId": "project-archive"
+          }
+        },
+        {
+          "id": "project-archive",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "project-archive-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "archive-project",
+                "id": { "path": "/data/id" },
+                "displayLabel": "Archive project"
+              }
+            }
+          }
+        },
+        {
+          "id": "project-archive-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        }
+      ]
+    },
+    {
+      "id": "edit-project",
+      "title": "Edit Project",
+      "root": "edit-project-root",
+      "query": {
+        "method": "time-tracker.native.read",
+        "params": { "view": "project", "projectId": { "$route": "projectId" } }
+      },
+      "components": [
+        {
+          "id": "edit-project-root",
+          "component": "Column",
+          "children": [
+            "edit-project-name",
+            "edit-project-color",
+            "edit-project-submit"
+          ]
+        },
+        {
+          "id": "edit-project-name",
+          "component": "TextField",
+          "label": "Name",
+          "value": { "path": "/data/nameDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-project-color",
+          "component": "TextField",
+          "label": "Color (hex)",
+          "value": { "path": "/data/colorDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-project-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-project-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/nameDraft" } }
+              },
+              "message": "Enter a project name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "update-project",
+                "id": { "path": "/data/id" },
+                "name": { "path": "/data/nameDraft" },
+                "color": { "path": "/data/colorDraft" },
+                "displayLabel": "Save project"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-project-submit-label",
+          "component": "Text",
+          "text": "Save project"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "start-timer",
+      "method": "time-tracker.timer.startByProjectId",
+      "params": {
+        "projectId": { "$context": "projectId" },
+        "description": { "$context": "description" }
+      },
+      "risk": "important",
+      "refreshRoute": "current-timer",
+      "successMessage": "Timer started"
+    },
+    {
+      "id": "stop-timer",
+      "method": "time-tracker.timer.stopAndSave",
+      "params": {},
+      "risk": "important",
+      "refreshRoute": "current-timer",
+      "successMessage": "Time saved"
+    },
+    {
+      "id": "create-project",
+      "method": "time-tracker.projects.create",
+      "params": {
+        "name": { "$context": "name" },
+        "color": { "$context": "color" }
+      },
+      "risk": "important",
+      "refreshRoute": "projects",
+      "successMessage": "Project created"
+    },
+    {
+      "id": "update-project",
+      "method": "time-tracker.projects.update",
+      "params": {
+        "id": { "$context": "id" },
+        "name": { "$context": "name" },
+        "color": { "$context": "color" }
+      },
+      "risk": "important",
+      "refreshRoute": "project",
+      "successMessage": "Project saved"
+    },
+    {
+      "id": "archive-project",
+      "method": "time-tracker.projects.update",
+      "params": { "id": { "$context": "id" }, "archived": true },
+      "risk": "important",
+      "refreshRoute": "projects",
+      "successMessage": "Project archived"
+    },
+    {
+      "id": "create-entry",
+      "method": "time-tracker.entries.create",
+      "params": {
+        "projectId": { "$context": "projectId" },
+        "description": { "$context": "description" },
+        "startTime": { "$context": "startTime" },
+        "endTime": { "$context": "endTime" }
+      },
+      "risk": "important",
+      "refreshRoute": "entries",
+      "successMessage": "Time entry created"
+    },
+    {
+      "id": "update-entry",
+      "method": "time-tracker.entries.update",
+      "params": {
+        "id": { "$context": "id" },
+        "description": { "$context": "description" },
+        "startTime": { "$context": "startTime" },
+        "endTime": { "$context": "endTime" }
+      },
+      "risk": "important",
+      "refreshRoute": "entry",
+      "successMessage": "Time entry saved"
+    },
+    {
+      "id": "delete-entry",
+      "method": "time-tracker.entries.delete",
+      "params": { "id": { "$context": "id" } },
+      "risk": "destructive",
+      "refreshRoute": "entries",
+      "successMessage": "Time entry deleted",
+      "confirmation": {
+        "title": "Delete this time entry?",
+        "message": "This permanently deletes the tracked time entry. This cannot be undone.",
+        "confirmLabel": "Delete Entry"
+      }
+    }
+  ]
+}

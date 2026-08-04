@@ -21,6 +21,10 @@ import {
   ScrollArea,
   Skeleton,
   Spinner,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarTitle,
   cn,
   useMoldableCommands,
   useWorkspace,
@@ -63,7 +67,12 @@ interface FileDropMessage {
   paths?: unknown
 }
 
-export function LibraryView(props: LibraryViewProps) {
+export function LibraryView({
+  activeFolderId,
+  onCloseFolder,
+  onOpenBook,
+  onOpenFolder,
+}: LibraryViewProps) {
   const { workspaceId } = useWorkspace()
   const {
     books,
@@ -77,7 +86,6 @@ export function LibraryView(props: LibraryViewProps) {
   const { folders, addFolder, reorderFolders, moveBook } = useFolders()
 
   const [search, setSearch] = useState('')
-  const [activeFolderId, setActiveFolderId] = useState<string | null>(null)
   const [newFolderOpen, setNewFolderOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<BookSummary | null>(null)
   const [isDragging, setIsDragging] = useState(false)
@@ -98,9 +106,9 @@ export function LibraryView(props: LibraryViewProps) {
       activeFolderId &&
       !folders.some((folder) => folder.id === activeFolderId)
     ) {
-      setActiveFolderId(null)
+      onCloseFolder()
     }
-  }, [folders, activeFolderId])
+  }, [activeFolderId, folders, onCloseFolder])
 
   const folderIdsByBook = useMemo(() => {
     const map = new Map<string, string[]>()
@@ -243,25 +251,26 @@ export function LibraryView(props: LibraryViewProps) {
         onChange={handleFilePick}
       />
 
-      {/* Toolbar */}
-      <div className="border-border flex h-11 shrink-0 items-center gap-2 border-b px-3">
+      <Toolbar position="top">
         {activeFolder ? (
-          <button
-            type="button"
-            onClick={() => setActiveFolderId(null)}
-            aria-label="Back to library"
-            className="hover:text-foreground focus-visible:ring-ring flex cursor-pointer items-center gap-1 rounded-md text-sm font-medium focus:outline-none focus-visible:ring-2"
-          >
-            <ChevronLeft className="text-muted-foreground size-4" />
-            <span
-              className="size-2 rounded-full"
-              style={{ backgroundColor: activeFolder.tone }}
-            />
-            <span className="truncate">{activeFolder.name}</span>
-          </button>
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="cursor-pointer"
+              onClick={onCloseFolder}
+              aria-label="Back to library"
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <ToolbarContent>
+              <ToolbarTitle>{activeFolder.name}</ToolbarTitle>
+            </ToolbarContent>
+          </>
         ) : null}
 
-        <div className="ml-auto flex items-center gap-2">
+        <ToolbarActions className="gap-2">
           {isImporting ? (
             <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
               <Spinner className="size-3.5" />
@@ -308,8 +317,8 @@ export function LibraryView(props: LibraryViewProps) {
             <Import className="size-4" />
             Import
           </Button>
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
       {/* Folder chips */}
       {folders.length > 0 || !isLoading ? (
@@ -330,11 +339,14 @@ export function LibraryView(props: LibraryViewProps) {
                     folder={folder}
                     count={bookCount(folder)}
                     active={folder.id === activeFolderId}
-                    onSelect={() =>
-                      setActiveFolderId((current) =>
-                        current === folder.id ? null : folder.id,
-                      )
-                    }
+                    onSelect={() => {
+                      if (activeFolderId === folder.id) {
+                        onCloseFolder()
+                      } else {
+                        if (activeFolderId) onCloseFolder()
+                        onOpenFolder(folder.id, folder.name)
+                      }
+                    }}
                   />
                 ))}
               </div>
@@ -384,7 +396,7 @@ export function LibraryView(props: LibraryViewProps) {
                   }
                   folders={folders}
                   currentFolderIds={folderIdsByBook.get(book.id) ?? []}
-                  onOpen={() => props.onOpenBook(book.id)}
+                  onOpen={() => onOpenBook(book.id, book.title)}
                   onToggleFolder={(folderId, inFolder) => {
                     void moveBook(book.id, folderId, inFolder).catch(() => {})
                   }}

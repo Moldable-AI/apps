@@ -71,3 +71,15 @@ export interface WeatherData {
   /** ISO timestamp of when this payload was assembled. */
   updatedAt: string
 }
+
+export const WEATHER_UI_VIEWS = ['current', 'hourly', 'daily'] as const
+
+export type WeatherUiView = (typeof WEATHER_UI_VIEWS)[number]
+
+export interface WeatherUiIntent {
+  id: string
+  view: WeatherUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}

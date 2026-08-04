@@ -1,4 +1,5 @@
 {
+  "nativeUI": "native-ui.json",
   "name": "Redecorate",
   "version": "0.1.11",
   "aliases": [
@@ -10,6 +11,9 @@
     "landscape design"
   ],
   "runtime": "vite_hono",
+  "window": {
+    "titlebar": "app"
+  },
   "visibility": "public",
   "description": "Reimagine your home, inside and out — a folder-based playground for AI room, exterior, backyard, and floorplan redesigns.",
   "author": "Moldable",
@@ -28,8 +32,8 @@
     "gpt-image-2"
   ],
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.18",
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/editor": "^0.1.39",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -41,13 +45,69 @@
         "description": "Create folders, import room/exterior/floorplan photos, generate and remix redesigns, and organize ideas in the active workspace.",
         "scopes": [
           {
+            "id": "redecorate.native.read",
+            "name": "Read the mobile Redecorate experience",
+            "description": "Return one route-specific, bounded NativeUI projection for the space gallery, one design collection, or one design and its verified image variants.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "route": {
+                  "type": "string",
+                  "enum": ["home", "collection", "design"]
+                },
+                "view": {
+                  "type": "string",
+                  "enum": ["all", "favorites", "folder"]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 16
+                }
+              },
+              "required": ["route"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "redecorate.native.mutate",
+            "name": "Update one mobile design preference",
+            "description": "Set the favorite state for one design and return only a bounded mutation receipt.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": ["favorite"]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "favorite": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["action", "id", "favorite"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
             "id": "redecorate.folders.list",
             "name": "List folders",
             "description": "List room/space folders with cover renders and design counts.",
             "inputSchema": {
               "type": "object",
               "properties": {}
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.folders.create",
@@ -71,7 +131,9 @@
                 }
               },
               "required": ["name"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.folders.rename",
@@ -94,7 +156,34 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "redecorate.folders.update",
+            "name": "Update folder",
+            "description": "Update a folder's name, emoji, or blurb.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "emoji": {
+                  "type": "string"
+                },
+                "blurb": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"]
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.folders.archive",
@@ -108,7 +197,25 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "redecorate.folders.delete",
+            "name": "Delete folder",
+            "description": "Delete a folder and return its designs to All designs as unfiled items.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"]
+            },
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.designs.list",
@@ -123,7 +230,9 @@
                   "maximum": 100
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.get",
@@ -137,7 +246,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.generate",
@@ -171,7 +282,9 @@
                 }
               },
               "required": ["prompt"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.images.import",
@@ -208,7 +321,9 @@
                 }
               },
               "required": ["imagePath"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.remix",
@@ -242,7 +357,9 @@
                 }
               },
               "required": ["id", "prompt"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.generateFromReference",
@@ -276,7 +393,9 @@
                 }
               },
               "required": ["id", "prompt"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.favorite",
@@ -293,7 +412,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.archive",
@@ -310,7 +431,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.designs.move",
@@ -327,7 +450,9 @@
                 }
               },
               "required": ["id", "folderId"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.designs.delete",
@@ -341,7 +466,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.designs.deleteIteration",
@@ -362,7 +489,9 @@
                 }
               },
               "required": ["id", "iterationId"]
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.retry",
@@ -380,7 +509,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.designs.cancel",
@@ -397,7 +528,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.designs.setAspectRatio",
@@ -424,7 +557,9 @@
                 }
               },
               "required": ["id", "aspectRatio"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.importGenerated",
@@ -464,7 +599,9 @@
                 }
               },
               "required": ["imagePath"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.designs.removeBackground",
@@ -481,7 +618,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "redecorate.presets.list",
@@ -490,7 +629,184 @@
             "inputSchema": {
               "type": "object",
               "properties": {}
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "redecorate.styles.list",
+            "name": "List custom styles",
+            "description": "List workspace custom styles and their prompts, applicability, tags, subtypes, accents, and thumbnails.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "redecorate.styles.create",
+            "name": "Create custom style",
+            "description": "Create or replace a workspace custom style from a name and prompt with optional presentation and applicability metadata.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "blurb": {
+                  "type": "string"
+                },
+                "prompt": {
+                  "type": "string"
+                },
+                "applies": {
+                  "type": "string",
+                  "enum": ["interior", "exterior", "both"]
+                },
+                "accent": {
+                  "type": "string",
+                  "pattern": "^#?[0-9a-fA-F]{6}$"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8
+                },
+                "subtypes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 12
+                }
+              },
+              "required": ["name", "prompt"]
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "redecorate.styles.delete",
+            "name": "Delete custom style",
+            "description": "Delete a workspace custom style and its thumbnail asset.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"]
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
+          }
+        ]
+      },
+      {
+        "id": "redecorate.drive",
+        "name": "Drive Redecorate",
+        "description": "Navigate Redecorate folders and designs and read faithful design prompt and style metadata.",
+        "scopes": [
+          {
+            "id": "redecorate.ui.describe",
+            "name": "Describe Redecorate views",
+            "description": "List Redecorate's navigable galleries and entity views with their required ids.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "redecorate.ui.navigate",
+            "name": "Navigate Redecorate",
+            "description": "Show the folder gallery, all designs, favorites, one folder, or one design.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["home", "all", "favorites", "folder", "design"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required folder id or design id for entity views."
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              },
+              "required": ["view"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "redecorate.ui.read",
+            "name": "Read Redecorate content",
+            "description": "Return the data behind a Redecorate gallery, folder, or design; design reads include metadata, prompt lineage, and the selected style summary.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["home", "all", "favorites", "folder", "design"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required folder id or design id for entity views."
+                }
+              },
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "redecorate.ui.openDesign",
+            "name": "Open a design",
+            "description": "Open one non-archived design and its iteration detail view.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "designId": {
+                  "type": "string"
+                }
+              },
+              "required": ["designId"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "redecorate.ui.showFolder",
+            "name": "Show a design folder",
+            "description": "Open one room or space folder and show its designs.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "folderId": {
+                  "type": "string"
+                }
+              },
+              "required": ["folderId"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           }
         ]
       }

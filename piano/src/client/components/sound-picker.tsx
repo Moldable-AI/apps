@@ -6,6 +6,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  ToolbarButton,
   cn,
 } from '@moldable-ai/ui'
 import type { PianoInstrumentPack } from '../../shared/audio'
@@ -61,17 +62,16 @@ export function SoundPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <ToolbarButton
           type="button"
-          className={cn(
-            'border-border/50 bg-muted/15 hover:bg-muted/30 inline-flex h-7 max-w-[180px] cursor-pointer items-center gap-1.5 rounded-full border pl-2 pr-1.5 text-[11.5px] font-medium transition-colors',
-          )}
+          material="ultra-thin"
+          className="max-w-[180px] cursor-pointer"
           aria-label="Piano sound"
         >
           <Music2 className="size-3 shrink-0" />
           <span className="truncate">{triggerLabel}</span>
           <ChevronDown className="size-3 shrink-0 opacity-60" />
-        </button>
+        </ToolbarButton>
       </PopoverTrigger>
       <PopoverContent
         align={align}
@@ -141,7 +141,7 @@ export function SoundPicker({
                     type="button"
                     onClick={handleSelect}
                     className={cn(
-                      'flex w-full items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors focus:outline-none focus-visible:outline-none',
+                      'grid w-full grid-cols-[1rem_minmax(0,1fr)_auto_4.25rem] items-start gap-x-2.5 rounded-md px-2 py-2 text-left transition-colors focus:outline-none focus-visible:outline-none',
                       isInstalled && isPlayable
                         ? 'hover:bg-muted/55 cursor-pointer'
                         : 'cursor-default',
@@ -161,21 +161,20 @@ export function SoundPicker({
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-[12.5px] font-medium leading-4">
-                          {pack.name}
-                        </span>
-                        <span className="text-muted-foreground/70 piano-mono text-[10px]">
-                          {formatSize(pack.sizeMb)}
-                        </span>
-                      </div>
+                      <span className="block text-[12.5px] font-medium leading-4">
+                        {pack.name}
+                      </span>
                       <p className="text-muted-foreground line-clamp-1 text-[10.5px] leading-4">
                         {pack.developer}
                       </p>
                     </div>
 
+                    <span className="text-muted-foreground/70 piano-mono mt-0.5 whitespace-nowrap text-right text-[10px]">
+                      {formatSize(pack.sizeMb)}
+                    </span>
+
                     {isInstalled ? (
-                      <span className="text-muted-foreground/70 piano-mono mt-0.5 shrink-0 text-[10px]">
+                      <span className="text-muted-foreground/70 piano-mono mt-0.5 whitespace-nowrap text-right text-[10px]">
                         Installed
                       </span>
                     ) : (
@@ -183,7 +182,7 @@ export function SoundPicker({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-6 shrink-0 cursor-pointer rounded-full px-2 text-[10.5px]"
+                        className="h-6 cursor-pointer rounded-full px-2 text-[10.5px]"
                         disabled={isInstalling}
                         onClick={handleInstall}
                       >

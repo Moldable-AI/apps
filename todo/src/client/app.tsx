@@ -1,5 +1,6 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
 import { ListFilter, Loader2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -7,8 +8,9 @@ import {
   ScrollArea,
   resetMoldableNavigation,
   useMoldableCommands,
+  useWorkspace,
 } from '@moldable-ai/ui'
-import type { Priority, Todo } from '@/lib/types'
+import type { Priority, Todo, TodoUiIntent } from '@/lib/types'
 import {
   generateId,
   useSaveTodos,
@@ -22,6 +24,8 @@ import { TodoItem, TodoItemHandle } from '@/components/todo-item'
 type FilterType = 'all' | 'active' | 'completed'
 
 export default function Home() {
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const queryClient = useQueryClient()
   const { data: todos = [], isLoading } = useTodos()
   const { mutate: saveTodos } = useSaveTodos()
   const updateCache = useUpdateTodosCache()
@@ -34,10 +38,63 @@ export default function Home() {
   const addTodoRef = useRef<AddTodoHandle>(null)
   // Track which todo should receive focus after render
   const pendingFocusId = useRef<string | null>(null)
+  const seenUiIntentIds = useRef(new Set<string>())
+  const [pendingUiIntent, setPendingUiIntent] = useState<TodoUiIntent | null>(
+    null,
+  )
 
   useEffect(() => {
     resetMoldableNavigation()
   }, [])
+
+  const checkUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as TodoUiIntent | null
+    if (!intent || seenUiIntentIds.current.has(intent.id)) return
+    setPendingUiIntent(intent)
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void checkUiIntent()
+  }, [checkUiIntent, workspaceId])
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: unknown
+        workspaceId?: unknown
+        targetAppId?: unknown
+      } | null
+      if (!data || data.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'todo') return
+      if (
+        typeof data.workspaceId === 'string' &&
+        data.workspaceId !== workspaceId
+      ) {
+        return
+      }
+      void queryClient.invalidateQueries({ queryKey: ['todos', workspaceId] })
+      void checkUiIntent()
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [checkUiIntent, queryClient, workspaceId])
+
+  useEffect(() => {
+    if (!pendingUiIntent || isLoading) return
+    setFilter(pendingUiIntent.view)
+    if (pendingUiIntent.entityId) {
+      if (!todos.some((todo) => todo.id === pendingUiIntent.entityId)) return
+      pendingFocusId.current = pendingUiIntent.entityId
+    }
+    seenUiIntentIds.current.add(pendingUiIntent.id)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(pendingUiIntent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [fetchWithWorkspace, isLoading, pendingUiIntent, todos])
 
   // Focus the pending todo after render
   useEffect(() => {

@@ -862,9 +862,7 @@ function SuggestionRow({
           <span className="text-muted-foreground text-[11px] font-medium">
             {formatMessageTime(message)}
           </span>
-          {message.starred ? (
-            <span className="text-amber-500 dark:text-amber-400">★</span>
-          ) : null}
+          {message.starred ? <span className="text-warning">★</span> : null}
         </div>
       </button>
 

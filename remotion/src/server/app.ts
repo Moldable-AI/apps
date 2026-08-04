@@ -2,7 +2,9 @@ import {
   ensureDir,
   getAppDataDir,
   getWorkspaceFromRequest,
+  readJson,
   safePath,
+  writeJson,
 } from '@moldable-ai/storage'
 import {
   getCompositionPath,
@@ -23,6 +25,11 @@ import {
   type ProjectMetadata,
   type UpdateProjectInput,
 } from '../lib/types'
+import {
+  REMOTION_UI_VIEW_IDS,
+  type RemotionUiIntent,
+  type RemotionUiViewId,
+} from '../lib/ui-intent'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { lookup } from 'mime-types'
@@ -31,6 +38,7 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { v4 as uuidv4 } from 'uuid'
+import { z } from 'zod'
 
 const execFileAsync = promisify(execFile)
 
@@ -74,7 +82,61 @@ type RpcRequest = {
 }
 
 type RpcParams = Record<string, unknown>
-type RpcStatus = 400 | 404 | 500
+type RpcStatus = 400 | 404 | 409 | 500
+
+const REMOTION_UI_VIEWS: Array<{
+  id: RemotionUiViewId
+  name: string
+  description: string
+}> = [
+  {
+    id: 'projects',
+    name: 'Project list',
+    description:
+      'The sidebar list of Remotion video projects and the empty editor surface. Takes no entityId or params.',
+  },
+  {
+    id: 'project',
+    name: 'Project editor',
+    description:
+      'One Remotion project with its composition preview, settings, source editor, and render controls. Requires entityId set to a project id.',
+  },
+]
+
+const uiDescribeParamsSchema = z.object({}).strict().optional()
+const uiNavigateParamsSchema = z
+  .object({
+    view: z.enum(REMOTION_UI_VIEW_IDS),
+    entityId: z.string().trim().min(1).optional(),
+    params: z.object({}).strict().optional(),
+  })
+  .strict()
+const uiReadParamsSchema = z
+  .object({
+    view: z.enum(REMOTION_UI_VIEW_IDS).optional(),
+    entityId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .optional()
+const uiOpenProjectParamsSchema = z.object({
+  projectId: z.string().trim().min(1),
+})
+const nativeReadParamsSchema = z
+  .object({
+    route: z.enum(['library', 'project']),
+    id: z.string().trim().min(1).optional(),
+    limit: z.number().int().min(1).max(24).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.route === 'project' && !value.id) {
+      context.addIssue({
+        code: 'custom',
+        path: ['id'],
+        message: 'id is required.',
+      })
+    }
+  })
+  .strict()
 
 const SAFE_CHILD_ENV_KEYS = new Set([
   'HOME',
@@ -104,6 +166,40 @@ function getRpcWorkspaceId(request: Request): string | undefined {
     request.headers.get('x-moldable-workspace-id') ??
     getWorkspaceFromRequest(request)
   )
+}
+
+function uiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<RemotionUiIntent | null> {
+  return readJson<RemotionUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  input: Omit<RemotionUiIntent, 'id' | 'createdAt'>,
+): Promise<RemotionUiIntent> {
+  const intent: RemotionUiIntent = {
+    ...input,
+    id: uuidv4(),
+    createdAt: new Date().toISOString(),
+  }
+  await ensureDir(getAppDataDir(workspaceId))
+  await writeJson(uiIntentPath(workspaceId), intent)
+  return intent
+}
+
+async function acknowledgeUiIntent(
+  workspaceId: string | undefined,
+  intentId: string,
+): Promise<boolean> {
+  const current = await readUiIntent(workspaceId)
+  if (!current || current.id !== intentId) return false
+  await writeJson(uiIntentPath(workspaceId), null)
+  return true
 }
 
 function asParams(value: unknown): RpcParams {
@@ -512,6 +608,18 @@ app.post('/api/projects/:id/render', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getRpcWorkspaceId(c.req.raw)))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getRpcWorkspaceId(c.req.raw)
+  const id = c.req.query('id') ?? ''
+  return c.json({
+    deleted: id ? await acknowledgeUiIntent(workspaceId, id) : false,
+  })
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   const workspaceId = getRpcWorkspaceId(c.req.raw)
 
@@ -523,6 +631,325 @@ app.post('/api/moldable/rpc', async (c) => {
     if (!method) {
       const error = rpcError('invalid_request', 'method is required')
       return c.json(error.body, error.status)
+    }
+
+    if (method === 'remotion.native.read') {
+      const parsed = nativeReadParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        const error = rpcError(
+          'invalid_params',
+          'Remotion received invalid native route parameters.',
+        )
+        return c.json(
+          {
+            ...error.body,
+            error: { ...error.body.error, detail: parsed.error.flatten() },
+          },
+          error.status,
+        )
+      }
+      const input = parsed.data
+      if (input.route === 'library') {
+        const ids = await readProjectIndex(workspaceId)
+        const projects = (
+          await Promise.all(
+            ids.map((id) => readProjectMetadata(workspaceId, id)),
+          )
+        )
+          .filter((project): project is ProjectMetadata => Boolean(project))
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        const limit = input.limit ?? 24
+        const visible = projects.slice(0, limit)
+        return c.json({
+          ok: true,
+          result: {
+            summary: `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`,
+            projects: visible.map((project) => ({
+              id: project.id,
+              title: project.name,
+              subtitle:
+                project.description || `${project.width} × ${project.height}`,
+              detail: `${(project.durationInFrames / project.fps).toFixed(1)} sec · ${project.fps} fps · ${project.width} × ${project.height}`,
+            })),
+            emptyStates:
+              projects.length === 0
+                ? [
+                    {
+                      title: 'No video projects yet',
+                      description:
+                        'Create a Remotion project with Moldable and it will appear here.',
+                    },
+                  ]
+                : [],
+            truncationNotice:
+              projects.length > visible.length
+                ? `Showing the ${visible.length} most recently updated projects.`
+                : '',
+          },
+        })
+      }
+      const project = await readProject(workspaceId, input.id!)
+      if (!project) {
+        const error = rpcError(
+          'project_not_found',
+          'Project was not found.',
+          404,
+        )
+        return c.json(error.body, error.status)
+      }
+      const exportedComponents = Array.from(
+        project.compositionCode.matchAll(
+          /export\s+(?:default\s+)?(?:const|function|class)\s+([A-Za-z_$][\w$]*)/g,
+        ),
+        (match) => match[1],
+      )
+      const durationSeconds = project.durationInFrames / project.fps
+      return c.json({
+        ok: true,
+        result: {
+          id: project.id,
+          title: project.name,
+          description: project.description || 'No description',
+          statusLabel: project.compositionCode.trim()
+            ? 'Composition ready'
+            : 'Composition needed',
+          statusTone: project.compositionCode.trim() ? 'success' : 'warning',
+          metrics: [
+            {
+              label: 'Duration',
+              value: `${durationSeconds.toFixed(1)} sec`,
+              detail: `${project.durationInFrames} frames`,
+            },
+            {
+              label: 'Frame rate',
+              value: `${project.fps} fps`,
+              detail: project.autoDuration ? 'Auto duration' : 'Fixed duration',
+            },
+            {
+              label: 'Canvas',
+              value: `${project.width} × ${project.height}`,
+              detail:
+                project.width >= project.height ? 'Landscape' : 'Portrait',
+            },
+            {
+              label: 'Source',
+              value: `${project.compositionCode.length.toLocaleString()} chars`,
+              detail: `${exportedComponents.length} exported ${exportedComponents.length === 1 ? 'component' : 'components'}`,
+            },
+          ],
+          components: exportedComponents.map((name) => ({ name })),
+          emptyComponents:
+            exportedComponents.length === 0
+              ? [
+                  {
+                    title: 'No exported components found',
+                    description:
+                      'Ask Moldable to author or repair the composition on desktop.',
+                  },
+                ]
+              : [],
+          updatedLabel: `Updated ${new Date(project.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+          deleteConfirmationName: '',
+        },
+      })
+    }
+
+    if (method === 'remotion.ui.describe') {
+      const parsed = uiDescribeParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        const error = rpcError(
+          'invalid_params',
+          'Remotion received invalid UI description parameters.',
+        )
+        return c.json(
+          {
+            ...error.body,
+            error: { ...error.body.error, detail: parsed.error.flatten() },
+          },
+          error.status,
+        )
+      }
+      return c.json({
+        ok: true,
+        result: {
+          views: REMOTION_UI_VIEWS,
+          entities: 'Project ids come from remotion.projects.list.',
+        },
+      })
+    }
+
+    if (method === 'remotion.ui.navigate') {
+      const parsed = uiNavigateParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'Remotion received invalid navigation parameters.',
+              detail: parsed.error.flatten(),
+            },
+          },
+          400,
+        )
+      }
+      const input = parsed.data
+      if (input.view === 'projects' && input.entityId) {
+        const error = rpcError(
+          'invalid_params',
+          'The projects view takes no entityId.',
+        )
+        return c.json(error.body, error.status)
+      }
+      if (input.view === 'project' && !input.entityId) {
+        const error = rpcError(
+          'entity_id_required',
+          'The project view requires an entityId.',
+        )
+        return c.json(error.body, error.status)
+      }
+      if (
+        input.view === 'project' &&
+        !(await readProjectMetadata(workspaceId, input.entityId!))
+      ) {
+        const error = rpcError(
+          'project_not_found',
+          'Project was not found.',
+          404,
+        )
+        return c.json(error.body, error.status)
+      }
+      const intent = await writeUiIntent(workspaceId, {
+        view: input.view,
+        ...(input.entityId ? { entityId: input.entityId } : {}),
+      })
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (method === 'remotion.ui.openProject') {
+      const parsed = uiOpenProjectParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'Remotion received invalid open-project parameters.',
+              detail: parsed.error.flatten(),
+            },
+          },
+          400,
+        )
+      }
+      const project = await readProjectMetadata(
+        workspaceId,
+        parsed.data.projectId,
+      )
+      if (!project) {
+        const error = rpcError(
+          'project_not_found',
+          'Project was not found.',
+          404,
+        )
+        return c.json(error.body, error.status)
+      }
+      const intent = await writeUiIntent(workspaceId, {
+        view: 'project',
+        entityId: project.id,
+      })
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id, projectId: project.id },
+      })
+    }
+
+    if (method === 'remotion.ui.read') {
+      const parsed = uiReadParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'Remotion received invalid read parameters.',
+              detail: parsed.error.flatten(),
+            },
+          },
+          400,
+        )
+      }
+      const input = parsed.data ?? {}
+      const view = input.view ?? (input.entityId ? 'project' : 'projects')
+      if (view === 'projects') {
+        if (input.entityId) {
+          const error = rpcError(
+            'invalid_params',
+            'The projects view takes no entityId.',
+          )
+          return c.json(error.body, error.status)
+        }
+        const ids = await readProjectIndex(workspaceId)
+        const projects = (
+          await Promise.all(
+            ids.map((id) => readProjectMetadata(workspaceId, id)),
+          )
+        )
+          .filter((project): project is ProjectMetadata => Boolean(project))
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        return c.json({
+          ok: true,
+          result: { view: 'projects', projects },
+        })
+      }
+      if (!input.entityId) {
+        const error = rpcError(
+          'entity_id_required',
+          'The project view requires an entityId.',
+        )
+        return c.json(error.body, error.status)
+      }
+      const project = await readProject(workspaceId, input.entityId)
+      if (!project) {
+        const error = rpcError(
+          'project_not_found',
+          'Project was not found.',
+          404,
+        )
+        return c.json(error.body, error.status)
+      }
+      const exportedComponents = Array.from(
+        project.compositionCode.matchAll(
+          /export\s+(?:default\s+)?(?:const|function|class)\s+([A-Za-z_$][\w$]*)/g,
+        ),
+        (match) => match[1],
+      )
+      return c.json({
+        ok: true,
+        result: {
+          view: 'project',
+          project: {
+            id: project.id,
+            name: project.name,
+            description: project.description,
+            width: project.width,
+            height: project.height,
+            fps: project.fps,
+            durationInFrames: project.durationInFrames,
+            durationSeconds: project.durationInFrames / project.fps,
+            autoDuration: project.autoDuration ?? false,
+            createdAt: project.createdAt,
+            updatedAt: project.updatedAt,
+          },
+          composition: {
+            exportedComponents,
+            sourceLength: project.compositionCode.length,
+            code: project.compositionCode,
+          },
+        },
+      })
     }
 
     if (method === 'remotion.projects.list') {
@@ -667,6 +1094,18 @@ app.post('/api/moldable/rpc', async (c) => {
           'project_not_found',
           'Project was not found',
           404,
+        )
+        return c.json(error.body, error.status)
+      }
+      const confirmationName = stringParam(params, 'confirmationName')
+      if (
+        confirmationName !== undefined &&
+        confirmationName !== existing.name
+      ) {
+        const error = rpcError(
+          'confirmation_mismatch',
+          'The confirmation name must exactly match the project name.',
+          409,
         )
         return c.json(error.body, error.status)
       }

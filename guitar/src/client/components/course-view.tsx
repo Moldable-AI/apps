@@ -18,6 +18,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarTitle,
   cn,
 } from '@moldable-ai/ui'
 import {
@@ -94,20 +98,32 @@ export function CourseView({
 
   return (
     <div className="animate-guitar-view-forward relative flex h-full min-h-0 flex-col overflow-hidden">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="border-border/40 border-b"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onBack}
+          aria-label="Back to library"
+          className="size-8 shrink-0 cursor-pointer rounded-full"
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+        <ToolbarContent>
+          <ToolbarTitle className="guitar-serif">{course.title}</ToolbarTitle>
+        </ToolbarContent>
+        <ToolbarActions />
+      </Toolbar>
       <div className="guitar-no-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div
-          className="mx-auto w-full max-w-3xl px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-6"
+          className="mx-auto w-full max-w-3xl px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-8"
           style={style}
         >
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-muted-foreground hover:text-foreground -ml-1.5 mb-4 inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs transition-colors"
-          >
-            <ArrowLeft className="size-3.5" />
-            Library
-          </button>
-
           <section className="mb-8">
             <p
               className="text-[10px] font-medium uppercase tracking-[0.18em]"
@@ -116,9 +132,6 @@ export function CourseView({
               {DIFFICULTY_LABELS[course.difficulty]} · ~
               {course.estimatedMinutes} min
             </p>
-            <h1 className="guitar-serif text-foreground mt-2 text-4xl font-semibold leading-tight tracking-tight">
-              {course.title}
-            </h1>
             <p className="text-muted-foreground mt-3 max-w-2xl text-sm leading-6">
               {course.description}
             </p>

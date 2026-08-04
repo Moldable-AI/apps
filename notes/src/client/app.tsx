@@ -29,6 +29,8 @@ import React, {
 } from 'react'
 import { MarkdownEditor } from '@moldable-ai/editor'
 import {
+  AppFrame,
+  AppFrameContent,
   Button,
   Card,
   CardContent,
@@ -36,11 +38,9 @@ import {
   CardTitle,
   Markdown,
   ScrollArea,
+  SearchField,
+  Toolbar,
   cn,
-  popMoldableNavigation,
-  pushMoldableNavigation,
-  resetMoldableNavigation,
-  useMoldableNavigationPop,
   useWorkspace,
 } from '@moldable-ai/ui'
 import type { Note } from '../lib/types'
@@ -66,6 +66,22 @@ type NotesMutation =
   | { type: 'delete'; id: string }
   | { type: 'deleteMany'; ids: string[] }
 
+type NotesUiIntent = {
+  id: string
+  view: 'notes' | 'note'
+  entityId?: string
+  createdAt: string
+}
+
+type AppApiChangedMessage = {
+  type: 'moldable:app-api-changed'
+  workspaceId?: string
+  callerAppId?: string
+  targetAppId?: string
+  method?: string
+  scopes?: string[]
+}
+
 // Move toCapitalCase outside component to avoid recreation
 const toCapitalCase = (str: string) => {
   return str
@@ -82,6 +98,10 @@ export default function NotesPage() {
   const [isCreating, setIsCreating] = useState(false)
   const [currentView, setCurrentView] = useState<ViewType>('all')
   const [searchQuery, setSearchQuery] = useState('')
+  const [pendingUiIntent, setPendingUiIntent] = useState<NotesUiIntent | null>(
+    null,
+  )
+  const seenUiIntentIds = useRef<Set<string>>(new Set())
   const deferredSearchQuery = useDeferredValue(searchQuery)
 
   const { data: notes = [], isLoading } = useQuery<Note[]>({
@@ -93,25 +113,57 @@ export default function NotesPage() {
     },
   })
 
-  const closeEditor = useCallback((sync: 'pop' | 'none' = 'pop') => {
-    if (sync === 'pop') popMoldableNavigation()
+  const refreshUiIntent = useCallback(async () => {
+    try {
+      const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!response.ok) return
+      const intent = (await response.json()) as NotesUiIntent | null
+      if (!intent?.id || seenUiIntentIds.current.has(intent.id)) return
+      setPendingUiIntent(intent)
+    } catch {
+      // Best-effort; retry when the host reports another app API call.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void refreshUiIntent()
+  }, [refreshUiIntent])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as AppApiChangedMessage | null
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'notes') return
+      if (data.workspaceId && data.workspaceId !== workspaceId) return
+
+      const touched = [data.method, ...(data.scopes ?? [])].filter(
+        (method): method is string => Boolean(method?.startsWith('notes.')),
+      )
+      if (
+        touched.some(
+          (method) =>
+            !method.startsWith('notes.ui.') || method === 'notes.ui.createNote',
+        )
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ['notes', workspaceId],
+        })
+      }
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [queryClient, refreshUiIntent, workspaceId])
+
+  const closeEditor = useCallback(() => {
     setEditingNote(null)
     setIsCreating(false)
   }, [])
 
   const openCreateNote = useCallback(() => {
-    pushMoldableNavigation({ id: 'note:create', title: 'New note' })
     setEditingNote(null)
     setIsCreating(true)
   }, [])
-
-  useEffect(() => {
-    resetMoldableNavigation()
-  }, [])
-
-  useMoldableNavigationPop(() => {
-    closeEditor('none')
-  })
 
   // Grouping labels
   const allLabels = useMemo(() => {
@@ -194,7 +246,7 @@ export default function NotesPage() {
     }
 
     await mutateNotesAsync(mutation)
-    closeEditor('pop')
+    closeEditor()
   }
 
   const handleMoveToTrash = useCallback(
@@ -258,13 +310,45 @@ export default function NotesPage() {
   )
 
   const handleEditNote = useCallback((note: Note) => {
-    pushMoldableNavigation({
-      id: `note:${note.id}`,
-      title: note.title || 'Note',
-    })
     setEditingNote(note)
     setIsCreating(false)
   }, [])
+
+  useEffect(() => {
+    if (!pendingUiIntent || isLoading) return
+
+    if (pendingUiIntent.view === 'note') {
+      const note = notes.find((item) => item.id === pendingUiIntent.entityId)
+      if (!note) {
+        void queryClient.invalidateQueries({
+          queryKey: ['notes', workspaceId],
+        })
+        return
+      }
+      handleEditNote(note)
+    } else {
+      setEditingNote(null)
+      setIsCreating(false)
+      setCurrentView('all')
+      setSearchQuery('')
+    }
+
+    const intentId = pendingUiIntent.id
+    seenUiIntentIds.current.add(intentId)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intentId)}`,
+      { method: 'DELETE' },
+    )
+  }, [
+    fetchWithWorkspace,
+    handleEditNote,
+    isLoading,
+    notes,
+    pendingUiIntent,
+    queryClient,
+    workspaceId,
+  ])
 
   // When searching, search across ALL non-deleted notes and group by label
   // Use deferred value for filtering to keep UI responsive
@@ -350,135 +434,133 @@ export default function NotesPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center">
-        <div className="text-muted-foreground animate-pulse">Loading...</div>
-      </div>
+      <AppFrame>
+        <AppFrameContent className="flex items-center justify-center">
+          <div className="text-muted-foreground animate-pulse">Loading...</div>
+        </AppFrameContent>
+      </AppFrame>
     )
   }
 
   return (
-    <div className="bg-background flex h-screen w-full">
-      {/* Sidebar */}
-      <aside className="bg-sidebar flex min-h-0 w-64 shrink-0 flex-col border-r">
-        <ScrollArea className="min-h-0 flex-1 px-3 pt-4">
-          <nav className="space-y-1">
-            <SidebarItem
-              icon={<Inbox className="size-4" />}
-              label="Notes"
-              active={currentView === 'all'}
-              onClick={() => setCurrentView('all')}
-            />
-            {/* Labels section */}
-            <div className="mt-6 px-3">
-              <h2 className="text-muted-foreground/70 mb-2 text-xs font-semibold uppercase tracking-wider">
-                Labels
-              </h2>
-              {allLabels.length > 0 ? (
-                allLabels.map((label) => (
-                  <SidebarItem
-                    key={label}
-                    icon={<Tag className="size-4" />}
-                    label={label}
-                    active={currentView === `label:${label}`}
-                    onClick={() => setCurrentView(`label:${label}`)}
-                  />
-                ))
-              ) : (
-                <div className="text-muted-foreground/50 px-3 py-2 text-xs italic">
-                  No labels yet
-                </div>
-              )}
-            </div>
-          </nav>
-        </ScrollArea>
+    <AppFrame>
+      <AppFrameContent
+        scrollable={false}
+        chatSafe={false}
+        className="flex w-full"
+      >
+        {/* Sidebar */}
+        <aside className="bg-sidebar flex min-h-0 w-64 shrink-0 flex-col border-r">
+          <ScrollArea className="min-h-0 flex-1 px-3 pt-4">
+            <nav className="space-y-1">
+              <SidebarItem
+                icon={<Inbox className="size-4" />}
+                label="Notes"
+                active={currentView === 'all'}
+                onClick={() => setCurrentView('all')}
+              />
+              {/* Labels section */}
+              <div className="mt-6 px-3">
+                <h2 className="text-muted-foreground/70 mb-2 text-xs font-semibold uppercase tracking-wider">
+                  Labels
+                </h2>
+                {allLabels.length > 0 ? (
+                  allLabels.map((label) => (
+                    <SidebarItem
+                      key={label}
+                      icon={<Tag className="size-4" />}
+                      label={label}
+                      active={currentView === `label:${label}`}
+                      onClick={() => setCurrentView(`label:${label}`)}
+                    />
+                  ))
+                ) : (
+                  <div className="text-muted-foreground/50 px-3 py-2 text-xs italic">
+                    No labels yet
+                  </div>
+                )}
+              </div>
+            </nav>
+          </ScrollArea>
 
-        {/* Sidebar Footer */}
-        <div className="space-y-1 border-t p-3">
-          <SidebarItem
-            icon={<Archive className="size-4" />}
-            label="Archive"
-            active={currentView === 'archive'}
-            onClick={() => setCurrentView('archive')}
-          />
-          <SidebarItem
-            icon={<Trash2 className="size-4" />}
-            label="Trash"
-            active={currentView === 'trash'}
-            onClick={() => setCurrentView('trash')}
+          {/* Sidebar Footer */}
+          <div className="space-y-1 border-t p-3">
+            <SidebarItem
+              icon={<Archive className="size-4" />}
+              label="Archive"
+              active={currentView === 'archive'}
+              onClick={() => setCurrentView('archive')}
+            />
+            <SidebarItem
+              icon={<Trash2 className="size-4" />}
+              label="Trash"
+              active={currentView === 'trash'}
+              onClick={() => setCurrentView('trash')}
+            />
+          </div>
+        </aside>
+
+        {/* Main Content */}
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Header / Search */}
+          <Toolbar density="default" className="h-16 justify-between px-6">
+            <div className="flex flex-1 items-center gap-4">
+              <SearchField
+                placeholder="Search all notes..."
+                aria-label="Search all notes"
+                value={searchQuery}
+                onValueChange={setSearchQuery}
+                variant="filled"
+                className="max-w-md"
+              />
+            </div>
+            <div className="flex items-center gap-3">
+              {currentView === 'trash' && notes.some((n) => n.isDeleted) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={handleEmptyTrash}
+                >
+                  Empty Trash
+                </Button>
+              )}
+              <Button size="sm" onClick={openCreateNote} className="gap-2">
+                <Plus className="size-4" />
+                New Note
+              </Button>
+            </div>
+          </Toolbar>
+
+          {/* Notes Grid */}
+          <MasonryNotesGrid
+            pinnedNotes={pinnedNotes}
+            otherNotes={otherNotes}
+            filteredNotes={filteredNotes}
+            viewTitle={viewTitle}
+            searchQuery={searchQuery}
+            isSearching={isSearching}
+            groupedSearchResults={groupedSearchResults}
+            onEdit={handleEditNote}
+            onTrash={handleMoveToTrash}
+            onRestore={handleRestoreFromTrash}
+            onDelete={handlePermanentDelete}
+            onTogglePin={togglePin}
+            onToggleArchive={toggleArchive}
           />
         </div>
-      </aside>
 
-      {/* Main Content */}
-      <main className="flex flex-1 flex-col overflow-hidden">
-        {/* Header / Search */}
-        <header className="flex h-16 shrink-0 items-center justify-between border-b px-6">
-          <div className="flex flex-1 items-center gap-4">
-            <div className="relative w-full max-w-md">
-              <Search className="text-muted-foreground absolute left-3 top-1/2 size-4 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search all notes..."
-                className="bg-muted/50 focus:bg-background focus:ring-primary/20 w-full rounded-md border py-2 pl-10 pr-10 text-sm outline-none transition-colors focus:ring-1"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="text-muted-foreground hover:text-foreground absolute right-3 top-1/2 -translate-y-1/2"
-                >
-                  <X className="size-4" />
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {currentView === 'trash' && notes.some((n) => n.isDeleted) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                onClick={handleEmptyTrash}
-              >
-                Empty Trash
-              </Button>
-            )}
-            <Button size="sm" onClick={openCreateNote} className="gap-2">
-              <Plus className="size-4" />
-              New Note
-            </Button>
-          </div>
-        </header>
-
-        {/* Notes Grid */}
-        <MasonryNotesGrid
-          pinnedNotes={pinnedNotes}
-          otherNotes={otherNotes}
-          filteredNotes={filteredNotes}
-          viewTitle={viewTitle}
-          searchQuery={searchQuery}
-          isSearching={isSearching}
-          groupedSearchResults={groupedSearchResults}
-          onEdit={handleEditNote}
-          onTrash={handleMoveToTrash}
-          onRestore={handleRestoreFromTrash}
-          onDelete={handlePermanentDelete}
-          onTogglePin={togglePin}
-          onToggleArchive={toggleArchive}
-        />
-      </main>
-
-      {/* Editor Modal */}
-      {(isCreating || editingNote) && (
-        <NoteEditor
-          initialNote={editingNote ?? undefined}
-          allLabels={allLabels}
-          onSave={handleSaveNote}
-          onCancel={() => closeEditor('pop')}
-        />
-      )}
-    </div>
+        {/* Editor Modal */}
+        {(isCreating || editingNote) && (
+          <NoteEditor
+            initialNote={editingNote ?? undefined}
+            allLabels={allLabels}
+            onSave={handleSaveNote}
+            onCancel={closeEditor}
+          />
+        )}
+      </AppFrameContent>
+    </AppFrame>
   )
 }
 

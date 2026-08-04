@@ -1,0 +1,469 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Translate text with automatic language detection and keep a private, synchronized translation history",
+  "entryRoute": "translator",
+  "routes": [
+    {
+      "id": "translator",
+      "title": "Translate",
+      "root": "translator-root",
+      "query": {
+        "method": "translate.ui.read",
+        "params": { "view": "translator" }
+      },
+      "initialData": {
+        "draft": { "sourceText": "", "targetLanguages": ["fr"] }
+      },
+      "components": [
+        {
+          "id": "translator-root",
+          "component": "Column",
+          "children": [
+            "source-input",
+            "target-header",
+            "target-language",
+            "translate-button",
+            "result-panels",
+            "recent-header",
+            "recent-translations",
+            "translator-history-list"
+          ]
+        },
+        {
+          "id": "source-input",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Source text",
+          "placeholder": "Type or paste text",
+          "value": { "path": "/draft/sourceText" },
+          "minimumHeight": 112,
+          "maximumLength": 5000,
+          "showsCount": true
+        },
+        {
+          "id": "target-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Translate to",
+          "subtitle": "Source language is detected automatically"
+        },
+        {
+          "id": "target-language",
+          "component": "ChoicePicker",
+          "value": { "path": "/draft/targetLanguages" },
+          "displayStyle": "chips",
+          "variant": "mutuallyExclusive",
+          "options": [
+            { "label": "English", "value": "en" },
+            { "label": "Français", "value": "fr" },
+            { "label": "Español", "value": "es" },
+            { "label": "Deutsch", "value": "de" },
+            { "label": "日本語", "value": "ja" }
+          ]
+        },
+        {
+          "id": "translate-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "translate-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/sourceText" } }
+              },
+              "message": "Enter text to translate."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "translate-text",
+                "text": { "path": "/draft/sourceText" },
+                "to": { "path": "/draft/targetLanguages/0" },
+                "displayLabel": "Translate text"
+              }
+            }
+          }
+        },
+        { "id": "translate-label", "component": "Text", "text": "Translate" },
+        {
+          "id": "result-panels",
+          "component": "List",
+          "children": {
+            "path": "/data/resultPanels",
+            "componentId": "translation-result"
+          }
+        },
+        {
+          "id": "translation-result",
+          "component": "Card",
+          "child": "translation-result-content"
+        },
+        {
+          "id": "translation-result-content",
+          "component": "Column",
+          "children": ["translated-text", "translation-languages"]
+        },
+        {
+          "id": "translated-text",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "translatedText" }
+        },
+        {
+          "id": "translation-languages",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": { "path": "detectedSourceLanguageLabel" },
+          "value": { "path": "targetLanguageLabel" },
+          "detail": "Detected source → target",
+          "icon": "character.bubble"
+        },
+        {
+          "id": "recent-header",
+          "component": "List",
+          "children": {
+            "path": "/data/recentSections",
+            "componentId": "recent-heading"
+          }
+        },
+        {
+          "id": "recent-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" }
+        },
+        {
+          "id": "recent-translations",
+          "component": "List",
+          "children": {
+            "path": "/data/recentTranslations",
+            "componentId": "recent-translation-item"
+          }
+        },
+        {
+          "id": "recent-translation-item",
+          "component": "Column",
+          "children": [
+            "recent-translation-button",
+            "recent-translation-divider"
+          ]
+        },
+        {
+          "id": "recent-translation-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "recent-translation",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "translation",
+                "recordId": { "path": "id" },
+                "displayLabel": "Open recent translation"
+              }
+            }
+          }
+        },
+        {
+          "id": "recent-translation",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "sourceText" },
+          "subtitle": { "path": "translatedText" },
+          "trailingText": { "path": "targetLanguageLabel" },
+          "disclosureIndicator": true
+        },
+        {
+          "id": "recent-translation-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "translator-history-list",
+          "component": "List",
+          "children": {
+            "path": "/data/historyDestinations",
+            "componentId": "translator-history-button"
+          }
+        },
+        {
+          "id": "translator-history-button",
+          "component": "Button",
+          "child": "history-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "history",
+                "displayLabel": "Open translation history"
+              }
+            }
+          }
+        },
+        {
+          "id": "history-label",
+          "component": "Text",
+          "text": "View all history"
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "title": "History",
+      "root": "history-root",
+      "query": {
+        "method": "translate.ui.read",
+        "params": { "view": "history" }
+      },
+      "components": [
+        {
+          "id": "history-root",
+          "component": "Column",
+          "children": [
+            "history-heading",
+            "history-list",
+            "history-empty",
+            "history-clear-list"
+          ]
+        },
+        {
+          "id": "history-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Saved translations",
+          "subtitle": { "path": "/data/countLabel" }
+        },
+        {
+          "id": "history-list",
+          "component": "List",
+          "children": {
+            "path": "/data/translations",
+            "componentId": "history-item"
+          }
+        },
+        {
+          "id": "history-item",
+          "component": "Column",
+          "children": ["history-button", "history-divider"]
+        },
+        {
+          "id": "history-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "history-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "translation",
+                "recordId": { "path": "id" },
+                "displayLabel": "Open saved translation"
+              }
+            }
+          }
+        },
+        {
+          "id": "history-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "sourceText" },
+          "subtitle": { "path": "translatedText" },
+          "metadata": { "path": "createdLabel" },
+          "trailingText": { "path": "targetLanguageLabel" },
+          "disclosureIndicator": true
+        },
+        {
+          "id": "history-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "history-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "history-empty-state"
+          }
+        },
+        {
+          "id": "history-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "character.bubble",
+          "compact": false
+        },
+        {
+          "id": "history-clear-list",
+          "component": "List",
+          "children": {
+            "path": "/data/clearActions",
+            "componentId": "history-clear"
+          }
+        },
+        {
+          "id": "history-clear",
+          "component": "Button",
+          "variant": "default",
+          "child": "history-clear-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "clear-history",
+                "count": { "path": "count" },
+                "displayLabel": "Clear translation history"
+              }
+            }
+          }
+        },
+        {
+          "id": "history-clear-label",
+          "component": "Text",
+          "text": "Clear history"
+        }
+      ]
+    },
+    {
+      "id": "translation",
+      "title": "Translation",
+      "root": "detail-root",
+      "query": {
+        "method": "translate.ui.read",
+        "params": { "view": "translator", "entityId": { "$route": "recordId" } }
+      },
+      "components": [
+        {
+          "id": "detail-root",
+          "component": "Column",
+          "children": [
+            "source-header",
+            "source-card",
+            "target-header",
+            "target-card",
+            "language-pair",
+            "detail-date",
+            "detail-delete-list"
+          ]
+        },
+        {
+          "id": "source-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Source"
+        },
+        { "id": "source-card", "component": "Card", "child": "source-text" },
+        {
+          "id": "source-text",
+          "component": "Text",
+          "text": { "path": "/data/translation/sourceText" }
+        },
+        {
+          "id": "target-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Result"
+        },
+        { "id": "target-card", "component": "Card", "child": "target-text" },
+        {
+          "id": "target-text",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/translation/translatedText" }
+        },
+        {
+          "id": "language-pair",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Languages",
+          "value": { "path": "/data/translation/languagePairLabel" },
+          "detail": "Source → target",
+          "icon": "character.bubble"
+        },
+        {
+          "id": "detail-date",
+          "component": "Text",
+          "text": { "path": "/data/translation/createdLabel" },
+          "variant": "caption"
+        },
+        {
+          "id": "detail-delete-list",
+          "component": "List",
+          "children": {
+            "path": "/data/deleteActions",
+            "componentId": "detail-delete"
+          }
+        },
+        {
+          "id": "detail-delete",
+          "component": "Button",
+          "variant": "default",
+          "child": "detail-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-translation",
+                "translationId": { "path": "/data/translation/id" },
+                "displayLabel": "Delete saved translation"
+              }
+            }
+          }
+        },
+        {
+          "id": "detail-delete-label",
+          "component": "Text",
+          "text": "Delete from history"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "translate-text",
+      "method": "translate.text",
+      "params": {
+        "text": { "$context": "text" },
+        "from": "auto",
+        "to": { "$context": "to" }
+      },
+      "risk": "low"
+    },
+    {
+      "id": "delete-translation",
+      "method": "translate.history.delete",
+      "params": { "id": { "$context": "translationId" } },
+      "risk": "destructive",
+      "refreshRoute": "history",
+      "confirmation": {
+        "title": "Delete this translation?",
+        "message": "This permanently removes the saved source and translated text from this workspace history.",
+        "confirmLabel": "Delete Translation"
+      },
+      "successMessage": "Translation deleted."
+    },
+    {
+      "id": "clear-history",
+      "method": "translate.history.clear",
+      "params": {},
+      "risk": "destructive",
+      "refreshRoute": "history",
+      "confirmation": {
+        "title": "Clear translation history?",
+        "message": "This permanently deletes every saved translation in this workspace. This cannot be undone.",
+        "confirmLabel": "Clear History"
+      },
+      "successMessage": "Translation history cleared."
+    }
+  ],
+  "limitations": [
+    "The mobile quick targets cover five common languages; the desktop app retains the complete supported-language picker and swap workflow.",
+    "Text remains selectable, but dedicated Copy and Share actions require shared NativeUI contracts."
+  ]
+}

@@ -14,6 +14,11 @@ import {
   STYLE_SUBTYPES,
 } from '../shared/catalog'
 import {
+  REDECORATE_UI_VIEW_IDS,
+  type RedecorateUiIntent,
+  type RedecorateUiViewId,
+} from '../shared/ui-intent'
+import {
   UnsupportedSourceImageError,
   imageMimeTypeForName,
   isSupportedSourceImageMimeType,
@@ -23,6 +28,13 @@ import {
   supportedSourceImageError,
 } from './image-conversion'
 import { generateJson, imageRequest } from './moldable'
+import {
+  nativeMutateParamsSchema,
+  nativeReadParamsSchema,
+  projectNativeCollection,
+  projectNativeDesign,
+  projectNativeHome,
+} from './native-ui-api'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { spawn } from 'node:child_process'
@@ -185,6 +197,65 @@ const rpcRequestSchema = z.object({
   method: z.string(),
   params: z.unknown().optional(),
 })
+
+const REDECORATE_UI_VIEWS: Array<{
+  id: RedecorateUiViewId
+  name: string
+  description: string
+}> = [
+  {
+    id: 'home',
+    name: 'Folder gallery',
+    description:
+      'The app home showing space folders. Takes no entityId or params.',
+  },
+  {
+    id: 'all',
+    name: 'All designs',
+    description:
+      'The gallery of every non-archived design across folders. Takes no entityId or params.',
+  },
+  {
+    id: 'favorites',
+    name: 'Favorite designs',
+    description:
+      'The gallery of non-archived designs marked as favorites. Takes no entityId or params.',
+  },
+  {
+    id: 'folder',
+    name: 'Design folder',
+    description:
+      'One room or space folder and its designs. Requires entityId set to a folder id.',
+  },
+  {
+    id: 'design',
+    name: 'Design detail',
+    description:
+      'One design with its original and generated iteration lineage, prompts, and selected style. Requires entityId set to a design id.',
+  },
+]
+
+const uiDescribeParamsSchema = z.object({}).strict().optional()
+const uiNavigateParamsSchema = z
+  .object({
+    view: z.enum(REDECORATE_UI_VIEW_IDS),
+    entityId: z.string().trim().min(1).optional(),
+    params: z.object({}).strict().optional(),
+  })
+  .strict()
+const uiReadParamsSchema = z
+  .object({
+    view: z.enum(REDECORATE_UI_VIEW_IDS).optional(),
+    entityId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .optional()
+const uiOpenDesignParamsSchema = z
+  .object({ designId: z.string().trim().min(1) })
+  .strict()
+const uiShowFolderParamsSchema = z
+  .object({ folderId: z.string().trim().min(1) })
+  .strict()
 
 const listParamsSchema = z
   .object({
@@ -680,6 +751,40 @@ function dataDir(workspaceId?: string): string {
   return getAppDataDir(workspaceId)
 }
 
+function uiIntentPath(workspaceId?: string): string {
+  return safePath(dataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<RedecorateUiIntent | null> {
+  return readJson<RedecorateUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  input: Omit<RedecorateUiIntent, 'id' | 'createdAt'>,
+): Promise<RedecorateUiIntent> {
+  const intent: RedecorateUiIntent = {
+    ...input,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
+  await ensureDir(dataDir(workspaceId))
+  await writeJson(uiIntentPath(workspaceId), intent)
+  return intent
+}
+
+async function acknowledgeUiIntent(
+  workspaceId: string | undefined,
+  intentId: string,
+): Promise<boolean> {
+  const current = await readUiIntent(workspaceId)
+  if (!current || current.id !== intentId) return false
+  await writeJson(uiIntentPath(workspaceId), null)
+  return true
+}
+
 function storePath(workspaceId?: string): string {
   return safePath(dataDir(workspaceId), STORE_FILE)
 }
@@ -774,16 +879,6 @@ function withoutPendingReferenceRequest(
     (iteration) => iteration.requestId !== requestId,
   )
   return remaining.length > 0 ? remaining : undefined
-}
-
-function statusAfterPendingReferenceSettles(
-  thread: ImageThread,
-  remainingPendingIterations: PendingIteration[] | undefined,
-): NonNullable<ImageThread['status']> {
-  if (thread.pendingIteration || remainingPendingIterations?.length) {
-    return 'generating'
-  }
-  return latestIteration(thread) ? 'ready' : 'failed'
 }
 
 function statusWithExistingPending(
@@ -3893,6 +3988,18 @@ app.post('/api/style-panel-state', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getWorkspaceId(c.req.raw)))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getWorkspaceId(c.req.raw)
+  const id = c.req.query('id') ?? ''
+  return c.json({
+    deleted: id ? await acknowledgeUiIntent(workspaceId, id) : false,
+  })
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   const workspaceId = getWorkspaceId(c.req.raw)
   const requestId = randomUUID()
@@ -3905,6 +4012,433 @@ app.post('/api/moldable/rpc', async (c) => {
     console.info(
       `[Redecorate RPC ${requestId}] start method=${method} workspace=${workspaceLabel(workspaceId)} params="${summarizeRpcParams(body.params)}"`,
     )
+
+    if (body.method === 'redecorate.native.read') {
+      const params = nativeReadParamsSchema.parse(body.params)
+      const [designs, folders] = await Promise.all([
+        loadThreads(workspaceId),
+        loadFolders(workspaceId),
+      ])
+      if (params.route === 'home') {
+        return c.json({
+          ok: true,
+          result: projectNativeHome(designs, folders),
+        })
+      }
+      if (params.route === 'collection') {
+        const result = projectNativeCollection(designs, folders, params)
+        if (!result) {
+          return c.json({
+            ok: false,
+            error: {
+              code: 'folder_not_found',
+              message: `Folder ${params.id} was not found.`,
+            },
+          })
+        }
+        return c.json({ ok: true, result })
+      }
+      const design = designs.find(
+        (candidate) => candidate.id === params.id && !candidate.archived,
+      )
+      if (!design) {
+        return c.json({
+          ok: false,
+          error: {
+            code: 'design_not_found',
+            message: `Design ${params.id} was not found.`,
+          },
+        })
+      }
+      return c.json({ ok: true, result: projectNativeDesign(design, folders) })
+    }
+
+    if (body.method === 'redecorate.native.mutate') {
+      const params = nativeMutateParamsSchema.parse(body.params)
+      const design = await patchThread(workspaceId, params.id, {
+        favorite: params.favorite,
+      })
+      if (!design || design.archived) {
+        return c.json({
+          ok: false,
+          error: {
+            code: 'design_not_found',
+            message: `Design ${params.id} was not found.`,
+          },
+        })
+      }
+      return c.json({
+        ok: true,
+        result: { ok: true, id: design.id, favorite: design.favorite === true },
+      })
+    }
+
+    if (body.method === 'redecorate.ui.describe') {
+      const parsed = uiDescribeParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'Redecorate received invalid UI description parameters.',
+              detail: parsed.error.flatten(),
+            },
+          },
+          400,
+        )
+      }
+      return c.json({
+        ok: true,
+        result: {
+          views: REDECORATE_UI_VIEWS,
+          entities:
+            'Design ids come from redecorate.designs.list; folder ids come from redecorate.folders.list.',
+        },
+      })
+    }
+
+    if (body.method === 'redecorate.ui.navigate') {
+      const parsed = uiNavigateParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'Redecorate received invalid navigation parameters.',
+              detail: parsed.error.flatten(),
+            },
+          },
+          400,
+        )
+      }
+      const params = parsed.data
+      if (
+        (params.view === 'folder' || params.view === 'design') &&
+        !params.entityId
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'entity_id_required',
+              message: `${params.view} requires an entityId.`,
+            },
+          },
+          400,
+        )
+      }
+      if (
+        params.view !== 'folder' &&
+        params.view !== 'design' &&
+        params.entityId
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: `${params.view} takes no entityId.`,
+            },
+          },
+          400,
+        )
+      }
+      if (params.view === 'folder') {
+        const folder = (await loadFolders(workspaceId)).find(
+          (item) => item.id === params.entityId,
+        )
+        if (!folder) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'folder_not_found',
+                message: `Folder ${params.entityId} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+      }
+      if (params.view === 'design') {
+        const design = (await loadThreads(workspaceId)).find(
+          (item) => item.id === params.entityId && !item.archived,
+        )
+        if (!design) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'design_not_found',
+                message: `Design ${params.entityId} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+      }
+      const intent = await writeUiIntent(workspaceId, {
+        view: params.view,
+        ...(params.entityId ? { entityId: params.entityId } : {}),
+      })
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (body.method === 'redecorate.ui.openDesign') {
+      const parsed = uiOpenDesignParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'Redecorate received invalid open-design parameters.',
+              detail: parsed.error.flatten(),
+            },
+          },
+          400,
+        )
+      }
+      const design = (await loadThreads(workspaceId)).find(
+        (item) => item.id === parsed.data.designId && !item.archived,
+      )
+      if (!design) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'design_not_found',
+              message: `Design ${parsed.data.designId} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const intent = await writeUiIntent(workspaceId, {
+        view: 'design',
+        entityId: design.id,
+      })
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id, designId: design.id },
+      })
+    }
+
+    if (body.method === 'redecorate.ui.showFolder') {
+      const parsed = uiShowFolderParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'Redecorate received invalid show-folder parameters.',
+              detail: parsed.error.flatten(),
+            },
+          },
+          400,
+        )
+      }
+      const folder = (await loadFolders(workspaceId)).find(
+        (item) => item.id === parsed.data.folderId,
+      )
+      if (!folder) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'folder_not_found',
+              message: `Folder ${parsed.data.folderId} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const intent = await writeUiIntent(workspaceId, {
+        view: 'folder',
+        entityId: folder.id,
+      })
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id, folderId: folder.id },
+      })
+    }
+
+    if (body.method === 'redecorate.ui.read') {
+      const parsed = uiReadParamsSchema.safeParse(body.params)
+      if (!parsed.success) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'Redecorate received invalid read parameters.',
+              detail: parsed.error.flatten(),
+            },
+          },
+          400,
+        )
+      }
+      const params = parsed.data ?? {}
+      const view = params.view ?? (params.entityId ? 'design' : 'home')
+      const [threads, folders] = await Promise.all([
+        loadThreads(workspaceId),
+        loadFolders(workspaceId),
+      ])
+      const active = threads.filter((design) => !design.archived)
+
+      if (view === 'design') {
+        if (!params.entityId) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'entity_id_required',
+                message: 'The design view requires an entityId.',
+              },
+            },
+            400,
+          )
+        }
+        const design = active.find((item) => item.id === params.entityId)
+        if (!design) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'design_not_found',
+                message: `Design ${params.entityId} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+        const builtInStyle = design.presetId
+          ? STYLE_PRESETS.find((style) => style.id === design.presetId)
+          : undefined
+        const customStyle = design.presetId
+          ? (await loadCustomStyles(workspaceId)).find(
+              (style) => style.id === design.presetId,
+            )
+          : undefined
+        const style = builtInStyle ?? customStyle
+        return c.json({
+          ok: true,
+          result: {
+            view: 'design',
+            design: {
+              id: design.id,
+              title: design.title,
+              status: threadStatus(design),
+              folderId: design.folderId ?? null,
+              favorite: design.favorite ?? false,
+              aspectRatio: design.aspectRatio,
+              createdAt: design.createdAt,
+              updatedAt: design.updatedAt,
+              promptSummary: {
+                prompt: design.prompt,
+                basePrompt: design.basePrompt ?? null,
+                presetId: design.presetId ?? null,
+                style: style
+                  ? {
+                      id: style.id,
+                      name: style.name,
+                      blurb: style.blurb,
+                      prompt: style.prompt,
+                      applies: style.applies,
+                    }
+                  : null,
+              },
+              iterations: design.iterations.map((iteration) => ({
+                id: iteration.id,
+                kind: iteration.kind,
+                prompt: iteration.prompt,
+                aspectRatio: iteration.aspectRatio,
+                parentIterationId: iteration.parentIterationId ?? null,
+                createdAt: iteration.createdAt,
+              })),
+            },
+          },
+        })
+      }
+
+      if (view === 'folder') {
+        if (!params.entityId) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'entity_id_required',
+                message: 'The folder view requires an entityId.',
+              },
+            },
+            400,
+          )
+        }
+        const folder = folders.find((item) => item.id === params.entityId)
+        if (!folder) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'folder_not_found',
+                message: `Folder ${params.entityId} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+        return c.json({
+          ok: true,
+          result: {
+            view: 'folder',
+            folder: serializeFolder(folder, active, workspaceId),
+            designs: active
+              .filter((design) => design.folderId === folder.id)
+              .map((design) => serializeThread(design, workspaceId)),
+          },
+        })
+      }
+
+      if (params.entityId) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: `${view} takes no entityId.`,
+            },
+          },
+          400,
+        )
+      }
+      const visible =
+        view === 'favorites'
+          ? active.filter((design) => design.favorite)
+          : active
+      return c.json({
+        ok: true,
+        result: {
+          view,
+          designs:
+            view === 'home'
+              ? []
+              : visible.map((design) => serializeThread(design, workspaceId)),
+          ...(view === 'home'
+            ? {
+                folders: folders.map((folder) =>
+                  serializeFolder(folder, active, workspaceId),
+                ),
+              }
+            : {}),
+        },
+      })
+    }
 
     if (body.method === 'redecorate.designs.list') {
       const params = listParamsSchema.parse(body.params)

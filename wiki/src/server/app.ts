@@ -2,7 +2,9 @@ import {
   ensureDir,
   getAppDataDir,
   getWorkspaceFromRequest,
+  readJson,
   safePath,
+  writeJson,
 } from '@moldable-ai/storage'
 import type {
   WikiEntry,
@@ -20,10 +22,12 @@ import type {
   WikiTabsResponse,
   WikiTrashItem,
   WikiTreeResponse,
+  WikiUiIntent,
   WikiVault,
   WikiVaultSettings,
   WikiVaultsResponse,
 } from '../shared/types'
+import { WIKI_UI_VIEWS } from '../shared/types'
 import { type Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import fs from 'node:fs/promises'
@@ -67,6 +71,23 @@ app.use('/api/*', cors())
 const notePathSchema = z.object({
   path: z.string().min(1),
 })
+
+const nativeReadParamsSchema = z
+  .object({
+    route: z.enum(['home', 'folder', 'search', 'note', 'related']),
+    path: z.string().optional(),
+    query: z.string().trim().max(160).optional(),
+    limit: z.number().int().min(1).max(16).optional(),
+  })
+  .superRefine((value, context) => {
+    if (['note', 'related'].includes(value.route) && !value.path?.trim()) {
+      context.addIssue({
+        code: 'custom',
+        path: ['path'],
+        message: 'path is required.',
+      })
+    }
+  })
 
 const mediaPathSchema = z.object({
   path: z.string().min(1),
@@ -202,6 +223,36 @@ const rpcRequestSchema = z.object({
   params: z.unknown().optional(),
 })
 
+const wikiUiViewSchema = z.enum(WIKI_UI_VIEWS)
+const uiDescribeParamsSchema = z.object({}).optional()
+const uiNavigateParamsSchema = z.object({
+  view: wikiUiViewSchema,
+  entityId: z.string().trim().min(1).max(500),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const uiOpenPageParamsSchema = z.object({
+  pageId: z.string().trim().min(1).max(500),
+})
+const uiReadParamsSchema = z
+  .object({
+    view: wikiUiViewSchema.optional(),
+    entityId: z.string().trim().min(1).max(500).optional(),
+  })
+  .optional()
+
+const WIKI_UI_VIEW_DESCRIPTIONS = [
+  {
+    id: 'page',
+    name: 'Wiki page',
+    description:
+      'A rendered Markdown wiki page with its properties, headings, backlinks, and editing controls. entityId is the page path returned by wiki.list or wiki.notes.create.',
+  },
+] satisfies Array<{
+  id: (typeof WIKI_UI_VIEWS)[number]
+  name: string
+  description: string
+}>
+
 const tabStateSchema = z.object({
   activePath: z.string().nullable(),
   tabs: z
@@ -242,6 +293,33 @@ function defaultVault(): WikiVault {
 
 function getVaultsConfigPath(workspaceId?: string) {
   return safePath(getAppDataDir(workspaceId), 'vaults.json')
+}
+
+function getUiIntentPath(workspaceId?: string) {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<WikiUiIntent | null> {
+  return readJson<WikiUiIntent | null>(getUiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  input: {
+    view: (typeof WIKI_UI_VIEWS)[number]
+    entityId: string
+    params?: Record<string, unknown>
+  },
+) {
+  const intent: WikiUiIntent = {
+    id: crypto.randomUUID(),
+    ...input,
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(getUiIntentPath(workspaceId), intent)
+  return intent
 }
 
 function getVaultDir(workspaceId?: string, vaultId = 'default') {
@@ -2081,6 +2159,255 @@ async function searchWiki(
     .slice(0, 40)
 }
 
+function nativePlainText(value: string): string {
+  return value
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function nativeMarkdown(value: string): string {
+  return value
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '*Image omitted: $1*')
+    .replace(/!\[\[([^\]]+)\]\]/g, '*Image omitted: $1*')
+    .slice(0, 16_000)
+}
+
+function findWikiFolder(
+  entry: WikiEntry,
+  targetPath: string,
+): WikiEntry | null {
+  if (entry.kind === 'folder' && entry.path === targetPath) return entry
+  for (const child of entry.children ?? []) {
+    const found = findWikiFolder(child, targetPath)
+    if (found) return found
+  }
+  return null
+}
+
+function collectNativeWikiNotes(entry: WikiEntry): WikiEntry[] {
+  if (entry.kind === 'note') return [entry]
+  return (entry.children ?? []).flatMap(collectNativeWikiNotes)
+}
+
+function nativeWikiEntry(entry: WikiEntry) {
+  const normalizedTitle = entry.title.toLowerCase()
+  return {
+    kind: entry.kind,
+    path: entry.path,
+    title: entry.title,
+    subtitle:
+      entry.kind === 'folder'
+        ? `${entry.children?.length ?? 0} items`
+        : `${entry.wordCount ?? 0} words`,
+    destination: entry.kind === 'folder' ? 'folder' : 'note',
+    leadingIcon:
+      entry.kind === 'note'
+        ? 'doc.text'
+        : normalizedTitle.includes('daily')
+          ? 'calendar'
+          : normalizedTitle.includes('map')
+            ? 'map'
+            : normalizedTitle.includes('people')
+              ? 'person.2'
+              : normalizedTitle.includes('project')
+                ? 'checklist'
+                : normalizedTitle.includes('source')
+                  ? 'link'
+                  : normalizedTitle.includes('template')
+                    ? 'doc.on.doc'
+                    : 'folder',
+  }
+}
+
+async function projectNativeWiki(
+  workspaceId: string | undefined,
+  vaultId: string,
+  params: z.infer<typeof nativeReadParamsSchema>,
+) {
+  const limit = params.limit ?? 16
+  if (params.route === 'home') {
+    const [tree, vaults] = await Promise.all([
+      getTreeResponse(workspaceId, vaultId),
+      readVaults(workspaceId),
+    ])
+    const vault = vaults.vaults.find((candidate) => candidate.id === vaultId)
+    const recent = collectNativeWikiNotes(tree.root)
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
+      .slice(0, 6)
+      .map((document) => ({
+        path: document.path,
+        title: document.title,
+        subtitle: `${document.wordCount ?? 0} words · ${folderNameFromPath(document.path) || 'Top level'}`,
+        leadingIcon: 'doc.text',
+      }))
+    const folders = (tree.root.children ?? [])
+      .filter((entry) => entry.kind === 'folder')
+      .slice(0, 12)
+      .map(nativeWikiEntry)
+    return {
+      vaultName: vault?.name ?? 'Wiki',
+      summary: `${tree.totals.notes} ${tree.totals.notes === 1 ? 'note' : 'notes'} · ${tree.totals.words.toLocaleString()} words`,
+      notesLabel: String(tree.totals.notes),
+      wordsLabel: tree.totals.words.toLocaleString(),
+      folders,
+      folderSections:
+        folders.length > 0
+          ? [{ title: 'Folders', subtitle: 'Browse your knowledge base' }]
+          : [],
+      recent,
+      recentSections:
+        recent.length > 0
+          ? [{ title: 'Recently updated', subtitle: 'Continue reading' }]
+          : [],
+      emptyStates:
+        tree.totals.notes === 0
+          ? [
+              {
+                title: 'Your wiki is empty',
+                description:
+                  'Create a note with Moldable or from the desktop editor.',
+              },
+            ]
+          : [],
+    }
+  }
+  if (params.route === 'folder') {
+    const tree = await getTreeResponse(workspaceId, vaultId)
+    const folderPath = params.path?.trim() ?? ''
+    const folder = findWikiFolder(tree.root, folderPath)
+    if (!folder) return null
+    const entries = (folder.children ?? []).slice(0, limit)
+    return {
+      title: folderPath ? folder.title : 'All notes',
+      subtitle: `${folder.children?.length ?? 0} items`,
+      folders: entries
+        .filter((entry) => entry.kind === 'folder')
+        .map(nativeWikiEntry),
+      notes: entries
+        .filter((entry) => entry.kind === 'note')
+        .map(nativeWikiEntry),
+      emptyStates:
+        entries.length === 0
+          ? [
+              {
+                title: 'Nothing here yet',
+                description:
+                  'Add a note or folder from chat or the desktop app.',
+              },
+            ]
+          : [],
+      truncationNotice:
+        (folder.children?.length ?? 0) > entries.length
+          ? `Showing the first ${entries.length} items.`
+          : '',
+    }
+  }
+  if (params.route === 'search') {
+    const query = params.query?.trim() ?? ''
+    const matches = query ? await searchWiki(workspaceId, query, vaultId) : []
+    const results = matches.slice(0, limit)
+    return {
+      title: query ? `Results for “${query}”` : 'Search',
+      summary: `${results.length} ${results.length === 1 ? 'match' : 'matches'}`,
+      results: results.map((result) => ({
+        path: result.path,
+        title: result.title,
+        subtitle: result.folder || 'Top level',
+        snippet: nativePlainText(result.snippet).slice(0, 220),
+      })),
+      truncationNotice:
+        matches.length > results.length
+          ? `Showing the first ${results.length} of ${matches.length} matches.`
+          : '',
+      emptyStates:
+        results.length === 0
+          ? [
+              {
+                title: query ? 'No matches' : 'Enter a search',
+                description: query
+                  ? 'Try a broader phrase or search from the Wiki desktop app.'
+                  : 'Search note titles and contents.',
+              },
+            ]
+          : [],
+    }
+  }
+  if (params.route === 'note') {
+    const document = await readMarkdownDocument(
+      workspaceId,
+      params.path!,
+      vaultId,
+    )
+    return {
+      title: document.title,
+      path: document.path,
+      detail: `${document.wordCount} words · Updated ${new Date(document.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+      content: nativeMarkdown(document.content),
+      contentDraft: document.content.slice(0, 48000),
+      properties: document.properties
+        .slice(0, 12)
+        .map((property) => ({ label: property.key, value: property.value })),
+      relatedRoutes: [{ path: document.path, label: 'Links and backlinks' }],
+    }
+  }
+  const graph = await getGraph(workspaceId, params.path!, vaultId)
+  const navigableOutbound = graph.outbound.filter(
+    (notePath) => !graph.broken.includes(notePath),
+  )
+  const outbound = await Promise.all(
+    navigableOutbound.slice(0, limit).map(async (notePath) => {
+      try {
+        const note = await readMarkdownDocument(workspaceId, notePath, vaultId)
+        return {
+          path: note.path,
+          title: note.title,
+          subtitle: 'Linked from this note',
+        }
+      } catch {
+        return {
+          path: notePath,
+          title: titleFromNotePath(notePath),
+          subtitle: 'Missing note',
+        }
+      }
+    }),
+  )
+  return {
+    outbound,
+    inbound: graph.inbound.slice(0, limit).map((entry) => ({
+      path: entry.path,
+      title: entry.title,
+      subtitle: nativePlainText(entry.snippets[0] ?? 'Links here').slice(
+        0,
+        120,
+      ),
+    })),
+    outboundSections:
+      outbound.length > 0 ? [{ title: 'Links from this note' }] : [],
+    inboundSections: graph.inbound.length > 0 ? [{ title: 'Backlinks' }] : [],
+    brokenNotices: graph.broken.length
+      ? [
+          {
+            title: 'Broken links',
+            message: `${graph.broken.length} unresolved ${graph.broken.length === 1 ? 'link' : 'links'} in this note.`,
+          },
+        ]
+      : [],
+    emptyStates:
+      graph.outbound.length === 0 && graph.inbound.length === 0
+        ? [
+            {
+              title: 'No connected notes',
+              description: 'This note has no resolved links or backlinks yet.',
+            },
+          ]
+        : [],
+  }
+}
+
 async function getHealth(
   workspaceId: string | undefined,
   vaultId: string,
@@ -3015,6 +3342,50 @@ app.get('/api/wiki/trash', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    return c.json(await readUiIntent(getWorkspaceFromRequest(c.req.raw)))
+  } catch (error) {
+    return jsonError(
+      c,
+      error instanceof Error ? error.message : 'Failed to read UI intent',
+      500,
+    )
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id) return jsonError(c, 'An intent id is required.', 400)
+    const workspaceId = getWorkspaceFromRequest(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    const deleted = intent?.id === id
+    if (deleted) {
+      await fs.unlink(getUiIntentPath(workspaceId)).catch((error: unknown) => {
+        if (
+          !(
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'ENOENT'
+          )
+        ) {
+          throw error
+        }
+      })
+    }
+    return c.json({ ok: true, deleted })
+  } catch (error) {
+    return jsonError(
+      c,
+      error instanceof Error
+        ? error.message
+        : 'Failed to acknowledge UI intent',
+      500,
+    )
+  }
+})
+
 app.post('/api/wiki/trash/:id/restore', async (c) => {
   try {
     const workspaceId = getWorkspaceFromRequest(c.req.raw)
@@ -3106,6 +3477,10 @@ app.post('/api/moldable/rpc', async (c) => {
 
     const rpcOk = (result: unknown) => c.json({ ok: true, result })
     const methodDescriptions = [
+      'wiki.ui.describe',
+      'wiki.ui.navigate',
+      'wiki.ui.openPage',
+      'wiki.ui.read',
       'wiki.context',
       'wiki.list',
       'wiki.listTabs',
@@ -3125,6 +3500,7 @@ app.post('/api/moldable/rpc', async (c) => {
       'wiki.tabs.list',
       'wiki.notes.create',
       'wiki.notes.read',
+      'wiki.notes.update',
       'wiki.notes.write',
       'wiki.notes.delete',
       'wiki.folders.create',
@@ -3145,8 +3521,77 @@ app.post('/api/moldable/rpc', async (c) => {
       'wiki.media.importPaths',
     ]
 
+    if (body.method === 'wiki.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params)
+      return rpcOk({
+        views: WIKI_UI_VIEW_DESCRIPTIONS,
+        entities:
+          'Use Markdown page paths returned by wiki.list or wiki.notes.create.',
+      })
+    }
+
+    if (body.method === 'wiki.ui.navigate') {
+      const parsed = uiNavigateParamsSchema.parse(body.params)
+      const page = await readMarkdownDocument(
+        workspaceId,
+        parsed.entityId,
+        vaultId,
+      )
+      const intent = await writeUiIntent(workspaceId, {
+        ...parsed,
+        entityId: page.path,
+      })
+      return rpcOk({ ok: true, intentId: intent.id })
+    }
+
+    if (body.method === 'wiki.ui.openPage') {
+      const parsed = uiOpenPageParamsSchema.parse(body.params)
+      const page = await readMarkdownDocument(
+        workspaceId,
+        parsed.pageId,
+        vaultId,
+      )
+      const intent = await writeUiIntent(workspaceId, {
+        view: 'page',
+        entityId: page.path,
+      })
+      return rpcOk({ ok: true, intentId: intent.id, pageId: page.path })
+    }
+
+    if (body.method === 'wiki.ui.read') {
+      const parsed = uiReadParamsSchema.parse(body.params)
+      const targetPath =
+        parsed?.entityId ??
+        (await readTabsState(workspaceId, vaultId)).activePath
+      if (!targetPath) {
+        return rpcOk({ view: 'page', page: null })
+      }
+      return rpcOk({
+        view: 'page',
+        page: await readMarkdownDocument(workspaceId, targetPath, vaultId),
+      })
+    }
+
     if (body.method === 'wiki.methods' || body.method === 'wiki.rpc.describe') {
       return rpcOk({ methods: methodDescriptions })
+    }
+
+    if (body.method === 'wiki.native.read') {
+      const parsed = nativeReadParamsSchema.parse(body.params)
+      const result = await projectNativeWiki(workspaceId, vaultId, parsed)
+      if (!result) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'folder_not_found',
+              message: `Wiki folder ${parsed.path ?? ''} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      return rpcOk(result)
     }
 
     if (body.method === 'wiki.context') {
@@ -3182,6 +3627,23 @@ app.post('/api/moldable/rpc', async (c) => {
       const parsed = notePathSchema.parse(params)
       return rpcOk(
         await readMarkdownDocument(workspaceId, parsed.path, vaultId),
+      )
+    }
+
+    if (body.method === 'wiki.notes.update') {
+      const parsed = saveNoteSchema.parse(params)
+      const current = await readMarkdownDocument(
+        workspaceId,
+        parsed.path,
+        vaultId,
+      )
+      return rpcOk(
+        await writeMarkdownDocument(
+          workspaceId,
+          current.path,
+          parsed.content,
+          vaultId,
+        ),
       )
     }
 

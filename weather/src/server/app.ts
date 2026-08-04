@@ -1,6 +1,24 @@
-import { getWorkspaceFromRequest } from '@moldable-ai/storage'
-import type { ForecastDay, WeatherData, WeatherLocation } from '../lib/types'
+import {
+  ensureDir,
+  getAppDataDir,
+  getWorkspaceFromRequest,
+  readJson,
+  safePath,
+  writeJson,
+} from '@moldable-ai/storage'
+import {
+  type ForecastDay,
+  WEATHER_UI_VIEWS,
+  type WeatherData,
+  type WeatherLocation,
+  type WeatherUiIntent,
+  type WeatherUiView,
+} from '../lib/types'
 import { weatherEmoji } from '../lib/wmo'
+import {
+  nativeWeatherReadParamsSchema,
+  projectNativeWeather,
+} from './native-ui-api'
 import {
   InvalidWeatherInputError,
   WeatherError,
@@ -15,6 +33,8 @@ import {
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { cors } from 'hono/cors'
+import fs from 'node:fs/promises'
+import { z } from 'zod'
 
 export const app = new Hono()
 app.use('/api/moldable/today', async (c, next) => {
@@ -49,6 +69,95 @@ app.use('/api/moldable/today', async (c, next) => {
 })
 
 app.use('/api/*', cors())
+
+const weatherUiViewSchema = z.enum(WEATHER_UI_VIEWS)
+const nativeLocationSearchParamsSchema = z
+  .object({ query: z.string().trim().min(2).max(80) })
+  .strict()
+const nativeLocationUpdateParamsSchema = z.discriminatedUnion('action', [
+  z
+    .object({
+      action: z.literal('set'),
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      name: z.string().trim().min(1).max(160),
+      region: z.string().trim().max(160).nullable().optional(),
+      country: z.string().trim().max(160).nullable().optional(),
+      timezone: z.string().trim().max(160).nullable().optional(),
+    })
+    .strict(),
+  z.object({ action: z.literal('use-ip') }).strict(),
+])
+const uiDescribeParamsSchema = z.object({}).optional()
+const uiNavigateParamsSchema = z.object({
+  view: weatherUiViewSchema,
+  entityId: z.never().optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const uiReadParamsSchema = z
+  .object({
+    view: weatherUiViewSchema.optional(),
+    entityId: z.never().optional(),
+    lat: z.number().min(-90).max(90).optional(),
+    lon: z.number().min(-180).max(180).optional(),
+    unit: z.enum(['fahrenheit', 'celsius']).optional(),
+  })
+  .refine(
+    (params) =>
+      (params.lat === undefined && params.lon === undefined) ||
+      (params.lat !== undefined && params.lon !== undefined),
+    { message: 'lat and lon must be provided together' },
+  )
+  .optional()
+
+const WEATHER_UI_VIEW_DESCRIPTIONS = [
+  {
+    id: 'current',
+    name: 'Current conditions',
+    description:
+      'The top weather card showing temperature, condition, feels-like temperature, humidity, and wind.',
+  },
+  {
+    id: 'hourly',
+    name: 'Hourly forecast',
+    description:
+      'The horizontally scrolling short-term forecast with time, condition, and temperature for each hour.',
+  },
+  {
+    id: 'daily',
+    name: '7-day forecast',
+    description:
+      'The daily forecast rows with condition, precipitation probability, low, and high for the next seven days.',
+  },
+] satisfies Array<{
+  id: WeatherUiView
+  name: string
+  description: string
+}>
+
+function uiIntentPath(workspaceId?: string) {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<WeatherUiIntent | null> {
+  return readJson<WeatherUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  input: { view: WeatherUiView; params?: Record<string, unknown> },
+) {
+  await ensureDir(getAppDataDir(workspaceId))
+  const intent: WeatherUiIntent = {
+    id: crypto.randomUUID(),
+    ...input,
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(uiIntentPath(workspaceId), intent)
+  return intent
+}
 
 // --- shared helpers ---------------------------------------------------------
 
@@ -154,6 +263,40 @@ app.get('/api/moldable/health', (c) => {
   )
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    return c.json(await readUiIntent(workspaceFromContext(c)))
+  } catch (error) {
+    return c.json({ error: errorMessage(error) }, 500)
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id) return c.json({ error: 'An intent id is required.' }, 400)
+    const workspaceId = workspaceFromContext(c)
+    const intent = await readUiIntent(workspaceId)
+    const deleted = intent?.id === id
+    if (deleted) {
+      await fs.unlink(uiIntentPath(workspaceId)).catch((error: unknown) => {
+        if (
+          !(
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'ENOENT'
+          )
+        ) {
+          throw error
+        }
+      })
+    }
+    return c.json({ ok: true, deleted })
+  } catch (error) {
+    return c.json({ error: errorMessage(error) }, 500)
+  }
+})
+
 /**
  * Today contribution. Weather is ambient, so we follow the "quiet by default"
  * rule: most days nothing here earns attention and we return no items. We
@@ -196,7 +339,7 @@ app.get('/api/moldable/today', async (c) => {
 /** App API dispatch for cross-app / chat callers (see moldable.json appApi). */
 app.post('/api/moldable/rpc', async (c) => {
   let method: string
-  let params: { lat?: unknown; lon?: unknown; unit?: unknown }
+  let params: Record<string, unknown>
   try {
     const body = (await c.req.json()) as {
       method?: unknown
@@ -225,7 +368,18 @@ app.post('/api/moldable/rpc', async (c) => {
 
   // Validate the method before doing any (network) work, so unknown methods
   // always 404 deterministically rather than depending on a weather fetch.
-  const KNOWN = ['weather.get', 'weather.conditions', 'weather.forecast']
+  const KNOWN = [
+    'weather.get',
+    'weather.conditions',
+    'weather.forecast',
+    'weather.ui.describe',
+    'weather.ui.navigate',
+    'weather.ui.read',
+    'weather.native.read',
+    'weather.native.searchLocations',
+    'weather.native.location.update',
+    'weather.native.refresh',
+  ]
   if (!KNOWN.includes(method)) {
     return c.json(
       {
@@ -240,6 +394,136 @@ app.post('/api/moldable/rpc', async (c) => {
   }
 
   try {
+    if (method === 'weather.ui.describe') {
+      uiDescribeParamsSchema.parse(params)
+      return c.json({
+        ok: true,
+        result: { views: WEATHER_UI_VIEW_DESCRIPTIONS },
+      })
+    }
+    if (method === 'weather.ui.navigate') {
+      const input = uiNavigateParamsSchema.parse(params)
+      const intent = await writeUiIntent(workspaceFromContext(c), input)
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (method === 'weather.ui.read') {
+      const input = uiReadParamsSchema.parse(params)
+      const data = await getWeatherData({
+        ...(input?.lat !== undefined ? { latitude: input.lat } : {}),
+        ...(input?.lon !== undefined ? { longitude: input.lon } : {}),
+        ...(input?.unit ? { unit: input.unit } : {}),
+        workspaceId: workspaceFromContext(c),
+      })
+      return c.json({ ok: true, result: data })
+    }
+
+    if (method === 'weather.native.read') {
+      const input = nativeWeatherReadParamsSchema.parse(params)
+      const workspaceId = workspaceFromContext(c)
+      const [data, preference] = await Promise.all([
+        getWeatherData({ workspaceId }),
+        getLocationPreference(workspaceId),
+      ])
+      return c.json({
+        ok: true,
+        result: projectNativeWeather(data, input.route, {
+          hasCustomLocation: preference !== null,
+        }),
+      })
+    }
+
+    if (method === 'weather.native.searchLocations') {
+      const input = nativeLocationSearchParamsSchema.parse(params)
+      const results = (await searchLocations(input.query))
+        .slice(0, 8)
+        .map((location) => ({
+          id: location.id,
+          name: location.name ?? location.displayName,
+          subtitle: [location.region, location.country]
+            .filter(Boolean)
+            .join(', '),
+          latitude: location.latitude,
+          longitude: location.longitude,
+          region: location.region ?? null,
+          country: location.country ?? null,
+          timezone: location.timezone ?? null,
+        }))
+      return c.json({ ok: true, result: { results } })
+    }
+
+    if (method === 'weather.native.refresh') {
+      z.object({})
+        .strict()
+        .parse(params ?? {})
+      const data = await getWeatherData({
+        workspaceId: workspaceFromContext(c),
+        forceRefresh: true,
+      })
+      const place =
+        [data.location.name, data.location.region, data.location.country]
+          .filter(Boolean)
+          .join(', ') || 'your location'
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          updatedAt: data.updatedAt,
+          notices: [
+            {
+              title: 'Weather refreshed',
+              message: `Latest conditions loaded for ${place}.`,
+            },
+          ],
+        },
+      })
+    }
+
+    if (method === 'weather.native.location.update') {
+      const input = nativeLocationUpdateParamsSchema.parse(params)
+      const workspaceId = workspaceFromContext(c)
+      if (input.action === 'use-ip') {
+        await clearLocationPreference(workspaceId)
+        return c.json({
+          ok: true,
+          result: {
+            ok: true,
+            notices: [
+              {
+                title: 'Using approximate location',
+                message:
+                  'Weather will resolve your location from the desktop connection.',
+              },
+            ],
+          },
+        })
+      }
+      const saved = await setLocationPreference(workspaceId, {
+        latitude: input.latitude,
+        longitude: input.longitude,
+        name: input.name,
+        region: input.region ?? undefined,
+        country: input.country ?? undefined,
+        timezone: input.timezone ?? undefined,
+      })
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          location: saved,
+          notices: [
+            {
+              title: 'Location updated',
+              message: `Weather is now using ${[saved.name, saved.region, saved.country].filter(Boolean).join(', ')}.`,
+            },
+          ],
+        },
+      })
+    }
+
     const query = normalizeQuery(params)
     query.workspaceId = workspaceFromContext(c)
     const data = await getWeatherData(query)
@@ -280,6 +564,18 @@ app.post('/api/moldable/rpc', async (c) => {
       404,
     )
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: error.issues[0]?.message ?? 'Invalid RPC parameters.',
+          },
+        },
+        400,
+      )
+    }
     if (error instanceof InvalidWeatherInputError) {
       return c.json(
         {

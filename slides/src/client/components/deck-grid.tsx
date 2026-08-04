@@ -1,5 +1,6 @@
 import { Globe, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { Toolbar, ToolbarActions } from '@moldable-ai/ui'
 import { Button } from '../lib/moldable-ui'
 import type { DeckSummary } from '../../shared/types'
 import { ConfirmDialog } from './confirm-dialog'
@@ -37,47 +38,54 @@ export function DeckGrid({
   creating,
 }: DeckGridProps) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-6 pb-[var(--chat-safe-padding)]">
-      {/* Scope row — no app-name header (the host titlebar already names the app). */}
-      <header className="mb-6 flex items-center justify-between gap-4">
-        <span className="text-muted-foreground text-sm">
-          {decks.length === 0
-            ? 'No decks yet'
-            : `${decks.length} deck${decks.length === 1 ? '' : 's'}`}
-        </span>
-        <Button onClick={onNew} disabled={creating} className="cursor-pointer">
-          {creating ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Plus className="size-4" />
-          )}
-          New deck
-        </Button>
-      </header>
+    <div className="w-full pb-[var(--chat-safe-padding)]">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="border-0"
+      >
+        <ToolbarActions>
+          <Button
+            onClick={onNew}
+            disabled={creating}
+            className="cursor-pointer"
+          >
+            {creating ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Plus className="size-4" />
+            )}
+            New deck
+          </Button>
+        </ToolbarActions>
+      </Toolbar>
 
-      {decks.length === 0 ? (
-        <button
-          onClick={onNew}
-          className="border-border hover:border-primary/50 hover:bg-accent/40 flex aspect-[16/10] w-full max-w-sm cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed transition-colors"
-        >
-          <Plus className="text-muted-foreground size-8" />
-          <span className="text-muted-foreground text-sm">
-            Create your first deck
-          </span>
-        </button>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {decks.map((deck) => (
-            <DeckCard
-              key={deck.id}
-              deck={deck}
-              workspaceId={workspaceId}
-              onOpen={onOpen}
-              onDelete={onDelete}
-            />
-          ))}
-        </div>
-      )}
+      <div className="mx-auto w-full max-w-6xl px-6 pt-1">
+        {decks.length === 0 ? (
+          <button
+            onClick={onNew}
+            className="border-border hover:border-primary/50 hover:bg-accent/40 flex aspect-[16/10] w-full max-w-sm cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed transition-colors"
+          >
+            <Plus className="text-muted-foreground size-8" />
+            <span className="text-muted-foreground text-sm">
+              Create your first deck
+            </span>
+          </button>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {decks.map((deck) => (
+              <DeckCard
+                key={deck.id}
+                deck={deck}
+                workspaceId={workspaceId}
+                onOpen={onOpen}
+                onDelete={onDelete}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

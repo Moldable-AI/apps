@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronUp,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Toolbar, ToolbarActions } from '@moldable-ai/ui'
 import type { Api, VersionMeta } from '../lib/api'
 import { Button, Input, Switch } from '../lib/moldable-ui'
 import {
@@ -29,6 +31,7 @@ import {
   presetImageStyle,
 } from '../../shared/templates'
 import type { Deck, Slide } from '../../shared/types'
+import type { SlidesUiIntent } from '../../shared/ui-intent'
 import { ConfirmDialog } from './confirm-dialog'
 import { PresentOverlay } from './present-overlay'
 import { SlideFrame, type SlideFramePatch } from './slide-frame'
@@ -55,10 +58,13 @@ interface DeckEditorProps {
   workspaceId?: string
   api: Api
   publishState: PublishState
+  onBack: () => void
   onChanged: () => void
   onDeckUpdated: (deck: Deck) => void
   onPublish: (id: string) => Promise<{ url: string } | void>
   onUnpublish: (id: string) => void
+  uiIntent: SlidesUiIntent | null
+  onUiIntentApplied: (intentId: string) => void
 }
 
 function assetSlideSrc(fileName: string): string {
@@ -189,13 +195,17 @@ export function DeckEditor({
   workspaceId,
   api,
   publishState,
+  onBack,
   onChanged,
   onDeckUpdated,
   onPublish,
   onUnpublish,
+  uiIntent,
+  onUiIntentApplied,
 }: DeckEditorProps) {
   const [selected, setSelected] = useState(0)
   const [presenting, setPresenting] = useState(false)
+  const [presentationIndex, setPresentationIndex] = useState(0)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [assetsOpen, setAssetsOpen] = useState(false)
   const [swapTarget, setSwapTarget] = useState<{
@@ -232,6 +242,20 @@ export function DeckEditor({
 
   const slides = deck.slides
   const clampedSelected = Math.min(selected, Math.max(0, slides.length - 1))
+
+  useEffect(() => {
+    if (!uiIntent || uiIntent.entityId !== deck.id) return
+    const requestedIndex = uiIntent.params?.slideIndex ?? 0
+    const index = Math.min(requestedIndex, Math.max(slides.length - 1, 0))
+    setSelected(index)
+    if (uiIntent.view === 'presentation') {
+      setPresentationIndex(index)
+      setPresenting(true)
+    } else if (uiIntent.view === 'editor') {
+      setPresenting(false)
+    }
+    onUiIntentApplied(uiIntent.id)
+  }, [deck.id, onUiIntentApplied, slides.length, uiIntent])
 
   useEffect(() => setTitle(deck.title), [deck.title])
 
@@ -366,9 +390,20 @@ export function DeckEditor({
 
   return (
     <div className="bg-background flex h-screen flex-col pb-[var(--chat-safe-padding)]">
-      {/* Top bar — names the open deck (scope), not the app. The host titlebar
-          shows the app name and the back affordance. */}
-      <header className="border-border flex items-center gap-3 border-b px-4 py-2.5">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="border-border gap-2 border-b"
+      >
+        <button
+          type="button"
+          onClick={onBack}
+          title="Back to decks"
+          className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors"
+        >
+          <ArrowLeft className="size-4" />
+        </button>
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -376,11 +411,11 @@ export function DeckEditor({
           onKeyDown={(e) => {
             if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
           }}
-          className="min-w-0 flex-1 truncate bg-transparent text-base font-semibold outline-none"
+          className="w-[clamp(8rem,24vw,24rem)] min-w-0 truncate bg-transparent text-[15px] font-medium outline-none"
           aria-label="Deck title"
         />
 
-        <div className="flex shrink-0 items-center gap-2">
+        <ToolbarActions className="gap-2">
           {/* Grouped secondary actions — icon-only with tooltips, mirroring the
               Redecorate detail bar. */}
           <div className="border-border bg-muted/40 flex items-center gap-0.5 rounded-full border p-1">
@@ -426,14 +461,17 @@ export function DeckEditor({
           <button
             type="button"
             disabled={slides.length === 0}
-            onClick={() => setPresenting(true)}
+            onClick={() => {
+              setPresentationIndex(clampedSelected)
+              setPresenting(true)
+            }}
             title="Present full screen"
             className="bg-primary text-primary-foreground inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium shadow-sm transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
           >
             <Play className="size-4" /> Present
           </button>
-        </div>
-      </header>
+        </ToolbarActions>
+      </Toolbar>
 
       {publishState.error ? (
         <div className="bg-destructive/10 text-destructive border-destructive/20 border-b px-4 py-2 text-xs">
@@ -622,7 +660,11 @@ export function DeckEditor({
           workspaceId={workspaceId}
           deckId={deck.id}
           version={deck.updatedAt}
-          startIndex={clampedSelected}
+          startIndex={presentationIndex}
+          onSlideChange={(index) => {
+            setPresentationIndex(index)
+            setSelected(index)
+          }}
           onClose={() => setPresenting(false)}
         />
       ) : null}

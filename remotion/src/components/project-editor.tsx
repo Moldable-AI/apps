@@ -1,12 +1,15 @@
 'use client'
 
 import {
+  ArrowLeft,
   Check,
   CheckCircle,
   Copy,
   Download,
   Film,
   FolderOpen,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -17,6 +20,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarDescription,
+  ToolbarTitle,
 } from '@moldable-ai/ui'
 import { useWorkspace } from '@moldable-ai/ui'
 import { useProject, useRenderProject, useUpdateProject } from '@/lib/hooks'
@@ -52,9 +60,17 @@ function showInFolder(path: string) {
 
 type ProjectEditorProps = {
   projectId: string
+  sidebarOpen: boolean
+  onToggleSidebar: () => void
+  onBack: () => void
 }
 
-export function ProjectEditor({ projectId }: ProjectEditorProps) {
+export function ProjectEditor({
+  projectId,
+  sidebarOpen,
+  onToggleSidebar,
+  onBack,
+}: ProjectEditorProps) {
   const { workspaceId } = useWorkspace()
   const { data: project, isLoading } = useProject(projectId)
   const updateProject = useUpdateProject()
@@ -196,16 +212,44 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
 
   if (isLoading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-muted-foreground">Loading project...</div>
+      <div className="flex h-full flex-col">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          inset={sidebarOpen ? 'none' : 'auto'}
+          className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
+        />
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <div className="text-muted-foreground">Loading project...</div>
+        </div>
       </div>
     )
   }
 
   if (!project) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <div className="text-muted-foreground">Project not found</div>
+      <div className="flex h-full flex-col">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          inset={sidebarOpen ? 'none' : 'auto'}
+          className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
+        >
+          <Button
+            variant="ghost"
+            size="icon"
+            className="cursor-pointer"
+            onClick={onBack}
+            aria-label="Back to projects"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+        </Toolbar>
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <div className="text-muted-foreground">Project not found</div>
+        </div>
       </div>
     )
   }
@@ -214,17 +258,41 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-border flex h-[65px] items-center justify-between border-b p-4 pl-14">
-        <div>
-          <h1 className="text-foreground text-lg font-semibold leading-none">
-            {project.name}
-          </h1>
-          <div className="text-muted-foreground mt-1.5 text-xs leading-none">
+      <Toolbar
+        position="top"
+        inset={sidebarOpen ? 'none' : 'auto'}
+        className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
+      >
+        <Button
+          variant="ghost"
+          size="icon"
+          className="cursor-pointer"
+          onClick={onBack}
+          aria-label="Back to projects"
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="cursor-pointer"
+          onClick={onToggleSidebar}
+          aria-label={sidebarOpen ? 'Hide projects list' : 'Show projects list'}
+        >
+          {sidebarOpen ? (
+            <PanelLeftClose className="size-4" />
+          ) : (
+            <PanelLeftOpen className="size-4" />
+          )}
+        </Button>
+        <ToolbarContent>
+          <ToolbarTitle>{project.name}</ToolbarTitle>
+          <ToolbarDescription>
             {project.width}×{project.height} • {project.fps} fps • {duration}s
-          </div>
-        </div>
+          </ToolbarDescription>
+        </ToolbarContent>
 
-        <div className="flex items-center gap-2">
+        <ToolbarActions className="gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -237,8 +305,8 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
           <Button variant="ghost" size="icon" onClick={openSettings}>
             <Settings className="h-4 w-4" />
           </Button>
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
       {/* Main content - Video Preview */}
       <div className="flex-1 overflow-auto p-6">

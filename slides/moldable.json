@@ -9,10 +9,14 @@
   "license": "MIT",
   "icon": "🎞️",
   "iconPath": "public/icon.png",
+  "nativeUI": "native-ui.json",
   "category": "productivity",
   "tags": ["slides", "presentation", "deck", "pitch", "publish", "artifacts"],
+  "window": {
+    "titlebar": "app"
+  },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -24,13 +28,44 @@
         "description": "Create, edit, reorder, and publish presentation decks in the active workspace.",
         "scopes": [
           {
+            "id": "slides.native.read",
+            "risk": "low",
+            "surfaces": ["nativeUI"],
+            "name": "Read the native deck library",
+            "description": "Return bounded deck, outline, and slide-reading projections for NativeUI.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "route": {
+                  "type": "string",
+                  "enum": ["library", "deck", "slide"]
+                },
+                "deckId": {
+                  "type": "string"
+                },
+                "slideIndex": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "limit": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 24
+                }
+              },
+              "required": ["route"]
+            }
+          },
+          {
             "id": "slides.decks.list",
             "name": "List decks",
             "description": "List all decks with title, slide count, and publish status.",
             "inputSchema": {
               "type": "object",
               "properties": {}
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.get",
@@ -44,7 +79,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.create",
@@ -74,7 +111,9 @@
                   "type": "array"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.decks.update",
@@ -92,7 +131,9 @@
                   "description": "Optional deck-wide behavior: { libs, js, connectOrigins, frameOrigins }."
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.decks.replace",
@@ -113,7 +154,9 @@
                   "description": "Optional deck-wide behavior: { libs, js, connectOrigins, frameOrigins }."
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.text.replace",
@@ -157,7 +200,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.text.replace",
@@ -184,7 +229,9 @@
                   "enum": ["title", "subtitle", "imageStyle"]
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.delete",
@@ -198,7 +245,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.templates.list",
@@ -207,7 +256,9 @@
             "inputSchema": {
               "type": "object",
               "properties": {}
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.templates.get",
@@ -221,7 +272,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.applyTemplate",
@@ -238,7 +291,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.slides.add",
@@ -258,7 +313,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.slides.update",
@@ -278,7 +335,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.slides.text.replace",
@@ -308,7 +367,9 @@
                   "enum": ["name", "bodyHtml", "slideClass", "notes"]
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.slides.remove",
@@ -325,7 +386,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.slides.reorder",
@@ -345,7 +408,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.slides.move",
@@ -365,7 +430,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.deck.publish",
@@ -379,7 +446,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.deck.unpublish",
@@ -393,7 +462,25 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "slides.deck.previewUrl",
+            "name": "Get deck preview URL",
+            "description": "Return the workspace-relative preview URL for a deck.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.images.generate",
@@ -418,7 +505,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.images.edit",
@@ -445,7 +534,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.images.list",
@@ -459,7 +550,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.versions.list",
@@ -473,7 +566,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.deck.revert",
@@ -490,7 +585,149 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
+          }
+        ]
+      },
+      {
+        "id": "slides.drive",
+        "name": "Drive Slides",
+        "description": "Inspect, navigate, and control Slides presentations for voice-driven sales and presentation workflows.",
+        "scopes": [
+          {
+            "id": "slides.ui.describe",
+            "name": "Describe Slides views",
+            "description": "Return a language-model-readable catalog of Slides' deck library, editor, and presentation views.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "slides.ui.navigate",
+            "name": "Navigate Slides",
+            "description": "Queue navigation to the deck library, a deck editor, or native presentation mode.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["decks", "editor", "presentation"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required existing deck ID for editor and presentation views."
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {
+                    "slideIndex": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "Zero-based slide index."
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "required": ["view"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "slides.ui.read",
+            "name": "Read Slides",
+            "description": "Return clean structured slide text and speaker notes for one deck or one zero-based slide index; no HTML is returned.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["decks", "editor", "presentation"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Existing deck ID; deckId is the preferred equivalent."
+                },
+                "deckId": {
+                  "type": "string",
+                  "description": "Existing deck ID."
+                },
+                "slideIndex": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Optional zero-based slide index; omit to read every slide."
+                }
+              },
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "slides.present.start",
+            "name": "Start presentation",
+            "description": "Open an existing deck in native presentation mode at its first slide.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "deckId": {
+                  "type": "string",
+                  "description": "Existing deck ID."
+                }
+              },
+              "required": ["deckId"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "slides.present.next",
+            "name": "Next slide",
+            "description": "Advance the active drive-controlled presentation by one slide, stopping at the final slide.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "slides.present.prev",
+            "name": "Previous slide",
+            "description": "Move the active drive-controlled presentation back by one slide, stopping at the first slide.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "slides.present.goto",
+            "name": "Go to slide",
+            "description": "Move the active drive-controlled presentation to an exact zero-based slide index.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "slideIndex": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "Zero-based slide index."
+                }
+              },
+              "required": ["slideIndex"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           }
         ]
       }

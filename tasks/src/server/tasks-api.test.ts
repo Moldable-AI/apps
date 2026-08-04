@@ -321,11 +321,11 @@ describe('tasks api', () => {
   })
 
   it('does not return every task for an unknown project-scoped search', async () => {
-    await rpc<Project>('projects.create', {
+    await rpc<Project>('tasks.projects.create', {
       name: 'Frontend',
       key: 'FRO',
     })
-    await rpc<Task & { key: string }>('tasks.create', {
+    await rpc<Task & { key: string }>('tasks.tasks.create', {
       projectKey: 'FRO',
       title: 'Scoped task',
     })
@@ -334,7 +334,7 @@ describe('tasks api', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        method: 'tasks.search',
+        method: 'tasks.tasks.search',
         params: { projectKey: 'NOPE' },
       }),
     })
@@ -363,20 +363,20 @@ describe('tasks api', () => {
 
     expect(scopes).toEqual(
       expect.arrayContaining([
-        'projects.list',
-        'projects.create',
-        'tasks.list',
-        'tasks.create',
-        'tasks.update',
-        'labels.create',
-        'comments.create',
-        'attachments.list',
+        'tasks.projects.list',
+        'tasks.projects.create',
+        'tasks.tasks.list',
+        'tasks.tasks.create',
+        'tasks.tasks.update',
+        'tasks.labels.create',
+        'tasks.comments.create',
+        'tasks.attachments.list',
       ]),
     )
   })
 
   it('supports Shippy-style task management through Moldable RPC', async () => {
-    const project = await rpc<Project>('projects.create', {
+    const project = await rpc<Project>('tasks.projects.create', {
       name: 'Frontend',
       key: 'FRO',
       summary: 'UI work',
@@ -385,7 +385,7 @@ describe('tasks api', () => {
     expect(project.key).toBe('FRO')
 
     const label = await rpc<{ id: string; name: string; color: string }>(
-      'labels.create',
+      'tasks.labels.create',
       {
         projectKey: 'FRO',
         name: 'Oak',
@@ -393,7 +393,7 @@ describe('tasks api', () => {
       },
     )
 
-    const task = await rpc<Task & { key: string }>('tasks.create', {
+    const task = await rpc<Task & { key: string }>('tasks.tasks.create', {
       projectKey: 'FRO',
       title: 'Make Tasks callable from chat',
       description: 'Expose projects, tasks, labels, comments, and attachments.',
@@ -414,12 +414,15 @@ describe('tasks api', () => {
     expect(task.labels[0]?.name).toBe('Oak')
     expect(task.attachments[0]?.path).toEqual(expect.any(String))
 
-    const tasks = await rpc<Array<Task & { key: string }>>('tasks.search', {
-      query: 'callable',
-    })
+    const tasks = await rpc<Array<Task & { key: string }>>(
+      'tasks.tasks.search',
+      {
+        query: 'callable',
+      },
+    )
     expect(tasks.map((item) => item.key)).toContain('FRO-1')
 
-    const updated = await rpc<Task & { key: string }>('tasks.update', {
+    const updated = await rpc<Task & { key: string }>('tasks.tasks.update', {
       taskKey: 'FRO-1',
       status: 'in_progress',
       priority: 'medium',
@@ -428,7 +431,7 @@ describe('tasks api', () => {
     expect(updated.priority).toBe('medium')
 
     const commentResult = await rpc<{ comment: { content: string } }>(
-      'comments.create',
+      'tasks.comments.create',
       {
         taskKey: 'FRO-1',
         content: 'Implemented through Moldable app API.',
@@ -437,10 +440,67 @@ describe('tasks api', () => {
     expect(commentResult.comment.content).toContain('Moldable app API')
 
     const attachments = await rpc<Array<{ name: string; path?: string }>>(
-      'attachments.list',
+      'tasks.attachments.list',
       { taskKey: 'FRO-1' },
     )
     expect(attachments[0]?.name).toBe('proof.txt')
     expect(attachments[0]?.path).toEqual(expect.any(String))
+  })
+
+  it('projects editable native drafts and deletes only disposable records', async () => {
+    const project = await rpc<Project>('tasks.projects.create', {
+      name: 'Disposable native project',
+      key: 'DNP',
+      summary: 'Before',
+    })
+    const task = await rpc<Task>('tasks.tasks.create', {
+      projectId: project.id,
+      title: 'Disposable task',
+      description: 'Before description',
+      acceptanceCriteria: 'Before criteria',
+      priority: 'low',
+    })
+
+    const projectProjection = await rpc<{
+      nameDraft: string
+      keyDraft: string
+      summaryDraft: string
+    }>('tasks.native.read', { route: 'project', projectId: project.id })
+    expect(projectProjection).toMatchObject({
+      nameDraft: 'Disposable native project',
+      keyDraft: 'DNP',
+      summaryDraft: 'Before',
+    })
+
+    const taskProjection = await rpc<{
+      id: string
+      projectId: string
+      titleDraft: string
+      descriptionDraft: string
+      acceptanceCriteriaDraft: string
+      priorityDraft: string
+    }>('tasks.native.read', { route: 'task', taskId: task.id })
+    expect(taskProjection).toMatchObject({
+      id: task.id,
+      projectId: project.id,
+      titleDraft: 'Disposable task',
+      descriptionDraft: 'Before description',
+      acceptanceCriteriaDraft: 'Before criteria',
+      priorityDraft: 'low',
+    })
+
+    expect(
+      await rpc<Task>('tasks.tasks.update', {
+        taskId: task.id,
+        title: 'Updated disposable task',
+        priority: 'high',
+      }),
+    ).toMatchObject({ title: 'Updated disposable task', priority: 'high' })
+
+    await rpc('tasks.tasks.delete', { taskId: task.id })
+    await rpc('tasks.projects.delete', { projectId: project.id })
+    expect(await rpc<Project[]>('tasks.projects.list')).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: project.id })]),
+    )
   })
 })

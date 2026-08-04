@@ -10,11 +10,11 @@ function policyLabel(policyMode: ConnectionSummary['policyMode']) {
 
 function policyBadgeClass(policyMode: ConnectionSummary['policyMode']) {
   if (policyMode === 'read-only') {
-    return 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400'
+    return 'bg-success/10 text-success'
   }
 
   if (policyMode === 'write') {
-    return 'bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400'
+    return 'bg-warning/10 text-warning-foreground'
   }
 
   return 'bg-destructive/10 text-destructive dark:bg-destructive/15'
@@ -73,7 +73,7 @@ export function ConnectionSwitch({
           type="button"
           disabled={disabled}
           className={cn(
-            'hover:bg-muted/35 border-border/60 bg-background text-foreground flex h-9 w-fit min-w-0 max-w-[min(52vw,560px)] cursor-pointer items-center justify-between gap-3 rounded-[15px] border px-3 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+            'hover:bg-muted/35 border-border/60 bg-background text-foreground h-control-md flex w-fit min-w-0 max-w-[min(52vw,560px)] cursor-pointer items-center justify-between gap-3 rounded-[15px] border px-3 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60',
           )}
         >
           <span className="flex min-w-0 items-center gap-2">

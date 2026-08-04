@@ -7,19 +7,30 @@ import {
   writeJson,
 } from '@moldable-ai/storage'
 import { isOneShotAlarmExpired, nextAlarmOccurrenceAfter } from '@/lib/alarms'
-import { formatRelative, zoneDeltaLabel, zoneOffsetLabel } from '@/lib/format'
-import { zoneToLabel } from '@/lib/timezones'
+import {
+  formatDuration,
+  formatRelative,
+  formatStopwatch,
+  repeatLabel,
+  zoneDeltaLabel,
+  zoneOffsetLabel,
+} from '@/lib/format'
+import { COMMON_ZONES, allZones, zoneToLabel } from '@/lib/timezones'
 import {
   type Alarm,
   DEFAULT_STOPWATCH,
   type StopwatchState,
   type Timer,
   type TimerView,
+  UI_VIEW_IDS,
+  type UiIntent,
+  type UiViewId,
   type Weekday,
   type WorldClock,
 } from '@/lib/types'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { z } from 'zod'
 
 export const app = new Hono()
 
@@ -141,6 +152,137 @@ function readWorldClocks(workspaceId?: string) {
 function writeWorldClocks(clocks: WorldClock[], workspaceId?: string) {
   return writeJson(worldClocksPath(workspaceId), clocks)
 }
+
+// ---------------------------------------------------------------------------
+// UI intents (drive contract) — a single per-workspace slot the client polls
+// ---------------------------------------------------------------------------
+
+function uiIntentPath(workspaceId?: string) {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+function readUiIntent(workspaceId?: string) {
+  return readJson<UiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+function writeUiIntent(intent: UiIntent | null, workspaceId?: string) {
+  return writeJson(uiIntentPath(workspaceId), intent)
+}
+
+/** Queue a navigation intent. Single slot: the newest replaces any unacked one. */
+async function setUiIntent(
+  input: {
+    view: UiViewId
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+  workspaceId?: string,
+): Promise<UiIntent> {
+  const intent: UiIntent = {
+    id: crypto.randomUUID(),
+    view: input.view,
+    ...(input.entityId ? { entityId: input.entityId } : {}),
+    ...(input.params && Object.keys(input.params).length > 0
+      ? { params: input.params }
+      : {}),
+    createdAt: new Date().toISOString(),
+  }
+  await writeUiIntent(intent, workspaceId)
+  return intent
+}
+
+/** Model-readable catalog of every navigable surface in the client UI. */
+const UI_VIEWS: {
+  id: UiViewId
+  name: string
+  description: string
+  params?: Record<string, string>
+}[] = [
+  {
+    id: 'worldclock',
+    name: 'World Clock',
+    description:
+      'The tab the app opens on: the current local time plus a card for every saved world clock showing its city label, current local time, UTC offset, and the hour delta from here. Takes no entityId and no params.',
+  },
+  {
+    id: 'alarms',
+    name: 'Alarms',
+    description:
+      'The list of alarms with their time of day, label, repeat weekdays, and an enable/disable switch for each. Optional entityId: an alarm id (from clock.alarms.list) to point the user at a specific alarm.',
+  },
+  {
+    id: 'timers',
+    name: 'Timers',
+    description:
+      'The countdown timers: each shows a circular progress ring, its label, remaining time, and start/pause/reset controls. Optional entityId: a timer id (from clock.timers.list or clock.timers.start) to point the user at a specific timer.',
+  },
+  {
+    id: 'stopwatch',
+    name: 'Stopwatch',
+    description:
+      'The single stopwatch with elapsed time, lap list, and start/stop/lap/reset controls. Takes no entityId and no params.',
+  },
+]
+
+// ---------------------------------------------------------------------------
+// Drive contract schemas
+// ---------------------------------------------------------------------------
+
+const uiDescribeParamsSchema = z.object({}).optional()
+
+const uiNavigateParamsSchema = z
+  .object({
+    view: z.enum(UI_VIEW_IDS),
+    entityId: z.string().min(1).optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.view === 'stopwatch' && value.entityId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entityId'],
+        message: 'The stopwatch view has no entities; omit entityId.',
+      })
+    }
+    if (value.view === 'worldclock' && value.entityId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entityId'],
+        message: 'The worldclock view takes no entityId; omit it.',
+      })
+    }
+  })
+
+const uiReadParamsSchema = z
+  .object({
+    view: z.enum(UI_VIEW_IDS).optional(),
+    entityId: z.string().min(1).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.entityId && value.view !== 'timers' && value.view !== 'alarms') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entityId'],
+        message:
+          'entityId is only valid with view "timers" (a timer id) or "alarms" (an alarm id).',
+      })
+    }
+  })
+  .optional()
+
+const timersStartParamsSchema = z.object({
+  minutes: z
+    .number()
+    .positive()
+    .refine((minutes) => Math.round(minutes * 60_000) >= 1000, {
+      message: 'minutes must amount to at least one second.',
+    }),
+  label: z.string().optional(),
+})
+
+const timersCancelParamsSchema = z.object({
+  timerId: z.string().min(1),
+})
 
 // ---------------------------------------------------------------------------
 // Domain helpers
@@ -605,7 +747,7 @@ app.get('/api/moldable/today', async (c) => {
               {
                 type: 'rpc',
                 label: 'Dismiss',
-                method: 'timers.reset',
+                method: 'clock.timers.reset',
                 params: { id: first.id },
               },
               { type: 'open-app', label: 'Open' },
@@ -630,7 +772,7 @@ app.get('/api/moldable/today', async (c) => {
         {
           type: 'rpc',
           label: 'Pause',
-          method: 'timers.pause',
+          method: 'clock.timers.pause',
           params: { id: soonest.id },
         },
         { type: 'open-app', label: 'Open' },
@@ -672,6 +814,38 @@ app.get('/api/moldable/today', async (c) => {
 })
 
 // ---------------------------------------------------------------------------
+// UI intent routes (drive contract). The client polls the slot and acks.
+// ---------------------------------------------------------------------------
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    const workspaceId = getRequestWorkspaceId(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    return c.json(intent, 200, { 'Cache-Control': 'no-store' })
+  } catch (error) {
+    console.error('Failed to read UI intent:', error)
+    return c.json({ error: 'Failed to read UI intent.' }, 500)
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id?.trim()) {
+      return c.json({ error: 'Missing id query parameter.' }, 400)
+    }
+    const workspaceId = getRequestWorkspaceId(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    const cleared = intent?.id === id
+    if (cleared) await writeUiIntent(null, workspaceId)
+    return c.json({ ok: true, cleared })
+  } catch (error) {
+    console.error('Failed to ack UI intent:', error)
+    return c.json({ error: 'Failed to ack UI intent.' }, 500)
+  }
+})
+
+// ---------------------------------------------------------------------------
 // App-to-app RPC
 // ---------------------------------------------------------------------------
 
@@ -704,7 +878,7 @@ app.post('/api/moldable/rpc', async (c) => {
     const now = Date.now()
 
     // -- Timers ------------------------------------------------------------
-    if (method === 'timers.list') {
+    if (method === 'clock.timers.list') {
       const stateFilter = stringParam(params, 'state')
       const views = (await readTimers(workspaceId)).map((t) =>
         viewTimer(t, now),
@@ -716,7 +890,7 @@ app.post('/api/moldable/rpc', async (c) => {
       )
     }
 
-    if (method === 'timers.create') {
+    if (method === 'clock.timers.create') {
       const durationMs = Number(params.durationMs)
       if (!Number.isFinite(durationMs) || durationMs < 1000) {
         return c.json(
@@ -739,17 +913,36 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(viewTimer(timer, now)))
     }
 
+    if (method === 'clock.timers.update') {
+      const id = stringParam(params, 'id')
+      const label = stringParam(params, 'label')
+      if (!id || label === undefined) {
+        return c.json(
+          rpcErr('invalid_params', 'id and label are required.'),
+          400,
+        )
+      }
+      const timer = await mutateTimer(workspaceId, id, (current) => ({
+        ...current,
+        label: label.trim(),
+      }))
+      if (!timer) {
+        return c.json(rpcErr('timer_not_found', 'Timer was not found.'), 404)
+      }
+      return c.json(rpcOk(viewTimer(timer, now)))
+    }
+
     if (
-      method === 'timers.start' ||
-      method === 'timers.pause' ||
-      method === 'timers.reset'
+      method === 'clock.timers.resume' ||
+      method === 'clock.timers.pause' ||
+      method === 'clock.timers.reset'
     ) {
       const id = stringParam(params, 'id')
       if (!id) return c.json(rpcErr('invalid_params', 'id is required.'), 400)
       const mutator =
-        method === 'timers.start'
+        method === 'clock.timers.resume'
           ? startTimer
-          : method === 'timers.pause'
+          : method === 'clock.timers.pause'
             ? pauseTimer
             : (timer: Timer) => resetTimer(timer)
       const timer = await mutateTimer(workspaceId, id, mutator)
@@ -758,7 +951,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(timer))
     }
 
-    if (method === 'timers.delete') {
+    if (method === 'clock.timers.delete') {
       const id = stringParam(params, 'id')
       const timers = await readTimers(workspaceId)
       const filtered = timers.filter((t) => t.id !== id)
@@ -770,7 +963,7 @@ app.post('/api/moldable/rpc', async (c) => {
     }
 
     // -- Alarms ------------------------------------------------------------
-    if (method === 'alarms.list') {
+    if (method === 'clock.alarms.list') {
       const alarms = await readAlarms(workspaceId)
       const enabledOnly = params.enabledOnly === true
       return c.json(
@@ -778,7 +971,7 @@ app.post('/api/moldable/rpc', async (c) => {
       )
     }
 
-    if (method === 'alarms.next') {
+    if (method === 'clock.alarms.next') {
       const alarms = await readAlarms(workspaceId)
       const next = nextAlarm(alarms, new Date(now))
       if (!next) return c.json(rpcOk(null))
@@ -791,7 +984,7 @@ app.post('/api/moldable/rpc', async (c) => {
       )
     }
 
-    if (method === 'alarms.create') {
+    if (method === 'clock.alarms.create') {
       const time = normalizeTime(params.time)
       if (!time)
         return c.json(
@@ -811,7 +1004,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(alarm))
     }
 
-    if (method === 'alarms.update') {
+    if (method === 'clock.alarms.update') {
       const id = stringParam(params, 'id')
       const alarms = await readAlarms(workspaceId)
       const index = alarms.findIndex((a) => a.id === id)
@@ -842,7 +1035,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(alarms[index]))
     }
 
-    if (method === 'alarms.delete') {
+    if (method === 'clock.alarms.delete') {
       const id = stringParam(params, 'id')
       const alarms = await readAlarms(workspaceId)
       const filtered = alarms.filter((a) => a.id !== id)
@@ -854,7 +1047,7 @@ app.post('/api/moldable/rpc', async (c) => {
     }
 
     // -- World clocks ------------------------------------------------------
-    if (method === 'worldclocks.list') {
+    if (method === 'clock.worldclocks.list') {
       const clocks = await readWorldClocks(workspaceId)
       const at = new Date(now)
       return c.json(
@@ -876,11 +1069,414 @@ app.post('/api/moldable/rpc', async (c) => {
       )
     }
 
+    if (method === 'clock.worldclocks.search') {
+      const query = (stringParam(params, 'query') ?? '').trim().toLowerCase()
+      const requestedLimit = Number(params.limit)
+      const limit = Number.isFinite(requestedLimit)
+        ? Math.min(60, Math.max(1, Math.floor(requestedLimit)))
+        : 30
+      const existing = new Set(
+        (await readWorldClocks(workspaceId)).map((clock) => clock.timeZone),
+      )
+      const candidates = query
+        ? allZones()
+            .filter((timeZone) =>
+              `${zoneToLabel(timeZone)} ${timeZone.replaceAll('_', ' ')}`
+                .toLowerCase()
+                .includes(query),
+            )
+            .map((timeZone) => ({ label: zoneToLabel(timeZone), timeZone }))
+        : COMMON_ZONES
+      const zones = candidates
+        .filter((zone) => !existing.has(zone.timeZone))
+        .slice(0, limit)
+        .map((zone) => ({
+          ...zone,
+          offset: zoneOffsetLabel(zone.timeZone, new Date(now)),
+        }))
+      return c.json(
+        rpcOk({
+          zones,
+          queryLabel: query ? `Results for “${query}”` : 'Suggested cities',
+          emptyStates:
+            zones.length === 0
+              ? [
+                  {
+                    title: query
+                      ? 'No matching cities'
+                      : 'All suggestions added',
+                    description: query
+                      ? 'Try a city name or IANA time zone.'
+                      : 'Search for another city or time zone.',
+                  },
+                ]
+              : [],
+        }),
+      )
+    }
+
+    if (method === 'clock.worldclocks.create') {
+      const timeZone = stringParam(params, 'timeZone') ?? ''
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone })
+      } catch {
+        return c.json(rpcErr('invalid_time_zone', 'Unknown time zone.'), 400)
+      }
+      const clocks = await readWorldClocks(workspaceId)
+      const existing = clocks.find((clock) => clock.timeZone === timeZone)
+      if (existing) return c.json(rpcOk(existing))
+      const clock: WorldClock = {
+        id: crypto.randomUUID(),
+        label: stringParam(params, 'label')?.trim() || zoneToLabel(timeZone),
+        timeZone,
+        createdAt: new Date(now).toISOString(),
+      }
+      await writeWorldClocks([...clocks, clock], workspaceId)
+      return c.json(rpcOk(clock))
+    }
+
+    if (method === 'clock.worldclocks.delete') {
+      const id = stringParam(params, 'id')
+      const clocks = await readWorldClocks(workspaceId)
+      const filtered = clocks.filter((clock) => clock.id !== id)
+      if (!id || filtered.length === clocks.length) {
+        return c.json(
+          rpcErr('world_clock_not_found', 'World clock was not found.'),
+          404,
+        )
+      }
+      await writeWorldClocks(filtered, workspaceId)
+      return c.json(rpcOk({ deleted: true, id }))
+    }
+
+    if (
+      method === 'clock.stopwatch.start' ||
+      method === 'clock.stopwatch.stop' ||
+      method === 'clock.stopwatch.lap' ||
+      method === 'clock.stopwatch.reset'
+    ) {
+      const state = await readStopwatch(workspaceId)
+      let next = state
+      if (method === 'clock.stopwatch.start') {
+        next = state.running
+          ? state
+          : { ...state, running: true, startedAt: new Date(now).toISOString() }
+      } else if (method === 'clock.stopwatch.stop') {
+        next = state.running
+          ? {
+              ...state,
+              running: false,
+              startedAt: null,
+              accumulatedMs: elapsedStopwatch(state, now),
+            }
+          : state
+      } else if (method === 'clock.stopwatch.lap') {
+        next = state.running
+          ? { ...state, laps: [...state.laps, elapsedStopwatch(state, now)] }
+          : state
+      } else {
+        next = { ...DEFAULT_STOPWATCH }
+      }
+      await writeStopwatch(next, workspaceId)
+      return c.json(rpcOk(next))
+    }
+
+    // -- Drive contract: signature timer actions ---------------------------
+    if (method === 'clock.timers.start') {
+      const input = timersStartParamsSchema.parse(params)
+      const durationMs = Math.round(input.minutes * 60_000)
+      const timer = startTimer(
+        {
+          id: crypto.randomUUID(),
+          label: input.label ?? '',
+          durationMs,
+          endsAt: null,
+          remainingMs: durationMs,
+          running: false,
+          createdAt: new Date(now).toISOString(),
+        },
+        now,
+      )
+      const timers = await readTimers(workspaceId)
+      await writeTimers([...timers, timer], workspaceId)
+      return c.json(rpcOk(viewTimer(timer, now)))
+    }
+
+    if (method === 'clock.timers.cancel') {
+      const input = timersCancelParamsSchema.parse(params)
+      const timers = await readTimers(workspaceId)
+      const filtered = timers.filter((t) => t.id !== input.timerId)
+      if (filtered.length === timers.length) {
+        return c.json(rpcErr('timer_not_found', 'Timer was not found.'), 404)
+      }
+      await writeTimers(filtered, workspaceId)
+      return c.json(rpcOk({ cancelled: true, id: input.timerId }))
+    }
+
+    // -- Drive contract: describe / navigate / read ------------------------
+    if (method === 'clock.ui.describe') {
+      uiDescribeParamsSchema.parse(params)
+      return c.json(rpcOk({ views: UI_VIEWS }))
+    }
+
+    if (method === 'clock.ui.navigate') {
+      const input = uiNavigateParamsSchema.parse(params)
+      if (input.entityId && input.view === 'timers') {
+        const timers = await readTimers(workspaceId)
+        if (!timers.some((t) => t.id === input.entityId)) {
+          return c.json(rpcErr('timer_not_found', 'Timer was not found.'), 404)
+        }
+      }
+      if (input.entityId && input.view === 'alarms') {
+        const alarms = await readAlarms(workspaceId)
+        if (!alarms.some((a) => a.id === input.entityId)) {
+          return c.json(rpcErr('alarm_not_found', 'Alarm was not found.'), 404)
+        }
+      }
+      const intent = await setUiIntent(input, workspaceId)
+      return c.json(rpcOk({ ok: true, intentId: intent.id }))
+    }
+
+    if (method === 'clock.ui.read') {
+      const input = uiReadParamsSchema.parse(params) ?? {}
+      const at = new Date(now)
+      const serverNow = at.toISOString()
+
+      const timersSnapshot = async () => {
+        const views = (await readTimers(workspaceId)).map((timer) => {
+          const view = viewTimer(timer, now)
+          return {
+            ...view,
+            displayLabel: view.label.trim() || 'Timer',
+            durationLabel: formatDuration(view.durationMs),
+            currentRemainingLabel: formatDuration(view.currentRemainingMs),
+            stateLabel:
+              view.state.charAt(0).toUpperCase() + view.state.slice(1),
+            pauseActions:
+              view.state === 'running'
+                ? [{ id: view.id, label: 'Pause timer' }]
+                : [],
+            resumeActions:
+              view.state === 'paused' || view.state === 'idle'
+                ? [{ id: view.id, label: 'Resume timer' }]
+                : [],
+            resetActions: [{ id: view.id, label: 'Reset timer' }],
+          }
+        })
+        if (!input.entityId) return views
+        return views.filter((t) => t.id === input.entityId)
+      }
+      const alarmsSnapshot = async () => {
+        const alarms = (await readAlarms(workspaceId)).map((alarm) => ({
+          ...alarm,
+          displayLabel: alarm.label.trim() || 'Alarm',
+          repeatLabel: repeatLabel(alarm.repeat),
+          enabledLabel: alarm.enabled ? 'On' : 'Off',
+          createdLabel: new Date(alarm.createdAt).toLocaleDateString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }),
+          enableActions: alarm.enabled
+            ? []
+            : [{ id: alarm.id, label: 'Turn on' }],
+          disableActions: alarm.enabled
+            ? [{ id: alarm.id, label: 'Turn off' }]
+            : [],
+        }))
+        if (!input.entityId) return alarms
+        return alarms.filter((a) => a.id === input.entityId)
+      }
+      const worldClocksSnapshot = async () =>
+        (await readWorldClocks(workspaceId)).map((clock) => ({
+          id: clock.id,
+          label: clock.label,
+          timeZone: clock.timeZone,
+          localTime: at.toLocaleString('en-US', {
+            timeZone: clock.timeZone,
+            hour: 'numeric',
+            minute: '2-digit',
+            weekday: 'short',
+          }),
+          offset: zoneOffsetLabel(clock.timeZone, at),
+          delta: zoneDeltaLabel(clock.timeZone, at),
+        }))
+      const stopwatchSnapshot = async () => {
+        const state = await readStopwatch(workspaceId)
+        const elapsedMs = elapsedStopwatch(state, now)
+        const hasActivity = elapsedMs > 0 || state.laps.length > 0
+        return {
+          ...state,
+          elapsedMs,
+          elapsedLabel: formatStopwatch(elapsedMs),
+          runningLabel: state.running ? 'Running' : 'Stopped',
+          lapRows: state.laps.map((lap, index) => ({
+            label: `Lap ${index + 1}`,
+            value: formatStopwatch(lap),
+          })),
+          lapHeaders:
+            state.laps.length > 0
+              ? [{ title: 'Laps', count: state.laps.length }]
+              : [],
+          startActions: state.running ? [] : [{ label: 'Start' }],
+          stopActions: state.running ? [{ label: 'Stop' }] : [],
+          lapActions: state.running ? [{ label: 'Lap' }] : [],
+          resetActions: hasActivity ? [{ label: 'Reset' }] : [],
+        }
+      }
+
+      if (input.view === 'timers') {
+        const timers = await timersSnapshot()
+        if (input.entityId && timers.length === 0) {
+          return c.json(rpcErr('timer_not_found', 'Timer was not found.'), 404)
+        }
+        return c.json(
+          rpcOk({
+            view: 'timers',
+            serverNow,
+            timers,
+            timerCount: timers.length,
+            emptyStates:
+              timers.length === 0
+                ? [
+                    {
+                      title: 'No timers yet',
+                      description:
+                        'Start a timer for cooking, focus, exercise, or anything else.',
+                    },
+                  ]
+                : [],
+          }),
+        )
+      }
+      if (input.view === 'alarms') {
+        const alarms = await alarmsSnapshot()
+        if (input.entityId && alarms.length === 0) {
+          return c.json(rpcErr('alarm_not_found', 'Alarm was not found.'), 404)
+        }
+        const next = nextAlarm(alarms, at)
+        return c.json(
+          rpcOk({
+            view: 'alarms',
+            serverNow,
+            alarms,
+            nextAlarm: next
+              ? {
+                  alarm: next.alarm,
+                  fireAt: next.fireAt.toISOString(),
+                  inMs: next.fireAt.getTime() - now,
+                }
+              : null,
+            nextAlarmMetrics: next
+              ? [
+                  {
+                    label: next.alarm.label.trim() || 'Alarm',
+                    value: next.alarm.time,
+                    detail: next.fireAt.toLocaleString('en-US', {
+                      weekday: 'short',
+                      month: 'short',
+                      day: 'numeric',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    }),
+                  },
+                ]
+              : [],
+            alarmCount: alarms.length,
+            emptyStates:
+              alarms.length === 0
+                ? [
+                    {
+                      title: 'No alarms yet',
+                      description:
+                        'Create an alarm with a time and optional label.',
+                    },
+                  ]
+                : [],
+          }),
+        )
+      }
+      if (input.view === 'worldclock') {
+        const worldClocks = await worldClocksSnapshot()
+        return c.json(
+          rpcOk({
+            view: 'worldclock',
+            serverNow,
+            updatedLabel: `Updated ${at.toLocaleTimeString('en-US', {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}`,
+            worldClocks,
+            emptyStates:
+              worldClocks.length === 0
+                ? [
+                    {
+                      title: 'No world clocks',
+                      description:
+                        'Add a city or time zone to compare its local time.',
+                    },
+                  ]
+                : [],
+          }),
+        )
+      }
+      if (input.view === 'stopwatch') {
+        return c.json(
+          rpcOk({
+            view: 'stopwatch',
+            serverNow,
+            stopwatch: await stopwatchSnapshot(),
+            notices: [],
+          }),
+        )
+      }
+
+      // No view: the whole app, running timers and world clocks first.
+      const [timers, worldClocks, alarms, stopwatch] = await Promise.all([
+        timersSnapshot(),
+        worldClocksSnapshot(),
+        alarmsSnapshot(),
+        stopwatchSnapshot(),
+      ])
+      const next = nextAlarm(alarms, at)
+      return c.json(
+        rpcOk({
+          view: null,
+          serverNow,
+          timers,
+          worldClocks,
+          alarms,
+          nextAlarm: next
+            ? {
+                alarm: next.alarm,
+                fireAt: next.fireAt.toISOString(),
+                inMs: next.fireAt.getTime() - now,
+              }
+            : null,
+          stopwatch,
+        }),
+      )
+    }
+
     return c.json(
       rpcErr('method_not_found', `Clock does not expose ${method}.`),
       404,
     )
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return c.json(
+        {
+          ok: false as const,
+          error: {
+            code: 'invalid_params',
+            message: 'Clock received invalid RPC parameters.',
+            detail: error.flatten(),
+          },
+        },
+        400,
+      )
+    }
+
     console.error('Clock RPC failed:', error)
     return c.json(
       rpcErr(

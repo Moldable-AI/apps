@@ -11,7 +11,6 @@ import {
 } from './investments'
 import type {
   CollectionDefinition,
-  CollectionId,
   CollectionMetric,
   EvaluatedMoneyCard,
   FormulaDateValue,
@@ -7314,13 +7313,6 @@ function dateFromFormulaValue(value: FormulaValue | undefined): Date | null {
 
 function nodeType(expression: MoneyExpression): string | undefined {
   return (expression as Partial<AstNode>).$type
-}
-
-function metricValue(
-  collections: CollectionMetric[],
-  id: CollectionId | string,
-): number {
-  return collections.find((collection) => collection.id === id)?.value ?? 0
 }
 
 function sum(values: number[]): number {

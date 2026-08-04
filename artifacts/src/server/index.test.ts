@@ -40,3 +40,21 @@ describe('API hardening', () => {
     expect(res.status).toBe(400)
   })
 })
+
+describe('Moldable command menu', () => {
+  it('advertises the new artifact command as a server fallback', async () => {
+    const res = await app.fetch(
+      new Request('http://artifacts.local/api/moldable/commands'),
+    )
+
+    expect(res.status).toBe(200)
+    await expect(res.json()).resolves.toMatchObject({
+      commands: [
+        {
+          id: 'artifacts.new',
+          action: { type: 'message', command: 'artifacts.new' },
+        },
+      ],
+    })
+  })
+})

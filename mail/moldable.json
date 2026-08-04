@@ -1,4 +1,5 @@
 {
+  "nativeUI": "native-ui.json",
   "name": "Mail",
   "version": "0.2.12",
   "aliases": ["email", "inbox"],
@@ -11,26 +12,107 @@
   "category": "productivity",
   "tags": ["email", "gmail", "inbox", "productivity"],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
     "version": 1,
     "capabilities": [
       {
-        "id": "email.messages",
+        "id": "mail.messages",
         "name": "Email messages",
         "description": "Allow approved apps to read selected Gmail message context in this workspace.",
         "scopes": [
           {
+            "id": "mail.native.messages",
+            "name": "Read a mobile mailbox view",
+            "description": "Return a bounded mobile mailbox or search view with connection and empty-state information.",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["view"],
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": [
+                    "inbox",
+                    "unread",
+                    "starred",
+                    "sent",
+                    "all",
+                    "trash",
+                    "search"
+                  ]
+                },
+                "query": {
+                  "type": "string"
+                },
+                "maxResults": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              }
+            }
+          },
+          {
+            "id": "mail.native.mailboxes",
+            "name": "Read mobile mailboxes",
+            "description": "Return the familiar mobile mailbox hierarchy with bounded cached counts and no credentials.",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.native.compose",
+            "name": "Prepare mobile draft form",
+            "description": "Return an empty compose draft or a validated reply-draft projection. This does not create or send anything.",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "replyTo": {
+                  "type": "string"
+                },
+                "draftId": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.native.drafts",
+            "name": "Read Gmail drafts",
+            "description": "Return the workspace's Gmail drafts for the native Drafts mailbox.",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          },
+          {
             "id": "mail.status",
             "name": "Email connection status",
-            "description": "Check whether Gmail is connected in this workspace."
+            "description": "Check whether Gmail is connected in this workspace.",
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
-            "id": "messages.inbox",
+            "id": "mail.messages.inbox",
             "name": "Paged inbox messages",
             "description": "List Inbox messages with pagination metadata for iterative review.",
+            "risk": "low",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -66,9 +148,11 @@
             }
           },
           {
-            "id": "messages.list",
+            "id": "mail.messages.list",
             "name": "Paged email messages",
             "description": "List Gmail messages by label/search with pageToken support.",
+            "risk": "low",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -107,9 +191,11 @@
             }
           },
           {
-            "id": "messages.unread",
+            "id": "mail.messages.unread",
             "name": "Unread email",
             "description": "List recent unread email summaries.",
+            "risk": "low",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -128,9 +214,11 @@
             }
           },
           {
-            "id": "messages.search",
+            "id": "mail.messages.search",
             "name": "Search email",
             "description": "Search Gmail and return compact message summaries.",
+            "risk": "low",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -149,9 +237,11 @@
             }
           },
           {
-            "id": "messages.get",
+            "id": "mail.messages.get",
             "name": "Get email message",
             "description": "Get one Gmail message by ID.",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -163,9 +253,11 @@
             }
           },
           {
-            "id": "triage.rules.list",
+            "id": "mail.triage.rules.list",
             "name": "List triage rules",
             "description": "Return active, draft, and archived mail triage preference rules for the current workspace and email account.",
+            "risk": "low",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -176,9 +268,11 @@
             }
           },
           {
-            "id": "triage.rules.upsert",
+            "id": "mail.triage.rules.upsert",
             "name": "Create or update triage rule",
             "description": "Create or update one human-readable triage preference rule for the current workspace and email account.",
+            "risk": "important",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -219,9 +313,11 @@
             }
           },
           {
-            "id": "triage.rules.archive",
+            "id": "mail.triage.rules.archive",
             "name": "Archive triage rule",
             "description": "Archive one triage preference rule by ID for the current workspace and email account.",
+            "risk": "important",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -236,9 +332,10 @@
             }
           },
           {
-            "id": "triage.cache.clear",
+            "id": "mail.triage.cache.clear",
             "name": "Clear triage cache",
             "description": "Clear cached triage suggestions for the current workspace and email account so future classifications use current rules.",
+            "risk": "important",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -249,9 +346,11 @@
             }
           },
           {
-            "id": "triage.classify",
+            "id": "mail.triage.classify",
             "name": "Classify mail with triage rules",
             "description": "Classify a page of messages by label/search and return suggestions for sanity checking.",
+            "risk": "low",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -282,9 +381,11 @@
             }
           },
           {
-            "id": "triage.reclassify.inbox",
+            "id": "mail.triage.reclassify.inbox",
             "name": "Re-classify inbox page",
             "description": "Force re-classification of a paged Inbox sample with current triage rules.",
+            "risk": "important",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -309,9 +410,11 @@
             }
           },
           {
-            "id": "triage.reclassify.messages",
+            "id": "mail.triage.reclassify.messages",
             "name": "Re-classify selected messages",
             "description": "Force re-classification of specific Gmail message IDs with current triage rules.",
+            "risk": "important",
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -332,6 +435,277 @@
                 }
               },
               "required": ["ids"]
+            }
+          }
+        ]
+      },
+      {
+        "id": "mail.drive",
+        "name": "Drive Mail",
+        "description": "Describe, navigate, read, and perform the approved signature actions in the Mail app.",
+        "scopes": [
+          {
+            "id": "mail.ui.describe",
+            "name": "Describe Mail UI",
+            "description": "List every navigable Mail view with model-readable entity guidance.",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "id": "mail.ui.navigate",
+            "name": "Navigate Mail UI",
+            "description": "Navigate the open Mail app to the inbox or a validated message. This only changes the visible view.",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["inbox", "message"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required Gmail message id when view is message."
+                },
+                "params": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+              },
+              "required": ["view"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.ui.openMessage",
+            "name": "Open message",
+            "description": "Open a validated Gmail message in the visible Mail reader.",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.archive",
+            "name": "Archive message",
+            "description": "Archive a Gmail message by removing it from the Inbox. This changes Gmail state, but the message remains in All Mail and can be restored to the Inbox.",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.markRead",
+            "name": "Mark message read",
+            "description": "Remove the Gmail UNREAD label from a message.",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.markUnread",
+            "name": "Mark message unread",
+            "description": "Add the Gmail UNREAD label to a message.",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.star",
+            "name": "Star message",
+            "description": "Add the Gmail STARRED label to a message.",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.unstar",
+            "name": "Unstar message",
+            "description": "Remove the Gmail STARRED label from a message.",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.trash",
+            "name": "Move message to Trash",
+            "description": "Move a Gmail message to Trash. It can be restored later but is treated as destructive in NativeUI.",
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "messageId": {
+                  "type": "string"
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.drafts.create",
+            "name": "Create or update draft",
+            "description": "Create or update a Gmail draft with optional recipients, subject, body, and thread association. This never sends email.",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "to": {
+                  "type": "string"
+                },
+                "cc": {
+                  "type": "string"
+                },
+                "bcc": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "threadId": {
+                  "type": "string"
+                },
+                "draftId": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.drafts.delete",
+            "name": "Delete Gmail draft",
+            "description": "Permanently delete one Gmail draft. This does not delete a sent message.",
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "draftId": {
+                  "type": "string"
+                }
+              },
+              "required": ["draftId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.send",
+            "name": "Send email",
+            "description": "Send an explicitly submitted email from the native Mail composer. If draftId is present, update and send that Gmail draft.",
+            "risk": "important",
+            "surfaces": ["nativeUI"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "draftId": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "cc": {
+                  "type": "string"
+                },
+                "bcc": {
+                  "type": "string"
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "threadId": {
+                  "type": "string"
+                }
+              },
+              "required": ["to"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.ui.read",
+            "name": "Read Mail view",
+            "description": "Return an inbox summary or one message's clean speakable body using Mail's sanitized text representation; raw HTML is never returned.",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["inbox", "message"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Gmail message id to read."
+                }
+              },
+              "additionalProperties": false
             }
           }
         ]

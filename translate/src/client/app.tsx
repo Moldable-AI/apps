@@ -11,7 +11,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import {
   Badge,
   Button,
@@ -28,6 +35,7 @@ import {
   SheetDescription,
   SheetTitle,
   Spinner,
+  Toolbar,
   cn,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -39,7 +47,11 @@ import {
   isRTL,
   languageLabel,
 } from '@/lib/languages'
-import type { SourceSelection, TranslationRecord } from '@/lib/types'
+import type {
+  SourceSelection,
+  TranslateUiIntent,
+  TranslationRecord,
+} from '@/lib/types'
 
 interface TranslateResponse {
   translatedText: string
@@ -213,11 +225,71 @@ export default function Home() {
   const currentTranslationState = useRef({ input, source, target })
   currentTranslationState.current = { input, source, target }
 
-  const { data: history = [] } = useHistory()
+  const historyQuery = useHistory()
+  const history = useMemo(() => historyQuery.data ?? [], [historyQuery.data])
+  const seenUiIntentIds = useRef(new Set<string>())
+  const [pendingUiIntent, setPendingUiIntent] =
+    useState<TranslateUiIntent | null>(null)
 
   const invalidateHistory = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['history', workspaceId] })
   }, [queryClient, workspaceId])
+
+  const checkUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as TranslateUiIntent | null
+    if (!intent || seenUiIntentIds.current.has(intent.id)) return
+    setPendingUiIntent(intent)
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void checkUiIntent()
+  }, [checkUiIntent, workspaceId])
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: unknown
+        targetAppId?: unknown
+        workspaceId?: unknown
+      } | null
+      if (!data || data.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'translate') return
+      if (
+        typeof data.workspaceId === 'string' &&
+        data.workspaceId !== workspaceId
+      ) {
+        return
+      }
+      invalidateHistory()
+      void checkUiIntent()
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [checkUiIntent, invalidateHistory, workspaceId])
+
+  useEffect(() => {
+    if (!pendingUiIntent || historyQuery.isLoading) return
+    if (pendingUiIntent.view === 'history') {
+      dispatch({ type: 'set-history-open', open: true })
+    } else if (pendingUiIntent.entityId) {
+      const record = history.find(
+        (item) => item.id === pendingUiIntent.entityId,
+      )
+      if (!record) return
+      dispatch({ type: 'restore-record', record })
+    } else {
+      dispatch({ type: 'set-history-open', open: false })
+    }
+
+    seenUiIntentIds.current.add(pendingUiIntent.id)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(pendingUiIntent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [fetchWithWorkspace, history, historyQuery.isLoading, pendingUiIntent])
 
   const translateMutation = useMutation<
     TranslateResponse,
@@ -373,9 +445,9 @@ export default function Home() {
   const groups = useMemo(() => groupByDay(history), [history])
 
   return (
-    <main className="bg-background text-foreground flex min-h-screen flex-col">
+    <div className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-6 sm:px-6">
-        <Toolbar
+        <TranslationToolbar
           source={source}
           target={target}
           sourceLabel={sourceLabel}
@@ -429,11 +501,11 @@ export default function Home() {
         onRestore={restoreRecord}
         onDelete={(id) => deleteMutation.mutate(id)}
       />
-    </main>
+    </div>
   )
 }
 
-function Toolbar({
+function TranslationToolbar({
   source,
   target,
   sourceLabel,
@@ -453,7 +525,7 @@ function Toolbar({
   onOpenHistory: () => void
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <Toolbar variant="plain" material="none" className="gap-2 px-0">
       <LanguageBar
         source={source}
         target={target}
@@ -480,7 +552,7 @@ function Toolbar({
           </Button>
         </>
       )}
-    </div>
+    </Toolbar>
   )
 }
 

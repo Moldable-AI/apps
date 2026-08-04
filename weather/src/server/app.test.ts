@@ -1,5 +1,8 @@
 import { app } from './app'
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
 
 function mockFetchJson(payload: unknown): () => void {
@@ -78,6 +81,11 @@ test('location preference rejects invalid JSON as a client error', async () => {
 })
 
 test('weather parser skips invalid forecast slots and normalizes optional values', async () => {
+  const tempHome = await fs.mkdtemp(path.join(os.tmpdir(), 'weather-parser-'))
+  const previousHome = process.env.MOLDABLE_HOME
+  const previousAppId = process.env.MOLDABLE_APP_ID
+  process.env.MOLDABLE_HOME = tempHome
+  process.env.MOLDABLE_APP_ID = 'weather'
   const restoreFetch = mockFetchJson({
     utc_offset_seconds: -18_000,
     current: {
@@ -157,5 +165,10 @@ test('weather parser skips invalid forecast slots and normalizes optional values
     )
   } finally {
     restoreFetch()
+    if (previousHome === undefined) delete process.env.MOLDABLE_HOME
+    else process.env.MOLDABLE_HOME = previousHome
+    if (previousAppId === undefined) delete process.env.MOLDABLE_APP_ID
+    else process.env.MOLDABLE_APP_ID = previousAppId
+    await fs.rm(tempHome, { recursive: true, force: true })
   }
 })

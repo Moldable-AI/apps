@@ -60,9 +60,14 @@ export type PlantIdentification = {
   wikipediaUrl?: string
 }
 
+export type PlantOwnershipStatus = 'owned' | 'wishlist'
+
 export type Plant = {
   id: string
   commonName: string // required
+  /** Whether this is in the user's collection or saved for the future. */
+  ownershipStatus?: PlantOwnershipStatus // missing means "owned" for backwards compatibility
+  acquiredAt?: string // ISO — set when a wishlist plant moves into the collection
   scientificName?: string
   family?: string
   nickname?: string
@@ -84,7 +89,7 @@ export type Plant = {
   updatedAt: string
 }
 
-// Media result type (matches recipes-app media.ts). `absPath` is the absolute
+// Media result type (matches Recipes media.ts). `absPath` is the absolute
 // on-disk path of the stored file, so the client can hand it to the desktop
 // chat for vision-based identification.
 export type MediaResult = {
@@ -117,6 +122,7 @@ export function currentWaterIntervalDays(
   p: Plant,
   now: Date = new Date(),
 ): number | null {
+  if (p.ownershipStatus === 'wishlist') return null
   const active = p.waterIntervalDays ?? p.care?.water?.intervalDays
   if (!active || active <= 0) return null
   const winter = p.care?.water?.winterIntervalDays

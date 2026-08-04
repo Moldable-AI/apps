@@ -3,6 +3,8 @@ import { CalcError, evaluate, formatResult } from './lib/calc'
 import { ConvertError, convert } from './lib/units'
 import { app } from './server/app'
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import path from 'node:path'
 
 function assertApprox(actual: number, expected: number, epsilon = 1e-12) {
   assert.ok(
@@ -76,5 +78,54 @@ const invalidHistoryResponse = await app.fetch(
   }),
 )
 assert.equal(invalidHistoryResponse.status, 400)
+
+const nativeCalculationResponse = await app.fetch(
+  new Request('http://calculator.test/api/moldable/rpc', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      method: 'calculator.compute.evaluate',
+      params: { expression: '6 * 7', angleMode: 'deg', record: false },
+    }),
+  }),
+)
+assert.equal(nativeCalculationResponse.status, 200)
+const nativeCalculation = (await nativeCalculationResponse.json()) as {
+  result: {
+    resultPanels: Array<{ label: string; value: string; detail: string }>
+    successNotices: Array<{ title: string; message: string }>
+  }
+}
+assert.deepEqual(nativeCalculation.result.resultPanels, [
+  { label: 'Result', value: '42', detail: '6 * 7' },
+])
+assert.equal(nativeCalculation.result.successNotices[0]?.title, 'Calculated')
+
+const [nativePackageText, manifestText] = await Promise.all([
+  fs.readFile(path.join(process.cwd(), 'native-ui.json'), 'utf8'),
+  fs.readFile(path.join(process.cwd(), 'moldable.json'), 'utf8'),
+])
+const nativePackage = JSON.parse(nativePackageText) as {
+  actions: Array<{ id: string; method: string; risk: string }>
+}
+const manifest = JSON.parse(manifestText) as {
+  appApi: {
+    capabilities: Array<{
+      scopes: Array<{ id: string; risk: string }>
+    }>
+  }
+}
+const authoritativeRisks = new Map(
+  manifest.appApi.capabilities.flatMap((capability) =>
+    capability.scopes.map((scope) => [scope.id, scope.risk] as const),
+  ),
+)
+for (const action of nativePackage.actions) {
+  assert.equal(
+    action.risk,
+    authoritativeRisks.get(action.method),
+    `${action.id} must match ${action.method} risk`,
+  )
+}
 
 console.log('calculator tests passed')

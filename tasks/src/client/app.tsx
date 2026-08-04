@@ -43,7 +43,13 @@ import {
 } from './components/task-filters'
 import type { ViewMode } from './components/toolbar'
 import { getAllLabels, sortTasks } from '@/shared/task-utils'
-import type { Project, ProjectWithTasks, Task, TaskLabel } from '@/shared/types'
+import type {
+  Project,
+  ProjectWithTasks,
+  Task,
+  TaskLabel,
+  TasksUiIntent,
+} from '@/shared/types'
 
 interface ProjectsResponse {
   projects: ProjectWithTasks[]
@@ -57,7 +63,12 @@ interface SettingsResponse {
 
 type EditorState =
   | { type: 'project'; mode: 'create' | 'edit'; project?: Project }
-  | { type: 'task'; mode: 'create' | 'edit'; task?: Task }
+  | {
+      type: 'task'
+      mode: 'create' | 'edit'
+      task?: Task
+      returnToTask?: Task
+    }
   | { type: 'task-detail'; task: Task }
 
 type DeleteTarget =
@@ -75,6 +86,10 @@ export function App() {
   const [activeEditor, setActiveEditor] = useState<EditorState | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const didRestoreHashRef = useRef(false)
+  const seenUiIntentIdsRef = useRef(new Set<string>())
+  const [pendingUiIntent, setPendingUiIntent] = useState<TasksUiIntent | null>(
+    null,
+  )
   const settingsQueryKey = useMemo(
     () => ['tasks-settings', workspaceId] as const,
     [workspaceId],
@@ -123,10 +138,30 @@ export function App() {
     [projects],
   )
 
-  const closeEditor = useCallback((sync: 'pop' | 'none' = 'pop') => {
-    if (sync === 'pop') popMoldableNavigation()
-    setActiveEditor(null)
-  }, [])
+  const closeEditor = useCallback(
+    (sync: 'pop' | 'none' = 'pop') => {
+      if (!activeEditor) return
+
+      const entryId =
+        activeEditor.type === 'project'
+          ? activeEditor.project
+            ? `project-edit:${activeEditor.project.id}`
+            : 'project:create'
+          : activeEditor.type === 'task-detail'
+            ? `task:${activeEditor.task.id}`
+            : activeEditor.task
+              ? `task-edit:${activeEditor.task.id}`
+              : 'task:create'
+
+      setActiveEditor(
+        activeEditor.type === 'task' && activeEditor.returnToTask
+          ? { type: 'task-detail', task: activeEditor.returnToTask }
+          : null,
+      )
+      if (sync === 'pop') popMoldableNavigation(entryId)
+    },
+    [activeEditor],
+  )
 
   const openProjectEditor = useCallback(
     (mode: 'create' | 'edit', project?: Project) => {
@@ -139,13 +174,24 @@ export function App() {
     [],
   )
 
-  const openTaskEditor = useCallback((mode: 'create' | 'edit', task?: Task) => {
-    pushMoldableNavigation({
-      id: task ? `task-edit:${task.id}` : 'task:create',
-      title: task ? `Edit ${task.title}` : 'New task',
-    })
-    setActiveEditor({ type: 'task', mode, task })
-  }, [])
+  const openTaskEditor = useCallback(
+    (mode: 'create' | 'edit', task?: Task) => {
+      pushMoldableNavigation({
+        id: task ? `task-edit:${task.id}` : 'task:create',
+        title: task ? `Edit ${task.title}` : 'New task',
+      })
+      setActiveEditor({
+        type: 'task',
+        mode,
+        task,
+        returnToTask:
+          mode === 'edit' && activeEditor?.type === 'task-detail'
+            ? activeEditor.task
+            : undefined,
+      })
+    },
+    [activeEditor],
+  )
 
   const openTaskDetail = useCallback(
     (task: Task, sync: 'push' | 'none' = 'push') => {
@@ -238,6 +284,18 @@ export function App() {
     [queryClient, workspaceId],
   )
 
+  const checkUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as TasksUiIntent | null
+    if (!intent || seenUiIntentIdsRef.current.has(intent.id)) return
+    setPendingUiIntent(intent)
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void checkUiIntent()
+  }, [checkUiIntent, workspaceId])
+
   const updateSettings = useMutation<
     SettingsResponse,
     Error,
@@ -290,11 +348,65 @@ export function App() {
         return
 
       void invalidateProjects()
+      void checkUiIntent()
     }
 
     window.addEventListener('message', handleMessage)
     return () => window.removeEventListener('message', handleMessage)
-  }, [invalidateProjects, workspaceId])
+  }, [checkUiIntent, invalidateProjects, workspaceId])
+
+  useEffect(() => {
+    if (!pendingUiIntent || !projectsQuery.isSuccess) return
+
+    let applied = false
+    if (pendingUiIntent.view === 'projects') {
+      openProjects()
+      setActiveTab('tasks')
+      setFilters(emptyTaskFilters())
+      applied = true
+    } else if (pendingUiIntent.view === 'project' && pendingUiIntent.entityId) {
+      const project = projects.find(
+        (item) => item.id === pendingUiIntent.entityId,
+      )
+      if (project) {
+        openProject(project.id)
+        setActiveTab(
+          pendingUiIntent.params?.tab === 'readme' ? 'readme' : 'tasks',
+        )
+        setFilters(emptyTaskFilters())
+        applied = true
+      }
+    } else if (pendingUiIntent.view === 'task' && pendingUiIntent.entityId) {
+      const project = projects.find((item) =>
+        item.tasks.some((task) => task.id === pendingUiIntent.entityId),
+      )
+      const task = project?.tasks.find(
+        (item) => item.id === pendingUiIntent.entityId,
+      )
+      if (project && task) {
+        resetMoldableNavigation()
+        openProject(project.id)
+        openTaskDetail(task)
+        applied = true
+      }
+    }
+
+    if (!applied) return
+    seenUiIntentIdsRef.current.add(pendingUiIntent.id)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(pendingUiIntent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [
+    fetchWithWorkspace,
+    openProject,
+    openProjects,
+    openTaskDetail,
+    pendingUiIntent,
+    projects,
+    projectsQuery.isSuccess,
+  ])
 
   useEffect(() => {
     if (!activeEditor || !projectsQuery.isSuccess) return
@@ -326,7 +438,12 @@ export function App() {
         return
       }
       if (task !== activeEditor.task) {
-        setActiveEditor({ type: 'task', mode: activeEditor.mode, task })
+        setActiveEditor({
+          type: 'task',
+          mode: activeEditor.mode,
+          task,
+          returnToTask: activeEditor.returnToTask,
+        })
       }
     }
 
@@ -360,7 +477,8 @@ export function App() {
       return parseJsonResponse<{ project: Project }>(res)
     },
     onSuccess: ({ project }) => {
-      popMoldableNavigation()
+      setActiveEditor(null)
+      popMoldableNavigation('project:create')
       openProject(project.id)
       void invalidateProjects()
     },
@@ -442,7 +560,8 @@ export function App() {
       return parseJsonResponse<{ task: Task }>(res)
     },
     onSuccess: ({ task }) => {
-      popMoldableNavigation()
+      setActiveEditor(null)
+      popMoldableNavigation('task:create')
       openTaskDetail(task)
       void invalidateProjects()
     },
@@ -762,8 +881,8 @@ export function App() {
             <ProjectPageHeader
               selectedProject={selectedProject}
               onBackToProjects={() => {
-                popMoldableNavigation()
                 setSelectedProjectId(null)
+                popMoldableNavigation(`project:${selectedProject.id}`)
               }}
               onEditProject={() => openProjectEditor('edit', selectedProject)}
               onDeleteProject={() =>

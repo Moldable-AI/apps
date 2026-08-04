@@ -1,0 +1,943 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "A calm mobile Affirmations app for today's reflection, themed decks, saved favorites, and a fresh surprise.",
+  "entryRoute": "home",
+  "routes": [
+    {
+      "id": "home",
+      "title": "Affirmations",
+      "root": "home-root",
+      "query": {
+        "method": "affirmations.native.read",
+        "params": { "route": "home" }
+      },
+      "components": [
+        {
+          "id": "home-root",
+          "component": "Column",
+          "children": [
+            "home-action-notices",
+            "home-date",
+            "home-greeting",
+            "home-today-header",
+            "home-today-button",
+            "home-daily-favorite-states",
+            "home-daily-favorite-actions",
+            "home-metrics",
+            "home-themes-header",
+            "home-themes",
+            "home-destinations"
+          ]
+        },
+        {
+          "id": "home-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "home-action-notice"
+          }
+        },
+        {
+          "id": "home-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "home-date",
+          "component": "Text",
+          "text": { "path": "/data/dateLabel" },
+          "variant": "caption"
+        },
+        {
+          "id": "home-greeting",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/greeting" },
+          "level": 1
+        },
+        {
+          "id": "home-today-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Today's affirmation",
+          "subtitle": "A moment for you"
+        },
+        {
+          "id": "home-today-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "home-today-quote",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "daily",
+                "displayLabel": "Reflect on today's affirmation"
+              }
+            }
+          }
+        },
+        {
+          "id": "home-today-quote",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/dailyText" }
+        },
+        {
+          "id": "home-daily-favorite-states",
+          "component": "List",
+          "children": {
+            "path": "/data/dailyFavoriteStates",
+            "componentId": "home-daily-favorite-state"
+          }
+        },
+        {
+          "id": "home-daily-favorite-state",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "heart.fill",
+          "tone": "success"
+        },
+        {
+          "id": "home-daily-favorite-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/dailyFavoriteActions",
+            "componentId": "home-daily-favorite-button"
+          }
+        },
+        {
+          "id": "home-daily-favorite-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "home-daily-favorite-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "favorite-home",
+                "text": { "path": "text" },
+                "favorite": { "path": "favorite" },
+                "displayLabel": "Update today's favorite"
+              }
+            }
+          }
+        },
+        {
+          "id": "home-daily-favorite-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "home-metrics",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": ["home-streak", "home-favorite-count"],
+          "columns": 2,
+          "spacing": 12
+        },
+        {
+          "id": "home-streak",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Day streak",
+          "value": { "path": "/data/streakValue" },
+          "icon": "flame"
+        },
+        {
+          "id": "home-favorite-count",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Favorites",
+          "value": { "path": "/data/favoritesValue" },
+          "icon": "heart"
+        },
+        {
+          "id": "home-themes-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Explore by theme",
+          "trailingText": { "path": "/data/categoryCountLabel" }
+        },
+        {
+          "id": "home-themes",
+          "component": "List",
+          "children": {
+            "path": "/data/categories",
+            "componentId": "home-theme-button"
+          }
+        },
+        {
+          "id": "home-theme-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "home-theme-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "theme",
+                "categoryId": { "path": "id" },
+                "displayLabel": "Open affirmation theme"
+              }
+            }
+          }
+        },
+        {
+          "id": "home-theme-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "subtitle": { "path": "blurb" },
+          "trailingText": "Open"
+        },
+        {
+          "id": "home-destinations",
+          "component": "Row",
+          "children": ["home-favorites-button", "home-random-button"]
+        },
+        {
+          "id": "home-favorites-button",
+          "component": "Button",
+          "child": "home-favorites-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "favorites",
+                "displayLabel": "Open saved affirmations"
+              }
+            }
+          }
+        },
+        {
+          "id": "home-favorites-label",
+          "component": "Text",
+          "text": "Favorites"
+        },
+        {
+          "id": "home-random-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "home-random-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "random",
+                "displayLabel": "Show a surprise affirmation"
+              }
+            }
+          }
+        },
+        {
+          "id": "home-random-label",
+          "component": "Text",
+          "text": "Surprise me"
+        }
+      ]
+    },
+    {
+      "id": "daily",
+      "title": "Today",
+      "root": "daily-root",
+      "query": {
+        "method": "affirmations.native.read",
+        "params": { "route": "daily" }
+      },
+      "components": [
+        {
+          "id": "daily-root",
+          "component": "Column",
+          "children": [
+            "daily-action-notices",
+            "daily-date",
+            "daily-card",
+            "daily-favorite-states",
+            "daily-favorite-actions",
+            "daily-streak"
+          ]
+        },
+        {
+          "id": "daily-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "daily-action-notice"
+          }
+        },
+        {
+          "id": "daily-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "daily-date",
+          "component": "Text",
+          "text": { "path": "/data/dateLabel" },
+          "variant": "caption"
+        },
+        {
+          "id": "daily-card",
+          "component": "Card",
+          "child": "daily-quote"
+        },
+        {
+          "id": "daily-quote",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/text" }
+        },
+        {
+          "id": "daily-favorite-states",
+          "component": "List",
+          "children": {
+            "path": "/data/favoriteStates",
+            "componentId": "daily-favorite-state"
+          }
+        },
+        {
+          "id": "daily-favorite-state",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "heart.fill",
+          "tone": "success"
+        },
+        {
+          "id": "daily-favorite-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/favoriteActions",
+            "componentId": "daily-favorite-button"
+          }
+        },
+        {
+          "id": "daily-favorite-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "daily-favorite-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "favorite-daily",
+                "text": { "path": "text" },
+                "favorite": { "path": "favorite" },
+                "displayLabel": "Update today's favorite"
+              }
+            }
+          }
+        },
+        {
+          "id": "daily-favorite-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "daily-streak",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Day streak",
+          "value": { "path": "/data/streakLabel" },
+          "detail": "Recorded when you visit on desktop",
+          "icon": "flame"
+        }
+      ]
+    },
+    {
+      "id": "theme",
+      "title": "Theme",
+      "root": "theme-root",
+      "query": {
+        "method": "affirmations.native.read",
+        "params": {
+          "route": "theme",
+          "categoryId": { "$route": "categoryId" },
+          "limit": 16
+        }
+      },
+      "components": [
+        {
+          "id": "theme-root",
+          "component": "Column",
+          "children": [
+            "theme-title",
+            "theme-blurb",
+            "theme-shuffle-actions",
+            "theme-header",
+            "theme-affirmations",
+            "theme-truncation-notices"
+          ]
+        },
+        {
+          "id": "theme-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/category/name" },
+          "level": 1
+        },
+        {
+          "id": "theme-blurb",
+          "component": "Text",
+          "text": { "path": "/data/category/blurb" },
+          "variant": "body"
+        },
+        {
+          "id": "theme-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "/data/selectionLabel" },
+          "trailingText": { "path": "/data/countLabel" }
+        },
+        {
+          "id": "theme-shuffle-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/shuffleActions",
+            "componentId": "theme-shuffle-button"
+          }
+        },
+        {
+          "id": "theme-shuffle-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "theme-shuffle-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "affirmation",
+                "text": { "path": "text" },
+                "displayLabel": "Shuffle this affirmation theme"
+              }
+            }
+          }
+        },
+        {
+          "id": "theme-shuffle-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "theme-affirmations",
+          "component": "List",
+          "children": {
+            "path": "/data/affirmations",
+            "componentId": "theme-affirmation-button"
+          }
+        },
+        {
+          "id": "theme-affirmation-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "theme-affirmation-quote",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "affirmation",
+                "text": { "path": "text" },
+                "categoryId": { "path": "categoryId" },
+                "displayLabel": "Open affirmation"
+              }
+            }
+          }
+        },
+        {
+          "id": "theme-affirmation-quote",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "text" }
+        },
+        {
+          "id": "theme-truncation-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/truncationNotices",
+            "componentId": "theme-truncation-notice"
+          }
+        },
+        {
+          "id": "theme-truncation-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": { "path": "message" },
+          "icon": "rectangle.stack",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "id": "affirmation",
+      "title": "Affirmation",
+      "root": "affirmation-root",
+      "query": {
+        "method": "affirmations.native.read",
+        "params": {
+          "route": "affirmation",
+          "text": { "$route": "text" }
+        }
+      },
+      "components": [
+        {
+          "id": "affirmation-root",
+          "component": "Column",
+          "children": [
+            "affirmation-action-notices",
+            "affirmation-title",
+            "affirmation-card",
+            "affirmation-favorite-states",
+            "affirmation-favorite-actions",
+            "affirmation-another-actions",
+            "affirmation-theme-actions"
+          ]
+        },
+        {
+          "id": "affirmation-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "affirmation-action-notice"
+          }
+        },
+        {
+          "id": "affirmation-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "affirmation-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "affirmation-card",
+          "component": "Card",
+          "child": "affirmation-quote"
+        },
+        {
+          "id": "affirmation-quote",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/text" }
+        },
+        {
+          "id": "affirmation-favorite-states",
+          "component": "List",
+          "children": {
+            "path": "/data/favoriteStates",
+            "componentId": "affirmation-favorite-state"
+          }
+        },
+        {
+          "id": "affirmation-favorite-state",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "heart.fill",
+          "tone": "success"
+        },
+        {
+          "id": "affirmation-favorite-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/favoriteActions",
+            "componentId": "affirmation-favorite-button"
+          }
+        },
+        {
+          "id": "affirmation-favorite-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "affirmation-favorite-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "favorite-affirmation",
+                "text": { "path": "text" },
+                "favorite": { "path": "favorite" },
+                "displayLabel": "Update affirmation favorite"
+              }
+            }
+          }
+        },
+        {
+          "id": "affirmation-favorite-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "affirmation-theme-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/themeActions",
+            "componentId": "affirmation-theme-button"
+          }
+        },
+        {
+          "id": "affirmation-another-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/anotherActions",
+            "componentId": "affirmation-another-button"
+          }
+        },
+        {
+          "id": "affirmation-another-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "affirmation-another-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "affirmation",
+                "text": { "path": "text" },
+                "displayLabel": "Show another affirmation from this theme"
+              }
+            }
+          }
+        },
+        {
+          "id": "affirmation-another-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "affirmation-theme-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "affirmation-theme-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "theme",
+                "categoryId": { "path": "categoryId" },
+                "displayLabel": "Open this affirmation theme"
+              }
+            }
+          }
+        },
+        {
+          "id": "affirmation-theme-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        }
+      ]
+    },
+    {
+      "id": "favorites",
+      "title": "Favorites",
+      "root": "favorites-root",
+      "query": {
+        "method": "affirmations.native.read",
+        "params": { "route": "favorites", "limit": 16 }
+      },
+      "components": [
+        {
+          "id": "favorites-root",
+          "component": "Column",
+          "children": [
+            "favorites-action-notices",
+            "favorites-header",
+            "favorites-list",
+            "favorites-empty-states",
+            "favorites-truncation-notices"
+          ]
+        },
+        {
+          "id": "favorites-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "favorites-action-notice"
+          }
+        },
+        {
+          "id": "favorites-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "favorites-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Saved affirmations",
+          "trailingText": { "path": "/data/countLabel" }
+        },
+        {
+          "id": "favorites-list",
+          "component": "List",
+          "children": {
+            "path": "/data/favorites",
+            "componentId": "favorites-item"
+          }
+        },
+        {
+          "id": "favorites-item",
+          "component": "Column",
+          "children": ["favorites-item-button", "favorites-remove-actions"]
+        },
+        {
+          "id": "favorites-item-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "favorites-item-quote",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "affirmation",
+                "text": { "path": "text" },
+                "displayLabel": "Open saved affirmation"
+              }
+            }
+          }
+        },
+        {
+          "id": "favorites-item-quote",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "text" },
+          "attribution": { "path": "categoryName" }
+        },
+        {
+          "id": "favorites-remove-actions",
+          "component": "List",
+          "children": {
+            "path": "removeActions",
+            "componentId": "favorites-remove-button"
+          }
+        },
+        {
+          "id": "favorites-remove-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "favorites-remove-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "favorite-favorites",
+                "text": { "path": "text" },
+                "favorite": { "path": "favorite" },
+                "displayLabel": "Remove saved affirmation"
+              }
+            }
+          }
+        },
+        {
+          "id": "favorites-remove-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "favorites-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "favorites-empty-state"
+          }
+        },
+        {
+          "id": "favorites-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "heart",
+          "compact": false
+        },
+        {
+          "id": "favorites-truncation-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/truncationNotices",
+            "componentId": "favorites-truncation-notice"
+          }
+        },
+        {
+          "id": "favorites-truncation-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": { "path": "message" },
+          "icon": "heart.text.square",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "id": "random",
+      "title": "Surprise me",
+      "root": "random-root",
+      "query": {
+        "method": "affirmations.native.read",
+        "params": { "route": "random" }
+      },
+      "components": [
+        {
+          "id": "random-root",
+          "component": "Column",
+          "children": [
+            "random-title",
+            "random-category",
+            "random-card",
+            "random-actions"
+          ]
+        },
+        {
+          "id": "random-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "A little something for you",
+          "level": 1
+        },
+        {
+          "id": "random-category",
+          "component": "Text",
+          "text": { "path": "/data/categoryName" },
+          "variant": "caption"
+        },
+        {
+          "id": "random-card",
+          "component": "Card",
+          "child": "random-quote"
+        },
+        {
+          "id": "random-quote",
+          "component": "Quote",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/text" }
+        },
+        {
+          "id": "random-actions",
+          "component": "Row",
+          "children": ["random-open-button", "random-another-button"]
+        },
+        {
+          "id": "random-open-button",
+          "component": "Button",
+          "child": "random-open-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "affirmation",
+                "text": { "path": "/data/text" },
+                "displayLabel": "Open this affirmation"
+              }
+            }
+          }
+        },
+        {
+          "id": "random-open-label",
+          "component": "Text",
+          "text": "Reflect"
+        },
+        {
+          "id": "random-another-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "random-another-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "shuffle-random",
+                "displayLabel": "Show another affirmation"
+              }
+            }
+          }
+        },
+        {
+          "id": "random-another-label",
+          "component": "Text",
+          "text": "Another one"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "favorite-home",
+      "method": "affirmations.native.mutate",
+      "params": {
+        "action": "favorite",
+        "text": { "$context": "text" },
+        "favorite": { "$context": "favorite" }
+      },
+      "risk": "low",
+      "refreshRoute": "home"
+    },
+    {
+      "id": "favorite-daily",
+      "method": "affirmations.native.mutate",
+      "params": {
+        "action": "favorite",
+        "text": { "$context": "text" },
+        "favorite": { "$context": "favorite" }
+      },
+      "risk": "low",
+      "refreshRoute": "daily"
+    },
+    {
+      "id": "favorite-affirmation",
+      "method": "affirmations.native.mutate",
+      "params": {
+        "action": "favorite",
+        "text": { "$context": "text" },
+        "favorite": { "$context": "favorite" }
+      },
+      "risk": "low",
+      "refreshRoute": "affirmation"
+    },
+    {
+      "id": "shuffle-random",
+      "method": "affirmations.native.mutate",
+      "params": { "action": "shuffle" },
+      "risk": "low",
+      "refreshRoute": "random"
+    },
+    {
+      "id": "favorite-favorites",
+      "method": "affirmations.native.mutate",
+      "params": {
+        "action": "favorite",
+        "text": { "$context": "text" },
+        "favorite": { "$context": "favorite" }
+      },
+      "risk": "low",
+      "refreshRoute": "favorites"
+    }
+  ],
+  "limitations": [
+    "Theme and favorites lists show at most 16 items per route until the shared NativeUI app contract supports cursor pagination.",
+    "Opening the native app reads the shared streak but does not record a new streak visit; desktop remains the streak writer."
+  ]
+}

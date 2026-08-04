@@ -21,6 +21,16 @@ import {
   type SongWorkspacePracticeSettings,
   getSongDuration,
 } from '../shared/song'
+import {
+  PIANO_PLAYBACK_LEASE_MS,
+  PIANO_PLAYBACK_STATUSES,
+  PIANO_UI_VIEW_IDS,
+  type PianoPlaybackStatus,
+  type PianoUiIntent,
+  type PianoUiViewId,
+  isExpiredPianoPlayback,
+  isTerminalPianoPlayback,
+} from '../shared/ui-intent'
 import { defaultCourseIds, defaultCourses } from './courses'
 import {
   defaultClassicsIds,
@@ -41,6 +51,20 @@ import {
   rebuildMutopiaPianoIndex,
   searchMutopiaPianoIndex,
 } from './mutopia-catalog'
+import {
+  NativeUiParamsError,
+  parseNativeDeleteParams,
+  parseNativeLibraryUpdateParams,
+  parseNativeMutateParams,
+  parseNativeReadParams,
+  projectNativeCourse,
+  projectNativeCourses,
+  projectNativeHome,
+  projectNativeLesson,
+  projectNativeSong,
+  projectNativeSongSearch,
+  projectNativeSongs,
+} from './native-ui-api'
 import { readSfzInstrumentPreset } from './sfz-preset'
 import { midiBytesToSong } from './song-importer'
 import { Hono } from 'hono'
@@ -56,6 +80,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { basename, extname, parse } from 'node:path'
+import { z } from 'zod'
 
 export const app = new Hono()
 
@@ -1829,6 +1854,1052 @@ app.get('/api/moldable/today', async (c) => {
   return c.json({ items: [], resume, generatedAt: new Date().toISOString() })
 })
 
+// ─────────────────────────────────────────────────────────────────────
+// Moldable drive contract (OB-008): high-level, durable UI outcomes plus the
+// per-workspace intent slot the client drains when its view and audio are warm.
+// ─────────────────────────────────────────────────────────────────────
+
+class DriveError extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+    readonly status: 400 | 404 | 422 = 400,
+  ) {
+    super(message)
+  }
+}
+
+const PIANO_UI_VIEWS: Array<{
+  id: PianoUiViewId
+  name: string
+  description: string
+  params?: Record<string, string>
+}> = [
+  {
+    id: 'library',
+    name: 'Song library',
+    description:
+      'The home screen: a grid of every song plus folder shelves. Takes no entityId. Use this to bring the user back to the top level of the app.',
+  },
+  {
+    id: 'courses',
+    name: 'Courses tab',
+    description:
+      'The Courses tab of the home screen, listing structured piano courses with their progress. Takes no entityId.',
+  },
+  {
+    id: 'folder',
+    name: 'Folder',
+    description:
+      'One folder of songs opened inside the library. entityId is the folder id, as returned by the piano.folders.list RPC method.',
+  },
+  {
+    id: 'course',
+    name: 'Course outline',
+    description:
+      'One course outline showing its modules, lessons, and progress. entityId is the course id.',
+  },
+  {
+    id: 'lesson',
+    name: 'Course lesson',
+    description:
+      'One lesson inside a course, opened as an interactive tutorial in the falling-notes practice view. entityId is the lesson id.',
+    params: {
+      courseId:
+        'Optional course id to disambiguate when the same lesson id exists in more than one course.',
+    },
+  },
+  {
+    id: 'practice',
+    name: 'Practice view',
+    description:
+      'The falling-notes practice view for one song, with an 88-key piano and playback controls. entityId is the song id, as returned by the piano.songs.list RPC method.',
+    params: {
+      part: "Optional hand isolation: 'all', 'bass' (notes below the split note), or 'melody' (the split note and above).",
+      mode: "Optional. 'practice' restarts the piece from the beginning, stopped and ready to practice.",
+    },
+  },
+]
+
+const uiViewIdSchema = z.enum(PIANO_UI_VIEW_IDS)
+
+const uiDescribeParamsSchema = z.object({}).optional()
+
+const uiNavigateParamsSchema = z.object({
+  view: uiViewIdSchema,
+  entityId: z.string().trim().min(1).max(120).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+
+const uiOpenPieceParamsSchema = z.object({
+  pieceId: z.string().trim().min(1).max(120),
+})
+
+const uiPracticeModeParamsSchema = z.object({
+  pieceId: z.string().trim().min(1).max(120),
+  part: z.enum(['all', 'bass', 'melody']).optional(),
+})
+
+const uiPlayPieceParamsSchema = z.object({
+  piece: z.string().trim().min(1).max(160),
+  part: z.enum(['all', 'bass', 'melody']).optional(),
+})
+
+const uiPlaybackStatusParamsSchema = z.object({
+  intentId: z.string().trim().min(1).max(160),
+})
+
+const uiPlaybackConsumerSchema = z.object({
+  consumerId: z.string().trim().min(1).max(160),
+})
+
+const uiPlaybackOwnershipSchema = uiPlaybackConsumerSchema.extend({
+  attemptId: z.string().trim().min(1).max(160),
+})
+
+const uiPlaybackFinalStatuses = [
+  'playing',
+  'completed',
+  'interaction-required',
+  'failed',
+] as const satisfies readonly PianoPlaybackStatus[]
+
+const uiPlaybackUpdateSchema = uiPlaybackOwnershipSchema.extend({
+  status: z.enum(uiPlaybackFinalStatuses),
+  message: z.string().trim().min(1).max(500).optional(),
+})
+
+const uiReadParamsSchema = z
+  .object({
+    view: uiViewIdSchema.optional(),
+    entityId: z.string().trim().min(1).max(120).optional(),
+  })
+  .optional()
+
+function uiIntentPath(dataDir: string) {
+  return safePath(dataDir, 'ui-intent.json')
+}
+
+const uiIntentLocks = new Map<string, Promise<void>>()
+
+interface ActivePlaybackLease {
+  attemptId: string
+  consumerId: string
+  expiresAt: number
+}
+
+const uiPlaybackLeases = new Map<string, ActivePlaybackLease>()
+
+function playbackLeaseKey(dataDir: string, intentId: string) {
+  return `${uiIntentPath(dataDir)}:${intentId}`
+}
+
+function clearPlaybackLeases(dataDir: string) {
+  const prefix = `${uiIntentPath(dataDir)}:`
+  for (const key of uiPlaybackLeases.keys()) {
+    if (key.startsWith(prefix)) uiPlaybackLeases.delete(key)
+  }
+}
+
+async function withUiIntentLock<T>(
+  dataDir: string,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const key = uiIntentPath(dataDir)
+  const previous = uiIntentLocks.get(key) ?? Promise.resolve()
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const queued = previous.catch(() => undefined).then(() => gate)
+  uiIntentLocks.set(key, queued)
+  await previous.catch(() => undefined)
+
+  try {
+    return await operation()
+  } finally {
+    release()
+    if (uiIntentLocks.get(key) === queued) uiIntentLocks.delete(key)
+  }
+}
+
+function isPianoUiViewId(value: unknown): value is PianoUiViewId {
+  return (
+    typeof value === 'string' &&
+    (PIANO_UI_VIEW_IDS as readonly string[]).includes(value)
+  )
+}
+
+function isPianoPlaybackStatus(value: unknown): value is PianoPlaybackStatus {
+  return (
+    typeof value === 'string' &&
+    (PIANO_PLAYBACK_STATUSES as readonly string[]).includes(value)
+  )
+}
+
+async function readUiIntent(dataDir: string): Promise<PianoUiIntent | null> {
+  const intent = await readJson<PianoUiIntent | null>(
+    uiIntentPath(dataDir),
+    null,
+  )
+  if (
+    !intent ||
+    typeof intent.id !== 'string' ||
+    !isPianoUiViewId(intent.view) ||
+    (intent.playback && !isPianoPlaybackStatus(intent.playback.status))
+  )
+    return null
+  return intent
+}
+
+async function writeUiIntent(
+  dataDir: string,
+  intent: {
+    view: PianoUiViewId
+    entityId?: string
+    params?: Record<string, unknown>
+    playback?: PianoUiIntent['playback']
+  },
+): Promise<PianoUiIntent> {
+  return withUiIntentLock(dataDir, async () => {
+    clearPlaybackLeases(dataDir)
+    const full: PianoUiIntent = {
+      id: generateId(),
+      view: intent.view,
+      entityId: intent.entityId,
+      params: intent.params,
+      playback: intent.playback,
+      createdAt: new Date().toISOString(),
+    }
+    await mkdir(dataDir, { recursive: true })
+    await writeJson(uiIntentPath(dataDir), full)
+    return full
+  })
+}
+
+function normalizedPieceReference(value: string): string {
+  const decomposed = value.normalize('NFKD').toLocaleLowerCase().trim()
+  const characters: string[] = []
+  let previousWasSpace = false
+
+  for (const character of decomposed) {
+    const codePoint = character.codePointAt(0) ?? 0
+    if (codePoint >= 0x0300 && codePoint <= 0x036f) continue
+    const isSpace = character.trim().length === 0
+    if (isSpace) {
+      if (!previousWasSpace && characters.length > 0) characters.push(' ')
+      previousWasSpace = true
+      continue
+    }
+    characters.push(character)
+    previousWasSpace = false
+  }
+
+  return characters.join('').trim()
+}
+
+async function resolvePieceReference(dataDir: string, reference: string) {
+  const songs = await readSongs(dataDir)
+  const normalized = normalizedPieceReference(reference)
+  const matches = songs.filter(
+    (song) =>
+      normalizedPieceReference(song.id) === normalized ||
+      normalizedPieceReference(song.title) === normalized,
+  )
+  if (matches.length === 1) return matches[0]
+  if (matches.length > 1) {
+    throw new DriveError(
+      `More than one Piano piece matches ${reference}. Use a song id to disambiguate.`,
+      'piece_ambiguous',
+      422,
+    )
+  }
+
+  throw new DriveError(
+    `No Piano piece matches ${reference}.`,
+    'song_not_found',
+    404,
+  )
+}
+
+async function folderContainingSong(dataDir: string, songId: string) {
+  const folders = await readFolders(dataDir)
+  return folders.find((folder) => folder.songIds.includes(songId)) ?? null
+}
+
+function activePlaybackLease(
+  dataDir: string,
+  intent: PianoUiIntent,
+  now = Date.now(),
+): ActivePlaybackLease | null {
+  const playback = intent.playback
+  if (!playback?.consumerId || !playback.attemptId) return null
+  const key = playbackLeaseKey(dataDir, intent.id)
+  const inMemory = uiPlaybackLeases.get(key)
+  if (
+    inMemory?.attemptId === playback.attemptId &&
+    inMemory.consumerId === playback.consumerId &&
+    inMemory.expiresAt > now
+  ) {
+    return inMemory
+  }
+  if (inMemory) uiPlaybackLeases.delete(key)
+
+  // The persisted initial lease permits a brief handoff after a local server
+  // restart. Renewals live only in memory so sync never sees heartbeat churn.
+  const persistedExpiresAt = Date.parse(playback.leaseExpiresAt ?? '')
+  if (!Number.isFinite(persistedExpiresAt) || persistedExpiresAt <= now) {
+    return null
+  }
+  const restored = {
+    attemptId: playback.attemptId,
+    consumerId: playback.consumerId,
+    expiresAt: persistedExpiresAt,
+  }
+  uiPlaybackLeases.set(key, restored)
+  return restored
+}
+
+function intentWithPlaybackLease(
+  intent: PianoUiIntent,
+  lease: ActivePlaybackLease | null,
+): PianoUiIntent {
+  if (!intent.playback || !lease) return intent
+  return {
+    ...intent,
+    playback: {
+      ...intent.playback,
+      attemptId: lease.attemptId,
+      consumerId: lease.consumerId,
+      leaseExpiresAt: new Date(lease.expiresAt).toISOString(),
+    },
+  }
+}
+
+function expiredPlaybackIntent(intent: PianoUiIntent): PianoUiIntent {
+  if (!intent.playback) return intent
+  const now = new Date().toISOString()
+  return {
+    ...intent,
+    playback: {
+      type: 'play',
+      status: 'failed',
+      requestedAt: intent.playback.requestedAt,
+      updatedAt: now,
+      message: 'Playback request expired before Piano could complete it.',
+    },
+  }
+}
+
+async function readUiIntentForClient(
+  dataDir: string,
+): Promise<PianoUiIntent | null> {
+  return withUiIntentLock(dataDir, async () => {
+    const intent = await readUiIntent(dataDir)
+    if (!intent?.playback) return intent
+    const lease = activePlaybackLease(dataDir, intent)
+    if (!lease && isExpiredPianoPlayback(intent.playback)) {
+      const expired = expiredPlaybackIntent(intent)
+      uiPlaybackLeases.delete(playbackLeaseKey(dataDir, intent.id))
+      await writeJson(uiIntentPath(dataDir), expired)
+      return expired
+    }
+    return intentWithPlaybackLease(intent, lease)
+  })
+}
+
+async function claimPlaybackIntentForConsumer(
+  dataDir: string,
+  intentId: string,
+  consumerId: string,
+) {
+  return withUiIntentLock(dataDir, async () => {
+    const intent = await readUiIntent(dataDir)
+    if (!intent || intent.id !== intentId || !intent.playback) return null
+    const activeLease = activePlaybackLease(dataDir, intent)
+    if (!activeLease && isExpiredPianoPlayback(intent.playback)) {
+      const expired = expiredPlaybackIntent(intent)
+      uiPlaybackLeases.delete(playbackLeaseKey(dataDir, intent.id))
+      await writeJson(uiIntentPath(dataDir), expired)
+      return { claimed: false as const, owned: false as const, intent: expired }
+    }
+    if (
+      isTerminalPianoPlayback(intent.playback) ||
+      (intent.playback.status !== 'queued' && activeLease)
+    ) {
+      return {
+        claimed: false as const,
+        owned: activeLease?.consumerId === consumerId,
+        intent: intentWithPlaybackLease(intent, activeLease),
+      }
+    }
+
+    const nowMs = Date.now()
+    const now = new Date(nowMs).toISOString()
+    const attemptId = generateId()
+    const lease: ActivePlaybackLease = {
+      attemptId,
+      consumerId,
+      expiresAt: nowMs + PIANO_PLAYBACK_LEASE_MS,
+    }
+    const updated: PianoUiIntent = {
+      ...intent,
+      playback: {
+        ...intent.playback,
+        status: 'preparing',
+        attemptId,
+        consumerId,
+        leaseExpiresAt: new Date(lease.expiresAt).toISOString(),
+        message: undefined,
+        updatedAt: now,
+      },
+    }
+    uiPlaybackLeases.set(playbackLeaseKey(dataDir, intent.id), lease)
+    await writeJson(uiIntentPath(dataDir), updated)
+    return { claimed: true as const, owned: true as const, intent: updated }
+  })
+}
+
+async function updatePlaybackIntent(
+  dataDir: string,
+  intentId: string,
+  update: z.infer<typeof uiPlaybackUpdateSchema>,
+) {
+  return withUiIntentLock(dataDir, async () => {
+    const intent = await readUiIntent(dataDir)
+    if (!intent || intent.id !== intentId || !intent.playback) return null
+    const lease = activePlaybackLease(dataDir, intent)
+    const canCompleteClaim =
+      (intent.playback.status === 'preparing' &&
+        update.status !== 'completed') ||
+      (intent.playback.status === 'interaction-required' &&
+        (update.status === 'playing' || update.status === 'failed')) ||
+      (intent.playback.status === 'playing' && update.status === 'completed')
+    if (
+      !canCompleteClaim ||
+      !lease ||
+      intent.playback.attemptId !== update.attemptId ||
+      intent.playback.consumerId !== update.consumerId
+    ) {
+      return { updated: false as const, intent }
+    }
+
+    const terminal = update.status === 'completed' || update.status === 'failed'
+    const next: PianoUiIntent = {
+      ...intent,
+      playback: terminal
+        ? {
+            type: 'play',
+            status: update.status,
+            requestedAt: intent.playback.requestedAt,
+            message: update.message,
+            updatedAt: new Date().toISOString(),
+          }
+        : {
+            ...intent.playback,
+            status: update.status,
+            message: update.message,
+            leaseExpiresAt: new Date(lease.expiresAt).toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+    }
+    if (terminal) {
+      uiPlaybackLeases.delete(playbackLeaseKey(dataDir, intent.id))
+    }
+    await writeJson(uiIntentPath(dataDir), next)
+    return { updated: true as const, intent: next }
+  })
+}
+
+async function heartbeatPlaybackIntent(
+  dataDir: string,
+  intentId: string,
+  ownership: z.infer<typeof uiPlaybackOwnershipSchema>,
+) {
+  return withUiIntentLock(dataDir, async () => {
+    const intent = await readUiIntent(dataDir)
+    if (!intent || intent.id !== intentId || !intent.playback) return null
+    const lease = activePlaybackLease(dataDir, intent)
+    if (
+      !lease ||
+      lease.attemptId !== ownership.attemptId ||
+      lease.consumerId !== ownership.consumerId ||
+      isTerminalPianoPlayback(intent.playback)
+    ) {
+      return { renewed: false as const, intent }
+    }
+
+    const renewed: ActivePlaybackLease = {
+      ...lease,
+      expiresAt: Date.now() + PIANO_PLAYBACK_LEASE_MS,
+    }
+    uiPlaybackLeases.set(playbackLeaseKey(dataDir, intent.id), renewed)
+    return {
+      renewed: true as const,
+      intent: intentWithPlaybackLease(intent, renewed),
+    }
+  })
+}
+
+async function releasePlaybackIntent(
+  dataDir: string,
+  intentId: string,
+  ownership: z.infer<typeof uiPlaybackOwnershipSchema>,
+) {
+  return withUiIntentLock(dataDir, async () => {
+    const intent = await readUiIntent(dataDir)
+    if (!intent || intent.id !== intentId || !intent.playback) return null
+    if (
+      intent.playback.attemptId !== ownership.attemptId ||
+      intent.playback.consumerId !== ownership.consumerId ||
+      isTerminalPianoPlayback(intent.playback)
+    ) {
+      return { released: false as const, intent }
+    }
+
+    const now = new Date().toISOString()
+    const updated: PianoUiIntent = {
+      ...intent,
+      playback: {
+        type: 'play',
+        status: 'queued',
+        requestedAt: intent.playback.requestedAt,
+        updatedAt: now,
+      },
+    }
+    uiPlaybackLeases.delete(playbackLeaseKey(dataDir, intent.id))
+    await writeJson(uiIntentPath(dataDir), updated)
+    return { released: true as const, intent: updated }
+  })
+}
+
+/** Validate a navigation target against real workspace data. */
+async function resolveUiNavigation(
+  dataDir: string,
+  input: {
+    view: PianoUiViewId
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+): Promise<{
+  view: PianoUiViewId
+  entityId?: string
+  params?: Record<string, unknown>
+}> {
+  const { view, entityId } = input
+  if (view === 'library' || view === 'courses') return input
+
+  if (!entityId) {
+    throw new DriveError(
+      `The ${view} view requires an entityId.`,
+      'entity_id_required',
+      400,
+    )
+  }
+
+  if (view === 'folder') {
+    const folders = await readFolders(dataDir)
+    if (!folders.some((folder) => folder.id === entityId)) {
+      throw new DriveError(
+        `No folder with id ${entityId}.`,
+        'folder_not_found',
+        404,
+      )
+    }
+    return input
+  }
+
+  if (view === 'course') {
+    await ensureSeedCourses(dataDir)
+    if (!(await readCourse(dataDir, entityId))) {
+      throw new DriveError(
+        `No course with id ${entityId}.`,
+        'course_not_found',
+        404,
+      )
+    }
+    return input
+  }
+
+  if (view === 'lesson') {
+    await ensureSeedCourses(dataDir)
+    const courseIdHint =
+      typeof input.params?.courseId === 'string'
+        ? input.params.courseId
+        : undefined
+    const courses = await readCourses(dataDir)
+    const course = courses.find(
+      (candidate) =>
+        (!courseIdHint || candidate.id === courseIdHint) &&
+        courseHasLesson(candidate, entityId),
+    )
+    if (!course) {
+      throw new DriveError(
+        `No course lesson with id ${entityId}.`,
+        'lesson_not_found',
+        404,
+      )
+    }
+    return { ...input, params: { ...input.params, courseId: course.id } }
+  }
+
+  // view === 'practice'
+  if (!isValidSongId(entityId)) {
+    throw new DriveError('A valid song id is required.', 'invalid_song_id', 400)
+  }
+  await ensureSeedSongs(dataDir)
+  const song = await readJson<PianoSong | null>(
+    songPath(dataDir, entityId),
+    null,
+  )
+  if (!song) {
+    throw new DriveError(`No song with id ${entityId}.`, 'song_not_found', 404)
+  }
+  return input
+}
+
+// ─── ui.read: clean speakable text, no markdown ──────────────────────
+
+function speakableDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '0 seconds'
+  const total = Math.round(seconds)
+  const minutes = Math.floor(total / 60)
+  const rest = total % 60
+  const parts: string[] = []
+  if (minutes > 0)
+    parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`)
+  if (rest > 0 || minutes === 0)
+    parts.push(`${rest} ${rest === 1 ? 'second' : 'seconds'}`)
+  return parts.join(' and ')
+}
+
+function speakableCount(count: number, singular: string, plural?: string) {
+  return `${count} ${count === 1 ? singular : (plural ?? `${singular}s`)}`
+}
+
+/** Turn display copy into speech-friendly prose: no visual separators. */
+function speakablePhrase(value: string): string {
+  return value
+    .replace(/\s*[·•|]\s*/g, '. ')
+    .replace(/\s+/g, ' ')
+    .replace(/\.+$/, '')
+    .trim()
+}
+
+async function lessonContextSentence(
+  dataDir: string,
+  songId: string,
+): Promise<string | null> {
+  const courses = await readCourses(dataDir)
+  const progressMap = await readAllCourseProgress(dataDir)
+  for (const course of courses) {
+    const allLessons = course.modules.flatMap((module) => module.lessons)
+    const index = allLessons.findIndex((lesson) => lesson.songId === songId)
+    if (index === -1) continue
+    const completed = (
+      progressMap[course.id]?.completedLessonIds ?? []
+    ).includes(allLessons[index].id)
+    return `This piece is lesson ${index + 1} of ${allLessons.length} in the course ${course.title}, and it is ${completed ? 'completed' : 'not completed yet'}.`
+  }
+  return null
+}
+
+async function pieceSpeakableText(
+  dataDir: string,
+  songId: string,
+): Promise<string> {
+  if (!isValidSongId(songId)) {
+    throw new DriveError('A valid song id is required.', 'invalid_song_id', 400)
+  }
+  await ensureSeedSongs(dataDir)
+  const song = await readJson<PianoSong | null>(songPath(dataDir, songId), null)
+  if (!song) {
+    throw new DriveError(`No song with id ${songId}.`, 'song_not_found', 404)
+  }
+
+  const summary = summarizeSong(song)
+  const sentences: string[] = []
+  const credit = summary.composer ?? summary.artist
+  sentences.push(credit ? `${song.title}, by ${credit}.` : `${song.title}.`)
+  sentences.push(
+    `It runs ${speakableDuration(summary.duration)} at ${Math.round(song.bpm)} beats per minute, with ${speakableCount(summary.noteCount, 'note')}.`,
+  )
+  if (song.tutorial?.summary) {
+    sentences.push(`This piece is an interactive tutorial.`)
+    sentences.push(song.tutorial.summary)
+  }
+
+  const workspaceSettings = await readSongWorkspaceSettings(dataDir, songId)
+  const playbackSpeed = workspaceSettings?.playbackSpeed ?? 1
+  sentences.push(
+    playbackSpeed === 1
+      ? 'Practice playback speed is set to full speed.'
+      : `Practice playback speed is set to ${Math.round(playbackSpeed * 100)} percent of full speed.`,
+  )
+  const splitMidi = song.practiceSettings?.splitMidi
+  if (typeof splitMidi === 'number') {
+    sentences.push(
+      `The bass and melody practice split is at MIDI note ${splitMidi}.`,
+    )
+  }
+
+  const sound = await getSongSoundSettingsResponse(dataDir, songId)
+  const presetName = PIANO_PRESETS.find(
+    (preset) => preset.id === sound.effective.presetId,
+  )?.name
+  const packName = PIANO_INSTRUMENT_PACKS.find(
+    (pack) => pack.id === sound.effective.instrumentPackId,
+  )?.name
+  if (presetName && packName) {
+    sentences.push(
+      `It plays with the ${presetName} preset on the ${packName} instrument.`,
+    )
+  } else if (presetName) {
+    sentences.push(`It plays with the ${presetName} preset.`)
+  }
+
+  const lessonContext = await lessonContextSentence(dataDir, songId)
+  if (lessonContext) sentences.push(lessonContext)
+
+  return sentences.join(' ')
+}
+
+async function coursesSpeakableText(dataDir: string): Promise<string> {
+  await ensureSeedCourses(dataDir)
+  const courses = await readCourses(dataDir)
+  if (courses.length === 0) return 'There are no courses yet.'
+  const progressMap = await readAllCourseProgress(dataDir)
+  const parts = courses.map((course) => {
+    const total = countCourseLessons(course)
+    const completed = (progressMap[course.id]?.completedLessonIds ?? []).length
+    return completed > 0
+      ? `${course.title} with ${completed} of ${total} lessons completed`
+      : `${course.title} with ${speakableCount(total, 'lesson')}`
+  })
+  const lead =
+    courses.length === 1
+      ? 'There is 1 course'
+      : `There are ${courses.length} courses`
+  return `${lead}: ${parts.join(', ')}.`
+}
+
+async function librarySpeakableText(dataDir: string): Promise<string> {
+  const songs = (await readSongs(dataDir)).map(summarizeSong)
+  const folders = await readFolders(dataDir)
+  const sentences: string[] = []
+  sentences.push(
+    `The piano library has ${speakableCount(songs.length, 'song')}.`,
+  )
+  const tutorials = songs.filter((song) => song.isTutorial).length
+  if (tutorials > 0) {
+    sentences.push(
+      `${speakableCount(tutorials, 'of them is an interactive tutorial', 'of them are interactive tutorials')}.`,
+    )
+  }
+  if (folders.length > 0) {
+    const folderList = folders
+      .map(
+        (folder) =>
+          `${folder.name} with ${speakableCount(folder.songIds.length, 'song')}`,
+      )
+      .join(', ')
+    sentences.push(`Folders: ${folderList}.`)
+  }
+  sentences.push(await coursesSpeakableText(dataDir))
+  return sentences.join(' ')
+}
+
+async function courseSpeakableText(
+  dataDir: string,
+  courseId: string,
+): Promise<string> {
+  await ensureSeedCourses(dataDir)
+  const course = await readCourse(dataDir, courseId)
+  if (!course) {
+    throw new DriveError(
+      `No course with id ${courseId}.`,
+      'course_not_found',
+      404,
+    )
+  }
+  const progress = (await readAllCourseProgress(dataDir))[course.id]
+  const total = countCourseLessons(course)
+  const completed = progress?.completedLessonIds.length ?? 0
+  const sentences: string[] = []
+  sentences.push(
+    `${course.title} is a ${course.difficulty} course with ${speakableCount(total, 'lesson')} across ${speakableCount(course.modules.length, 'module')}, about ${course.estimatedMinutes} minutes in total.`,
+  )
+  const subtitle = speakablePhrase(course.subtitle)
+  if (subtitle) sentences.push(`${subtitle}.`)
+  sentences.push(
+    completed === 0
+      ? 'No lessons are completed yet.'
+      : `${completed} of ${total} lessons are completed.`,
+  )
+  if (progress?.currentLessonId) {
+    const allLessons = course.modules.flatMap((module) => module.lessons)
+    const index = allLessons.findIndex(
+      (lesson) => lesson.id === progress.currentLessonId,
+    )
+    if (index !== -1) {
+      const label = allLessons[index].titleOverride
+      sentences.push(
+        label
+          ? `The current lesson is lesson ${index + 1}, ${label}.`
+          : `The current lesson is lesson ${index + 1}.`,
+      )
+    }
+  }
+  return sentences.join(' ')
+}
+
+async function folderSpeakableText(
+  dataDir: string,
+  folderId: string,
+): Promise<string> {
+  const folders = await readFolders(dataDir)
+  const folder = folders.find((candidate) => candidate.id === folderId)
+  if (!folder) {
+    throw new DriveError(
+      `No folder with id ${folderId}.`,
+      'folder_not_found',
+      404,
+    )
+  }
+  const songs = await readSongs(dataDir)
+  const titleById = new Map(songs.map((song) => [song.id, song.title]))
+  const titles = folder.songIds
+    .map((id) => titleById.get(id))
+    .filter((title): title is string => Boolean(title))
+  if (titles.length === 0) {
+    return `The folder ${folder.name} is empty.`
+  }
+  const listed = titles.slice(0, 20)
+  const overflow = titles.length - listed.length
+  const suffix =
+    overflow > 0 ? `, and ${speakableCount(overflow, 'more song')}` : ''
+  return `The folder ${folder.name} has ${speakableCount(titles.length, 'song')}: ${listed.join(', ')}${suffix}.`
+}
+
+async function lessonSpeakableText(
+  dataDir: string,
+  lessonId: string,
+): Promise<string> {
+  await ensureSeedCourses(dataDir)
+  const courses = await readCourses(dataDir)
+  for (const course of courses) {
+    const lesson = course.modules
+      .flatMap((module) => module.lessons)
+      .find((candidate) => candidate.id === lessonId)
+    if (!lesson) continue
+    const teaser = speakablePhrase(lesson.teaser)
+    const pieceText = await pieceSpeakableText(dataDir, lesson.songId)
+    return teaser ? `${teaser}. ${pieceText}` : pieceText
+  }
+  throw new DriveError(
+    `No course lesson with id ${lessonId}.`,
+    'lesson_not_found',
+    404,
+  )
+}
+
+async function uiReadText(
+  dataDir: string,
+  params: { view?: PianoUiViewId; entityId?: string },
+): Promise<string> {
+  const view = params.view
+  if (!view || view === 'library') return librarySpeakableText(dataDir)
+  if (view === 'courses') return coursesSpeakableText(dataDir)
+
+  if (!params.entityId) {
+    throw new DriveError(
+      `Reading the ${view} view requires an entityId.`,
+      'entity_id_required',
+      400,
+    )
+  }
+  if (view === 'course') return courseSpeakableText(dataDir, params.entityId)
+  if (view === 'folder') return folderSpeakableText(dataDir, params.entityId)
+  if (view === 'lesson') return lessonSpeakableText(dataDir, params.entityId)
+  return pieceSpeakableText(dataDir, params.entityId)
+}
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    return c.json(await readUiIntentForClient(getDataDir(c)))
+  } catch (error) {
+    return jsonError(
+      c,
+      error instanceof Error ? error.message : 'Failed to read UI intent',
+    )
+  }
+})
+
+app.post('/api/moldable/ui-intent/:intentId/claim-playback', async (c) => {
+  try {
+    const claim = uiPlaybackConsumerSchema.parse(await c.req.json())
+    const result = await claimPlaybackIntentForConsumer(
+      getDataDir(c),
+      c.req.param('intentId'),
+      claim.consumerId,
+    )
+    if (!result) return jsonError(c, 'Playback intent not found', 404)
+    return c.json({
+      ok: true,
+      claimed: result.claimed,
+      owned: result.owned,
+      intent: result.intent,
+    })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return jsonError(
+        c,
+        error.issues[0]?.message ?? 'A valid consumerId is required',
+        400,
+      )
+    }
+    return jsonError(
+      c,
+      error instanceof Error
+        ? error.message
+        : 'Failed to claim playback intent',
+    )
+  }
+})
+
+app.post('/api/moldable/ui-intent/:intentId/playback-heartbeat', async (c) => {
+  try {
+    const ownership = uiPlaybackOwnershipSchema.parse(await c.req.json())
+    const result = await heartbeatPlaybackIntent(
+      getDataDir(c),
+      c.req.param('intentId'),
+      ownership,
+    )
+    if (!result) return jsonError(c, 'Playback intent not found', 404)
+    if (!result.renewed) {
+      return c.json(
+        {
+          ok: false,
+          error: 'Playback lease is no longer owned by this consumer',
+          intent: result.intent,
+        },
+        409,
+      )
+    }
+    return c.json({ ok: true, intent: result.intent })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return jsonError(
+        c,
+        error.issues[0]?.message ?? 'Valid playback ownership is required',
+        400,
+      )
+    }
+    return jsonError(
+      c,
+      error instanceof Error ? error.message : 'Failed to renew playback lease',
+    )
+  }
+})
+
+app.post('/api/moldable/ui-intent/:intentId/release-playback', async (c) => {
+  try {
+    const ownership = uiPlaybackOwnershipSchema.parse(await c.req.json())
+    const result = await releasePlaybackIntent(
+      getDataDir(c),
+      c.req.param('intentId'),
+      ownership,
+    )
+    if (!result) return jsonError(c, 'Playback intent not found', 404)
+    if (!result.released) {
+      return c.json(
+        {
+          ok: false,
+          error: 'Playback lease is no longer owned by this consumer',
+          intent: result.intent,
+        },
+        409,
+      )
+    }
+    return c.json({ ok: true, intent: result.intent })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return jsonError(
+        c,
+        error.issues[0]?.message ?? 'Valid playback ownership is required',
+        400,
+      )
+    }
+    return jsonError(
+      c,
+      error instanceof Error
+        ? error.message
+        : 'Failed to release playback lease',
+    )
+  }
+})
+
+app.patch('/api/moldable/ui-intent/:intentId/playback', async (c) => {
+  try {
+    const update = uiPlaybackUpdateSchema.parse(await c.req.json())
+    const result = await updatePlaybackIntent(
+      getDataDir(c),
+      c.req.param('intentId'),
+      update,
+    )
+    if (!result) return jsonError(c, 'Playback intent not found', 404)
+    if (!result.updated) {
+      return c.json(
+        {
+          ok: false,
+          error: 'Playback intent is not owned by this attempt',
+          intent: result.intent,
+        },
+        409,
+      )
+    }
+    return c.json({ ok: true, intent: result.intent })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return jsonError(
+        c,
+        error.issues[0]?.message ?? 'Invalid playback status',
+        400,
+      )
+    }
+    return jsonError(
+      c,
+      error instanceof Error
+        ? error.message
+        : 'Failed to update playback intent',
+    )
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id)
+      return jsonError(c, 'An intent id query parameter is required', 400)
+    const dataDir = getDataDir(c)
+    const deleted = await withUiIntentLock(dataDir, async () => {
+      const intent = await readUiIntent(dataDir)
+      const shouldDelete = Boolean(intent && intent.id === id)
+      if (shouldDelete) {
+        uiPlaybackLeases.delete(playbackLeaseKey(dataDir, id))
+        await rm(uiIntentPath(dataDir), { force: true })
+      }
+      return shouldDelete
+    })
+    return c.json({ ok: true, deleted })
+  } catch (error) {
+    return jsonError(
+      c,
+      error instanceof Error ? error.message : 'Failed to ack UI intent',
+    )
+  }
+})
+
 app.get('/api/moldable/commands', async (c) => {
   const dataDir = getDataDir(c)
   const songs = (await readSongs(dataDir)).map(summarizeSong)
@@ -1877,16 +2948,367 @@ app.post('/api/moldable/rpc', async (c) => {
   try {
     const dataDir = getDataDir(c)
 
-    if (body.method === 'songs.list') {
+    if (body.method === 'piano.native.read') {
+      const params = parseNativeReadParams(body.params)
+      await Promise.all([ensureSeedSongs(dataDir), ensureSeedCourses(dataDir)])
+      const [songs, folders, courses, progress] = await Promise.all([
+        readSongs(dataDir),
+        readFolders(dataDir),
+        readCourses(dataDir),
+        readAllCourseProgress(dataDir),
+      ])
+      if (params.route === 'home') {
+        return c.json({
+          ok: true,
+          result: projectNativeHome(
+            songs.map(summarizeSong),
+            folders,
+            courses,
+            progress,
+          ),
+        })
+      }
+      if (params.route === 'songs') {
+        if (
+          params.folderId &&
+          !folders.some((folder) => folder.id === params.folderId)
+        ) {
+          return c.json(
+            {
+              ok: false,
+              error: { code: 'folder_not_found', message: 'Folder not found.' },
+            },
+            404,
+          )
+        }
+        return c.json({
+          ok: true,
+          result: projectNativeSongs(songs.map(summarizeSong), folders, params),
+        })
+      }
+      if (params.route === 'song') {
+        const song = songs.find((item) => item.id === params.songId)
+        if (!song) {
+          return c.json(
+            {
+              ok: false,
+              error: { code: 'song_not_found', message: 'Song not found.' },
+            },
+            404,
+          )
+        }
+        return c.json({ ok: true, result: projectNativeSong(song, folders) })
+      }
+      if (params.route === 'courses') {
+        return c.json({
+          ok: true,
+          result: projectNativeCourses(courses, progress),
+        })
+      }
+      const course = courses.find((item) => item.id === params.courseId)
+      if (!course) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'course_not_found', message: 'Course not found.' },
+          },
+          404,
+        )
+      }
+      if (params.route === 'course') {
+        return c.json({
+          ok: true,
+          result: projectNativeCourse(course, progress[course.id]),
+        })
+      }
+      const lesson = course.modules
+        .flatMap((module) => module.lessons)
+        .find((item) => item.id === params.lessonId)
+      if (!lesson) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'lesson_not_found', message: 'Lesson not found.' },
+          },
+          404,
+        )
+      }
+      const song = songs.find((item) => item.id === lesson.songId)
+      if (!song) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'song_not_found',
+              message: 'Lesson song not found.',
+            },
+          },
+          404,
+        )
+      }
+      return c.json({
+        ok: true,
+        result: projectNativeLesson(
+          course,
+          lesson.id,
+          song,
+          progress[course.id],
+        ),
+      })
+    }
+
+    if (body.method === 'piano.native.mutate') {
+      const params = parseNativeMutateParams(body.params)
+      await ensureSeedCourses(dataDir)
+      const course = await readCourse(dataDir, params.courseId)
+      if (!course) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'course_not_found', message: 'Course not found.' },
+          },
+          404,
+        )
+      }
+      if (!courseHasLesson(course, params.lessonId)) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'lesson_not_found',
+              message: 'Lesson not found in course.',
+            },
+          },
+          404,
+        )
+      }
+      const progress = await updateCourseProgress(
+        dataDir,
+        course.id,
+        (current) => {
+          const completed = new Set(current.completedLessonIds)
+          if (params.completed) completed.add(params.lessonId)
+          else completed.delete(params.lessonId)
+          return {
+            ...current,
+            completedLessonIds: [...completed],
+            currentLessonId: params.completed
+              ? nextUncompleted(course, completed, params.lessonId)
+              : params.lessonId,
+            updatedAt: new Date().toISOString(),
+          }
+        },
+      )
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          courseId: course.id,
+          lessonId: params.lessonId,
+          completed: progress.completedLessonIds.includes(params.lessonId),
+        },
+      })
+    }
+
+    if (body.method === 'piano.native.search') {
+      const query =
+        body.params &&
+        typeof body.params === 'object' &&
+        typeof (body.params as { query?: unknown }).query === 'string'
+          ? (body.params as { query: string }).query.trim()
+          : ''
+      if (query.length < 1 || query.length > 80)
+        throw new NativeUiParamsError(
+          'query must contain 1 through 80 characters.',
+        )
+      const songs = await readSongs(dataDir)
+      return c.json({
+        ok: true,
+        result: projectNativeSongSearch(songs.map(summarizeSong), query),
+      })
+    }
+
+    if (body.method === 'piano.native.library.update') {
+      const params = parseNativeLibraryUpdateParams(body.params)
+      const folders = await readFolders(dataDir)
+      const now = new Date().toISOString()
+      if (params.action === 'create-folder') {
+        const folder: Folder = {
+          id: generateId(),
+          name: params.name,
+          tone: toneFromSeed(params.name),
+          songIds: [],
+          sortOrder: nextFolderSortOrder(folders),
+          createdAt: now,
+          updatedAt: now,
+        }
+        await writeFolders(dataDir, sortFolders([folder, ...folders]))
+        return c.json({
+          ok: true,
+          result: {
+            ok: true,
+            notices: [
+              { title: 'Folder created', message: `${folder.name} is ready.` },
+            ],
+          },
+        })
+      }
+      if (params.action === 'rename-folder') {
+        const folder = folders.find((item) => item.id === params.folderId)
+        if (!folder)
+          return c.json(
+            {
+              ok: false,
+              error: { code: 'folder_not_found', message: 'Folder not found.' },
+            },
+            404,
+          )
+        folder.name = params.name
+        folder.updatedAt = now
+        await writeFolders(dataDir, folders)
+        return c.json({
+          ok: true,
+          result: {
+            ok: true,
+            notices: [
+              { title: 'Folder renamed', message: `Now named ${folder.name}.` },
+            ],
+          },
+        })
+      }
+      if (
+        !(await readJson<PianoSong | null>(
+          songPath(dataDir, params.songId),
+          null,
+        ))
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'song_not_found', message: 'Song not found.' },
+          },
+          404,
+        )
+      }
+      if (
+        params.folderId &&
+        !folders.some((folder) => folder.id === params.folderId)
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'folder_not_found', message: 'Folder not found.' },
+          },
+          404,
+        )
+      }
+      const updated = folders.map((folder) => ({
+        ...folder,
+        songIds:
+          folder.id === params.folderId
+            ? [
+                ...folder.songIds.filter((id) => id !== params.songId),
+                params.songId,
+              ]
+            : folder.songIds.filter((id) => id !== params.songId),
+        updatedAt:
+          folder.songIds.includes(params.songId) ||
+          folder.id === params.folderId
+            ? now
+            : folder.updatedAt,
+      }))
+      await writeFolders(dataDir, updated)
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          notices: [
+            {
+              title: 'Song moved',
+              message: params.folderId
+                ? 'Folder updated.'
+                : 'Moved to Library.',
+            },
+          ],
+        },
+      })
+    }
+
+    if (body.method === 'piano.native.delete') {
+      const params = parseNativeDeleteParams(body.params)
+      if (params.action === 'delete-folder') {
+        const folders = await readFolders(dataDir)
+        const next = folders.filter((folder) => folder.id !== params.folderId)
+        if (next.length === folders.length)
+          return c.json(
+            {
+              ok: false,
+              error: { code: 'folder_not_found', message: 'Folder not found.' },
+            },
+            404,
+          )
+        await writeFolders(dataDir, next)
+        return c.json({ ok: true, result: { ok: true } })
+      }
+      const existing = await readJson<PianoSong | null>(
+        songPath(dataDir, params.songId),
+        null,
+      )
+      if (!existing)
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'song_not_found', message: 'Song not found.' },
+          },
+          404,
+        )
+      await rm(songPath(dataDir, params.songId), { force: true })
+      const folders = await readFolders(dataDir)
+      await writeFolders(
+        dataDir,
+        folders.map((folder) => ({
+          ...folder,
+          songIds: folder.songIds.filter((id) => id !== params.songId),
+        })),
+      )
+      return c.json({ ok: true, result: { ok: true, id: params.songId } })
+    }
+
+    if (body.method === 'piano.native.course.reset') {
+      const params =
+        body.params && typeof body.params === 'object'
+          ? (body.params as { courseId?: unknown })
+          : {}
+      if (typeof params.courseId !== 'string')
+        throw new NativeUiParamsError('courseId is required.')
+      const course = await readCourse(dataDir, params.courseId)
+      if (!course)
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'course_not_found', message: 'Course not found.' },
+          },
+          404,
+        )
+      const progress = await updateCourseProgress(dataDir, course.id, () =>
+        defaultCourseProgress(course.id),
+      )
+      return c.json({
+        ok: true,
+        result: { ok: true, courseId: course.id, progress },
+      })
+    }
+
+    if (body.method === 'piano.songs.list') {
       const songs = await readSongs(dataDir)
       return c.json({ ok: true, result: songs.map(summarizeSong) })
     }
 
-    if (body.method === 'folders.list') {
+    if (body.method === 'piano.folders.list') {
       return c.json({ ok: true, result: await readFolders(dataDir) })
     }
 
-    if (body.method === 'songs.get') {
+    if (body.method === 'piano.songs.get') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as { songId?: unknown })
@@ -1923,7 +3345,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: song })
     }
 
-    if (body.method === 'songs.getSoundSettings') {
+    if (body.method === 'piano.songs.getSoundSettings') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as { songId?: unknown })
@@ -1946,7 +3368,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'songs.setSoundSettings') {
+    if (body.method === 'piano.songs.setSoundSettings') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as {
@@ -1999,7 +3421,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'songs.importMidiFile') {
+    if (body.method === 'piano.songs.importMidiFile') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as ImportMidiFileParams)
@@ -2007,7 +3429,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: await importMidiFile(dataDir, params) })
     }
 
-    if (body.method === 'songs.upsert') {
+    if (body.method === 'piano.songs.upsert') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as UpsertSongParams)
@@ -2015,7 +3437,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: await upsertSong(dataDir, params) })
     }
 
-    if (body.method === 'songs.upsertFromFile') {
+    if (body.method === 'piano.songs.upsertFromFile') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as UpsertSongFromFileParams)
@@ -2026,7 +3448,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'songs.patch') {
+    if (body.method === 'piano.songs.patch') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as PatchSongParams)
@@ -2034,7 +3456,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: await patchSong(dataDir, params) })
     }
 
-    if (body.method === 'songs.patchFromFile') {
+    if (body.method === 'piano.songs.patchFromFile') {
       const params =
         body.params && typeof body.params === 'object'
           ? (body.params as PatchSongFromFileParams)
@@ -2045,8 +3467,131 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'library.revision') {
+    if (body.method === 'piano.library.revision') {
       return c.json({ ok: true, result: await readLibraryRevision(dataDir) })
+    }
+
+    if (body.method === 'piano.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params)
+      return c.json({ ok: true, result: { views: PIANO_UI_VIEWS } })
+    }
+
+    if (body.method === 'piano.ui.navigate') {
+      const params = uiNavigateParamsSchema.parse(body.params)
+      const resolved = await resolveUiNavigation(dataDir, params)
+      const intent = await writeUiIntent(dataDir, resolved)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'piano.ui.openPiece') {
+      const params = uiOpenPieceParamsSchema.parse(body.params)
+      const resolved = await resolveUiNavigation(dataDir, {
+        view: 'practice',
+        entityId: params.pieceId,
+      })
+      const intent = await writeUiIntent(dataDir, resolved)
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id, pieceId: params.pieceId },
+      })
+    }
+
+    if (body.method === 'piano.ui.practiceMode') {
+      const params = uiPracticeModeParamsSchema.parse(body.params)
+      const resolved = await resolveUiNavigation(dataDir, {
+        view: 'practice',
+        entityId: params.pieceId,
+        params: {
+          mode: 'practice',
+          ...(params.part ? { part: params.part } : {}),
+        },
+      })
+      const intent = await writeUiIntent(dataDir, resolved)
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          intentId: intent.id,
+          pieceId: params.pieceId,
+          part: params.part ?? 'all',
+        },
+      })
+    }
+
+    if (body.method === 'piano.ui.playPiece') {
+      const params = uiPlayPieceParamsSchema.parse(body.params)
+      const piece = await resolvePieceReference(dataDir, params.piece)
+      const folder = await folderContainingSong(dataDir, piece.id)
+      const now = new Date().toISOString()
+      const intent = await writeUiIntent(dataDir, {
+        view: 'practice',
+        entityId: piece.id,
+        params: {
+          mode: 'play',
+          part: params.part ?? 'all',
+          ...(folder ? { folderId: folder.id } : {}),
+        },
+        playback: {
+          type: 'play',
+          status: 'queued',
+          requestedAt: now,
+          updatedAt: now,
+        },
+      })
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          intentId: intent.id,
+          pieceId: piece.id,
+          title: piece.title,
+          folderId: folder?.id ?? null,
+          status: intent.playback?.status ?? 'queued',
+          message:
+            'Playback is queued. Piano will restore the piece and start once its client and audio are ready.',
+        },
+      })
+    }
+
+    if (body.method === 'piano.ui.playbackStatus') {
+      const params = uiPlaybackStatusParamsSchema.parse(body.params)
+      const intent = await readUiIntent(dataDir)
+      if (
+        !intent ||
+        intent.id !== params.intentId ||
+        !intent.playback ||
+        !intent.entityId
+      ) {
+        throw new DriveError(
+          `No playback intent with id ${params.intentId}.`,
+          'playback_intent_not_found',
+          404,
+        )
+      }
+      const piece = await readJson<PianoSong | null>(
+        songPath(dataDir, intent.entityId),
+        null,
+      )
+      return c.json({
+        ok: true,
+        result: {
+          intentId: intent.id,
+          pieceId: intent.entityId,
+          title: piece?.title ?? intent.entityId,
+          status: intent.playback.status,
+          message: intent.playback.message ?? null,
+          requestedAt: intent.playback.requestedAt,
+          updatedAt: intent.playback.updatedAt,
+        },
+      })
+    }
+
+    if (body.method === 'piano.ui.read') {
+      const params = uiReadParamsSchema.parse(body.params) ?? {}
+      return c.json({
+        ok: true,
+        result: { text: await uiReadText(dataDir, params) },
+      })
     }
 
     return c.json(
@@ -2060,6 +3605,41 @@ app.post('/api/moldable/rpc', async (c) => {
       404,
     )
   } catch (error) {
+    if (error instanceof NativeUiParamsError) {
+      return c.json(
+        {
+          ok: false,
+          error: { code: 'invalid_params', message: error.message },
+        },
+        400,
+      )
+    }
+    if (error instanceof z.ZodError) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: error.issues[0]?.message ?? 'Invalid RPC parameters.',
+          },
+        },
+        400,
+      )
+    }
+
+    if (error instanceof DriveError) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: error.code,
+            message: error.message,
+          },
+        },
+        error.status,
+      )
+    }
+
     if (error instanceof ImportMidiError || error instanceof SongWriteError) {
       return c.json(
         {

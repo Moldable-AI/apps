@@ -138,6 +138,7 @@ const noteCreateParamsSchema = z.object({
   isArchived: z.boolean().optional(),
   color: z.string().optional(),
 })
+const notesDriveCreateNoteParamsSchema = noteCreateParamsSchema.strict()
 
 const noteUpdateParamsSchema = z.object({
   id: z
@@ -154,6 +155,89 @@ const noteUpdateParamsSchema = z.object({
   color: z.string().optional(),
 })
 
+const notesDriveViewSchema = z.enum(['notes', 'note'])
+const notesDriveEmptyParamsSchema = z.object({}).strict()
+const notesDriveNavigateParamsSchema = z
+  .object({
+    view: notesDriveViewSchema,
+    entityId: z
+      .string()
+      .min(1)
+      .max(255)
+      .regex(/^[a-zA-Z0-9_-]+$/)
+      .optional(),
+    params: z.object({}).strict().optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.view === 'note' && !value.entityId) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'entityId is required for the note view',
+        path: ['entityId'],
+      })
+    }
+    if (value.view === 'notes' && value.entityId) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'entityId is not supported for the notes view',
+        path: ['entityId'],
+      })
+    }
+  })
+const notesDriveOpenNoteParamsSchema = z
+  .object({
+    noteId: z
+      .string()
+      .min(1)
+      .max(255)
+      .regex(/^[a-zA-Z0-9_-]+$/),
+  })
+  .strict()
+const notesDriveReadParamsSchema = z.object({
+  view: notesDriveViewSchema.optional(),
+  entityId: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[a-zA-Z0-9_-]+$/)
+    .optional(),
+})
+
+const notesNativeReadParamsSchema = z
+  .object({
+    route: z.enum(['home', 'search', 'note']),
+    id: z.string().min(1).max(255).optional(),
+    query: z.string().max(200).optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.route === 'note' && !value.id) {
+      context.addIssue({
+        code: 'custom',
+        path: ['id'],
+        message: 'id is required for the note route.',
+      })
+    }
+    if (value.route === 'search' && !value.query?.trim()) {
+      context.addIssue({
+        code: 'custom',
+        path: ['query'],
+        message: 'query is required for note search.',
+      })
+    }
+  })
+
+const notesUiIntentSchema = z.object({
+  id: z.string().uuid(),
+  view: notesDriveViewSchema,
+  entityId: z.string().optional(),
+  createdAt: isoDateSchema,
+})
+
+type NotesUiIntent = z.infer<typeof notesUiIntentSchema>
+
 function getNotesDir(workspaceId?: string): string {
   return safePath(getAppDataDir(workspaceId), 'notes')
 }
@@ -161,6 +245,10 @@ function getNotesDir(workspaceId?: string): string {
 function getNotePath(id: string, workspaceId?: string): string {
   const safeId = sanitizeId(id)
   return safePath(getNotesDir(workspaceId), `${safeId}.json`)
+}
+
+function getUiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
 }
 
 function validateWorkspaceId(
@@ -255,6 +343,70 @@ async function saveNote(note: Note, workspaceId?: string): Promise<void> {
   )
 }
 
+async function createNote(
+  params: z.infer<typeof noteCreateParamsSchema>,
+  workspaceId?: string,
+): Promise<Note> {
+  const now = new Date().toISOString()
+  const note: Note = {
+    id: crypto.randomUUID(),
+    title: params.title ?? '',
+    content: params.content ?? '',
+    isPinned: params.isPinned ?? false,
+    isArchived: params.isArchived ?? false,
+    isDeleted: false,
+    labels: params.labels ?? [],
+    color: params.color,
+    createdAt: now,
+    updatedAt: now,
+  }
+
+  await saveNote(note, workspaceId)
+  return note
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<NotesUiIntent | null> {
+  try {
+    const data = await fs.readFile(getUiIntentPath(workspaceId), 'utf-8')
+    if (JSON.parse(data) === null) return null
+    return notesUiIntentSchema.parse(JSON.parse(data))
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return null
+    }
+    throw error
+  }
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  view: NotesUiIntent['view'],
+  entityId?: string,
+) {
+  await ensureDir(getAppDataDir(workspaceId))
+  const intent: NotesUiIntent = {
+    id: crypto.randomUUID(),
+    view,
+    ...(entityId ? { entityId } : {}),
+    createdAt: new Date().toISOString(),
+  }
+  await writeJsonAtomic(getUiIntentPath(workspaceId), intent)
+  return intent
+}
+
+async function acknowledgeUiIntent(
+  workspaceId: string | undefined,
+  intentId?: string,
+) {
+  const intent = await readUiIntent(workspaceId)
+  if (intent && intentId && intent.id !== intentId) return false
+  await ensureDir(getAppDataDir(workspaceId))
+  await writeJsonAtomic(getUiIntentPath(workspaceId), null)
+  return true
+}
+
 async function replaceNotes(
   notes: Note[],
   workspaceId?: string,
@@ -318,6 +470,52 @@ function summarizeNote(note: Note, includeContent = false): Note {
             ? `${note.content.slice(0, 400)}...`
             : note.content,
       }
+}
+
+function plainNoteText(value: string): string {
+  return value
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_`#>|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function formatNoteDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+
+function nativeNoteSummary(note: Note) {
+  const snippet = plainNoteText(note.content)
+  const plainContent = note.content.toLowerCase()
+  return {
+    id: note.id,
+    title: note.title.trim() || 'Untitled note',
+    snippet: snippet
+      ? snippet.length > 160
+        ? `${snippet.slice(0, 157).trimEnd()}…`
+        : snippet
+      : 'No preview',
+    updatedAt: note.updatedAt,
+    updatedAtLabel: formatNoteDate(note.updatedAt),
+    status: note.isPinned ? 'Pinned' : '',
+    labels: note.labels,
+    leadingIcon: note.isPinned
+      ? 'pin.fill'
+      : /(^|\n)\s*[-*]\s+\[[ x]\]/i.test(note.content)
+        ? 'checkmark.square'
+        : plainContent.includes('http://') || plainContent.includes('https://')
+          ? 'link'
+          : 'note.text',
+  }
 }
 
 function filterNotes(
@@ -463,12 +661,250 @@ app.post('/api/notes', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    return c.json(await readUiIntent(getHttpWorkspaceId(c.req.raw)))
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return c.json({ error: 'Invalid workspace or UI intent' }, 400)
+    }
+    return c.json({ error: 'Failed to read UI intent' }, 500)
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const acknowledged = await acknowledgeUiIntent(
+      getHttpWorkspaceId(c.req.raw),
+      c.req.query('id'),
+    )
+    if (!acknowledged) {
+      return c.json(
+        {
+          ok: false,
+          error: { code: 'intent_mismatch', message: 'Intent changed.' },
+        },
+        409,
+      )
+    }
+    return c.json({ ok: true })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return c.json({ error: 'Invalid workspace or UI intent' }, 400)
+    }
+    return c.json({ error: 'Failed to acknowledge UI intent' }, 500)
+  }
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   const workspaceId = getRpcWorkspaceId(c.req.raw)
 
   try {
     const body = rpcRequestSchema.parse(await c.req.json())
     const notes = await loadNotes(workspaceId)
+
+    if (body.method === 'notes.ui.describe') {
+      notesDriveEmptyParamsSchema.parse(body.params ?? {})
+      return c.json({
+        ok: true,
+        result: {
+          appId: 'notes',
+          views: [
+            {
+              id: 'notes',
+              description:
+                'The note library with pinned notes, labels, archive, trash, and search.',
+            },
+            {
+              id: 'note',
+              description:
+                'The markdown editor for one existing note, addressed by entityId.',
+              entityId: 'A note ID from notes.ui.read or notes.list.',
+            },
+          ],
+        },
+      })
+    }
+
+    if (body.method === 'notes.ui.navigate') {
+      const params = notesDriveNavigateParamsSchema.parse(body.params)
+      if (
+        params.entityId &&
+        !notes.some((note) => note.id === params.entityId)
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'note_not_found',
+              message: `Note ${params.entityId} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const intent = await writeUiIntent(
+        workspaceId,
+        params.view,
+        params.entityId,
+      )
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (body.method === 'notes.ui.openNote') {
+      const params = notesDriveOpenNoteParamsSchema.parse(body.params)
+      if (!notes.some((note) => note.id === params.noteId)) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'note_not_found',
+              message: `Note ${params.noteId} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const intent = await writeUiIntent(workspaceId, 'note', params.noteId)
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (body.method === 'notes.ui.createNote') {
+      const params = notesDriveCreateNoteParamsSchema.parse(body.params ?? {})
+      const note = await createNote(params, workspaceId)
+      const intent = await writeUiIntent(workspaceId, 'note', note.id)
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          intentId: intent.id,
+          noteId: note.id,
+          title: note.title,
+          content: note.content,
+        },
+      })
+    }
+
+    if (body.method === 'notes.ui.read') {
+      const params = notesDriveReadParamsSchema.parse(body.params ?? {})
+      if (params.entityId) {
+        const note = notes.find((item) => item.id === params.entityId)
+        if (!note) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'note_not_found',
+                message: `Note ${params.entityId} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+        return c.json({ ok: true, result: { view: 'note', note } })
+      }
+
+      return c.json({
+        ok: true,
+        result: {
+          view: 'notes',
+          summary: {
+            total: notes.length,
+            active: notes.filter((note) => !note.isArchived && !note.isDeleted)
+              .length,
+            archived: notes.filter((note) => note.isArchived && !note.isDeleted)
+              .length,
+            deleted: notes.filter((note) => note.isDeleted).length,
+            pinned: notes.filter((note) => note.isPinned && !note.isDeleted)
+              .length,
+          },
+          notes,
+        },
+      })
+    }
+
+    if (body.method === 'notes.native.read') {
+      const params = notesNativeReadParamsSchema.parse(body.params)
+      if (params.route === 'note') {
+        const note = notes.find((item) => item.id === params.id)
+        if (!note) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'note_not_found',
+                message: `Note ${params.id} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+        return c.json({
+          ok: true,
+          result: {
+            id: note.id,
+            title: note.title.trim() || 'Untitled note',
+            titleDraft: note.title,
+            contentDraft: note.content.slice(0, 48_000),
+            contentDisplay:
+              note.content.trim().slice(0, 48_000) || 'This note is empty.',
+            truncationNotice:
+              note.content.trim().length > 48_000
+                ? 'This long note is abbreviated on iPhone. Open Notes on your Mac to read the complete text.'
+                : '',
+            updatedAt: note.updatedAt,
+            updatedAtLabel: formatNoteDate(note.updatedAt),
+            statusTags: [
+              ...(note.isPinned ? ['Pinned'] : []),
+              ...(note.isArchived ? ['Archived'] : []),
+              ...(note.isDeleted ? ['Trash'] : []),
+              ...note.labels,
+            ],
+          },
+        })
+      }
+
+      const query = params.route === 'search' ? params.query : undefined
+      const visible = filterNotes(notes, {
+        query,
+        includeArchived: false,
+        includeDeleted: false,
+        includeContent: true,
+        limit: params.limit ?? 30,
+      })
+      return c.json({
+        ok: true,
+        result: {
+          title: params.route === 'search' ? 'Search results' : 'Notes',
+          subtitle:
+            params.route === 'search'
+              ? `${visible.length} ${visible.length === 1 ? 'match' : 'matches'}`
+              : `${visible.length} active ${visible.length === 1 ? 'note' : 'notes'}`,
+          notes: visible.map(nativeNoteSummary),
+          emptyStates:
+            visible.length === 0
+              ? [
+                  {
+                    title:
+                      params.route === 'search'
+                        ? 'No matching notes'
+                        : 'No notes yet',
+                    description:
+                      params.route === 'search'
+                        ? 'Try another word or phrase.'
+                        : 'Create your first note from Notes on desktop.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
 
     if (body.method === 'notes.list' || body.method === 'notes.search') {
       const params = notesListParamsSchema.parse(body.params)
@@ -497,22 +933,10 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (body.method === 'notes.create') {
       const params = noteCreateParamsSchema.parse(body.params)
-      const now = new Date().toISOString()
-      const note: Note = {
-        id: crypto.randomUUID(),
-        title: params.title ?? '',
-        content: params.content ?? '',
-        isPinned: params.isPinned ?? false,
-        isArchived: params.isArchived ?? false,
-        isDeleted: false,
-        labels: params.labels ?? [],
-        color: params.color,
-        createdAt: now,
-        updatedAt: now,
-      }
-
-      await saveNote(note, workspaceId)
-      return c.json({ ok: true, result: note })
+      return c.json({
+        ok: true,
+        result: await createNote(params, workspaceId),
+      })
     }
 
     if (body.method === 'notes.update') {
@@ -568,10 +992,80 @@ app.post('/api/moldable/rpc', async (c) => {
       const deleted: Note = {
         ...note,
         isDeleted: true,
+        isPinned: false,
         updatedAt: new Date().toISOString(),
       }
       await saveNote(deleted, workspaceId)
       return c.json({ ok: true, result: deleted })
+    }
+
+    if (body.method === 'notes.restore') {
+      const params = noteGetParamsSchema.parse(body.params)
+      const note = notes.find((item) => item.id === params.id)
+
+      if (!note) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'note_not_found',
+              message: `Note ${params.id} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+
+      const restored: Note = {
+        ...note,
+        isDeleted: false,
+        updatedAt: new Date().toISOString(),
+      }
+      await saveNote(restored, workspaceId)
+      return c.json({ ok: true, result: restored })
+    }
+
+    if (body.method === 'notes.deletePermanently') {
+      const params = noteGetParamsSchema.parse(body.params)
+      const note = notes.find((item) => item.id === params.id)
+
+      if (!note) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'note_not_found',
+              message: `Note ${params.id} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+
+      await deleteNote(note.id, workspaceId)
+      return c.json({
+        ok: true,
+        result: { ok: true, deletedId: note.id, permanent: true },
+      })
+    }
+
+    if (body.method === 'notes.emptyTrash') {
+      notesDriveEmptyParamsSchema.parse(body.params ?? {})
+      const deletedIds = notes
+        .filter((note) => note.isDeleted)
+        .map((note) => note.id)
+      await Promise.all(
+        deletedIds.map((noteId) => deleteNote(noteId, workspaceId)),
+      )
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          deletedCount: deletedIds.length,
+          deletedIds,
+          permanent: true,
+        },
+      })
     }
 
     return c.json(

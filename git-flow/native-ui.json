@@ -1,0 +1,559 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Review tracked repositories, branch status, changed files, and recent commits",
+  "entryRoute": "repositories",
+  "routes": [
+    {
+      "id": "repositories",
+      "title": "Git",
+      "root": "root",
+      "query": {
+        "method": "git-flow.ui.read",
+        "params": {
+          "view": "repositories",
+          "nativeProjection": true
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "section",
+            "repo-list",
+            "repo-empty-states",
+            "repo-truncation-note"
+          ]
+        },
+        {
+          "id": "section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Repositories",
+          "subtitle": "Branch and working-tree status at a glance"
+        },
+        {
+          "id": "repo-list",
+          "component": "List",
+          "children": {
+            "path": "/data/repositories",
+            "componentId": "repo-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "repo-button",
+          "component": "Button",
+          "child": "repo-row",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "repository",
+                "repoPath": {
+                  "path": "id"
+                },
+                "displayLabel": {
+                  "path": "name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "repo-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "name"
+          },
+          "subtitle": {
+            "path": "branch"
+          },
+          "trailingText": {
+            "path": "statusLabel"
+          },
+          "disclosureIndicator": true
+        },
+        {
+          "id": "repo-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "repo-empty-state"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "repo-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "arrow.triangle.branch",
+          "compact": true
+        },
+        {
+          "id": "repo-truncation-note",
+          "component": "Text",
+          "text": {
+            "path": "/data/truncationNote"
+          },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "repository",
+      "title": "Repository",
+      "root": "root",
+      "query": {
+        "method": "git-flow.ui.read",
+        "params": {
+          "view": "repository",
+          "nativeProjection": true,
+          "entityId": {
+            "$route": "repoPath"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "title",
+            "status",
+            "branch",
+            "tracking",
+            "ahead",
+            "history-button",
+            "changes-heading",
+            "change-list",
+            "change-empty-states",
+            "change-truncation",
+            "commit-actions",
+            "branches-heading",
+            "branch-list",
+            "branch-empty-states",
+            "branch-truncation"
+          ]
+        },
+        {
+          "id": "status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/statusLabel" },
+          "tone": "neutral",
+          "icon": "checkmark.circle"
+        },
+        {
+          "id": "title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/repoName"
+          },
+          "level": 1
+        },
+        {
+          "id": "branch",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Branch",
+          "value": {
+            "path": "/data/currentBranch"
+          },
+          "icon": "arrow.triangle.branch"
+        },
+        {
+          "id": "tracking",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Tracking",
+          "value": {
+            "path": "/data/tracking"
+          },
+          "icon": "icloud"
+        },
+        {
+          "id": "ahead",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Commits ahead",
+          "value": {
+            "path": "/data/ahead"
+          },
+          "icon": "arrow.up.circle"
+        },
+        {
+          "id": "history-button",
+          "component": "Button",
+          "child": "history-label",
+          "variant": "default",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "history",
+                "repoPath": {
+                  "path": "/data/repoId"
+                },
+                "displayLabel": "Open recent commits"
+              }
+            }
+          }
+        },
+        {
+          "id": "history-label",
+          "component": "Text",
+          "text": "Recent commits"
+        },
+        {
+          "id": "changes-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Working tree",
+          "subtitle": { "path": "/data/changeSummary" }
+        },
+        {
+          "id": "change-list",
+          "component": "List",
+          "children": {
+            "path": "/data/files",
+            "componentId": "change-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "change-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "change-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "diff",
+                "repoPath": { "path": "repoId" },
+                "filePath": { "path": "path" },
+                "displayLabel": "Open file diff"
+              }
+            }
+          }
+        },
+        {
+          "id": "change-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "path"
+          },
+          "metadata": {
+            "path": "working_dir"
+          },
+          "trailingText": {
+            "path": "index"
+          },
+          "leadingIcon": "doc.badge.ellipsis"
+        },
+        {
+          "id": "change-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/changeEmptyStates",
+            "componentId": "change-empty-state"
+          }
+        },
+        {
+          "id": "change-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "checkmark.circle",
+          "compact": true
+        },
+        {
+          "id": "change-truncation",
+          "component": "Text",
+          "text": { "path": "/data/changeTruncation" },
+          "variant": "caption"
+        },
+        {
+          "id": "commit-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/commitActions",
+            "componentId": "commit-button"
+          }
+        },
+        {
+          "id": "commit-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "commit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "commit-all",
+                "repoId": { "path": "repoId" }
+              }
+            }
+          }
+        },
+        {
+          "id": "commit-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "branches-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Branches",
+          "subtitle": { "path": "/data/branchSummary" }
+        },
+        {
+          "id": "branch-list",
+          "component": "List",
+          "children": {
+            "path": "/data/branchRows",
+            "componentId": "branch-row"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "branch-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "trailingText": { "path": "currentLabel" },
+          "leadingIcon": "arrow.triangle.branch"
+        },
+        {
+          "id": "branch-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/branchEmptyStates",
+            "componentId": "branch-empty-state"
+          }
+        },
+        {
+          "id": "branch-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "arrow.triangle.branch",
+          "compact": true
+        },
+        {
+          "id": "branch-truncation",
+          "component": "Text",
+          "text": { "path": "/data/branchTruncation" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "history",
+      "title": "Recent commits",
+      "root": "root",
+      "query": {
+        "method": "git-flow.history",
+        "params": {
+          "repoPath": {
+            "$route": "repoPath"
+          },
+          "limit": 25,
+          "offset": 0,
+          "nativeProjection": true
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["section", "commit-list", "history-empty-states"]
+        },
+        {
+          "id": "section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "History",
+          "subtitle": { "path": "/data/summary" }
+        },
+        {
+          "id": "commit-list",
+          "component": "List",
+          "children": {
+            "path": "/data/commits",
+            "componentId": "commit-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "commit-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "commit-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "commit",
+                "repoPath": { "path": "repoId" },
+                "hash": { "path": "hash" },
+                "displayLabel": "Open commit diff"
+              }
+            }
+          }
+        },
+        {
+          "id": "commit-row",
+          "component": "TimelineItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "message"
+          },
+          "subtitle": {
+            "path": "author_name"
+          },
+          "timestamp": {
+            "path": "dateLabel"
+          },
+          "icon": "point.topleft.down.curvedto.point.bottomright.up",
+          "tone": "neutral"
+        },
+        {
+          "id": "history-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "history-empty-state"
+          }
+        },
+        {
+          "id": "history-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "clock.arrow.circlepath",
+          "compact": true
+        }
+      ]
+    },
+    {
+      "id": "diff",
+      "title": "Changed file",
+      "root": "diff-root",
+      "query": {
+        "method": "git-flow.diff",
+        "params": {
+          "repoPath": { "$route": "repoPath" },
+          "filePath": { "$route": "filePath" },
+          "maxChars": 32000
+        }
+      },
+      "components": [
+        {
+          "id": "diff-root",
+          "component": "Column",
+          "children": ["diff-title", "diff-code", "diff-truncated"]
+        },
+        {
+          "id": "diff-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "diff-code",
+          "component": "CodeBlock",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "code": { "path": "/data/diff" },
+          "language": "diff",
+          "showCopy": true
+        },
+        {
+          "id": "diff-truncated",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Bounded diff",
+          "message": "Very large diffs are clipped at 32,000 characters on iPhone. Review the complete patch on Mac before committing.",
+          "icon": "doc.text.magnifyingglass",
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "commit",
+      "title": "Commit diff",
+      "root": "commit-root",
+      "query": {
+        "method": "git-flow.commitDiff",
+        "params": {
+          "repoPath": { "$route": "repoPath" },
+          "hash": { "$route": "hash" },
+          "maxChars": 32000
+        }
+      },
+      "components": [
+        {
+          "id": "commit-root",
+          "component": "Column",
+          "children": ["commit-hash", "commit-code", "commit-truncated"]
+        },
+        {
+          "id": "commit-hash",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "commit-code",
+          "component": "CodeBlock",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "code": { "path": "/data/diff" },
+          "language": "diff",
+          "showCopy": true
+        },
+        {
+          "id": "commit-truncated",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Bounded diff",
+          "message": "Very large commit diffs are clipped at 32,000 characters on iPhone.",
+          "icon": "clock.arrow.circlepath",
+          "tone": "neutral"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "commit-all",
+      "method": "git-flow.commit",
+      "params": { "repoPath": { "$context": "repoId" } },
+      "risk": "important",
+      "successMessage": "Changes committed.",
+      "refreshRoute": "repository"
+    }
+  ],
+  "limitations": [
+    "NativeUI covers tracked repositories, branch status, changed-file paths, bounded history, and an explicit commit-all action with an authoritative generated message.",
+    "Diff contents, reviews, selective staging, pushes, branch changes, discards, and pull requests remain conversational or Mac-based.",
+    "Repository discovery and adding new local paths stay on Mac because the phone cannot safely browse the desktop filesystem."
+  ]
+}

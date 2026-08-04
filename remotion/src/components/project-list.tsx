@@ -25,6 +25,10 @@ import {
   DropdownMenuTrigger,
   Input,
   Label,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarTitle,
 } from '@moldable-ai/ui'
 import { useCreateProject, useDeleteProject, useProjects } from '@/lib/hooks'
 import { CreateProjectInput } from '@/lib/types'
@@ -32,7 +36,7 @@ import { ProjectSettingsFields } from './project-settings-fields'
 
 type ProjectListProps = {
   selectedProjectId: string | null
-  onSelectProject: (projectId: string) => void
+  onSelectProject: (projectId: string, title?: string) => void
 }
 
 function formatDate(dateString: string) {
@@ -87,7 +91,7 @@ export function ProjectList({
     }
 
     const project = await createProject.mutateAsync(input)
-    onSelectProject(project.id)
+    onSelectProject(project.id, project.name)
     setShowCreateDialog(false)
     setNewProjectName('')
   }
@@ -103,13 +107,17 @@ export function ProjectList({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-border flex h-[65px] items-center justify-between border-b p-4">
-        <h2 className="text-foreground text-lg font-semibold">Projects</h2>
-        <Button size="sm" onClick={() => setShowCreateDialog(true)}>
-          <Plus className="mr-1 h-4 w-4" />
-          New
-        </Button>
-      </div>
+      <Toolbar position="top">
+        <ToolbarContent>
+          <ToolbarTitle>Projects</ToolbarTitle>
+        </ToolbarContent>
+        <ToolbarActions>
+          <Button size="sm" onClick={() => setShowCreateDialog(true)}>
+            <Plus className="mr-1 h-4 w-4" />
+            New
+          </Button>
+        </ToolbarActions>
+      </Toolbar>
 
       <div className="flex-1 space-y-2 overflow-y-auto p-4">
         {isLoading ? (
@@ -129,7 +137,7 @@ export function ProjectList({
                   ? 'bg-accent text-accent-foreground ring-primary/50 shadow-sm ring-1'
                   : 'hover:bg-muted/50 border-transparent shadow-none'
               }`}
-              onClick={() => onSelectProject(project.id)}
+              onClick={() => onSelectProject(project.id, project.name)}
             >
               <CardContent className="p-3">
                 <div className="flex items-start justify-between">

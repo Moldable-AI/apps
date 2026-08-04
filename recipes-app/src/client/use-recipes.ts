@@ -4,7 +4,7 @@ import type { Recipe } from '../lib/types'
 
 /**
  * Recipe data access. Reads come from GET /api/recipes; every write goes
- * through the server's atomic RPC endpoint (recipes.create / update / favorite
+ * through the server's atomic RPC endpoint (recipes-app.create / update / favorite
  * / delete) — the SAME path the host chat uses. This means UI edits and
  * chat-driven edits can't clobber each other (the old whole-array POST did),
  * and one code path stays authoritative for both surfaces.
@@ -58,13 +58,13 @@ export function useRecipes() {
 
   const createMutation = useMutation({
     mutationFn: (input: RecipeCreateInput) =>
-      rpc<Recipe>('recipes.create', input),
+      rpc<Recipe>('recipes-app.create', input),
     onSuccess: invalidate,
   })
 
   const updateMutation = useMutation({
     mutationFn: ({ id, ...patch }: RecipeUpdateInput) =>
-      rpc<Recipe>('recipes.update', { id, ...patch }),
+      rpc<Recipe>('recipes-app.update', { id, ...patch }),
     // Optimistically patch the cached recipe so edits feel instant.
     onMutate: async ({ id, ...patch }) => {
       await queryClient.cancelQueries({ queryKey })
@@ -85,7 +85,7 @@ export function useRecipes() {
 
   const favoriteMutation = useMutation({
     mutationFn: ({ id, isFavorite }: { id: string; isFavorite: boolean }) =>
-      rpc<Recipe>('recipes.favorite', { id, isFavorite }),
+      rpc<Recipe>('recipes-app.favorite', { id, isFavorite }),
     onMutate: async ({ id, isFavorite }) => {
       await queryClient.cancelQueries({ queryKey })
       const previous = queryClient.getQueryData<Recipe[]>(queryKey)
@@ -104,7 +104,7 @@ export function useRecipes() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: (id: string) => rpc<Recipe>('recipes.delete', { id }),
+    mutationFn: (id: string) => rpc<Recipe>('recipes-app.delete', { id }),
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey })
       const previous = queryClient.getQueryData<Recipe[]>(queryKey)

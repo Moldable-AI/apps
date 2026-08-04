@@ -502,7 +502,7 @@ function sendSqlErrorToChat(
 ) {
   const connectionLabel = `${connection.name} (${connection.host}:${connection.port}/${connection.database})`
   const text = [
-    'Help me fix this SQL query in DB Browser.',
+    'Help me fix this SQL query in Database.',
     '',
     `Connection: ${connectionLabel}`,
     '',
@@ -514,7 +514,7 @@ function sendSqlErrorToChat(
     sql.trim(),
     '```',
     '',
-    'Please explain the issue briefly and update the current SQL editor in DB Browser with corrected SQL. Prefer db.sqlTabs.edit with exact oldString/newString for the smallest surgical change.',
+    'Please explain the issue briefly and update the current SQL editor in Database with corrected SQL. Prefer db-browser.sqlTabs.edit with exact oldString/newString for the smallest surgical change.',
   ].join('\n')
 
   window.parent.postMessage({ type: 'moldable:set-chat-input', text }, '*')

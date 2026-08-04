@@ -1,12 +1,16 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { AlarmClock } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Button,
-  Tabs,
-  TabsList,
-  TabsTrigger,
+  SegmentedControl,
+  SegmentedControlItem,
+  Toolbar,
+  ToolbarActions,
   useMoldableCommands,
+  useWorkspace,
 } from '@moldable-ai/ui'
+import type { UiIntent } from '@/lib/types'
 import { useAlarmWatch } from './hooks/use-alarm-watch'
 import { useNow } from './hooks/use-now'
 import { useTimerWatch } from './hooks/use-timer-watch'
@@ -16,6 +20,14 @@ import { TimersPane } from './components/timers'
 import { WorldClockPane } from './components/world-clock'
 
 type Tab = 'clock' | 'alarms' | 'timers' | 'stopwatch'
+
+/** Drive-contract view ids mapped onto the client's tabs. */
+const TAB_FOR_VIEW: Record<string, Tab | undefined> = {
+  worldclock: 'clock',
+  alarms: 'alarms',
+  timers: 'timers',
+  stopwatch: 'stopwatch',
+}
 
 const LOCAL_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
@@ -48,6 +60,71 @@ export function App() {
   const { ringing, dismiss } = useAlarmWatch()
   useTimerWatch()
 
+  const queryClient = useQueryClient()
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const seenIntentIds = useRef<Set<string>>(new Set())
+
+  // Drive contract: fetch the queued navigation intent (single per-workspace
+  // slot), apply it visibly by switching tabs, then ack so it never replays.
+  const refreshUiIntent = useCallback(async () => {
+    try {
+      const res = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!res.ok) return
+      const intent = (await res.json()) as UiIntent | null
+      if (!intent?.id || seenIntentIds.current.has(intent.id)) return
+      seenIntentIds.current.add(intent.id)
+      setTab(TAB_FOR_VIEW[intent.view] ?? 'clock')
+      await fetchWithWorkspace(
+        `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+        { method: 'DELETE' },
+      )
+    } catch {
+      // Best-effort: transient failures retry on the next signal.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void refreshUiIntent()
+  }, [refreshUiIntent])
+
+  // Live updates: chat/app mutations post `moldable:app-api-changed`. React
+  // only to events for this app in the active workspace: refetch the queries
+  // the method touched, then check for a queued navigation intent.
+  useEffect(() => {
+    const invalidate = (key: string) =>
+      void queryClient.invalidateQueries({ queryKey: [key, workspaceId] })
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as
+        | {
+            type?: string
+            targetAppId?: string
+            workspaceId?: string
+            method?: string
+          }
+        | null
+        | undefined
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'clock') return
+      if (data.workspaceId && data.workspaceId !== workspaceId) return
+      const method = (data.method ?? '').replace(/^clock\./, '')
+      if (!method.startsWith('ui.')) {
+        if (method.startsWith('timers.')) invalidate('timers')
+        else if (method.startsWith('alarms.')) invalidate('alarms')
+        else if (method.startsWith('worldclocks.')) invalidate('worldclocks')
+        else {
+          // Unknown method: refresh every workspace-scoped query.
+          invalidate('timers')
+          invalidate('alarms')
+          invalidate('worldclocks')
+          invalidate('stopwatch')
+        }
+      }
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [queryClient, workspaceId, refreshUiIntent])
+
   useEffect(() => {
     window.parent.postMessage(
       {
@@ -78,38 +155,44 @@ export function App() {
   })
 
   return (
-    <main className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
-      <Tabs
-        value={tab}
-        onValueChange={(value) => setTab(value as Tab)}
-        className="flex h-full min-h-0 flex-col gap-0"
+    <div className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        density="default"
+        className="grid shrink-0 grid-cols-[1fr_auto_1fr]"
       >
-        <header className="border-border/70 grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b px-3">
-          <div className="text-muted-foreground hidden min-w-0 sm:block">
-            <span className="truncate text-xs">
-              {LOCAL_ZONE.replace(/_/g, ' ')}
-            </span>
-          </div>
-          <div className="col-start-2 flex justify-center">
-            <TabsList>
-              <TabsTrigger value="clock">World Clock</TabsTrigger>
-              <TabsTrigger value="alarms">Alarms</TabsTrigger>
-              <TabsTrigger value="timers">Timers</TabsTrigger>
-              <TabsTrigger value="stopwatch">Stopwatch</TabsTrigger>
-            </TabsList>
-          </div>
-          <div className="col-start-3 flex justify-end">
-            <LocalTime />
-          </div>
-        </header>
-
-        <div className="min-h-0 flex-1 overflow-hidden">
-          {tab === 'clock' && <WorldClockPane openAddSignal={addCity} />}
-          {tab === 'alarms' && <AlarmsPane openAddSignal={addAlarm} />}
-          {tab === 'timers' && <TimersPane openAddSignal={addTimer} />}
-          {tab === 'stopwatch' && <StopwatchPane />}
+        <div className="text-muted-foreground hidden min-w-0 sm:block">
+          <span className="truncate text-xs">
+            {LOCAL_ZONE.replace(/_/g, ' ')}
+          </span>
         </div>
-      </Tabs>
+        <SegmentedControl
+          aria-label="Clock mode"
+          value={tab}
+          onValueChange={(value) => setTab(value as Tab)}
+          density="compact"
+          className="col-start-2"
+        >
+          <SegmentedControlItem value="clock">World Clock</SegmentedControlItem>
+          <SegmentedControlItem value="alarms">Alarms</SegmentedControlItem>
+          <SegmentedControlItem value="timers">Timers</SegmentedControlItem>
+          <SegmentedControlItem value="stopwatch">
+            Stopwatch
+          </SegmentedControlItem>
+        </SegmentedControl>
+        <ToolbarActions className="col-start-3">
+          <LocalTime />
+        </ToolbarActions>
+      </Toolbar>
+
+      <div className="min-h-0 flex-1 overflow-hidden">
+        {tab === 'clock' && <WorldClockPane openAddSignal={addCity} />}
+        {tab === 'alarms' && <AlarmsPane openAddSignal={addAlarm} />}
+        {tab === 'timers' && <TimersPane openAddSignal={addTimer} />}
+        {tab === 'stopwatch' && <StopwatchPane />}
+      </div>
 
       {ringing.length > 0 && (
         <div
@@ -142,6 +225,6 @@ export function App() {
           ))}
         </div>
       )}
-    </main>
+    </div>
   )
 }

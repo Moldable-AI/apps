@@ -13,6 +13,8 @@ import {
   useState,
 } from 'react'
 
+export { installMoldableFrameLifecycle } from '@moldable-ai/ui'
+
 export const WORKSPACE_HEADER = 'x-moldable-workspace'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -164,10 +166,6 @@ export function useMoldableNavigationPop(handler: () => void) {
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [])
-}
-
-export function installMoldableFrameLifecycle() {
-  sendToMoldable({ type: 'moldable:frame-ready' })
 }
 
 function cn(...classes: Array<string | false | null | undefined>) {

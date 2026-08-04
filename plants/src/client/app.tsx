@@ -3,14 +3,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
+  Bookmark,
   Heart,
   Inbox,
   LayoutGrid,
   MapPin,
   Plus,
-  Search,
   Sprout,
-  X,
 } from 'lucide-react'
 import {
   type DragEvent,
@@ -24,8 +23,10 @@ import {
   useState,
 } from 'react'
 import {
-  Button,
-  Input,
+  IconButton,
+  SearchField,
+  Toolbar,
+  ToolbarActions,
   cn,
   isInMoldable,
   popMoldableNavigation,
@@ -42,6 +43,7 @@ import { AddPlant } from './components/add-plant'
 import { AlertsHeader } from './components/alerts-header'
 import { EmptyState } from './components/empty-state'
 import { FolderCard } from './components/folder-card'
+import { NotificationPermissionBanner } from './components/notification-permission-banner'
 import { PlantDetail } from './components/plant-detail'
 import { PlantGallery } from './components/plant-gallery'
 import { usePlantMedia } from './use-plant-media'
@@ -64,6 +66,7 @@ type FolderKey =
   | { kind: 'all' }
   | { kind: 'favorites' }
   | { kind: 'needswater' }
+  | { kind: 'wishlist' }
   | { kind: 'unplaced' }
   | { kind: 'room'; room: string }
 
@@ -92,6 +95,8 @@ function folderTitle(folder: FolderKey): string {
       return 'Favorites'
     case 'needswater':
       return 'Needs water'
+    case 'wishlist':
+      return 'Future Plants'
     case 'unplaced':
       return 'Unplaced'
     case 'room':
@@ -101,7 +106,7 @@ function folderTitle(folder: FolderKey): string {
 
 function emptyVariant(
   folder: FolderKey,
-): 'all' | 'room' | 'favorites' | 'today' {
+): 'all' | 'room' | 'favorites' | 'today' | 'wishlist' {
   switch (folder.kind) {
     case 'room':
       return 'room'
@@ -109,9 +114,21 @@ function emptyVariant(
       return 'favorites'
     case 'needswater':
       return 'today'
+    case 'wishlist':
+      return 'wishlist'
     default:
       return 'all'
   }
+}
+
+// Host-driven navigation intent queued by the server (drive contract). The
+// client polls the single slot, applies the newest unseen intent, and acks it.
+type UiIntent = {
+  id: string
+  view: string
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
 }
 
 type MoldableFileDropMessage =
@@ -169,7 +186,7 @@ function buildChatInstructions(selected: Plant | null): string {
   const lines = [
     'You are assisting inside the Plants app, which helps the user keep house plants alive.',
     'To add a plant from a photo, call the Plants RPC plants.identifyAndCreate with',
-    '{ commonName, scientificName?, confidence?, candidates?, heroImagePath?, room?, location? }.',
+    '{ commonName, scientificName?, confidence?, candidates?, heroImagePath?, ownershipStatus?, room?, location? }.',
     'To create without identification, use plants.create. Other methods: plants.list,',
     'plants.get, plants.update, plants.water, plants.generateCare, plants.favorite, plants.delete.',
   ]
@@ -187,7 +204,7 @@ function buildChatInstructions(selected: Plant | null): string {
 
 export default function PlantsPage(): JSX.Element {
   const queryClient = useQueryClient()
-  const { workspaceId } = useWorkspace()
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
 
   const plantsQuery = usePlants()
   const createPlant = useCreatePlant()
@@ -207,21 +224,50 @@ export default function PlantsPage(): JSX.Element {
   const [addOpen, setAddOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [dropError, setDropError] = useState<string | null>(null)
+  const [pendingIntent, setPendingIntent] = useState<UiIntent | null>(null)
+  const [photoFocus, setPhotoFocus] = useState(false)
+  const seenIntentIds = useRef<Set<string>>(new Set())
 
   const mediaUrl = useCallback(
     (path?: string) => resolveMediaUrl(workspaceId, path),
     [workspaceId],
   )
 
-  // --- Live updates: chat mutations post `moldable:app-api-changed`; refetch. ---
+  // --- Drive contract: fetch the queued UI intent (single slot, last-wins). ---
+  const refreshUiIntent = useCallback(async () => {
+    try {
+      const res = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!res.ok) return
+      const intent = (await res.json()) as UiIntent | null
+      if (!intent?.id || seenIntentIds.current.has(intent.id)) return
+      setPendingIntent(intent)
+    } catch {
+      // Best-effort: ignore transient fetch failures.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void refreshUiIntent()
+  }, [refreshUiIntent])
+
+  // --- Live updates: chat mutations post `moldable:app-api-changed`. Only
+  // react to events targeting this app in the active workspace, then refetch
+  // the workspace-scoped queries and check for a queued navigation intent. ---
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.data?.type !== 'moldable:app-api-changed') return
+      const data = event.data as
+        | { type?: string; targetAppId?: string; workspaceId?: string }
+        | null
+        | undefined
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'plants') return
+      if (data.workspaceId && data.workspaceId !== workspaceId) return
       void queryClient.invalidateQueries({ queryKey: ['plants', workspaceId] })
+      void refreshUiIntent()
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [queryClient, workspaceId])
+  }, [queryClient, workspaceId, refreshUiIntent])
 
   useEffect(() => {
     resetMoldableNavigation()
@@ -233,23 +279,42 @@ export default function PlantsPage(): JSX.Element {
     [plantsQuery.data],
   )
 
-  const dueCount = useMemo(() => livePlants.filter(isDue).length, [livePlants])
-  const waterNow = useMemo(() => livePlants.filter(needsWaterNow), [livePlants])
-  const overdueCount = useMemo(
-    () => livePlants.filter((p) => dueState(p) === 'overdue').length,
+  const ownedPlants = useMemo(
+    () => livePlants.filter((p) => p.ownershipStatus !== 'wishlist'),
     [livePlants],
+  )
+  const wishlistPlants = useMemo(
+    () => livePlants.filter((p) => p.ownershipStatus === 'wishlist'),
+    [livePlants],
+  )
+  const hasWateringSchedules = useMemo(
+    () =>
+      ownedPlants.some(
+        (plant) =>
+          Number.isInteger(plant.waterIntervalDays) &&
+          (plant.waterIntervalDays ?? 0) > 0,
+      ),
+    [ownedPlants],
+  )
+  const waterNow = useMemo(
+    () => ownedPlants.filter(needsWaterNow),
+    [ownedPlants],
+  )
+  const overdueCount = useMemo(
+    () => ownedPlants.filter((p) => dueState(p) === 'overdue').length,
+    [ownedPlants],
   )
   const favorites = useMemo(
-    () => livePlants.filter((p) => p.isFavorite),
-    [livePlants],
+    () => ownedPlants.filter((p) => p.isFavorite),
+    [ownedPlants],
   )
   const unplaced = useMemo(
-    () => livePlants.filter((p) => !p.room?.trim()),
-    [livePlants],
+    () => ownedPlants.filter((p) => !p.room?.trim()),
+    [ownedPlants],
   )
   const rooms = useMemo(() => {
     const map = new Map<string, Plant[]>()
-    for (const p of livePlants) {
+    for (const p of ownedPlants) {
       const room = p.room?.trim()
       if (!room) continue
       const arr = map.get(room)
@@ -259,7 +324,7 @@ export default function PlantsPage(): JSX.Element {
     return [...map.entries()]
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([room, plants]) => ({ room, plants }))
-  }, [livePlants])
+  }, [ownedPlants])
 
   // Folder tiles shown on the home view.
   const homeFolders = useMemo(() => {
@@ -270,13 +335,22 @@ export default function PlantsPage(): JSX.Element {
       icon: ReactNode
       plants: Plant[]
     }[] = []
-    if (livePlants.length > 0) {
+    if (ownedPlants.length > 0) {
       list.push({
         key: { kind: 'all' },
         title: 'All plants',
-        subtitle: folderSubtitle(livePlants),
+        subtitle: folderSubtitle(ownedPlants),
         icon: <LayoutGrid />,
-        plants: livePlants,
+        plants: ownedPlants,
+      })
+    }
+    if (wishlistPlants.length > 0) {
+      list.push({
+        key: { kind: 'wishlist' },
+        title: 'Future Plants',
+        subtitle: `${wishlistPlants.length} saved for later`,
+        icon: <Bookmark />,
+        plants: wishlistPlants,
       })
     }
     if (favorites.length > 0) {
@@ -307,7 +381,7 @@ export default function PlantsPage(): JSX.Element {
       })
     }
     return list
-  }, [livePlants, favorites, rooms, unplaced])
+  }, [ownedPlants, wishlistPlants, favorites, rooms, unplaced])
 
   const matchesQuery = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase()
@@ -335,7 +409,9 @@ export default function PlantsPage(): JSX.Element {
     if (!folder) return []
     switch (folder.kind) {
       case 'all':
-        return livePlants
+        return ownedPlants
+      case 'wishlist':
+        return wishlistPlants
       case 'favorites':
         return favorites
       case 'needswater':
@@ -343,9 +419,9 @@ export default function PlantsPage(): JSX.Element {
       case 'unplaced':
         return unplaced
       case 'room':
-        return livePlants.filter((p) => p.room?.trim() === folder.room)
+        return ownedPlants.filter((p) => p.room?.trim() === folder.room)
     }
-  }, [folder, livePlants, favorites, waterNow, unplaced])
+  }, [folder, ownedPlants, wishlistPlants, favorites, waterNow, unplaced])
 
   const searchResults = useMemo(
     () => (hasQuery ? livePlants.filter(matchesQuery) : []),
@@ -460,6 +536,16 @@ export default function PlantsPage(): JSX.Element {
     for (const p of waterNow) handleWater(p.id)
   }, [waterNow, handleWater])
 
+  const syncNotificationSchedules = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/notifications/sync', {
+      method: 'POST',
+    })
+    if (!response.ok) {
+      const detail = (await response.text()).trim()
+      throw new Error(detail || 'Couldn’t schedule watering reminders.')
+    }
+  }, [fetchWithWorkspace])
+
   const handleToggleFavorite = useCallback(
     (p: Plant) => {
       void favoritePlant
@@ -497,35 +583,47 @@ export default function PlantsPage(): JSX.Element {
     async (input: {
       commonName: string
       scientificName?: string
+      ownershipStatus: 'owned' | 'wishlist'
       room?: string
       heroImagePath?: string
     }) => {
       const body: PlantCreateInput = {
         commonName: input.commonName,
         scientificName: input.scientificName,
-        room: input.room,
+        ownershipStatus: input.ownershipStatus,
+        room: input.ownershipStatus === 'owned' ? input.room : undefined,
         heroImagePath: input.heroImagePath,
         identification: { source: 'manual' },
       }
       const created = await createPlant.mutateAsync(body)
+      if (selectedId) popMoldableNavigation()
       pushMoldableNavigation({
         id: `plant:${created.id}`,
         title: created.commonName || 'Plant',
       })
       setSelectedId(created.id)
     },
-    [createPlant],
+    [createPlant, selectedId],
   )
 
   // --- Window-level drag & drop (image files + Finder paths) ---
   const dragDepth = useRef(0)
 
   const createFromMedia = useCallback(
-    async (media: MediaResult) => {
+    async (
+      media: MediaResult,
+      ownershipStatus: 'owned' | 'wishlist' = folder?.kind === 'wishlist'
+        ? 'wishlist'
+        : 'owned',
+    ) => {
       return identifyPlantFromImage.mutateAsync({
         heroImagePath: media.path,
         imagePath: media.absPath,
-        room: folder?.kind === 'room' ? folder.room : undefined,
+        ownershipStatus,
+        room:
+          ownershipStatus === 'owned' && folder?.kind === 'room'
+            ? folder.room
+            : undefined,
       })
     },
     [folder, identifyPlantFromImage],
@@ -549,6 +647,7 @@ export default function PlantsPage(): JSX.Element {
         }
       }
       if (lastCreated) {
+        if (selectedId) popMoldableNavigation()
         pushMoldableNavigation({
           id: `plant:${lastCreated.id}`,
           title: lastCreated.commonName || 'Plant',
@@ -563,7 +662,7 @@ export default function PlantsPage(): JSX.Element {
         )
       }
     },
-    [createFromMedia],
+    [createFromMedia, selectedId],
   )
 
   const handleDroppedImages = useCallback(
@@ -725,6 +824,93 @@ export default function PlantsPage(): JSX.Element {
     setSelectedId((cur) => (cur ? null : cur))
   })
 
+  // --- Drive contract: apply a queued navigation intent so the UI visibly
+  // changes (switch folder, open a plant, run a search, focus a photo). ---
+  const applyUiIntent = useCallback(
+    (intent: UiIntent) => {
+      const params = intent.params ?? {}
+      setAddOpen(false)
+      setPhotoFocus(false)
+
+      if (intent.view === 'plant') {
+        const plant = intent.entityId
+          ? livePlants.find((p) => p.id === intent.entityId)
+          : undefined
+        if (!plant) {
+          // The plant is gone (or never loaded) — fall back to the gallery.
+          setSearch('')
+          openFolder({ kind: 'all' })
+          return
+        }
+        setSearch('')
+        if (selectedId && selectedId !== plant.id) popMoldableNavigation()
+        if (selectedId !== plant.id) openPlant(plant)
+        if (params.fullscreen === true) setPhotoFocus(true)
+        return
+      }
+
+      if (selectedId) popMoldableNavigation()
+
+      if (intent.view === 'search') {
+        setSelectedId(null)
+        setFolder(null)
+        setSearch(typeof params.query === 'string' ? params.query : '')
+        return
+      }
+
+      if (intent.view === 'room') {
+        const room =
+          typeof params.room === 'string' && params.room.trim()
+            ? params.room
+            : undefined
+        setSearch('')
+        if (room) openFolder({ kind: 'room', room })
+        else goHome()
+        return
+      }
+
+      const folderKeys: Record<string, FolderKey> = {
+        all: { kind: 'all' },
+        favorites: { kind: 'favorites' },
+        needswater: { kind: 'needswater' },
+        wishlist: { kind: 'wishlist' },
+        unplaced: { kind: 'unplaced' },
+      }
+      setSearch('')
+      const key = folderKeys[intent.view]
+      if (key) openFolder(key)
+      else goHome() // "home" and anything unrecognized
+    },
+    [livePlants, selectedId, openPlant, openFolder, goHome],
+  )
+
+  // Apply once the plant list is loaded (so opening a plant sticks), then ack.
+  useEffect(() => {
+    if (!pendingIntent || !plantsQuery.isSuccess) return
+    const intent = pendingIntent
+    seenIntentIds.current.add(intent.id)
+    setPendingIntent(null)
+    applyUiIntent(intent)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    ).catch(() => undefined)
+  }, [pendingIntent, plantsQuery.isSuccess, applyUiIntent, fetchWithWorkspace])
+
+  // Photo focus only makes sense while its plant is on screen.
+  useEffect(() => {
+    if (!selectedPlant) setPhotoFocus(false)
+  }, [selectedPlant])
+
+  useEffect(() => {
+    if (!photoFocus) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPhotoFocus(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [photoFocus])
+
   // --- Desktop command-menu handlers (Cmd+K). Safe no-op if not in Moldable. ---
   useMoldableCommands({
     'add-plant': () => setAddOpen(true),
@@ -749,9 +935,13 @@ export default function PlantsPage(): JSX.Element {
   const showAlert =
     !hasQuery && folder?.kind !== 'needswater' && waterNow.length > 0
   const dropPending = uploading || identifyPlantFromImage.isPending
+  const photoFocusUrl =
+    photoFocus && selectedPlant
+      ? mediaUrl(selectedPlant.heroImageUrl)
+      : undefined
 
   return (
-    <main
+    <div
       className="bg-background text-foreground flex h-full min-h-0 overflow-hidden"
       onDragEnter={(e) => {
         if (addOpen) return
@@ -783,6 +973,18 @@ export default function PlantsPage(): JSX.Element {
               mediaUrl={mediaUrl}
               onBack={closePlant}
               onPatch={(patch) => handlePatch(selectedPlant.id, patch)}
+              onAcquire={() => {
+                void updatePlant
+                  .mutateAsync({
+                    id: selectedPlant.id,
+                    ownershipStatus: 'owned',
+                  })
+                  .catch(() => undefined)
+              }}
+              acquiring={
+                updatePlant.isPending &&
+                updatePlant.variables?.id === selectedPlant.id
+              }
               onWater={() => handleWater(selectedPlant.id)}
               onSnooze={(until) => handleSnooze(selectedPlant.id, until)}
               onGenerateCare={() => handleGenerateCare(selectedPlant.id)}
@@ -800,7 +1002,12 @@ export default function PlantsPage(): JSX.Element {
         ) : (
           <>
             {/* Top rail: back + scope title, then search + add */}
-            <div className="flex shrink-0 items-center gap-2 px-4 pb-1.5 pt-3">
+            <Toolbar
+              position="top"
+              variant="plain"
+              material="none"
+              className="shrink-0 gap-2 border-b"
+            >
               <div className="flex min-w-0 flex-1 items-center">
                 {folder && !hasQuery && (
                   <button
@@ -817,35 +1024,33 @@ export default function PlantsPage(): JSX.Element {
                 )}
               </div>
 
-              <div className="relative ml-1 hidden w-44 shrink-0 sm:block">
-                <Search className="text-muted-foreground pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2" />
-                <Input
+              <ToolbarActions>
+                <SearchField
                   id="plants-search"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onValueChange={setSearch}
                   placeholder="Search"
-                  className="bg-muted/60 h-9 rounded-full border-0 pl-8 pr-8"
+                  aria-label="Search plants"
+                  variant="filled"
+                  className="ml-1 hidden w-44 shrink-0 sm:flex"
+                  inputClassName="rounded-full border-0"
                 />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    aria-label="Clear search"
-                    className="text-muted-foreground hover:text-foreground absolute right-2 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </div>
-              <Button
-                size="icon"
-                onClick={() => setAddOpen(true)}
-                aria-label="Add plant"
-                className="size-9 shrink-0 cursor-pointer rounded-full"
-              >
-                <Plus className="size-4" />
-              </Button>
-            </div>
+                <IconButton
+                  label="Add plant"
+                  tooltip
+                  shape="circle"
+                  onClick={() => setAddOpen(true)}
+                  className="size-9 shrink-0 cursor-pointer rounded-full"
+                >
+                  <Plus className="size-4" />
+                </IconButton>
+              </ToolbarActions>
+            </Toolbar>
+
+            <NotificationPermissionBanner
+              enabled={hasWateringSchedules}
+              onGranted={syncNotificationSchedules}
+            />
 
             {/* Watering alert bar */}
             {showAlert && (
@@ -923,6 +1128,41 @@ export default function PlantsPage(): JSX.Element {
         )}
       </div>
 
+      {/* Photo-focused fullscreen presentation (plants.ui.showPlant) */}
+      {photoFocus && selectedPlant && (
+        <button
+          type="button"
+          aria-label="Close photo view"
+          onClick={() => setPhotoFocus(false)}
+          className="fixed inset-0 z-[60] flex cursor-zoom-out flex-col items-center justify-center gap-4 bg-black p-6"
+        >
+          {photoFocusUrl ? (
+            <img
+              src={photoFocusUrl}
+              alt={selectedPlant.commonName}
+              className="min-h-0 max-w-full flex-1 rounded-lg object-contain"
+            />
+          ) : (
+            <div className="flex size-40 items-center justify-center rounded-3xl bg-white/10">
+              <Sprout className="size-16 text-white/40" />
+            </div>
+          )}
+          <div className="shrink-0 text-center">
+            <p className="text-lg font-semibold text-white">
+              {selectedPlant.commonName}
+            </p>
+            {selectedPlant.scientificName && (
+              <p className="text-sm italic text-white/60">
+                {selectedPlant.scientificName}
+              </p>
+            )}
+            <p className="mt-1 text-xs text-white/40">
+              Click anywhere to close
+            </p>
+          </div>
+        </button>
+      )}
+
       {/* Window drop overlay */}
       {(dragging || dropPending) && (
         <div className="bg-background/80 pointer-events-none fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm">
@@ -964,12 +1204,12 @@ export default function PlantsPage(): JSX.Element {
         uploadFile={uploadFile}
         createManual={createManual}
         importPaths={importPaths}
-        onIdentifyPhoto={async (media) => {
-          const plant = await createFromMedia(media)
+        onIdentifyPhoto={async (media, ownershipStatus) => {
+          const plant = await createFromMedia(media, ownershipStatus)
           openPlant(plant)
         }}
       />
-    </main>
+    </div>
   )
 }
 

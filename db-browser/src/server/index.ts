@@ -165,7 +165,7 @@ async function main() {
   vite = await createDevServer(server)
 
   server.listen(port, host, () => {
-    console.log(`DB Browser ready at http://${host}:${port}`)
+    console.log(`Database ready at http://${host}:${port}`)
   })
 }
 

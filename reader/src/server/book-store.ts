@@ -25,8 +25,6 @@ import { htmlToText, parseEbook } from './epub-parser'
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-const RES_PLACEHOLDER = '__RES__/'
-
 interface StoredChapter {
   index: number
   title: string

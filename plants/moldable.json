@@ -1,18 +1,22 @@
 {
+  "nativeUI": "native-ui.json",
   "name": "Plants",
   "version": "0.1.7",
   "aliases": ["houseplants", "garden"],
   "runtime": "vite_hono",
   "visibility": "public",
-  "description": "Keep your house plants alive: identify each plant, get an AI watering schedule and care guide, and water them on time.",
+  "description": "Keep plants alive, identify them, follow watering and care guidance, and save future plants to a wishlist.",
   "author": "",
   "license": "FSL-1.1-ALv2",
   "icon": "🪴",
   "iconPath": "public/icon.png",
   "category": "lifestyle",
   "tags": [],
+  "window": {
+    "titlebar": "app"
+  },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -24,6 +28,282 @@
         "description": "Read and manage the user's house plants, their watering schedules, and AI care profiles in this workspace.",
         "scopes": [
           {
+            "id": "plants.native.read",
+            "name": "Read the mobile Plants experience",
+            "description": "Return a route-specific, bounded NativeUI projection for the home, collection, plant, care, or journal screen.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "route": {
+                  "type": "string",
+                  "enum": ["home", "collection", "plant", "care", "journal"]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "view": {
+                  "type": "string",
+                  "enum": [
+                    "all",
+                    "favorites",
+                    "needswater",
+                    "wishlist",
+                    "unplaced",
+                    "room",
+                    "search"
+                  ]
+                },
+                "room": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "limit": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 16
+                }
+              },
+              "required": ["route"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.mutate",
+            "name": "Update one plant from mobile",
+            "description": "Perform a low-risk water or favorite action and return only a bounded mutation receipt.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": ["water", "favorite"]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string"
+                },
+                "isFavorite": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["action", "id"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.acquire",
+            "name": "Add a wishlist plant to the owned collection",
+            "description": "Move one existing wishlist plant into the active collection and return a bounded NativeUI receipt.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.generateCare",
+            "name": "Generate a mobile plant care guide",
+            "description": "Generate or refresh one plant's care guide and return a bounded NativeUI receipt.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.create",
+            "name": "Create a plant from mobile",
+            "description": "Create one manually named owned or future plant and return a bounded NativeUI receipt.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "commonName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "ownershipStatus": {
+                  "type": "string",
+                  "enum": ["owned", "wishlist"]
+                },
+                "scientificName": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "room": {
+                  "type": "string",
+                  "maxLength": 120
+                }
+              },
+              "required": ["commonName", "ownershipStatus"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.update",
+            "name": "Edit a plant from mobile",
+            "description": "Save bounded identity, placement, notes, and watering-cadence fields for one plant.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "commonName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "scientificName": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "room": {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                "location": {
+                  "type": "string",
+                  "maxLength": 160
+                },
+                "notes": {
+                  "type": "string",
+                  "maxLength": 12000
+                },
+                "waterIntervalDays": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 365
+                }
+              },
+              "required": ["id", "commonName", "waterIntervalDays"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.snooze",
+            "name": "Delay a watering reminder from mobile",
+            "description": "Mark one due plant as still moist and move its reminder by a bounded number of days.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "days": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 14
+                }
+              },
+              "required": ["id", "days"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.setHero",
+            "name": "Choose a plant portrait from mobile",
+            "description": "Use an existing verified journal image as the plant portrait.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                }
+              },
+              "required": ["id", "path"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.confirmIdentification",
+            "name": "Confirm a plant identification from mobile",
+            "description": "Confirm the current machine identification or one of its bounded candidates.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "scientificName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "commonName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["id", "scientificName"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "plants.native.delete",
+            "name": "Delete a plant from mobile",
+            "description": "Soft-delete one plant after the NativeUI host presents explicit destructive confirmation.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": false
+            },
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
             "id": "plants.list",
             "name": "List plants",
             "description": "List plants with optional filters for room, text query, favorites, due-for-water, and deleted state.",
@@ -32,6 +312,11 @@
               "properties": {
                 "room": {
                   "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["owned", "wishlist"],
+                  "description": "Filter by collection status."
                 },
                 "query": {
                   "type": "string"
@@ -52,7 +337,9 @@
                   "maximum": 200
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.get",
@@ -66,7 +353,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.create",
@@ -77,6 +366,11 @@
               "properties": {
                 "commonName": {
                   "type": "string"
+                },
+                "ownershipStatus": {
+                  "type": "string",
+                  "enum": ["owned", "wishlist"],
+                  "description": "Save as an owned plant or a future-plant wishlist entry."
                 },
                 "scientificName": {
                   "type": "string"
@@ -116,7 +410,9 @@
                 }
               },
               "required": ["commonName"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.identifyAndCreate",
@@ -130,6 +426,11 @@
                 },
                 "scientificName": {
                   "type": "string"
+                },
+                "ownershipStatus": {
+                  "type": "string",
+                  "enum": ["owned", "wishlist"],
+                  "description": "Save as an owned plant or a future-plant wishlist entry."
                 },
                 "confidence": {
                   "type": "number",
@@ -167,7 +468,9 @@
                 }
               },
               "required": ["commonName"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.update",
@@ -181,6 +484,11 @@
                 },
                 "commonName": {
                   "type": "string"
+                },
+                "ownershipStatus": {
+                  "type": "string",
+                  "enum": ["owned", "wishlist"],
+                  "description": "Save as an owned plant or a future-plant wishlist entry."
                 },
                 "scientificName": {
                   "type": "string"
@@ -226,7 +534,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.water",
@@ -244,7 +554,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.generateCare",
@@ -258,7 +570,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.favorite",
@@ -275,7 +589,9 @@
                 }
               },
               "required": ["id", "isFavorite"]
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.delete",
@@ -289,12 +605,132 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
+          }
+        ]
+      },
+      {
+        "id": "plants.drive",
+        "name": "Drive the Plants UI",
+        "description": "Describe, navigate, and narrate the running Plants UI so an assistant can visibly drive the app (open views, show a plant's photo) and read what is on screen as speakable text. All of these are non-destructive: they only change what is displayed or read data.",
+        "scopes": [
+          {
+            "id": "plants.ui.describe",
+            "name": "Describe UI views",
+            "description": "List every navigable view in the Plants UI. Returns { views: [{ id, name, description, params? }] } explaining what each view shows and what entityId/params mean for it. Call this before plants.ui.navigate when unsure which view id to target.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "plants.ui.navigate",
+            "name": "Navigate the UI",
+            "description": "Navigate the open Plants UI to a view. The running client applies the change visibly; nothing is modified. view is a view id from plants.ui.describe. entityId is the plant id and is required when view is \"plant\". params carries view-specific options: { room } for \"room\", { query } for \"search\", { fullscreen } for \"plant\". Returns { ok: true, intentId }.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": [
+                    "home",
+                    "all",
+                    "favorites",
+                    "needswater",
+                    "wishlist",
+                    "unplaced",
+                    "room",
+                    "search",
+                    "plant"
+                  ],
+                  "description": "View id from plants.ui.describe."
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Plant id (from plants.list or plants.get). Required when view is \"plant\"."
+                },
+                "params": {
+                  "type": "object",
+                  "description": "View-specific options: { room: string } for \"room\", { query: string } for \"search\", { fullscreen: boolean } for \"plant\"."
+                }
+              },
+              "required": ["view"]
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "plants.ui.showPlant",
+            "name": "Show a plant",
+            "description": "Open one plant's detail page with its photo prominent. plantId comes from plants.list or plants.get. When fullscreen is true, the client additionally opens a full-screen, photo-focused presentation of the plant's photo on top of the detail page. Purely visual navigation; nothing is modified. Returns { ok: true, intentId }.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "plantId": {
+                  "type": "string",
+                  "description": "Id of the plant to show."
+                },
+                "fullscreen": {
+                  "type": "boolean",
+                  "description": "When true, present the plant's photo full-screen."
+                }
+              },
+              "required": ["plantId"]
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "plants.ui.showGallery",
+            "name": "Show the gallery",
+            "description": "Open the photo gallery grid of the whole plant collection (the All plants view). Takes no parameters. Purely visual navigation; nothing is modified. Returns { ok: true, intentId }.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "plants.ui.read",
+            "name": "Read a view aloud",
+            "description": "Read the current or a target Plants view as clean speakable prose for voice narration. Returns { text } with no markdown or HTML. With entityId set to a plant id, returns that plant's name, species, care summary, and watering status. With a gallery view id (or no params at all), returns a summary of the collection. For view \"room\", pass the room name as entityId.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": [
+                    "home",
+                    "all",
+                    "favorites",
+                    "needswater",
+                    "wishlist",
+                    "unplaced",
+                    "room",
+                    "search",
+                    "plant"
+                  ],
+                  "description": "Optional view id to read. Defaults to the collection summary."
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Optional plant id to read (or the room name when view is \"room\")."
+                }
+              }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           }
         ]
       }
     ]
   },
   "env": [],
+  "nativeCapabilities": ["notifications"],
   "routeName": "plants"
 }

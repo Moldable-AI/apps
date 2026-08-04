@@ -14,6 +14,8 @@ export interface ReaderSettings {
   lineHeight: number
   /** Max content column width in px */
   contentWidth: number
+  /** Horizontal inset used by the native mobile reading surface, in points */
+  nativeHorizontalMargin: number
   /** Justify body text */
   justify: boolean
   theme: ReaderTheme
@@ -41,6 +43,7 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   fontSize: 19,
   lineHeight: 1.7,
   contentWidth: 660,
+  nativeHorizontalMargin: 20,
   justify: false,
   theme: 'system',
   layout: 'paginated',
@@ -144,6 +147,7 @@ export function resolveReaderTheme(
 export const READER_FONT_SIZE = { min: 14, max: 30, step: 1 }
 export const READER_LINE_HEIGHT = { min: 1.3, max: 2.2, step: 0.05 }
 export const READER_CONTENT_WIDTH = { min: 480, max: 900, step: 20 }
+export const READER_NATIVE_HORIZONTAL_MARGIN = { min: 12, max: 44, step: 2 }
 export const READER_WPM = { min: 100, max: 1200, step: 25 }
 export const READER_CHUNK = { min: 1, max: 4, step: 1 }
 export const READER_READING_PACE_WPM = { min: 100, max: 600, step: 10 }
@@ -208,6 +212,14 @@ export function normalizeReaderSettings(
         READER_CONTENT_WIDTH.min,
         READER_CONTENT_WIDTH.max,
         base.contentWidth,
+      ),
+    ),
+    nativeHorizontalMargin: Math.round(
+      clampNumber(
+        raw.nativeHorizontalMargin,
+        READER_NATIVE_HORIZONTAL_MARGIN.min,
+        READER_NATIVE_HORIZONTAL_MARGIN.max,
+        base.nativeHorizontalMargin,
       ),
     ),
     justify: typeof raw.justify === 'boolean' ? raw.justify : base.justify,

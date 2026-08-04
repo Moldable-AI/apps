@@ -9,10 +9,10 @@ export function ConnectScreen({
   onConnect: () => void
 }) {
   return (
-    <main className="bg-background relative min-h-screen overflow-hidden">
+    <div className="bg-background relative h-full min-h-0 overflow-hidden">
       <BackgroundGlow />
 
-      <section className="relative mx-auto flex min-h-screen max-w-md flex-col items-center justify-center p-8 text-center">
+      <section className="relative mx-auto flex h-full min-h-0 max-w-md flex-col items-center justify-center p-8 text-center">
         <div className="bg-primary/10 mb-6 rounded-full p-4">
           <Mail className="text-primary size-12" />
         </div>
@@ -75,7 +75,7 @@ export function ConnectScreen({
           </a>
         </p>
       </section>
-    </main>
+    </div>
   )
 }
 

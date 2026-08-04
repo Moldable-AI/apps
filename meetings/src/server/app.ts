@@ -1,4 +1,11 @@
-import { getWorkspaceFromRequest } from '@moldable-ai/storage'
+import {
+  ensureDir,
+  getAppDataDir,
+  getWorkspaceFromRequest,
+  readJson,
+  safePath,
+  writeJson,
+} from '@moldable-ai/storage'
 import { invokeAivaultJsonWithStatus } from '../lib/aivault'
 import {
   generateEnhancedNotes,
@@ -30,6 +37,7 @@ import {
 import type { Meeting, MeetingSettings } from '../types'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { randomUUID } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { z } from 'zod'
@@ -81,10 +89,105 @@ const searchMeetingsParamsSchema = z.object({
   includeTranscript: z.boolean().optional(),
 })
 
+const nativeMeetingsListParamsSchema = z
+  .object({
+    query: z.string().min(1).max(200).optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+  })
+  .strict()
+
+const nativeMeetingDetailParamsSchema = z
+  .object({
+    id: z.string().min(1),
+    section: z.enum([
+      'overview',
+      'notes',
+      'enhanced',
+      'transcript',
+      'edit',
+      'editEnhanced',
+    ]),
+  })
+  .strict()
+
 const getMeetingParamsSchema = z.object({
   id: z.string().min(1),
   includeTranscript: z.boolean().optional(),
 })
+
+type MeetingsUiIntent = {
+  id: string
+  view: 'list' | 'meeting'
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+const MEETINGS_UI_VIEWS = [
+  {
+    id: 'list',
+    name: 'Meetings list',
+    description:
+      'The chronological meeting library with titles, dates, duration, transcript availability, and recording controls. Takes no entityId and no params.',
+  },
+  {
+    id: 'meeting',
+    name: 'Meeting detail',
+    description:
+      'The detail view for one saved meeting, including notes, enhanced notes, transcript segments, session metadata, and audio when available. Requires entityId set to a meeting id from meetings.list or meetings.search.',
+  },
+] as const
+
+const meetingsUiViewSchema = z.enum(['list', 'meeting'])
+const meetingsUiNavigateParamsSchema = z
+  .object({
+    view: meetingsUiViewSchema,
+    entityId: z.string().trim().min(1).optional(),
+    params: z.object({}).strict().optional(),
+  })
+  .strict()
+const meetingsUiReadParamsSchema = z
+  .object({
+    view: meetingsUiViewSchema.optional(),
+    entityId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .optional()
+const openMeetingParamsSchema = z
+  .object({ meetingId: z.string().trim().min(1) })
+  .strict()
+const emptyParamsSchema = z.object({}).strict().optional()
+
+function uiIntentPath(workspaceId?: string) {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<MeetingsUiIntent | null> {
+  return readJson<MeetingsUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  intent: MeetingsUiIntent | null,
+) {
+  await ensureDir(getAppDataDir(workspaceId))
+  await writeJson(uiIntentPath(workspaceId), intent)
+}
+
+async function queueUiIntent(
+  workspaceId: string | undefined,
+  input: Omit<MeetingsUiIntent, 'id' | 'createdAt'>,
+) {
+  const intent: MeetingsUiIntent = {
+    id: randomUUID(),
+    ...input,
+    createdAt: new Date().toISOString(),
+  }
+  await writeUiIntent(workspaceId, intent)
+  return intent
+}
 
 const updateMeetingParamsSchema = z.object({
   id: z.string().min(1),
@@ -148,6 +251,17 @@ interface MeetingApiRecord {
   segmentCount: number
   recordingSessionCount: number
   calendarContext?: Meeting['calendarContext']
+  createdAtLabel: string
+  durationLabel: string
+  segmentCountLabel: string
+  notesDisplay: string
+  enhancedNotesDisplay: string
+  enhancedAtLabel: string
+  enhancedTemplateLabel: string
+  transcriptDisplay?: string
+  transcriptPreviewDisplay: string
+  calendarTitle: string
+  calendarStartLabel: string
 }
 
 function getRpcWorkspaceId(request: Request): string | undefined {
@@ -167,11 +281,159 @@ function meetingTranscript(meeting: Meeting): string {
     .join('\n')
 }
 
+function meetingTranscriptPreview(meeting: Meeting, maximumLength: number) {
+  let preview = ''
+  for (const segment of meeting.segments) {
+    const text = segment.text.trim()
+    if (!text) continue
+    const line = segment.speaker?.trim()
+      ? `${segment.speaker.trim()}: ${text}`
+      : text
+    preview += `${preview ? '\n' : ''}${line}`
+    if (preview.length >= maximumLength) break
+  }
+  return preview.slice(0, maximumLength).trim()
+}
+
 function serializeDate(value: Date | string | undefined): string | undefined {
   if (!value) return undefined
   return value instanceof Date
     ? value.toISOString()
     : new Date(value).toISOString()
+}
+
+function formatMeetingDate(value: Date | string | undefined): string {
+  if (!value) return 'Not available'
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Not available'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(date)
+}
+
+function formatMeetingDuration(seconds: number): string {
+  const safeSeconds = Math.max(0, Math.round(seconds || 0))
+  const hours = Math.floor(safeSeconds / 3600)
+  const minutes = Math.floor((safeSeconds % 3600) / 60)
+  if (hours > 0) return `${hours}h ${minutes}m`
+  if (minutes > 0) return `${minutes}m`
+  return `${safeSeconds}s`
+}
+
+function boundedMeetingText(
+  value: string | undefined,
+  fallback: string,
+  maximumLength: number,
+) {
+  const text = value?.trim() || fallback
+  const truncated = text.length > maximumLength
+  return {
+    text: truncated ? `${text.slice(0, maximumLength).trimEnd()}\n\n…` : text,
+    truncationNotice: truncated
+      ? 'This long section is abbreviated on iPhone. Open Meetings on your Mac to read the complete text.'
+      : '',
+  }
+}
+
+function toNativeMeetingSummary(meeting: Meeting) {
+  const transcriptPreview = meetingTranscriptPreview(meeting, 180)
+  const hasTranscript = meeting.segments.some(
+    (segment) => segment.text.trim().length > 0,
+  )
+  return {
+    id: meeting.id,
+    title: meeting.title || 'Untitled meeting',
+    createdAtLabel: formatMeetingDate(meeting.createdAt),
+    durationLabel: formatMeetingDuration(meeting.duration),
+    transcriptPreviewDisplay: transcriptPreview || 'No transcript preview',
+    leadingIcon: meeting.enhancedNotes?.trim()
+      ? 'sparkles'
+      : meeting.calendarContext
+        ? 'calendar.badge.clock'
+        : hasTranscript
+          ? 'text.bubble'
+          : 'waveform',
+  }
+}
+
+function toNativeMeetingDetail(
+  meeting: Meeting,
+  section: z.infer<typeof nativeMeetingDetailParamsSchema>['section'],
+) {
+  const transcript = meetingTranscript(meeting)
+  const base = {
+    id: meeting.id,
+    title: meeting.title || 'Untitled meeting',
+    createdAtLabel: formatMeetingDate(meeting.createdAt),
+    durationLabel: formatMeetingDuration(meeting.duration),
+    segmentCountLabel: String(meeting.segments.length),
+    calendarTitle:
+      meeting.calendarContext?.title || 'Not linked to a calendar event',
+    calendarStartLabel: formatMeetingDate(meeting.calendarContext?.start),
+    transcriptPreviewDisplay:
+      transcript.slice(0, 280).trim() || 'No transcript preview is available.',
+  }
+
+  if (section === 'edit') {
+    return {
+      ...base,
+      titleDraft: meeting.title ?? '',
+      notesDraft: (meeting.notes ?? '').slice(0, 24_000),
+    }
+  }
+
+  if (section === 'editEnhanced') {
+    return {
+      ...base,
+      enhancedNotesDraft: (meeting.enhancedNotes ?? '').slice(0, 24_000),
+    }
+  }
+
+  if (section === 'notes') {
+    const content = boundedMeetingText(
+      meeting.notes,
+      'No manual notes were saved for this meeting.',
+      24_000,
+    )
+    return {
+      ...base,
+      contentDisplay: content.text,
+      truncationNotice: content.truncationNotice,
+    }
+  }
+  if (section === 'enhanced') {
+    const content = boundedMeetingText(
+      meeting.enhancedNotes,
+      'No enhanced notes have been generated for this meeting.',
+      24_000,
+    )
+    return {
+      ...base,
+      enhancedAtLabel: meeting.enhancedAt
+        ? formatMeetingDate(meeting.enhancedAt)
+        : 'Not generated',
+      enhancedTemplateLabel: meeting.enhancedTemplateId || 'No template',
+      contentDisplay: content.text,
+      truncationNotice: content.truncationNotice,
+    }
+  }
+  if (section === 'transcript') {
+    const content = boundedMeetingText(
+      transcript,
+      'No transcript was captured for this meeting.',
+      48_000,
+    )
+    return {
+      ...base,
+      contentDisplay: content.text,
+      truncationNotice: content.truncationNotice,
+    }
+  }
+  return base
 }
 
 function toMeetingApiRecord(
@@ -199,6 +461,26 @@ function toMeetingApiRecord(
     segmentCount: meeting.segments.length,
     recordingSessionCount: meeting.recordingSessions?.length ?? 0,
     calendarContext: meeting.calendarContext,
+    createdAtLabel: formatMeetingDate(meeting.createdAt),
+    durationLabel: formatMeetingDuration(meeting.duration),
+    segmentCountLabel: String(meeting.segments.length),
+    notesDisplay:
+      meeting.notes?.trim() || 'No manual notes were saved for this meeting.',
+    enhancedNotesDisplay:
+      meeting.enhancedNotes?.trim() ||
+      'No enhanced notes have been generated for this meeting.',
+    enhancedAtLabel: meeting.enhancedAt
+      ? formatMeetingDate(meeting.enhancedAt)
+      : 'Not generated',
+    enhancedTemplateLabel: meeting.enhancedTemplateId || 'No template',
+    transcriptDisplay: options.includeTranscript
+      ? transcript || 'No transcript was captured for this meeting.'
+      : undefined,
+    transcriptPreviewDisplay:
+      transcript.slice(0, 600) || 'No transcript preview is available.',
+    calendarTitle:
+      meeting.calendarContext?.title || 'Not linked to a calendar event',
+    calendarStartLabel: formatMeetingDate(meeting.calendarContext?.start),
   }
 }
 
@@ -235,10 +517,17 @@ function meetingsStats(meetings: Meeting[]) {
 
   return {
     totalMeetings: meetings.length,
+    totalMeetingsLabel: String(meetings.length),
     totalDurationSeconds: totalDuration,
+    totalDurationLabel: formatMeetingDuration(totalDuration),
     withTranscript,
+    withTranscriptLabel: String(withTranscript),
     withEnhancedNotes,
+    withEnhancedNotesLabel: String(withEnhancedNotes),
     latestMeetingAt: serializeDate(meetings[0]?.createdAt),
+    latestMeetingLabel: meetings[0]
+      ? formatMeetingDate(meetings[0].createdAt)
+      : 'No meetings yet',
   }
 }
 
@@ -573,6 +862,122 @@ app.post('/api/moldable/rpc', async (c) => {
   try {
     const body = rpcRequestSchema.parse(await c.req.json())
 
+    if (body.method === 'meetings.ui.describe') {
+      emptyParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: {
+          views: MEETINGS_UI_VIEWS,
+          entities:
+            'Use saved meeting ids returned by meetings.list or meetings.search.',
+        },
+      })
+    }
+
+    if (body.method === 'meetings.ui.navigate') {
+      const params = meetingsUiNavigateParamsSchema.parse(body.params)
+      if (params.view === 'list') {
+        if (params.entityId || params.params) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['params'],
+              message: 'The meetings list takes no entityId or params.',
+            },
+          ])
+        }
+      } else {
+        if (!params.entityId) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['entityId'],
+              message: 'The meeting view requires a meeting entityId.',
+            },
+          ])
+        }
+        if (!(await getMeeting(params.entityId, workspaceId))) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'meeting_not_found',
+                message: `Meeting ${params.entityId} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+      }
+      const intent = await queueUiIntent(workspaceId, params)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'meetings.ui.openMeeting') {
+      const params = openMeetingParamsSchema.parse(body.params)
+      if (!(await getMeeting(params.meetingId, workspaceId))) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'meeting_not_found',
+              message: `Meeting ${params.meetingId} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const intent = await queueUiIntent(workspaceId, {
+        view: 'meeting',
+        entityId: params.meetingId,
+      })
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'meetings.ui.read') {
+      const params = meetingsUiReadParamsSchema.parse(body.params)
+      if (params?.entityId) {
+        const meeting = await getMeeting(params.entityId, workspaceId)
+        if (!meeting) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'meeting_not_found',
+                message: `Meeting ${params.entityId} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+        return c.json({
+          ok: true,
+          result: {
+            view: 'meeting',
+            meeting: toMeetingApiRecord(meeting, { includeTranscript: true }),
+          },
+        })
+      }
+      if (params?.view === 'meeting') {
+        throw new z.ZodError([
+          {
+            code: 'custom',
+            path: ['entityId'],
+            message: 'Reading the meeting view requires an entityId.',
+          },
+        ])
+      }
+      const meetings = await loadMeetings(workspaceId)
+      return c.json({
+        ok: true,
+        result: {
+          view: 'list',
+          summary: meetingsStats(meetings),
+          meetings: meetings.map((meeting) => toMeetingApiRecord(meeting)),
+        },
+      })
+    }
+
     if (body.method === 'meetings.list') {
       const params = listMeetingsParamsSchema.parse(body.params)
       const meetings = await loadMeetings(workspaceId)
@@ -585,6 +990,58 @@ app.post('/api/moldable/rpc', async (c) => {
             includeTranscript: params?.includeTranscript,
           }),
         ),
+      })
+    }
+
+    if (body.method === 'meetings.native.list') {
+      const params = nativeMeetingsListParamsSchema.parse(body.params ?? {})
+      const query = params.query?.trim().toLowerCase()
+      const meetings = (await loadMeetings(workspaceId))
+        .filter(
+          (meeting) => !query || searchableMeetingText(meeting).includes(query),
+        )
+        .slice(0, params.limit ?? 30)
+        .map(toNativeMeetingSummary)
+      return c.json({
+        ok: true,
+        result: {
+          meetings,
+          subtitle: query
+            ? `${meetings.length} ${meetings.length === 1 ? 'match' : 'matches'}`
+            : `${meetings.length} recent ${meetings.length === 1 ? 'meeting' : 'meetings'}`,
+          emptyStates:
+            meetings.length === 0
+              ? [
+                  {
+                    title: query ? 'No matching meetings' : 'No meetings yet',
+                    description: query
+                      ? 'Try another title, note, or transcript phrase.'
+                      : 'Record your first meeting from Meetings on desktop.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
+
+    if (body.method === 'meetings.native.detail') {
+      const params = nativeMeetingDetailParamsSchema.parse(body.params)
+      const meeting = await getMeeting(params.id, workspaceId)
+      if (!meeting) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'meeting_not_found',
+              message: `Meeting ${params.id} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      return c.json({
+        ok: true,
+        result: toNativeMeetingDetail(meeting, params.section),
       })
     }
 
@@ -825,6 +1282,21 @@ app.post('/api/moldable/rpc', async (c) => {
       500,
     )
   }
+})
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getRpcWorkspaceId(c.req.raw)))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getRpcWorkspaceId(c.req.raw)
+  const expectedId = c.req.query('id')
+  const intent = await readUiIntent(workspaceId)
+  if (!intent || (expectedId && expectedId !== intent.id)) {
+    return c.json({ ok: true, deleted: false })
+  }
+  await writeUiIntent(workspaceId, null)
+  return c.json({ ok: true, deleted: true })
 })
 
 app.get('/api/meetings', async (c) => {

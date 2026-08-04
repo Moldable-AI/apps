@@ -1,4 +1,4 @@
-import { readJson, safePath, writeJson } from '@moldable-ai/storage'
+import { readJson, safePath } from '@moldable-ai/storage'
 import { convertMoney, normalizeCurrencyCode } from './currency'
 import {
   DEFAULT_CARD_DEFINITIONS,
@@ -93,7 +93,6 @@ import type {
   MaterializedMetric,
   MoneyAccount,
   MoneyAllocationTarget,
-  MoneyBalanceSnapshotKind,
   MoneyCardDefinition,
   MoneyConnection,
   MoneyDashboard,
@@ -3778,10 +3777,7 @@ moneyRoutes.patch('/api/transactions/:id', async (c) => {
 })
 
 moneyRoutes.get('/api/data-mode', async (c) => {
-  const [settings, state] = await Promise.all([
-    readSettings(c),
-    readVisibleMoneyState(c),
-  ])
+  const settings = await readSettings(c)
   return c.json({
     dataMode: settings.display.dataMode,
     generatedAt: new Date().toISOString(),
@@ -3814,7 +3810,6 @@ moneyRoutes.patch('/api/data-mode', async (c) => {
   }
   await writeSettings(c, nextSettings)
   const refreshedMetrics = await refreshMaterializedMetrics(c)
-  const state = await readVisibleMoneyState(c)
 
   return c.json({
     dataMode: nextSettings.display.dataMode,
@@ -12248,7 +12243,6 @@ function recommendationGroupItem(
 ) {
   const groupBy = query.groupBy
   const sorted = [...recommendations].sort(compareRecommendationsForReview)
-  const first = sorted[0]
   const sourceLinks = uniqueRecommendationSourceLinks(sorted)
   const recommendationIds = sorted.map((recommendation) => recommendation.id)
   const totalEstimatedImpact =

@@ -153,3 +153,15 @@ export interface WikiSummaryResponse {
   totals: WikiTreeResponse['totals']
   health: WikiHealthResponse
 }
+
+export const WIKI_UI_VIEWS = ['page'] as const
+
+export type WikiUiView = (typeof WIKI_UI_VIEWS)[number]
+
+export interface WikiUiIntent {
+  id: string
+  view: WikiUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}

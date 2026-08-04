@@ -1,3 +1,4 @@
+import type { MailDraft } from '../client/types'
 import { invokeAivaultJson } from './aivault'
 import { readCachedContacts, writeCachedContacts } from './contacts-cache'
 import { isAuthenticated } from './gmail-auth'
@@ -105,6 +106,10 @@ export interface SendMailInput {
   subject: string
   body: string
   threadId?: string
+}
+
+export interface SaveGmailDraftInput extends SendMailInput {
+  draftId?: string
 }
 
 export interface MailAttachmentDownload {
@@ -1429,8 +1434,8 @@ export async function getThread(
 }
 
 type GmailLabelChanges = { addLabelIds?: string[]; removeLabelIds?: string[] }
-type GmailLabelResponse = { id?: string; labelIds?: string[] }
-type GmailThreadLabelResponse = { messages?: GmailLabelResponse[] }
+export type GmailLabelResponse = { id?: string; labelIds?: string[] }
+export type GmailThreadLabelResponse = { messages?: GmailLabelResponse[] }
 const LOCAL_ONLY_LABEL_IDS = new Set(['SNOOZED'])
 const THREAD_WIDE_LABEL_IDS = new Set(['INBOX', 'SPAM', 'TRASH'])
 
@@ -1503,13 +1508,15 @@ async function modifyGmailThreadLabels(
   )
 }
 
-function assertGmailLabels(
+export function assertGmailLabels(
   message: GmailLabelResponse,
   expected: { include?: string[]; exclude?: string[] },
 ) {
-  if (!Array.isArray(message.labelIds)) {
-    throw new Error('Gmail did not confirm the message label update.')
-  }
+  // A successful Gmail modify response is authoritative even when a broker
+  // intentionally projects only the resource id. Validate labels whenever
+  // they are present, without turning an accepted 2xx mutation into a false
+  // user-visible failure when the optional projection omits them.
+  if (!Array.isArray(message.labelIds)) return
 
   const labels = new Set(message.labelIds)
   for (const labelId of expected.include ?? []) {
@@ -1524,13 +1531,11 @@ function assertGmailLabels(
   }
 }
 
-function assertGmailThreadLabels(
+export function assertGmailThreadLabels(
   thread: GmailThreadLabelResponse,
   expected: { include?: string[]; exclude?: string[] },
 ) {
-  if (!Array.isArray(thread.messages) || thread.messages.length === 0) {
-    throw new Error('Gmail did not confirm the thread label update.')
-  }
+  if (!Array.isArray(thread.messages) || thread.messages.length === 0) return
 
   for (const message of thread.messages) {
     assertGmailLabels(message, expected)
@@ -1802,7 +1807,7 @@ function encodeHeader(value: string) {
     : value
 }
 
-function encodeRawEmail(input: SendMailInput) {
+export function encodeRawEmail(input: SendMailInput) {
   const headers = [
     `To: ${input.to}`,
     input.cc ? `Cc: ${input.cc}` : null,
@@ -1840,4 +1845,133 @@ export async function sendMessage(workspaceId: string, input: SendMailInput) {
     id: response.id,
     threadId: response.threadId,
   }
+}
+
+async function mapGmailDraft(
+  workspaceId: string,
+  draft: gmail_v1.Schema$Draft,
+): Promise<MailDraft> {
+  const message = draft.message ?? {}
+  const draftId = draft.id?.trim()
+  if (!draftId) throw new Error('Gmail returned a draft without an id')
+  const body = await extractBody(
+    workspaceId,
+    message.id ?? draftId,
+    message.payload ?? undefined,
+  )
+  const headers = message.payload?.headers
+  const timestamp = Number(message.internalDate ?? Date.now())
+  const threadId = message.threadId?.trim() || undefined
+
+  return {
+    id: draftId,
+    composer: {
+      mode: threadId ? 'reply' : 'new',
+      draftId,
+      to: getHeader(headers, 'To'),
+      cc: getHeader(headers, 'Cc'),
+      bcc: getHeader(headers, 'Bcc'),
+      subject: getHeader(headers, 'Subject'),
+      body: body.bodyText || body.bodyHtmlText,
+      threadId,
+    },
+    createdAt: Number.isFinite(timestamp) ? timestamp : Date.now(),
+    updatedAt: Number.isFinite(timestamp) ? timestamp : Date.now(),
+  }
+}
+
+export async function listGmailDrafts(workspaceId: string, maxResults = 30) {
+  const params = new URLSearchParams()
+  params.set('maxResults', String(Math.min(Math.max(maxResults, 1), 50)))
+  const response = await gmailJson<gmail_v1.Schema$ListDraftsResponse>(
+    workspaceId,
+    'google-gmail/drafts',
+    { path: gmailPath('/drafts', params) },
+  )
+
+  const drafts = await Promise.all(
+    (response.drafts ?? []).map(async (draft) => {
+      const id = draft.id?.trim()
+      if (!id) return null
+      return getGmailDraft(workspaceId, id)
+    }),
+  )
+  return drafts
+    .filter((draft): draft is MailDraft => draft !== null)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+export async function getGmailDraft(workspaceId: string, draftId: string) {
+  const params = new URLSearchParams({ format: 'full' })
+  const draft = await gmailJson<gmail_v1.Schema$Draft>(
+    workspaceId,
+    'google-gmail/drafts',
+    {
+      path: gmailPath(`/drafts/${encodeURIComponent(draftId)}`, params),
+    },
+  )
+  return mapGmailDraft(workspaceId, draft)
+}
+
+export async function saveGmailDraft(
+  workspaceId: string,
+  input: SaveGmailDraftInput,
+) {
+  const method = input.draftId ? 'PUT' : 'POST'
+  const path = input.draftId
+    ? gmailPath(`/drafts/${encodeURIComponent(input.draftId)}`)
+    : gmailPath('/drafts')
+  const response = await gmailJson<gmail_v1.Schema$Draft>(
+    workspaceId,
+    'google-gmail/drafts',
+    {
+      method,
+      path,
+      body: {
+        id: input.draftId,
+        message: {
+          raw: encodeRawEmail(input),
+          threadId: input.threadId,
+        },
+      },
+    },
+  )
+  const draftId = response.id?.trim() || input.draftId
+  if (!draftId) throw new Error('Gmail did not return the saved draft id')
+  const now = Date.now()
+  return {
+    id: draftId,
+    composer: {
+      mode: input.threadId ? ('reply' as const) : ('new' as const),
+      draftId,
+      to: input.to,
+      cc: input.cc ?? '',
+      bcc: input.bcc ?? '',
+      subject: input.subject,
+      body: input.body,
+      threadId: input.threadId,
+    },
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export async function deleteGmailDraft(workspaceId: string, draftId: string) {
+  await gmailJson<Record<string, never>>(workspaceId, 'google-gmail/drafts', {
+    method: 'DELETE',
+    path: gmailPath(`/drafts/${encodeURIComponent(draftId)}`),
+  })
+}
+
+export async function sendGmailDraft(workspaceId: string, draftId: string) {
+  const response = await gmailJson<gmail_v1.Schema$Message>(
+    workspaceId,
+    'google-gmail/drafts',
+    {
+      method: 'POST',
+      path: gmailPath('/drafts/send'),
+      body: { id: draftId },
+    },
+  )
+  return { id: response.id, threadId: response.threadId }
 }

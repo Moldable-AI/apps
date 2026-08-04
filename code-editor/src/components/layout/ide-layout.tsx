@@ -341,6 +341,7 @@ export function IDELayout({
           isBrowserOpen={!isBrowserCollapsed}
           onToggleSidebar={handleToggleSidebar}
           onToggleBrowser={handleToggleBrowser}
+          onBack={handleCloseProject}
         />
 
         {/* Main content */}

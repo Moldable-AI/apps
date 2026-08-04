@@ -1,3 +1,4 @@
 import app from '@moldable-ai/eslint-config/app'
 
-export default app
+// User projects live under data/ at runtime; they are content, not source.
+export default [{ ignores: ['data/**'] }, ...app]

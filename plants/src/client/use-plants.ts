@@ -102,6 +102,7 @@ export function useIdentifyPlantFromImage() {
     mutationFn: async (input: {
       heroImagePath: string
       imagePath?: string
+      ownershipStatus?: 'owned' | 'wishlist'
       room?: string
       location?: string
       notes?: string

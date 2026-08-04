@@ -2,7 +2,6 @@ import type { Slide } from '../../types'
 import type { Template } from '../types'
 
 const s = (slide: Slide): Slide => slide
-const IMG = 'assets/sample.jpg'
 
 const LECTURE_IMG = 'assets/lecture-cover.jpg'
 const SEM_FIG = 'assets/seminar-fig.jpg'

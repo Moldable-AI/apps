@@ -7,6 +7,7 @@ interface PresentOverlayProps {
   deckId: string
   version: string | number
   startIndex: number
+  onSlideChange: (index: number) => void
   onClose: () => void
 }
 
@@ -69,6 +70,7 @@ export function PresentOverlay({
   deckId,
   version,
   startIndex,
+  onSlideChange,
   onClose,
 }: PresentOverlayProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -149,6 +151,7 @@ export function PresentOverlay({
           active={startIndex}
           interactive
           autoFocusFrame
+          onSlideChange={onSlideChange}
           className="h-full w-full border-0"
           title="Presentation"
         />

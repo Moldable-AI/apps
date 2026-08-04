@@ -63,7 +63,7 @@ function StatusChip({
 }) {
   const cls = {
     muted: 'text-muted-foreground',
-    live: 'text-emerald-500',
+    live: 'text-success',
     busy: 'text-muted-foreground',
     error: 'text-destructive',
   }[tone]
@@ -72,7 +72,7 @@ function StatusChip({
       className={`flex items-center gap-1.5 text-[11px] font-medium ${cls}`}
     >
       {tone === 'live' ? (
-        <span className="size-1.5 rounded-full bg-emerald-500" />
+        <span className="bg-success size-1.5 rounded-full" />
       ) : null}
       {tone === 'busy' ? <Loader2 className="size-3 animate-spin" /> : null}
       {children}
@@ -350,7 +350,7 @@ export function NetlifyPublishRow({
                   className="border-border hover:bg-muted inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors"
                 >
                   {copied ? (
-                    <Check className="size-3.5 text-emerald-500" />
+                    <Check className="text-success size-3.5" />
                   ) : (
                     <Copy className="size-3.5" />
                   )}

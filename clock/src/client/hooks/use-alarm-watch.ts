@@ -41,7 +41,6 @@ export function useAlarmWatch() {
   useEffect(() => {
     if (!alarms) return
     const previousCheck = new Date(lastCheckedRef.current)
-    const date = new Date(now)
     lastCheckedRef.current = now
 
     if (alarms.length === 0) return

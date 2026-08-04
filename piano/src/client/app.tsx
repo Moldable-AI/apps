@@ -6,6 +6,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   type AppCommand,
+  AppFrameContent,
   popMoldableNavigation,
   pushMoldableNavigation,
   resetMoldableNavigation,
@@ -17,7 +18,6 @@ import {
 import { CourseView } from './components/course-view'
 import { LibraryView } from './components/library-view'
 import { type CourseContext, PracticeView } from './components/practice-view'
-import { SoundPicker } from './components/sound-picker'
 import {
   type PianoAudioSettings,
   type PianoInstrumentPack,
@@ -38,8 +38,26 @@ import type {
   SongWorkspacePracticeSettings,
 } from '../shared/song'
 import { getSongDuration } from '../shared/song'
+import {
+  PIANO_PLAYBACK_HEARTBEAT_MS,
+  type PianoPlaybackStatus,
+  type PianoUiIntent,
+  isTerminalPianoPlayback,
+} from '../shared/ui-intent'
 import { PIANO_PRESETS, type PianoPresetId } from './audio-presets'
 import { formatDuration } from './piano-utils'
+import {
+  type ActivePlaybackOwnership,
+  canAdoptPersistedPlaybackLease,
+  isCurrentPlaybackOwnership,
+  playbackOwnershipAfterLoss,
+  shouldCompletePlaybackOnRendererExit,
+} from './playback-ownership'
+import {
+  findFirstNoteStartingAtOrAfter,
+  sortNotesForPlayback,
+} from './playback-performance'
+import { createPlaybackTimeline } from './playback-timeline'
 import { useAudioOptions } from './use-audio-options'
 import { useCourses } from './use-courses'
 import { useFolders } from './use-folders'
@@ -77,6 +95,10 @@ const INSTRUMENTS_STORAGE_PATH =
 const AUDIO_MODEL_PATH = `${APP_SOURCE_PATH}/src/shared/audio.ts`
 const AUDIO_SCHEDULE_LOOKAHEAD_SECONDS = 0.12
 
+type PlaybackStartResult =
+  | { status: 'playing' }
+  | { status: 'interaction-required' | 'failed'; message: string }
+
 function songCommandDescription(song: SongSummary) {
   const credits = song.composer || song.artist || song.source
   const noteLabel = `${song.noteCount} ${song.noteCount === 1 ? 'note' : 'notes'}`
@@ -89,7 +111,7 @@ function songCommandDescription(song: SongSummary) {
 export function App() {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
-  const { folders } = useFolders()
+  const { folders, isLoading: foldersLoading } = useFolders()
   const cachedAudioSettings = queryClient.getQueryData<AudioSettingsResponse>([
     'audio-settings',
     workspaceId,
@@ -107,13 +129,41 @@ export function App() {
   >(null)
   const [libraryTab, setLibraryTab] = useState<'library' | 'courses'>('library')
   const [cursor, setCursor] = useState(0)
+  const [playbackTimeline] = useState(() => createPlaybackTimeline())
   const [practicePart, setPracticePart] = useState<PracticePart>('all')
   const [splitMidi, setSplitMidi] = useState(DEFAULT_SPLIT_MIDI)
   const [isPlaying, setIsPlaying] = useState(false)
+  const isPlayingRef = useRef(isPlaying)
+  const setPlaybackPlaying = useCallback((nextPlaying: boolean) => {
+    isPlayingRef.current = nextPlaying
+    setIsPlaying(nextPlaying)
+  }, [])
   const [isScrubbing, setIsScrubbing] = useState(false)
   const [songSoundLoadingLabel, setSongSoundLoadingLabel] = useState<
     string | null
   >(null)
+  const [playbackNotice, setPlaybackNotice] = useState<string | null>(null)
+  const playbackConsumerIdRef = useRef<string | null>(null)
+  if (!playbackConsumerIdRef.current) {
+    playbackConsumerIdRef.current = crypto.randomUUID()
+  }
+  const playbackConsumerId = playbackConsumerIdRef.current
+  const activePlaybackOwnershipRef = useRef<ActivePlaybackOwnership | null>(
+    null,
+  )
+  const startedVoicePlaybackRef = useRef<ActivePlaybackOwnership | null>(null)
+  const settlingPlaybackAttemptIdRef = useRef<string | null>(null)
+  const playbackClaimRetryRef = useRef<{
+    intentId: string | null
+    count: number
+  }>({ intentId: null, count: 0 })
+  const abandonedPlaybackAttemptIdsRef = useRef<Set<string>>(new Set())
+  const playbackRecoveryIntentIdRef = useRef<string | null>(null)
+  const checkUiIntentRef = useRef<() => Promise<void>>(async () => undefined)
+  const uiIntentCheckTimerRef = useRef<number | null>(null)
+  const recoverablePlaybackIntentRef = useRef<ActivePlaybackOwnership | null>(
+    null,
+  )
 
   const audioOptionsQuery = useAudioOptions()
   const instrumentPacks = useMemo(
@@ -391,6 +441,17 @@ export function App() {
   const playStartPerformanceRef = useRef(0)
   const playStartAudioTimeRef = useRef<number | null>(null)
   const lastCursorRef = useRef(0)
+  const commitCursor = useCallback(
+    (nextCursor: number) => {
+      const normalized = Number.isFinite(nextCursor)
+        ? Math.max(0, nextCursor)
+        : 0
+      lastCursorRef.current = normalized
+      playbackTimeline.setCursor(normalized)
+      setCursor(normalized)
+    },
+    [playbackTimeline],
+  )
   const lastLibraryRevisionRef = useRef<string | null>(null)
   const [playbackSpeed, setPlaybackSpeedState] = useState(1)
   const playbackSpeedRef = useRef(1)
@@ -568,6 +629,38 @@ export function App() {
   const song = songQuery.data ?? null
   const loadedSongId = song?.id ?? null
   const duration = song ? getSongDuration(song) : 0
+  const isSelectedSongSoundReady = useMemo(() => {
+    const effective = songSoundSettingsQuery.data?.effective
+    if (!effective) return songSoundSettingsQuery.isError
+
+    const presetReady =
+      !effective.presetId ||
+      !isPianoPresetId(effective.presetId) ||
+      presetId === effective.presetId
+    const requestedPack = effective.instrumentPackId
+      ? instrumentPacks.find(
+          (candidate) => candidate.id === effective.instrumentPackId,
+        )
+      : null
+    const installedInstrumentReady =
+      !requestedPack ||
+      requestedPack.status !== 'installed' ||
+      (activePackId === requestedPack.id &&
+        (!effective.instrumentId ||
+          activeInstrument?.id === effective.instrumentId ||
+          requestedPack.instruments.every(
+            (candidate) =>
+              candidate.id !== effective.instrumentId || !candidate.playable,
+          )))
+    return presetReady && installedInstrumentReady
+  }, [
+    activeInstrument?.id,
+    activePackId,
+    instrumentPacks,
+    presetId,
+    songSoundSettingsQuery.data?.effective,
+    songSoundSettingsQuery.isError,
+  ])
   const activeFolder = useMemo(
     () =>
       activeFolderId
@@ -575,13 +668,15 @@ export function App() {
         : null,
     [activeFolderId, folders],
   )
-  const visualCursor = cursor
   const practiceNotes = useMemo(() => {
     if (!song) return []
-    if (practicePart === 'all') return song.notes
-    return song.notes.filter((note) =>
-      noteMatchesPracticePart(note, practicePart, splitMidi),
-    )
+    const selectedNotes =
+      practicePart === 'all'
+        ? song.notes
+        : song.notes.filter((note) =>
+            noteMatchesPracticePart(note, practicePart, splitMidi),
+          )
+    return sortNotesForPlayback(selectedNotes)
   }, [practicePart, song, splitMidi])
   const suggestedSplitMidi = useMemo(() => {
     if (!song) return DEFAULT_SPLIT_MIDI
@@ -666,8 +761,8 @@ export function App() {
     const songsFolder =
       songsQuery.data?.songsDir ?? 'the Piano app data songs folder'
     const currentFolderContext = activeFolder
-      ? `Current folder: "${activeFolder.name}" (id ${activeFolder.id}). If creating a song in the current folder, prefer Piano RPC methods such as songs.upsert, songs.patch, songs.upsertFromFile, or songs.patchFromFile and assign folderId ${activeFolder.id}. For large generated songs, write a temporary JSON payload outside the songs folder and call songs.upsertFromFile or songs.patchFromFile so the app validates and persists once.`
-      : `Current folder: Library root (no folder is open). If creating a song in the current folder, prefer Piano RPC methods such as songs.upsert, songs.patch, songs.upsertFromFile, or songs.patchFromFile and do not add it to any folder unless the user names one. For large generated songs, write a temporary JSON payload outside the songs folder and call songs.upsertFromFile or songs.patchFromFile so the app validates and persists once.`
+      ? `Current folder: "${activeFolder.name}" (id ${activeFolder.id}). If creating a song in the current folder, prefer Piano RPC methods such as piano.songs.upsert, piano.songs.patch, piano.songs.upsertFromFile, or piano.songs.patchFromFile and assign folderId ${activeFolder.id}. For large generated songs, write a temporary JSON payload outside the songs folder and call piano.songs.upsertFromFile or piano.songs.patchFromFile so the app validates and persists once.`
+      : `Current folder: Library root (no folder is open). If creating a song in the current folder, prefer Piano RPC methods such as piano.songs.upsert, piano.songs.patch, piano.songs.upsertFromFile, or piano.songs.patchFromFile and do not add it to any folder unless the user names one. For large generated songs, write a temporary JSON payload outside the songs folder and call piano.songs.upsertFromFile or piano.songs.patchFromFile so the app validates and persists once.`
     const songContext = song
       ? `The user is practicing ${song.title}. Song JSON files are stored in ${songsFolder}. Current cursor: ${formatDuration(cursor)} of ${formatDuration(duration)}. ${currentFolderContext}`
       : `The user is browsing the Piano app library. ${currentFolderContext}`
@@ -685,15 +780,14 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
   ])
 
   useEffect(() => {
-    setCursor(0)
+    commitCursor(0)
     setPlaybackSpeedState(1)
     playbackSpeedRef.current = 1
-    setIsPlaying(false)
+    setPlaybackPlaying(false)
     playedNotesRef.current = new Set()
     playStartPerformanceRef.current = 0
     playStartAudioTimeRef.current = null
-    lastCursorRef.current = 0
-  }, [activeSongId])
+  }, [activeSongId, commitCursor, setPlaybackPlaying])
 
   useEffect(() => {
     if (!loadedSongId) return
@@ -703,8 +797,15 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
 
   useEffect(() => {
     stopAll()
-    setIsPlaying(false)
-  }, [activeInstrument?.id, activePackId, stopAll])
+    commitCursor(lastCursorRef.current)
+    setPlaybackPlaying(false)
+  }, [
+    activeInstrument?.id,
+    activePackId,
+    commitCursor,
+    setPlaybackPlaying,
+    stopAll,
+  ])
 
   const resetPlayedNotesForPart = useCallback(
     (nextPart: PracticePart, nextSplitMidi: number) => {
@@ -712,17 +813,18 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
         playedNotesRef.current = new Set()
         return
       }
+      const currentCursor = lastCursorRef.current
       playedNotesRef.current = new Set(
         song.notes
           .filter(
             (note) =>
               noteMatchesPracticePart(note, nextPart, nextSplitMidi) &&
-              note.start + note.duration < cursor,
+              note.start + note.duration < currentCursor,
           )
           .map((note) => note.id),
       )
     },
-    [cursor, song],
+    [song],
   )
 
   const handlePracticePartChange = useCallback(
@@ -741,11 +843,11 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
       stopAll()
       resetPlayedNotesForPart(practicePart, bounded)
       if (isPlaying) {
+        const currentCursor = lastCursorRef.current
         stopAll()
-        playStartCursorRef.current = cursor
+        playStartCursorRef.current = currentCursor
         playStartPerformanceRef.current = performance.now()
         playStartAudioTimeRef.current = getCurrentTime()
-        lastCursorRef.current = cursor
       }
       if (activeSongId) {
         void fetchWithWorkspace(
@@ -769,7 +871,6 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
     },
     [
       activeSongId,
-      cursor,
       fetchWithWorkspace,
       getCurrentTime,
       isPlaying,
@@ -806,79 +907,359 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
     prewarm,
   ])
 
-  const activeMidi = useMemo(() => {
-    return new Set(
-      practiceNotes
-        .filter(
-          (note) =>
-            visualCursor >= note.start &&
-            visualCursor < note.start + note.duration,
-        )
-        .map((note) => note.midi),
-    )
-  }, [practiceNotes, visualCursor])
+  const reportPlaybackIntent = useCallback(
+    async (
+      intentId: string,
+      attemptId: string,
+      status: Extract<
+        PianoPlaybackStatus,
+        'playing' | 'completed' | 'interaction-required' | 'failed'
+      >,
+      message?: string,
+    ) => {
+      const response = await fetchWithWorkspace(
+        `/api/moldable/ui-intent/${encodeURIComponent(intentId)}/playback`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            attemptId,
+            consumerId: playbackConsumerId,
+            status,
+            message,
+          }),
+        },
+      )
+      if (!response.ok) {
+        throw new Error('Could not persist Piano playback status.')
+      }
+    },
+    [fetchWithWorkspace, playbackConsumerId],
+  )
 
-  const upcomingMidi = useMemo(() => {
-    return new Set(
-      practiceNotes
-        .filter(
-          (note) =>
-            note.start > visualCursor && note.start <= visualCursor + 1.6,
+  const completePlaybackOwnership = useCallback(
+    async (
+      ownership: ActivePlaybackOwnership,
+      options: { keepalive?: boolean } = {},
+    ) => {
+      if (settlingPlaybackAttemptIdRef.current === ownership.attemptId) return
+      settlingPlaybackAttemptIdRef.current = ownership.attemptId
+      try {
+        const response = await fetchWithWorkspace(
+          `/api/moldable/ui-intent/${encodeURIComponent(ownership.intentId)}/playback`,
+          {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              attemptId: ownership.attemptId,
+              consumerId: ownership.consumerId,
+              status: 'completed',
+            }),
+            keepalive: options.keepalive,
+          },
         )
-        .map((note) => note.midi),
-    )
-  }, [practiceNotes, visualCursor])
+        if (!response.ok) {
+          throw new Error('Could not settle Piano playback status.')
+        }
+        if (
+          activePlaybackOwnershipRef.current?.attemptId === ownership.attemptId
+        ) {
+          activePlaybackOwnershipRef.current = null
+        }
+        if (
+          startedVoicePlaybackRef.current?.attemptId === ownership.attemptId
+        ) {
+          startedVoicePlaybackRef.current = null
+        }
+      } finally {
+        if (settlingPlaybackAttemptIdRef.current === ownership.attemptId) {
+          settlingPlaybackAttemptIdRef.current = null
+        }
+      }
+    },
+    [fetchWithWorkspace],
+  )
 
-  const startPlayback = useCallback(async () => {
-    if (!song) return
-    // Clear stale scheduled notes before starting. Server restarts can leave the
-    // browser audio graph alive, so each play needs a fresh scheduler anchor.
-    stopAll()
-    await prepare()
-    const startCursor = cursor >= duration - 0.05 ? 0 : cursor
-    setCursor(startCursor)
-    playedNotesRef.current = new Set(
-      practiceNotes
-        .filter((note) => note.start + note.duration < startCursor)
-        .map((note) => note.id),
-    )
-    playStartCursorRef.current = startCursor
-    playStartPerformanceRef.current = performance.now()
-    playStartAudioTimeRef.current = getCurrentTime()
-    lastCursorRef.current = startCursor
-    setIsPlaying(true)
-  }, [cursor, duration, getCurrentTime, practiceNotes, prepare, song, stopAll])
+  const releasePlaybackOwnership = useCallback(
+    (
+      ownership: ActivePlaybackOwnership | null,
+      options: { keepalive?: boolean } = {},
+    ) => {
+      if (!ownership) return
+      if (
+        activePlaybackOwnershipRef.current?.attemptId === ownership.attemptId
+      ) {
+        activePlaybackOwnershipRef.current = null
+      }
+      if (
+        recoverablePlaybackIntentRef.current?.attemptId === ownership.attemptId
+      ) {
+        recoverablePlaybackIntentRef.current = null
+      }
+      if (startedVoicePlaybackRef.current?.attemptId === ownership.attemptId) {
+        startedVoicePlaybackRef.current = null
+      }
+      stopAll()
+      void fetchWithWorkspace(
+        `/api/moldable/ui-intent/${encodeURIComponent(ownership.intentId)}/release-playback`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            attemptId: ownership.attemptId,
+            consumerId: ownership.consumerId,
+          }),
+          keepalive: options.keepalive,
+        },
+      ).catch(() => undefined)
+    },
+    [fetchWithWorkspace, stopAll],
+  )
+
+  const scheduleUiIntentCheck = useCallback((delayMs: number) => {
+    if (uiIntentCheckTimerRef.current !== null) {
+      window.clearTimeout(uiIntentCheckTimerRef.current)
+    }
+    uiIntentCheckTimerRef.current = window.setTimeout(() => {
+      uiIntentCheckTimerRef.current = null
+      void checkUiIntentRef.current()
+    }, delayMs)
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (uiIntentCheckTimerRef.current !== null) {
+        window.clearTimeout(uiIntentCheckTimerRef.current)
+      }
+    },
+    [],
+  )
+
+  const abandonPlaybackOwnership = useCallback(
+    (ownership: ActivePlaybackOwnership) => {
+      const afterLoss = playbackOwnershipAfterLoss(
+        {
+          active: activePlaybackOwnershipRef.current,
+          recoverable: recoverablePlaybackIntentRef.current,
+          started: startedVoicePlaybackRef.current,
+          abandonedAttemptIds: abandonedPlaybackAttemptIdsRef.current,
+        },
+        ownership,
+      )
+      activePlaybackOwnershipRef.current = afterLoss.active
+      recoverablePlaybackIntentRef.current = afterLoss.recoverable
+      startedVoicePlaybackRef.current = afterLoss.started
+      abandonedPlaybackAttemptIdsRef.current = new Set(
+        afterLoss.abandonedAttemptIds,
+      )
+      // Clear "started" ownership before flipping isPlaying. Otherwise the
+      // stopped-renderer effect could falsely mark this cut-off attempt
+      // completed, and the next GET could zombie-adopt its silent lease.
+      playbackRecoveryIntentIdRef.current = ownership.intentId
+      startedPlaybackIntentIdsRef.current.delete(ownership.intentId)
+      seenUiIntentIdsRef.current.delete(ownership.intentId)
+      stopAll()
+      commitCursor(lastCursorRef.current)
+      setPlaybackPlaying(false)
+      releasePlaybackOwnership(ownership, { keepalive: true })
+    },
+    [commitCursor, releasePlaybackOwnership, setPlaybackPlaying, stopAll],
+  )
+
+  const completeStoppedPlaybackOrRecover = useCallback(
+    async (ownership: ActivePlaybackOwnership) => {
+      try {
+        await completePlaybackOwnership(ownership, { keepalive: true })
+      } catch {
+        if (
+          !isPlayingRef.current &&
+          isCurrentPlaybackOwnership(
+            ownership,
+            activePlaybackOwnershipRef.current,
+            abandonedPlaybackAttemptIdsRef.current,
+          ) &&
+          startedVoicePlaybackRef.current?.attemptId === ownership.attemptId
+        ) {
+          abandonPlaybackOwnership(ownership)
+          scheduleUiIntentCheck(250)
+        }
+      }
+    },
+    [
+      abandonPlaybackOwnership,
+      completePlaybackOwnership,
+      scheduleUiIntentCheck,
+    ],
+  )
+
+  useEffect(() => {
+    if (isPlaying) return
+    const ownership = startedVoicePlaybackRef.current
+    if (!ownership) return
+    let cancelled = false
+    let retryTimer: number | null = null
+    const settle = async () => {
+      try {
+        await completePlaybackOwnership(ownership, { keepalive: true })
+      } catch {
+        if (
+          cancelled ||
+          isPlayingRef.current ||
+          !isCurrentPlaybackOwnership(
+            ownership,
+            activePlaybackOwnershipRef.current,
+            abandonedPlaybackAttemptIdsRef.current,
+          ) ||
+          startedVoicePlaybackRef.current?.attemptId !== ownership.attemptId
+        ) {
+          return
+        }
+        retryTimer = window.setTimeout(() => void settle(), 500)
+      }
+    }
+    void settle()
+    return () => {
+      cancelled = true
+      if (retryTimer !== null) window.clearTimeout(retryTimer)
+    }
+  }, [completePlaybackOwnership, isPlaying])
+
+  const startPlayback = useCallback(
+    async (
+      options: { restart?: boolean; canStart?: () => boolean } = {},
+    ): Promise<PlaybackStartResult> => {
+      if (!song) {
+        return {
+          status: 'failed',
+          message: 'The requested song is not ready.',
+        }
+      }
+      // Clear stale scheduled notes before starting. Server restarts can leave
+      // the browser audio graph alive, so each play gets one fresh scheduler
+      // anchor after the selected song and instrument are both ready.
+      stopAll()
+      try {
+        const preparation = await prepare()
+        if (preparation.status !== 'ready') {
+          setPlaybackNotice(preparation.message)
+          return preparation
+        }
+        if (options.canStart && !options.canStart()) {
+          stopAll()
+          return {
+            status: 'failed',
+            message: 'Playback moved to the active Piano window.',
+          }
+        }
+        const currentCursor = playbackTimeline.getCursor()
+        const startCursor =
+          options.restart || currentCursor >= duration - 0.05
+            ? 0
+            : currentCursor
+        commitCursor(startCursor)
+        playedNotesRef.current = new Set(
+          practiceNotes
+            .filter((note) => note.start + note.duration < startCursor)
+            .map((note) => note.id),
+        )
+        playStartCursorRef.current = startCursor
+        playStartPerformanceRef.current = performance.now()
+        playStartAudioTimeRef.current = getCurrentTime()
+        setPlaybackNotice(null)
+        setPlaybackPlaying(true)
+        return { status: 'playing' }
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Piano could not prepare audio playback.'
+        setPlaybackNotice(message)
+        return { status: 'failed', message }
+      }
+    },
+    [
+      commitCursor,
+      duration,
+      getCurrentTime,
+      playbackTimeline,
+      practiceNotes,
+      prepare,
+      setPlaybackPlaying,
+      song,
+      stopAll,
+    ],
+  )
 
   const pausePlayback = useCallback(() => {
-    setIsPlaying(false)
+    commitCursor(lastCursorRef.current)
+    setPlaybackPlaying(false)
     stopAll()
     playStartPerformanceRef.current = 0
     playStartAudioTimeRef.current = null
-  }, [stopAll])
+  }, [commitCursor, setPlaybackPlaying, stopAll])
 
   const togglePlay = useCallback(() => {
     if (isPlaying) {
       pausePlayback()
     } else {
-      void startPlayback()
+      void startPlayback().then((result) => {
+        const pending = recoverablePlaybackIntentRef.current
+        if (!pending || result.status !== 'playing') return
+        recoverablePlaybackIntentRef.current = null
+        void reportPlaybackIntent(
+          pending.intentId,
+          pending.attemptId,
+          'playing',
+        )
+          .then(() => {
+            if (
+              !isCurrentPlaybackOwnership(
+                pending,
+                activePlaybackOwnershipRef.current,
+                abandonedPlaybackAttemptIdsRef.current,
+              )
+            ) {
+              return
+            }
+            startedVoicePlaybackRef.current = pending
+            if (!isPlayingRef.current) {
+              void completeStoppedPlaybackOrRecover(pending)
+            }
+          })
+          .catch(() => {
+            if (
+              activePlaybackOwnershipRef.current?.attemptId ===
+              pending.attemptId
+            ) {
+              abandonPlaybackOwnership(pending)
+              scheduleUiIntentCheck(250)
+            }
+          })
+      })
     }
-  }, [isPlaying, pausePlayback, startPlayback])
+  }, [
+    abandonPlaybackOwnership,
+    completeStoppedPlaybackOrRecover,
+    isPlaying,
+    pausePlayback,
+    reportPlaybackIntent,
+    scheduleUiIntentCheck,
+    startPlayback,
+  ])
 
   const restartPlayback = useCallback(() => {
-    setIsPlaying(false)
+    setPlaybackPlaying(false)
     stopAll()
-    setCursor(0)
+    commitCursor(0)
     playedNotesRef.current = new Set()
     playStartPerformanceRef.current = 0
     playStartAudioTimeRef.current = null
-    lastCursorRef.current = 0
-  }, [stopAll])
+  }, [commitCursor, setPlaybackPlaying, stopAll])
 
   const seekTo = useCallback(
     (nextCursor: number) => {
       const bounded = Math.min(Math.max(nextCursor, 0), duration)
-      setCursor(bounded)
-      lastCursorRef.current = bounded
+      commitCursor(bounded)
       if (song) {
         playedNotesRef.current = new Set(
           practiceNotes
@@ -893,7 +1274,15 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
         playStartAudioTimeRef.current = getCurrentTime()
       }
     },
-    [duration, getCurrentTime, isPlaying, practiceNotes, song, stopAll],
+    [
+      commitCursor,
+      duration,
+      getCurrentTime,
+      isPlaying,
+      practiceNotes,
+      song,
+      stopAll,
+    ],
   )
 
   const startScrubbing = useCallback(() => {
@@ -944,21 +1333,29 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
         break
       }
 
-      for (const note of practiceNotes) {
+      const firstScheduledNoteIndex = findFirstNoteStartingAtOrAfter(
+        practiceNotes,
+        previousCursor - 0.02,
+      )
+      for (
+        let noteIndex = firstScheduledNoteIndex;
+        noteIndex < practiceNotes.length;
+        noteIndex += 1
+      ) {
+        const note = practiceNotes[noteIndex]
+        if (note.start >= scheduleCap) break
         if (playedNotesRef.current.has(note.id)) continue
         // Note.start strictly less-than the cap: a note that starts exactly at
         // a section boundary belongs to the next section and should wait.
-        if (note.start >= previousCursor - 0.02 && note.start < scheduleCap) {
-          const musicDelay = Math.max(0, note.start - nextCursor)
-          // Audio delay/duration are in wall-clock seconds, so divide by speed.
-          playMidi(
-            note.midi,
-            note.duration / speed,
-            note.velocity,
-            musicDelay / speed,
-          )
-          playedNotesRef.current.add(note.id)
-        }
+        const musicDelay = Math.max(0, note.start - nextCursor)
+        // Audio delay/duration are in wall-clock seconds, so divide by speed.
+        playMidi(
+          note.midi,
+          note.duration / speed,
+          note.velocity,
+          musicDelay / speed,
+        )
+        playedNotesRef.current.add(note.id)
       }
 
       if (pauseAtBoundary !== null) {
@@ -973,8 +1370,7 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
             pauseAtBoundary <= section.end + 0.001,
         )
         const rewindTarget = justFinished?.start ?? pauseAtBoundary
-        setCursor(rewindTarget)
-        lastCursorRef.current = rewindTarget
+        commitCursor(rewindTarget)
         if (justFinished) {
           // Allow the section's notes to play again on the next Play.
           for (const note of practiceNotes) {
@@ -983,7 +1379,7 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
             }
           }
         }
-        setIsPlaying(false)
+        setPlaybackPlaying(false)
         playStartPerformanceRef.current = 0
         playStartAudioTimeRef.current = null
         return
@@ -993,8 +1389,7 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
         const tutorialSections = song.tutorial?.sections ?? []
         const finalSection = tutorialSections[tutorialSections.length - 1]
         if (finalSection && previousCursor >= finalSection.start - 0.02) {
-          setCursor(finalSection.start)
-          lastCursorRef.current = finalSection.start
+          commitCursor(finalSection.start)
           // Let the last section replay immediately, matching earlier
           // tutorial section pauses.
           for (const note of practiceNotes) {
@@ -1002,22 +1397,21 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
               playedNotesRef.current.delete(note.id)
             }
           }
-          setIsPlaying(false)
+          setPlaybackPlaying(false)
           playStartPerformanceRef.current = 0
           playStartAudioTimeRef.current = null
           return
         }
 
-        setCursor(nextCursor)
-        lastCursorRef.current = nextCursor
-        setIsPlaying(false)
+        commitCursor(nextCursor)
+        setPlaybackPlaying(false)
         playStartPerformanceRef.current = 0
         playStartAudioTimeRef.current = null
         return
       }
 
-      setCursor(nextCursor)
       lastCursorRef.current = nextCursor
+      playbackTimeline.setCursor(nextCursor)
 
       rafRef.current = requestAnimationFrame(tick)
     }
@@ -1027,12 +1421,15 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     }
   }, [
+    commitCursor,
     duration,
     getCurrentTime,
     isPlaying,
     isScrubbing,
+    playbackTimeline,
     playMidi,
     practiceNotes,
+    setPlaybackPlaying,
     song,
   ])
 
@@ -1056,15 +1453,17 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
   const closeSong = useCallback(
     (sync: 'pop' | 'none' = 'pop') => {
       if (sync === 'pop') popMoldableNavigation()
-      setIsPlaying(false)
+      setPlaybackPlaying(false)
       stopAll()
-      setCursor(0)
+      setPlaybackNotice(null)
+      recoverablePlaybackIntentRef.current = null
+      commitCursor(0)
       setActiveSongId(null)
       // Reaching here means we exited the lesson without going to the previous
       // one — the breadcrumb is no longer relevant.
       lessonHistoryRef.current = []
     },
-    [stopAll],
+    [commitCursor, setPlaybackPlaying, stopAll],
   )
 
   const closeFolder = useCallback((sync: 'pop' | 'none' = 'pop') => {
@@ -1134,26 +1533,44 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
   )
 
   const openSongFromCommand = useCallback(
-    (songId: string) => {
+    (songId: string, folderId?: string) => {
       const nextSong = songsQuery.data?.songs.find((item) => item.id === songId)
       if (!nextSong || nextSong.id === activeSongId) return
 
       resetMoldableNavigation()
+      const originFolder = folderId
+        ? folders.find((folder) => folder.id === folderId)
+        : undefined
+      if (originFolder) {
+        pushMoldableNavigation({
+          id: `folder:${originFolder.id}`,
+          title: originFolder.name,
+        })
+      }
       pushMoldableNavigation({
         id: `song:${nextSong.id}`,
         title: nextSong.title,
       })
-      setIsPlaying(false)
+      setPlaybackPlaying(false)
       stopAll()
-      setCursor(0)
-      setActiveFolderId(null)
+      setPlaybackNotice(null)
+      recoverablePlaybackIntentRef.current = null
+      commitCursor(0)
+      setActiveFolderId(originFolder?.id ?? null)
       setActiveCourseId(null)
       setActiveCourseLessonId(null)
       lessonHistoryRef.current = []
       setLibraryTab('library')
       setActiveSongId(nextSong.id)
     },
-    [activeSongId, songsQuery.data?.songs, stopAll],
+    [
+      activeSongId,
+      commitCursor,
+      folders,
+      setPlaybackPlaying,
+      songsQuery.data?.songs,
+      stopAll,
+    ],
   )
 
   const pianoCommands = useMemo<AppCommand[]>(() => {
@@ -1197,9 +1614,9 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
       if (activeCourseId && lessonHistoryRef.current.length > 0) {
         const previous = lessonHistoryRef.current.pop()
         if (previous) {
-          setIsPlaying(false)
+          setPlaybackPlaying(false)
           stopAll()
-          setCursor(0)
+          commitCursor(0)
           setActiveCourseLessonId(previous.lessonId)
           setActiveSongId(previous.songId)
           void fetchWithWorkspace(`/api/courses/${activeCourseId}/current`, {
@@ -1229,6 +1646,533 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
     [coursesQuery.data?.courses],
   )
 
+  // ─── Moldable drive contract (OB-008) ───────────────────────────────
+  // A1: refresh queries when chat/agent RPC calls mutate this workspace.
+  // A2: poll the per-workspace ui-intent slot (on mount and on every
+  // app-api-changed message), apply the navigation visibly, then ack it.
+
+  const seenUiIntentIdsRef = useRef<Set<string>>(new Set())
+  const appliedUiIntentIdsRef = useRef<Set<string>>(new Set())
+  const startedPlaybackIntentIdsRef = useRef<Set<string>>(new Set())
+  const [pendingUiIntent, setPendingUiIntent] = useState<PianoUiIntent | null>(
+    null,
+  )
+
+  const checkUiIntent = useCallback(async () => {
+    try {
+      const res = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!res.ok) throw new Error('Could not refresh Piano UI intent')
+      const intent = (await res.json()) as PianoUiIntent | null
+      if (
+        !intent ||
+        typeof intent.id !== 'string' ||
+        typeof intent.view !== 'string'
+      ) {
+        playbackRecoveryIntentIdRef.current = null
+        return
+      }
+      const recoveryIntentId = playbackRecoveryIntentIdRef.current
+      if (recoveryIntentId && recoveryIntentId !== intent.id) {
+        playbackRecoveryIntentIdRef.current = null
+      }
+      if (
+        seenUiIntentIdsRef.current.has(intent.id) &&
+        recoveryIntentId !== intent.id
+      ) {
+        return
+      }
+      setPendingUiIntent(intent)
+    } catch {
+      if (playbackRecoveryIntentIdRef.current) {
+        scheduleUiIntentCheck(1_000)
+      }
+    }
+  }, [fetchWithWorkspace, scheduleUiIntentCheck])
+  checkUiIntentRef.current = checkUiIntent
+
+  useEffect(() => {
+    void checkUiIntent()
+  }, [checkUiIntent])
+
+  const invalidateForAppApiMethod = useCallback(
+    (method: string) => {
+      const readOnlyMethods = new Set([
+        'piano.songs.list',
+        'piano.songs.get',
+        'piano.songs.getSoundSettings',
+        'piano.folders.list',
+        'piano.library.revision',
+        'piano.ui.describe',
+        'piano.ui.read',
+        // Navigation methods only write the ui-intent slot, which
+        // checkUiIntent picks up separately.
+        'piano.ui.navigate',
+        'piano.ui.openPiece',
+        'piano.ui.practiceMode',
+        'piano.ui.playPiece',
+        'piano.ui.playbackStatus',
+      ])
+      if (readOnlyMethods.has(method)) return
+
+      if (method.startsWith('piano.songs.')) {
+        // Song mutations can touch song documents, folder placement, and
+        // per-song sound settings.
+        void queryClient.invalidateQueries({
+          queryKey: ['songs', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['folders', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['song-previews', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['library-revision', workspaceId],
+        })
+        void queryClient.invalidateQueries({ queryKey: ['song'] })
+        void queryClient.invalidateQueries({
+          queryKey: ['song-sound-settings'],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['song-workspace-settings'],
+        })
+        return
+      }
+
+      // Unknown or future method — refresh every workspace-scoped query.
+      void queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey.includes(workspaceId),
+      })
+    },
+    [queryClient, workspaceId],
+  )
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: unknown
+        targetAppId?: unknown
+        workspaceId?: unknown
+        method?: unknown
+      } | null
+      if (!data || data.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'piano') return
+      if (
+        typeof data.workspaceId === 'string' &&
+        data.workspaceId !== workspaceId
+      ) {
+        return
+      }
+      invalidateForAppApiMethod(
+        typeof data.method === 'string' ? data.method : '',
+      )
+      void checkUiIntent()
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [checkUiIntent, invalidateForAppApiMethod, workspaceId])
+
+  useEffect(() => {
+    let heartbeatInFlight = false
+    let disposed = false
+
+    const loseOwnership = (ownership: ActivePlaybackOwnership) => {
+      if (
+        activePlaybackOwnershipRef.current?.attemptId !== ownership.attemptId
+      ) {
+        return
+      }
+      abandonPlaybackOwnership(ownership)
+      setPendingUiIntent(null)
+      if (!disposed) scheduleUiIntentCheck(250)
+    }
+
+    const heartbeat = async () => {
+      const ownership = activePlaybackOwnershipRef.current
+      if (!ownership || heartbeatInFlight || disposed) return
+      heartbeatInFlight = true
+      try {
+        const response = await fetchWithWorkspace(
+          `/api/moldable/ui-intent/${encodeURIComponent(ownership.intentId)}/playback-heartbeat`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              attemptId: ownership.attemptId,
+              consumerId: ownership.consumerId,
+            }),
+          },
+        )
+        if (!response.ok) loseOwnership(ownership)
+      } catch {
+        // Continuing audio without a renewable lease could overlap a
+        // replacement renderer. Stop conservatively and let the durable
+        // queued intent be reclaimed when the local server responds again.
+        loseOwnership(ownership)
+      } finally {
+        heartbeatInFlight = false
+      }
+    }
+
+    const releaseForRendererExit = () => {
+      const ownership = activePlaybackOwnershipRef.current
+      if (!ownership) return
+      stopAll()
+      if (
+        shouldCompletePlaybackOnRendererExit(
+          ownership,
+          startedVoicePlaybackRef.current,
+        )
+      ) {
+        void completePlaybackOwnership(ownership, {
+          keepalive: true,
+        }).catch(() => undefined)
+        return
+      }
+      releasePlaybackOwnership(ownership, { keepalive: true })
+    }
+
+    const heartbeatId = window.setInterval(
+      () => void heartbeat(),
+      PIANO_PLAYBACK_HEARTBEAT_MS,
+    )
+    window.addEventListener('pagehide', releaseForRendererExit)
+    window.addEventListener('beforeunload', releaseForRendererExit)
+
+    return () => {
+      disposed = true
+      window.clearInterval(heartbeatId)
+      window.removeEventListener('pagehide', releaseForRendererExit)
+      window.removeEventListener('beforeunload', releaseForRendererExit)
+      releaseForRendererExit()
+    }
+  }, [
+    abandonPlaybackOwnership,
+    completePlaybackOwnership,
+    fetchWithWorkspace,
+    releasePlaybackOwnership,
+    scheduleUiIntentCheck,
+    stopAll,
+  ])
+
+  const applyUiIntent = useCallback(
+    (intent: PianoUiIntent): 'applied' | 'waiting' | 'stale' => {
+      const resetToLibraryRoot = () => {
+        resetMoldableNavigation()
+        setPlaybackPlaying(false)
+        stopAll()
+        setPlaybackNotice(null)
+        recoverablePlaybackIntentRef.current = null
+        commitCursor(0)
+        setActiveSongId(null)
+        setActiveFolderId(null)
+        setActiveCourseId(null)
+        setActiveCourseLessonId(null)
+        lessonHistoryRef.current = []
+      }
+
+      if (intent.view === 'library' || intent.view === 'courses') {
+        resetToLibraryRoot()
+        setLibraryTab(intent.view === 'courses' ? 'courses' : 'library')
+        return 'applied'
+      }
+
+      if (!intent.entityId) return 'stale'
+
+      if (intent.view === 'folder') {
+        if (foldersLoading) return 'waiting'
+        const folder = folders.find(
+          (candidate) => candidate.id === intent.entityId,
+        )
+        if (!folder) return 'stale'
+        resetToLibraryRoot()
+        setLibraryTab('library')
+        openFolder(folder)
+        return 'applied'
+      }
+
+      if (intent.view === 'course') {
+        if (coursesQuery.isLoading) return 'waiting'
+        const summary = courseSummaries.find(
+          (candidate) => candidate.course.id === intent.entityId,
+        )
+        if (!summary) return 'stale'
+        resetToLibraryRoot()
+        openCourse(summary.course.id)
+        return 'applied'
+      }
+
+      if (intent.view === 'lesson') {
+        if (coursesQuery.isLoading) return 'waiting'
+        const courseIdHint =
+          typeof intent.params?.courseId === 'string'
+            ? intent.params.courseId
+            : undefined
+        for (const summary of courseSummaries) {
+          if (courseIdHint && summary.course.id !== courseIdHint) continue
+          const lesson = summary.course.modules
+            .flatMap((module) => module.lessons)
+            .find((candidate) => candidate.id === intent.entityId)
+          if (!lesson) continue
+          resetToLibraryRoot()
+          openCourse(summary.course.id)
+          openLessonFromCourse(lesson.id, lesson.songId, summary.course.id)
+          return 'applied'
+        }
+        return 'stale'
+      }
+
+      if (intent.view === 'practice') {
+        if (songsQuery.isLoading) return 'waiting'
+        const target = songsQuery.data?.songs.find(
+          (candidate) => candidate.id === intent.entityId,
+        )
+        if (!target) return 'stale'
+        const part = intent.params?.part
+        const practiceModeRequested = intent.params?.mode === 'practice'
+        const playbackRequested = intent.playback?.type === 'play'
+        if (target.id === activeSongId) {
+          if (practiceModeRequested || playbackRequested) {
+            setPlaybackPlaying(false)
+            stopAll()
+            commitCursor(0)
+            playedNotesRef.current = new Set()
+          }
+        } else {
+          const folderId =
+            typeof intent.params?.folderId === 'string'
+              ? intent.params.folderId
+              : undefined
+          openSongFromCommand(target.id, folderId)
+          return 'waiting'
+        }
+        if (part === 'all' || part === 'bass' || part === 'melody') {
+          setPracticePart(part)
+        } else if (practiceModeRequested) {
+          setPracticePart('all')
+        }
+        return 'applied'
+      }
+
+      return 'stale'
+    },
+    [
+      activeSongId,
+      commitCursor,
+      courseSummaries,
+      coursesQuery.isLoading,
+      folders,
+      foldersLoading,
+      openCourse,
+      openFolder,
+      openLessonFromCourse,
+      openSongFromCommand,
+      setPlaybackPlaying,
+      songsQuery.data?.songs,
+      songsQuery.isLoading,
+      stopAll,
+    ],
+  )
+
+  useEffect(() => {
+    if (!pendingUiIntent) return
+    const intent = pendingUiIntent
+
+    // Final playback state is durable for agent status queries, but it is not
+    // a new navigation command. A fresh renderer must not reopen an old song.
+    if (intent.playback && isTerminalPianoPlayback(intent.playback)) {
+      if (playbackRecoveryIntentIdRef.current === intent.id) {
+        playbackRecoveryIntentIdRef.current = null
+      }
+      if (intent.playback.status === 'failed') {
+        setPlaybackNotice(
+          intent.playback.message ?? 'Piano could not start playback.',
+        )
+      }
+      seenUiIntentIdsRef.current.add(intent.id)
+      setPendingUiIntent(null)
+      return
+    }
+
+    if (!appliedUiIntentIdsRef.current.has(intent.id)) {
+      const navigationStatus = applyUiIntent(intent)
+      if (navigationStatus === 'waiting') return
+      appliedUiIntentIdsRef.current.add(intent.id)
+
+      if (navigationStatus === 'stale') {
+        seenUiIntentIdsRef.current.add(intent.id)
+        setPendingUiIntent(null)
+        void fetchWithWorkspace(
+          `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+          { method: 'DELETE' },
+        ).catch(() => undefined)
+        return
+      }
+    }
+
+    if (!intent.playback) {
+      seenUiIntentIdsRef.current.add(intent.id)
+      setPendingUiIntent(null)
+      void fetchWithWorkspace(
+        `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+        { method: 'DELETE' },
+      ).catch(() => undefined)
+      return
+    }
+
+    const ownedByThisRenderer = canAdoptPersistedPlaybackLease(
+      intent.playback,
+      playbackConsumerId,
+      abandonedPlaybackAttemptIdsRef.current,
+    )
+    if (ownedByThisRenderer && intent.playback.attemptId) {
+      const ownership: ActivePlaybackOwnership = {
+        intentId: intent.id,
+        attemptId: intent.playback.attemptId,
+        consumerId: playbackConsumerId,
+      }
+      activePlaybackOwnershipRef.current = ownership
+      if (intent.playback.status === 'interaction-required') {
+        recoverablePlaybackIntentRef.current = ownership
+        setPlaybackNotice(
+          intent.playback.message ??
+            'Piano is ready. Press Play once to allow audio.',
+        )
+      }
+      seenUiIntentIdsRef.current.add(intent.id)
+      setPendingUiIntent(null)
+      return
+    }
+
+    const audioUiReady =
+      loadedSongId === intent.entityId &&
+      !songQuery.isLoading &&
+      !audioOptionsQuery.isLoading &&
+      !audioSettingsQuery.isLoading &&
+      !songSoundSettingsQuery.isLoading &&
+      !songWorkspaceSettingsQuery.isLoading &&
+      isSelectedSongSoundReady &&
+      !songSoundLoadingLabel
+    if (!audioUiReady) return
+    if (startedPlaybackIntentIdsRef.current.has(intent.id)) return
+    startedPlaybackIntentIdsRef.current.add(intent.id)
+
+    void (async () => {
+      try {
+        const response = await fetchWithWorkspace(
+          `/api/moldable/ui-intent/${encodeURIComponent(intent.id)}/claim-playback`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ consumerId: playbackConsumerId }),
+          },
+        )
+        if (!response.ok) throw new Error('Could not claim playback intent.')
+        const body = (await response.json()) as {
+          claimed: boolean
+          intent: PianoUiIntent
+        }
+        if (!body.claimed) {
+          startedPlaybackIntentIdsRef.current.delete(intent.id)
+          setPendingUiIntent(null)
+          const previousRetry = playbackClaimRetryRef.current
+          const retryCount =
+            previousRetry.intentId === intent.id ? previousRetry.count : 0
+          const retryDelays = [100, 250, 500, 1_000] as const
+          const retryDelay =
+            retryDelays[Math.min(retryCount, retryDelays.length - 1)]
+          playbackClaimRetryRef.current = {
+            intentId: intent.id,
+            count: retryCount + 1,
+          }
+          scheduleUiIntentCheck(retryDelay)
+          return
+        }
+
+        playbackClaimRetryRef.current = { intentId: null, count: 0 }
+        playbackRecoveryIntentIdRef.current = null
+        abandonedPlaybackAttemptIdsRef.current.clear()
+        const attemptId = body.intent.playback?.attemptId
+        if (!attemptId) throw new Error('Playback claim did not return an id.')
+        const ownership: ActivePlaybackOwnership = {
+          intentId: intent.id,
+          attemptId,
+          consumerId: playbackConsumerId,
+        }
+        activePlaybackOwnershipRef.current = ownership
+        const result = await startPlayback({
+          restart: true,
+          canStart: () =>
+            activePlaybackOwnershipRef.current?.attemptId === attemptId,
+        })
+        await reportPlaybackIntent(
+          intent.id,
+          attemptId,
+          result.status,
+          'message' in result ? result.message : undefined,
+        )
+        if (
+          !isCurrentPlaybackOwnership(
+            ownership,
+            activePlaybackOwnershipRef.current,
+            abandonedPlaybackAttemptIdsRef.current,
+          )
+        ) {
+          return
+        }
+        if (result.status === 'interaction-required') {
+          recoverablePlaybackIntentRef.current = ownership
+        } else {
+          recoverablePlaybackIntentRef.current = null
+        }
+        if (result.status === 'playing') {
+          startedVoicePlaybackRef.current = ownership
+          if (!isPlayingRef.current) {
+            void completeStoppedPlaybackOrRecover(ownership)
+          }
+        }
+        if (result.status === 'failed') {
+          activePlaybackOwnershipRef.current = null
+        }
+        seenUiIntentIdsRef.current.add(intent.id)
+        setPendingUiIntent(null)
+      } catch (error) {
+        const ownership = activePlaybackOwnershipRef.current
+        if (ownership?.intentId === intent.id) {
+          abandonPlaybackOwnership(ownership)
+        } else {
+          playbackRecoveryIntentIdRef.current = intent.id
+        }
+        startedPlaybackIntentIdsRef.current.delete(intent.id)
+        setPlaybackNotice(
+          error instanceof Error
+            ? error.message
+            : 'Piano could not process the playback request.',
+        )
+        setPendingUiIntent(null)
+        scheduleUiIntentCheck(500)
+      }
+    })()
+  }, [
+    applyUiIntent,
+    abandonPlaybackOwnership,
+    audioOptionsQuery.isLoading,
+    audioSettingsQuery.isLoading,
+    completeStoppedPlaybackOrRecover,
+    fetchWithWorkspace,
+    isSelectedSongSoundReady,
+    loadedSongId,
+    pendingUiIntent,
+    playbackConsumerId,
+    reportPlaybackIntent,
+    scheduleUiIntentCheck,
+    songQuery.isLoading,
+    songSoundLoadingLabel,
+    songSoundSettingsQuery.isLoading,
+    songWorkspaceSettingsQuery.isLoading,
+    startPlayback,
+  ])
+
   const activeCourseSummary = useMemo(
     () =>
       activeCourseId
@@ -1252,9 +2196,9 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
 
     const popBackToOutline = () => {
       popMoldableNavigation()
-      setIsPlaying(false)
+      setPlaybackPlaying(false)
       stopAll()
-      setCursor(0)
+      commitCursor(0)
       setActiveSongId(null)
       setActiveCourseLessonId(null)
       // Keep activeCourseId — CourseView renders
@@ -1306,15 +2250,21 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
     activeCourseSummary,
     activeCourseLessonId,
     activeSongId,
+    commitCursor,
     openLessonFromCourse,
     fetchWithWorkspace,
     queryClient,
+    setPlaybackPlaying,
     stopAll,
     workspaceId,
   ])
 
   return (
-    <main className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
+    <AppFrameContent
+      scrollable={false}
+      chatSafe={false}
+      className="text-foreground flex flex-col overflow-hidden bg-transparent"
+    >
       {activeSongId && song ? (
         <PracticeView
           song={song}
@@ -1325,14 +2275,12 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
           onPracticePartChange={handlePracticePartChange}
           onSplitMidiChange={handleSplitMidiChange}
           duration={duration}
-          cursor={cursor}
-          visualCursor={visualCursor}
+          timeline={playbackTimeline}
           isPlaying={isPlaying}
-          activeMidi={activeMidi}
-          upcomingMidi={upcomingMidi}
           presetId={presetId}
           loadState={loadState}
           soundLoadingLabel={songSoundLoadingLabel}
+          playbackNotice={playbackNotice}
           isSongLoading={songQuery.isLoading}
           isSongError={songQuery.isError}
           onBack={closeSong}
@@ -1378,6 +2326,6 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
           onTabChange={setLibraryTab}
         />
       )}
-    </main>
+    </AppFrameContent>
   )
 }

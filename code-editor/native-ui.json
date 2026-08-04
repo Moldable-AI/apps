@@ -1,0 +1,420 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Browse recent projects and a bounded file inventory without pretending the phone is a code editor",
+  "entryRoute": "projects",
+  "routes": [
+    {
+      "id": "projects",
+      "title": "Code",
+      "root": "root",
+      "query": {
+        "method": "code-editor.ui.read",
+        "params": {
+          "view": "projects",
+          "nativeProjection": true
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["section", "project-list", "project-empty-states"]
+        },
+        {
+          "id": "section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Recent projects",
+          "subtitle": "Tap a project for a read-only file overview"
+        },
+        {
+          "id": "project-list",
+          "component": "List",
+          "children": {
+            "path": "/data/recentProjects",
+            "componentId": "project-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "project-button",
+          "component": "Button",
+          "child": "project-row",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "project",
+                "projectId": {
+                  "path": "id"
+                },
+                "displayLabel": {
+                  "path": "name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "project-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "name"
+          },
+          "subtitle": {
+            "path": "lastOpened"
+          },
+          "disclosureIndicator": true
+        },
+        {
+          "id": "project-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "project-empty-state"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "project-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "folder",
+          "compact": true
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "title": "Project files",
+      "root": "root",
+      "initialData": { "draft": { "pattern": "" } },
+      "query": {
+        "method": "code-editor.files.search",
+        "params": {
+          "projectId": {
+            "$route": "projectId"
+          },
+          "pattern": "**/*",
+          "limit": 40,
+          "nativeProjection": true
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "summary",
+            "search-pattern",
+            "search-submit",
+            "file-list",
+            "file-empty-states",
+            "limit-note"
+          ]
+        },
+        {
+          "id": "summary",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Files",
+          "subtitle": {
+            "path": "/data/summary"
+          }
+        },
+        {
+          "id": "search-pattern",
+          "component": "TextField",
+          "label": "Find files",
+          "placeholder": "component, .swift, src/**…",
+          "value": { "path": "/draft/pattern" },
+          "variant": "shortText"
+        },
+        {
+          "id": "search-submit",
+          "component": "Button",
+          "variant": "default",
+          "child": "search-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/pattern" } }
+              },
+              "message": "Enter a file search."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "projectId": { "path": "/data/projectId" },
+                "pattern": { "path": "/draft/pattern" },
+                "displayLabel": "Search project files"
+              }
+            }
+          }
+        },
+        {
+          "id": "search-submit-label",
+          "component": "Text",
+          "text": "Search files"
+        },
+        {
+          "id": "file-list",
+          "component": "List",
+          "children": {
+            "path": "/data/files",
+            "componentId": "file-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "file-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "file-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "file",
+                "projectId": { "path": "/data/projectId" },
+                "relativePath": { "path": "relativePath" },
+                "displayLabel": { "path": "name" }
+              }
+            }
+          }
+        },
+        {
+          "id": "file-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "name"
+          },
+          "subtitle": {
+            "path": "directoryLabel"
+          },
+          "leadingIcon": "doc.text",
+          "disclosureIndicator": true
+        },
+        {
+          "id": "file-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "file-empty-state"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "file-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "folder",
+          "compact": true
+        },
+        {
+          "id": "limit-note",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "File search",
+      "root": "search-root",
+      "query": {
+        "method": "code-editor.files.search",
+        "params": {
+          "projectId": { "$route": "projectId" },
+          "pattern": "**/*",
+          "query": { "$route": "pattern" },
+          "limit": 80,
+          "nativeProjection": true
+        }
+      },
+      "components": [
+        {
+          "id": "search-root",
+          "component": "Column",
+          "children": [
+            "search-summary",
+            "search-results",
+            "search-empty",
+            "search-limit"
+          ]
+        },
+        {
+          "id": "search-summary",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Search results",
+          "subtitle": { "path": "/data/summary" }
+        },
+        {
+          "id": "search-results",
+          "component": "List",
+          "children": {
+            "path": "/data/files",
+            "componentId": "search-file-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "search-file-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "search-file-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "file",
+                "projectId": { "path": "/data/projectId" },
+                "relativePath": { "path": "relativePath" },
+                "displayLabel": { "path": "name" }
+              }
+            }
+          }
+        },
+        {
+          "id": "search-file-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "subtitle": { "path": "relativePath" },
+          "leadingIcon": "doc.text.magnifyingglass",
+          "disclosureIndicator": true
+        },
+        {
+          "id": "search-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "search-empty-item"
+          }
+        },
+        {
+          "id": "search-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "magnifyingglass",
+          "compact": true
+        },
+        {
+          "id": "search-limit",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "file",
+      "title": "File",
+      "root": "root",
+      "query": {
+        "method": "code-editor.native.file.read",
+        "params": {
+          "projectId": { "$route": "projectId" },
+          "relativePath": { "$route": "relativePath" }
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "file-title",
+            "file-path",
+            "file-detail",
+            "code-list",
+            "binary-empty",
+            "file-truncation"
+          ]
+        },
+        {
+          "id": "file-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "file-path",
+          "component": "Text",
+          "text": { "path": "/data/relativePath" },
+          "variant": "caption"
+        },
+        {
+          "id": "file-detail",
+          "component": "Text",
+          "text": { "path": "/data/detail" },
+          "variant": "caption"
+        },
+        {
+          "id": "code-list",
+          "component": "List",
+          "children": {
+            "path": "/data/codeBlocks",
+            "componentId": "code-block"
+          }
+        },
+        {
+          "id": "code-block",
+          "component": "CodeBlock",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "code": { "path": "code" },
+          "language": { "path": "language" },
+          "showCopy": true
+        },
+        {
+          "id": "binary-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/binaryEmptyStates",
+            "componentId": "binary-empty-item"
+          }
+        },
+        {
+          "id": "binary-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "doc",
+          "compact": true
+        },
+        {
+          "id": "file-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "The iPhone experience is a read-only project, file inventory, and bounded source viewer, not a source editor.",
+    "Editing, diffs, terminal output, browser previews, and filesystem mutations stay in the conversation or Mac app.",
+    "The project inventory is capped at 40 files and follows the project gitignore rules."
+  ]
+}

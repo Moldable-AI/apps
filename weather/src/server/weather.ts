@@ -30,6 +30,7 @@ import { weatherLabel } from '../lib/wmo'
 const GEO_TTL_MS = 24 * 60 * 60 * 1000 // location rarely changes — cache a day
 const GEO_RETRY_AFTER_MS = 15 * 60 * 1000 // avoid hammering ipapi after a 429/outage
 const WX_TTL_MS = 10 * 60 * 1000 // conditions — cache ten minutes
+const WX_STALE_MAX_MS = 6 * 60 * 60 * 1000 // last-known data keeps cold NativeUI reads fast
 const FETCH_TIMEOUT_MS = 8000
 
 export class WeatherError extends Error {}
@@ -624,13 +625,23 @@ async function resolveDefaultUnit(workspaceId?: string): Promise<Unit> {
 
 // ---- Public surface ---------------------------------------------------------
 
+interface StoredWeatherCache {
+  version: 1
+  key: string
+  value: WeatherData
+  at: number
+}
+
 const wxCacheByKey = new Map<string, { value: WeatherData; at: number }>()
+const wxInflightByKey = new Map<string, Promise<WeatherData>>()
 
 export interface WeatherQuery {
   latitude?: number
   longitude?: number
   unit?: Unit
   workspaceId?: string
+  /** Internal caller hint: bypass fresh memory/disk caches and fetch now. */
+  forceRefresh?: boolean
 }
 
 function weatherCacheKey(
@@ -648,6 +659,88 @@ function weatherCacheKey(
     location.country ?? '',
     location.timezone ?? '',
   ].join('|')
+}
+
+function weatherCachePath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'weather-cache.json')
+}
+
+function isWeatherData(value: unknown): value is WeatherData {
+  if (!value || typeof value !== 'object') return false
+  const data = value as Partial<WeatherData>
+  if (
+    (data.unit !== 'celsius' && data.unit !== 'fahrenheit') ||
+    !isLocation(data.location) ||
+    !data.current ||
+    !Array.isArray(data.hourly) ||
+    !Array.isArray(data.daily) ||
+    typeof data.updatedAt !== 'string'
+  ) {
+    return false
+  }
+  return (
+    isFiniteNumber(data.current.temperature) &&
+    isFiniteNumber(data.current.apparentTemperature) &&
+    isFiniteNumber(data.current.code) &&
+    typeof data.current.label === 'string' &&
+    typeof data.current.isDay === 'boolean' &&
+    isFiniteNumber(data.current.humidity) &&
+    isFiniteNumber(data.current.windSpeed)
+  )
+}
+
+async function readStoredWeatherCache(
+  workspaceId?: string,
+): Promise<StoredWeatherCache | null> {
+  const stored = await readJson<StoredWeatherCache | null>(
+    weatherCachePath(workspaceId),
+    null,
+  )
+  if (
+    !stored ||
+    stored.version !== 1 ||
+    typeof stored.key !== 'string' ||
+    !Number.isFinite(stored.at) ||
+    !isWeatherData(stored.value)
+  ) {
+    return null
+  }
+  return stored
+}
+
+async function refreshWeatherData(
+  workspaceId: string | undefined,
+  key: string,
+  location: WeatherLocation,
+  unit: Unit,
+): Promise<WeatherData> {
+  const inflight = wxInflightByKey.get(key)
+  if (inflight) return inflight
+
+  const refresh = (async () => {
+    const res = await fetchJson<OpenMeteoResponse>(buildUrl(location, unit))
+    const at = Date.now()
+    const value: WeatherData = {
+      unit,
+      location,
+      current: parseCurrent(res),
+      hourly: parseHourly(res),
+      daily: parseDaily(res),
+      updatedAt: new Date(at).toISOString(),
+    }
+    wxCacheByKey.set(key, { value, at })
+    await writeJson<StoredWeatherCache>(weatherCachePath(workspaceId), {
+      version: 1,
+      key,
+      value,
+      at,
+    })
+    return value
+  })().finally(() => {
+    wxInflightByKey.delete(key)
+  })
+  wxInflightByKey.set(key, refresh)
+  return refresh
 }
 
 function invalidateWeatherCache(workspaceId: string | undefined): void {
@@ -677,20 +770,25 @@ export async function getWeatherData(
   }
 
   const key = weatherCacheKey(query.workspaceId, location, unit)
-  const cached = wxCacheByKey.get(key)
-  if (cached && Date.now() - cached.at < WX_TTL_MS) {
-    return cached.value
+  if (!query.forceRefresh) {
+    const cached = wxCacheByKey.get(key)
+    if (cached && Date.now() - cached.at < WX_TTL_MS) {
+      return cached.value
+    }
+
+    const stored = await readStoredWeatherCache(query.workspaceId)
+    if (stored?.key === key) {
+      const age = Date.now() - stored.at
+      wxCacheByKey.set(key, { value: stored.value, at: stored.at })
+      if (age < WX_TTL_MS) return stored.value
+      if (age < WX_STALE_MAX_MS) {
+        void refreshWeatherData(query.workspaceId, key, location, unit).catch(
+          () => undefined,
+        )
+        return stored.value
+      }
+    }
   }
 
-  const res = await fetchJson<OpenMeteoResponse>(buildUrl(location, unit))
-  const value: WeatherData = {
-    unit,
-    location,
-    current: parseCurrent(res),
-    hourly: parseHourly(res),
-    daily: parseDaily(res),
-    updatedAt: new Date().toISOString(),
-  }
-  wxCacheByKey.set(key, { value, at: Date.now() })
-  return value
+  return refreshWeatherData(query.workspaceId, key, location, unit)
 }

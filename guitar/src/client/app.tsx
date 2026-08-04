@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AppFrameContent,
   popMoldableNavigation,
   pushMoldableNavigation,
   resetMoldableNavigation,
@@ -14,7 +15,6 @@ import {
 import { CourseView } from './components/course-view'
 import { LibraryView } from './components/library-view'
 import { type CourseContext, PracticeView } from './components/practice-view'
-import { SoundPicker } from './components/sound-picker'
 import {
   DEFAULT_GUITAR_INSTRUMENT_ID,
   DEFAULT_GUITAR_PACK_ID,
@@ -31,6 +31,7 @@ import type {
   SongWorkspacePracticeSettings,
 } from '../shared/song'
 import { getSongDuration } from '../shared/song'
+import type { GuitarUiIntent } from '../shared/ui-intent'
 import { GUITAR_PRESETS, type GuitarPresetId } from './audio-presets'
 import { formatDuration } from './guitar-utils'
 import { useAudioOptions } from './use-audio-options'
@@ -362,6 +363,7 @@ export function App() {
   const playStartAudioTimeRef = useRef<number | null>(null)
   const lastCursorRef = useRef(0)
   const lastLibraryRevisionRef = useRef<string | null>(null)
+  const seenUiIntentIds = useRef<Set<string>>(new Set())
   const [playbackSpeed, setPlaybackSpeedState] = useState(1)
   const playbackSpeedRef = useRef(1)
 
@@ -627,8 +629,8 @@ export function App() {
     const songsFolder =
       songsQuery.data?.songsDir ?? 'the Guitar app data songs folder'
     const currentFolderContext = activeFolder
-      ? `Current folder: "${activeFolder.name}" (id ${activeFolder.id}). If creating a song in the current folder, prefer Guitar RPC methods such as songs.upsert, songs.patch, songs.upsertFromFile, or songs.patchFromFile and assign folderId ${activeFolder.id}. For large generated songs, write a temporary JSON payload outside the songs folder and call songs.upsertFromFile or songs.patchFromFile so the app validates and persists once.`
-      : `Current folder: Library root (no folder is open). If creating a song in the current folder, prefer Guitar RPC methods such as songs.upsert, songs.patch, songs.upsertFromFile, or songs.patchFromFile and do not add it to any folder unless the user names one. For large generated songs, write a temporary JSON payload outside the songs folder and call songs.upsertFromFile or songs.patchFromFile so the app validates and persists once.`
+      ? `Current folder: "${activeFolder.name}" (id ${activeFolder.id}). If creating a song in the current folder, prefer Guitar RPC methods such as guitar.songs.upsert, guitar.songs.patch, guitar.songs.upsertFromFile, or guitar.songs.patchFromFile and assign folderId ${activeFolder.id}. For large generated songs, write a temporary JSON payload outside the songs folder and call guitar.songs.upsertFromFile or guitar.songs.patchFromFile so the app validates and persists once.`
+      : `Current folder: Library root (no folder is open). If creating a song in the current folder, prefer Guitar RPC methods such as guitar.songs.upsert, guitar.songs.patch, guitar.songs.upsertFromFile, or guitar.songs.patchFromFile and do not add it to any folder unless the user names one. For large generated songs, write a temporary JSON payload outside the songs folder and call guitar.songs.upsertFromFile or guitar.songs.patchFromFile so the app validates and persists once.`
     const songContext = song
       ? `The user is practicing ${song.title}. Song JSON files are stored in ${songsFolder}. Current cursor: ${formatDuration(cursor)} of ${formatDuration(duration)}. ${currentFolderContext}`
       : `The user is browsing the Guitar app library. ${currentFolderContext}`
@@ -1029,6 +1031,122 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
     [coursesQuery.data?.courses],
   )
 
+  const consumeUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as GuitarUiIntent | null
+    if (!intent || seenUiIntentIds.current.has(intent.id)) return
+
+    let applied = true
+    if (intent.view === 'library' || intent.view === 'courses') {
+      resetMoldableNavigation()
+      setActiveSongId(null)
+      setActiveFolderId(null)
+      setActiveCourseId(null)
+      setActiveCourseLessonId(null)
+      setLibraryTab(intent.view === 'courses' ? 'courses' : 'library')
+    } else if (intent.view === 'folder' && intent.entityId) {
+      const folder = folders.find((item) => item.id === intent.entityId)
+      if (folder) openFolder(folder)
+      else applied = false
+    } else if (intent.view === 'course' && intent.entityId) {
+      if (courseSummaries.some((item) => item.course.id === intent.entityId)) {
+        openCourse(intent.entityId)
+      } else {
+        applied = false
+      }
+    } else if (intent.view === 'lesson' && intent.entityId) {
+      const courseId =
+        typeof intent.params?.courseId === 'string'
+          ? intent.params.courseId
+          : null
+      const songId =
+        typeof intent.params?.songId === 'string' ? intent.params.songId : null
+      if (courseId && songId) {
+        openLessonFromCourse(intent.entityId, songId, courseId)
+      } else {
+        applied = false
+      }
+    } else if (intent.view === 'practice' && intent.entityId) {
+      const summary = songsQuery.data?.songs.find(
+        (item) => item.id === intent.entityId,
+      )
+      pushMoldableNavigation({
+        id: `song:${intent.entityId}`,
+        title: summary?.title ?? 'Practice',
+      })
+      setActiveSongId(intent.entityId)
+      if (intent.params?.mode === 'practice') {
+        setIsPlaying(false)
+        stopAll()
+        setCursor(0)
+      }
+    } else {
+      applied = false
+    }
+
+    if (!applied) return
+    seenUiIntentIds.current.add(intent.id)
+    await fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [
+    courseSummaries,
+    fetchWithWorkspace,
+    folders,
+    openCourse,
+    openFolder,
+    openLessonFromCourse,
+    songsQuery.data?.songs,
+    stopAll,
+  ])
+
+  useEffect(() => {
+    void consumeUiIntent()
+    const handleAppApiChanged = (event: MessageEvent) => {
+      const payload = event.data as {
+        type?: string
+        workspaceId?: string
+        targetAppId?: string
+        method?: string
+      }
+      if (payload.type !== 'moldable:app-api-changed') return
+      if (
+        payload.targetAppId !== 'guitar' ||
+        payload.workspaceId !== workspaceId
+      )
+        return
+      if (
+        payload.method?.startsWith('guitar.') ||
+        payload.method?.startsWith('guitar.songs.') ||
+        payload.method?.startsWith('guitar.folders.') ||
+        payload.method === 'guitar.library.revision'
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ['songs', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['folders', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['courses', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['song-previews', workspaceId],
+        })
+        if (activeSongId) {
+          void queryClient.invalidateQueries({
+            queryKey: ['song', activeSongId, workspaceId],
+          })
+        }
+      }
+      void consumeUiIntent()
+    }
+    window.addEventListener('message', handleAppApiChanged)
+    return () => window.removeEventListener('message', handleAppApiChanged)
+  }, [activeSongId, consumeUiIntent, queryClient, workspaceId])
+
   const activeCourseSummary = useMemo(
     () =>
       activeCourseId
@@ -1114,7 +1232,11 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
   ])
 
   return (
-    <main className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
+    <AppFrameContent
+      scrollable={false}
+      chatSafe={false}
+      className="bg-background text-foreground flex flex-col overflow-hidden"
+    >
       {activeSongId && song ? (
         <PracticeView
           song={song}
@@ -1169,6 +1291,6 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
           onTabChange={setLibraryTab}
         />
       )}
-    </main>
+    </AppFrameContent>
   )
 }

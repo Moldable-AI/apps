@@ -97,6 +97,10 @@ import {
   SelectTrigger,
   SelectValue,
   Switch,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarTitle,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -125,6 +129,7 @@ import type {
   WikiTabsResponse,
   WikiTrashItem,
   WikiTreeResponse,
+  WikiUiIntent,
   WikiVault,
   WikiVaultSettings,
   WikiVaultsResponse,
@@ -1246,6 +1251,10 @@ export function App() {
   } | null>(null)
   const dragDepthRef = useRef(0)
   const noteScrollRef = useRef<HTMLDivElement | null>(null)
+  const seenUiIntentIdsRef = useRef(new Set<string>())
+  const [pendingUiIntent, setPendingUiIntent] = useState<WikiUiIntent | null>(
+    null,
+  )
 
   const vaultsQuery = useQuery({
     queryKey: ['wiki-vaults', workspaceId],
@@ -1585,6 +1594,18 @@ export function App() {
     })
   }, [queryClient, workspaceId])
 
+  const checkUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as WikiUiIntent | null
+    if (!intent || seenUiIntentIdsRef.current.has(intent.id)) return
+    setPendingUiIntent(intent)
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void checkUiIntent()
+  }, [checkUiIntent, workspaceId])
+
   const resetVaultUi = useCallback(() => {
     resetMoldableNavigation()
     setSelectedPath(null)
@@ -1646,11 +1667,19 @@ export function App() {
         queryKey: ['wiki-templates', workspaceId, activeVaultId],
       })
       invalidateWiki()
+      void checkUiIntent()
     }
 
     window.addEventListener('message', handleAppApiChanged)
     return () => window.removeEventListener('message', handleAppApiChanged)
-  }, [activeVaultId, invalidateWiki, queryClient, resetVaultUi, workspaceId])
+  }, [
+    activeVaultId,
+    checkUiIntent,
+    invalidateWiki,
+    queryClient,
+    resetVaultUi,
+    workspaceId,
+  ])
 
   useEffect(() => {
     resetMoldableNavigation()
@@ -1677,6 +1706,19 @@ export function App() {
     },
     [entryTitleByPath, selectedPath],
   )
+
+  useEffect(() => {
+    if (!pendingUiIntent?.entityId || pendingUiIntent.view !== 'page') return
+    navigateToPath(pendingUiIntent.entityId)
+    setViewMode('read')
+    setSearchOpen(false)
+    seenUiIntentIdsRef.current.add(pendingUiIntent.id)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(pendingUiIntent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [fetchWithWorkspace, navigateToPath, pendingUiIntent])
 
   const navigateBack = useCallback(
     (sync: 'pop' | 'none' = 'pop') => {
@@ -4099,7 +4141,13 @@ function FileTabs({
   onNewNote: () => void
 }) {
   return (
-    <div className="bg-background flex h-10 shrink-0 items-stretch">
+    <Toolbar
+      position="top"
+      variant="plain"
+      material="none"
+      inset={leftPanelOpen ? 'none' : 'auto'}
+      className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))] items-stretch gap-0 p-0"
+    >
       <TabBarIconButton
         label={leftPanelOpen ? 'Hide folders' : 'Show folders'}
         onClick={onToggleLeftPanel}
@@ -4164,7 +4212,7 @@ function FileTabs({
       >
         {rightPanelOpen ? <PanelRightClose /> : <PanelRight />}
       </TabBarIconButton>
-    </div>
+    </Toolbar>
   )
 }
 
@@ -4429,26 +4477,28 @@ function WikiSidebar({
 
   return (
     <aside className="bg-background flex h-full min-h-0 flex-col overflow-hidden">
-      <div className="border-border/70 flex h-10 shrink-0 items-center gap-1 border-b px-2.5">
-        <div className="min-w-0 flex-1 select-none truncate text-sm font-semibold leading-4">
-          {activeVault?.name ?? 'Wiki'}
-        </div>
-        <IconButton
-          label={searchOpen ? 'Hide search' : 'Search wiki'}
-          onClick={onToggleSearch}
-        >
-          <Search />
-        </IconButton>
-        <IconButton label="New note" onClick={onStartNewEntry}>
-          <Plus />
-        </IconButton>
-        <IconButton label="New folder" onClick={onStartNewFolder}>
-          <FolderPlus />
-        </IconButton>
-        <IconButton label="Refresh wiki" onClick={onRefresh}>
-          <RefreshCw className={cn(loading && 'animate-spin')} />
-        </IconButton>
-      </div>
+      <Toolbar position="top" variant="plain" material="none">
+        <ToolbarContent>
+          <ToolbarTitle>{activeVault?.name ?? 'Wiki'}</ToolbarTitle>
+        </ToolbarContent>
+        <ToolbarActions>
+          <IconButton
+            label={searchOpen ? 'Hide search' : 'Search wiki'}
+            onClick={onToggleSearch}
+          >
+            <Search />
+          </IconButton>
+          <IconButton label="New note" onClick={onStartNewEntry}>
+            <Plus />
+          </IconButton>
+          <IconButton label="New folder" onClick={onStartNewFolder}>
+            <FolderPlus />
+          </IconButton>
+          <IconButton label="Refresh wiki" onClick={onRefresh}>
+            <RefreshCw className={cn(loading && 'animate-spin')} />
+          </IconButton>
+        </ToolbarActions>
+      </Toolbar>
 
       {searchOpen ? (
         <div className="border-border/70 flex h-11 shrink-0 items-center border-b px-2.5">

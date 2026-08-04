@@ -251,7 +251,10 @@ export function TimeList({ startDate, endDate }: TimeListProps) {
                     {/* Project color */}
                     <div
                       className="size-3 shrink-0 rounded-full"
-                      style={{ backgroundColor: project?.color || '#6b7280' }}
+                      style={{
+                        backgroundColor:
+                          project?.color || 'var(--muted-foreground)',
+                      }}
                     />
 
                     {/* Project name */}

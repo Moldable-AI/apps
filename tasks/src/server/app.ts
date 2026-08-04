@@ -14,11 +14,12 @@ import type {
   TaskLabel,
   TaskStatus,
   TasksData,
+  TasksUiIntent,
 } from '@/shared/types'
-import { TASK_STATUSES } from '@/shared/types'
+import { TASKS_UI_VIEWS, TASK_STATUSES } from '@/shared/types'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { z } from 'zod'
 
@@ -152,6 +153,56 @@ const rpcRequestSchema = z.object({
   params: z.unknown().optional(),
 })
 
+const tasksUiViewSchema = z.enum(TASKS_UI_VIEWS)
+
+const uiDescribeParamsSchema = z.object({}).optional()
+
+const uiNavigateParamsSchema = z.object({
+  view: tasksUiViewSchema,
+  entityId: z.string().trim().min(1).max(160).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+
+const uiShowListParamsSchema = z.object({
+  listId: z.string().trim().min(1).max(160).optional(),
+})
+
+const uiReadParamsSchema = z
+  .object({
+    view: tasksUiViewSchema.optional(),
+    entityId: z.string().trim().min(1).max(160).optional(),
+  })
+  .optional()
+
+const nativeReadParamsSchema = z
+  .object({
+    route: z.enum(['projects', 'project', 'task', 'search']),
+    projectId: z.string().trim().min(1).max(160).optional(),
+    taskId: z.string().trim().min(1).max(160).optional(),
+    query: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.route === 'project' && !value.projectId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['projectId'],
+        message: 'projectId is required for the project route.',
+      })
+    }
+    if (value.route === 'task' && !value.taskId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['taskId'],
+        message: 'taskId is required for the task route.',
+      })
+    }
+  })
+
+const tasksCompleteParamsSchema = z.object({
+  taskId: z.string().trim().min(1).max(160),
+})
+
 const projectSelectorSchema = z.object({
   projectId: z.string().trim().min(1).optional(),
   projectKey: z.string().trim().min(1).optional(),
@@ -281,6 +332,10 @@ function settingsPath(dataDir: string) {
   return safePath(dataDir, 'tasks-settings.json')
 }
 
+function uiIntentPath(dataDir: string) {
+  return safePath(dataDir, 'ui-intent.json')
+}
+
 function nowIso() {
   return new Date().toISOString()
 }
@@ -289,6 +344,127 @@ function newId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 8)}`
+}
+
+const TASKS_UI_VIEW_DESCRIPTIONS = [
+  {
+    id: 'projects',
+    name: 'Project directory',
+    description:
+      'Shows every task project and its open/completed task counts. Takes no entityId.',
+  },
+  {
+    id: 'project',
+    name: 'Project task list',
+    description:
+      'Shows one project and its task list or board. entityId is a project id from tasks.projects.list.',
+    params: {
+      tab: 'Optional visible tab: "tasks" or "readme". Defaults to "tasks".',
+    },
+  },
+  {
+    id: 'task',
+    name: 'Task detail',
+    description:
+      'Shows one task with its description, acceptance criteria, labels, attachments, and comments. entityId is a task id from tasks.tasks.list.',
+  },
+] satisfies Array<{
+  id: (typeof TASKS_UI_VIEWS)[number]
+  name: string
+  description: string
+  params?: Record<string, string>
+}>
+
+async function readUiIntent(c: Parameters<typeof getDataDir>[0]) {
+  return readJson<TasksUiIntent | null>(uiIntentPath(getDataDir(c)), null)
+}
+
+async function writeUiIntent(
+  c: Parameters<typeof getDataDir>[0],
+  input: {
+    view: (typeof TASKS_UI_VIEWS)[number]
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+) {
+  const intent: TasksUiIntent = {
+    id: newId('intent'),
+    ...input,
+    createdAt: nowIso(),
+  }
+  await writeJson(uiIntentPath(getDataDir(c)), intent)
+  return intent
+}
+
+function resolveUiNavigation(
+  data: TasksData,
+  input: z.infer<typeof uiNavigateParamsSchema>,
+) {
+  if (input.view === 'projects') return input
+  if (!input.entityId) throw new Error('entity_id_required')
+  if (input.view === 'project') {
+    if (!data.projects.some((project) => project.id === input.entityId)) {
+      throw new Error('project_not_found')
+    }
+    return input
+  }
+  if (!data.tasks.some((task) => task.id === input.entityId)) {
+    throw new Error('task_not_found')
+  }
+  return input
+}
+
+function openTasksSummary(
+  data: TasksData,
+  params: z.infer<typeof uiReadParamsSchema> = {},
+) {
+  const view = params?.view
+  const entityId = params?.entityId
+  if (view === 'project' && !entityId) throw new Error('entity_id_required')
+  if (view === 'task' && !entityId) throw new Error('entity_id_required')
+
+  if (view === 'task' && entityId) {
+    return {
+      view: 'task',
+      task: enrichTask(data, requireTask(data, { taskId: entityId })),
+    }
+  }
+
+  const selectedProject =
+    view === 'project' && entityId
+      ? requireProject(data, { projectId: entityId })
+      : undefined
+  const projects = (selectedProject ? [selectedProject] : data.projects).map(
+    (project) => enrichProject(data, project),
+  )
+  const tasks = data.tasks
+    .filter(
+      (task) =>
+        (!selectedProject || task.projectId === selectedProject.id) &&
+        !['completed', 'closed'].includes(task.status),
+    )
+    .map((task) => enrichTask(data, task))
+
+  return {
+    view: selectedProject ? 'project' : 'projects',
+    summary: {
+      projectCount: projects.length,
+      projectCountLabel: String(projects.length),
+      openTaskCount: tasks.length,
+      openTaskCountLabel: String(tasks.length),
+      projects,
+      openTasks: tasks,
+    },
+    emptyStates:
+      projects.length === 0
+        ? [
+            {
+              title: 'No projects yet',
+              description: 'Create the first project from Tasks on desktop.',
+            },
+          ]
+        : [],
+  }
 }
 
 function sanitizeFilename(filename: string) {
@@ -491,15 +667,43 @@ function projectTaskCounts(data: TasksData, projectId: string) {
   }
 }
 
+function formatTasksDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date)
+}
+
+function formatTaskFileSize(value: number) {
+  if (value < 1024) return `${value} B`
+  if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`
+  return `${(value / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function humanizeTaskValue(value: string) {
+  return value
+    .split('_')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+}
+
 function enrichProject(
   data: TasksData,
   project: Project,
   includeTasks = false,
 ) {
   const tasks = data.tasks.filter((task) => task.projectId === project.id)
+  const taskCounts = projectTaskCounts(data, project.id)
   return {
     ...project,
-    taskCounts: projectTaskCounts(data, project.id),
+    summaryDisplay: project.summary.trim() || 'No project summary.',
+    taskCounts,
+    taskCountLabels: Object.fromEntries(
+      Object.entries(taskCounts).map(([key, value]) => [key, String(value)]),
+    ),
     ...(includeTasks
       ? {
           tasks: tasks.map((task) => enrichTask(data, task)),
@@ -510,8 +714,49 @@ function enrichProject(
 
 function enrichTask(data: TasksData, task: Task) {
   const project = data.projects.find((item) => item.id === task.projectId)
+  const attachments = task.attachments.map((attachment) => ({
+    ...attachment,
+    sizeLabel: formatTaskFileSize(attachment.size),
+  }))
+  const comments = task.comments.map((comment) => ({
+    ...comment,
+    createdAtLabel: formatTasksDate(comment.createdAt),
+  }))
+  const isComplete = ['completed', 'closed'].includes(task.status)
   return {
     ...task,
+    descriptionDisplay: task.description.trim() || 'No description provided.',
+    acceptanceCriteriaDisplay:
+      task.acceptanceCriteria.trim() || 'No acceptance criteria provided.',
+    statusLabel: humanizeTaskValue(task.status),
+    priorityLabel: humanizeTaskValue(task.priority),
+    attachments,
+    comments,
+    statusActions: isComplete
+      ? []
+      : [{ label: 'Mark complete', taskId: task.id }],
+    labelEmptyStates:
+      task.labels.length === 0
+        ? [{ title: 'No labels', description: 'This task has no labels.' }]
+        : [],
+    attachmentEmptyStates:
+      attachments.length === 0
+        ? [
+            {
+              title: 'No attachments',
+              description: 'This task has no attached files.',
+            },
+          ]
+        : [],
+    commentEmptyStates:
+      comments.length === 0
+        ? [
+            {
+              title: 'No comments yet',
+              description: 'Comments added on desktop will appear here.',
+            },
+          ]
+        : [],
     key: project ? taskKey(project, task) : String(task.number),
     project: project
       ? {
@@ -520,6 +765,86 @@ function enrichTask(data: TasksData, task: Task) {
           key: project.key,
         }
       : null,
+  }
+}
+
+function nativeProjectSummary(data: TasksData, project: Project) {
+  const taskCounts = projectTaskCounts(data, project.id)
+  return {
+    id: project.id,
+    name: project.name,
+    key: project.key,
+    nameDraft: project.name,
+    keyDraft: project.key,
+    summaryDraft: project.summary,
+    summaryDisplay: project.summary.trim() || 'No project summary.',
+    taskCountLabels: Object.fromEntries(
+      Object.entries(taskCounts).map(([key, value]) => [key, String(value)]),
+    ),
+    leadingIcon:
+      taskCounts.inProgress > 0
+        ? 'bolt.circle'
+        : taskCounts.open + taskCounts.backlog > 0
+          ? 'tray.full'
+          : 'checkmark.circle',
+  }
+}
+
+function nativeTaskSummary(data: TasksData, task: Task) {
+  const project = data.projects.find((item) => item.id === task.projectId)
+  return {
+    id: task.id,
+    title: task.title,
+    key: project ? taskKey(project, task) : String(task.number),
+    projectName: project?.name ?? 'Unknown project',
+    statusLabel: humanizeTaskValue(task.status),
+    priorityLabel: humanizeTaskValue(task.priority),
+    leadingIcon:
+      task.status === 'completed' || task.status === 'closed'
+        ? 'checkmark.circle.fill'
+        : task.status === 'in_progress'
+          ? 'bolt.fill'
+          : task.priority === 'high'
+            ? 'exclamationmark.circle.fill'
+            : 'circle',
+  }
+}
+
+function nativeTaskDetail(data: TasksData, task: Task) {
+  const enriched = enrichTask(data, task)
+  const comments = enriched.comments.slice(-20).map((comment) => ({
+    authorName: comment.authorName,
+    content:
+      comment.content.length > 600
+        ? `${comment.content.slice(0, 597).trimEnd()}…`
+        : comment.content,
+    createdAtLabel: comment.createdAtLabel,
+  }))
+  return {
+    id: task.id,
+    projectId: task.projectId,
+    title: enriched.title,
+    titleDraft: task.title,
+    descriptionDraft: task.description.slice(0, 20000),
+    acceptanceCriteriaDraft: task.acceptanceCriteria.slice(0, 12000),
+    priorityDraft: task.priority,
+    key: enriched.key,
+    statusLabel: enriched.statusLabel,
+    priorityLabel: enriched.priorityLabel,
+    descriptionDisplay: enriched.descriptionDisplay,
+    acceptanceCriteriaDisplay: enriched.acceptanceCriteriaDisplay,
+    labels: enriched.labels.map((label) => ({ name: label.name })),
+    attachments: enriched.attachments.map((attachment) => ({
+      name: attachment.name,
+      type: attachment.type,
+      sizeLabel: attachment.sizeLabel,
+    })),
+    comments,
+    statusActions: enriched.statusActions,
+    labelEmptyStates: enriched.labelEmptyStates,
+    attachmentEmptyStates: enriched.attachmentEmptyStates,
+    commentEmptyStates:
+      comments.length === 0 ? enriched.commentEmptyStates : [],
   }
 }
 
@@ -781,13 +1106,203 @@ app.get('/api/moldable/commands', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    return c.json(await readUiIntent(c))
+  } catch (error) {
+    return jsonError(
+      c,
+      error instanceof Error ? error.message : 'Failed to read UI intent',
+    )
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id) return jsonError(c, 'An intent id is required.', 400)
+    const intent = await readUiIntent(c)
+    const deleted = intent?.id === id
+    if (deleted) {
+      await unlink(uiIntentPath(getDataDir(c))).catch((error: unknown) => {
+        if (
+          !(
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'ENOENT'
+          )
+        ) {
+          throw error
+        }
+      })
+    }
+    return c.json({ ok: true, deleted })
+  } catch (error) {
+    return jsonError(
+      c,
+      error instanceof Error
+        ? error.message
+        : 'Failed to acknowledge UI intent',
+    )
+  }
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   try {
     const body = rpcRequestSchema.parse(await c.req.json())
     const data = await readData(c)
     const method = body.method
 
-    if (method === 'projects.list' || method === 'projects.search') {
+    if (method === 'tasks.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params)
+      return c.json(
+        rpcOk({
+          views: TASKS_UI_VIEW_DESCRIPTIONS,
+          entities:
+            'Use project ids from tasks.projects.list and task ids from tasks.tasks.list.',
+        }),
+      )
+    }
+
+    if (method === 'tasks.ui.navigate') {
+      const params = resolveUiNavigation(
+        data,
+        uiNavigateParamsSchema.parse(body.params),
+      )
+      const intent = await writeUiIntent(c, params)
+      return c.json(rpcOk({ ok: true, intentId: intent.id }))
+    }
+
+    if (method === 'tasks.ui.showList') {
+      const params = uiShowListParamsSchema.parse(body.params)
+      const target = resolveUiNavigation(data, {
+        view: params.listId ? 'project' : 'projects',
+        entityId: params.listId,
+      })
+      const intent = await writeUiIntent(c, target)
+      return c.json(rpcOk({ ok: true, intentId: intent.id }))
+    }
+
+    if (method === 'tasks.ui.read') {
+      const params = uiReadParamsSchema.parse(body.params)
+      return c.json(rpcOk(openTasksSummary(data, params)))
+    }
+
+    if (method === 'tasks.native.read') {
+      const params = nativeReadParamsSchema.parse(body.params)
+      if (params.route === 'search') {
+        const query = params.query?.toLowerCase() ?? ''
+        const tasks = data.tasks
+          .filter((task) => {
+            const project = data.projects.find(
+              (item) => item.id === task.projectId,
+            )
+            return [
+              task.title,
+              task.description,
+              task.acceptanceCriteria,
+              project?.name ?? '',
+            ].some((value) => value.toLowerCase().includes(query))
+          })
+          .slice(0, 50)
+          .map((task) => nativeTaskSummary(data, task))
+        return c.json(
+          rpcOk({
+            title: 'Task search',
+            subtitle: `${tasks.length} ${tasks.length === 1 ? 'match' : 'matches'}`,
+            tasks,
+            emptyStates:
+              tasks.length === 0
+                ? [
+                    {
+                      title: 'No matching tasks',
+                      description:
+                        'Try another title, description, criterion, or project name.',
+                    },
+                  ]
+                : [],
+          }),
+        )
+      }
+      if (params.route === 'task') {
+        return c.json(
+          rpcOk(
+            nativeTaskDetail(
+              data,
+              requireTask(data, { taskId: params.taskId }),
+            ),
+          ),
+        )
+      }
+      if (params.route === 'project') {
+        const project = requireProject(data, { projectId: params.projectId })
+        const tasks = data.tasks
+          .filter((task) => task.projectId === project.id)
+          .slice(0, 100)
+          .map((task) => nativeTaskSummary(data, task))
+        return c.json(
+          rpcOk({
+            ...nativeProjectSummary(data, project),
+            tasks,
+            emptyStates:
+              tasks.length === 0
+                ? [
+                    {
+                      title: 'No tasks in this project',
+                      description:
+                        'Create the first task from Tasks on desktop.',
+                    },
+                  ]
+                : [],
+          }),
+        )
+      }
+      const projects = data.projects
+        .slice(0, 100)
+        .map((project) => nativeProjectSummary(data, project))
+      const openTaskCount = data.tasks.filter(
+        (task) => !['completed', 'closed'].includes(task.status),
+      ).length
+      return c.json(
+        rpcOk({
+          projects,
+          summary: {
+            projectCountLabel: String(data.projects.length),
+            openTaskCountLabel: String(openTaskCount),
+            // Keep the list with its summary contract so cached NativeUI
+            // packages never pair a new response shape with an old template.
+            projects,
+          },
+          emptyStates:
+            projects.length === 0
+              ? [
+                  {
+                    title: 'No projects yet',
+                    description:
+                      'Create the first project from Tasks on desktop.',
+                  },
+                ]
+              : [],
+        }),
+      )
+    }
+
+    if (method === 'tasks.tasks.complete') {
+      const params = tasksCompleteParamsSchema.parse(body.params)
+      const task = requireTask(data, { taskId: params.taskId })
+      const project = requireProject(data, { projectId: task.projectId })
+      task.status = 'completed'
+      task.completedAt ??= nowIso()
+      task.updatedAt = nowIso()
+      project.updatedAt = task.updatedAt
+      await writeData(c, data)
+      return c.json(rpcOk(enrichTask(data, task)))
+    }
+
+    if (
+      method === 'tasks.projects.list' ||
+      method === 'tasks.projects.search'
+    ) {
       const params = projectsListParamsSchema.parse(body.params)
       const query = params?.query?.trim().toLowerCase()
       const projects = data.projects
@@ -807,13 +1322,27 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(projects))
     }
 
-    if (method === 'projects.get') {
+    if (method === 'tasks.projects.get') {
       const params = projectSelectorSchema.parse(body.params)
       const project = requireProject(data, params)
-      return c.json(rpcOk(enrichProject(data, project, true)))
+      const enriched = enrichProject(data, project, true)
+      return c.json(
+        rpcOk({
+          ...enriched,
+          emptyStates:
+            enriched.tasks?.length === 0
+              ? [
+                  {
+                    title: 'No tasks in this project',
+                    description: 'Create the first task from Tasks on desktop.',
+                  },
+                ]
+              : [],
+        }),
+      )
     }
 
-    if (method === 'projects.create') {
+    if (method === 'tasks.projects.create') {
       const params = projectCreateRpcSchema.parse(body.params)
       const createdAt = nowIso()
       const project: Project = {
@@ -835,7 +1364,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(enrichProject(data, project, true)))
     }
 
-    if (method === 'projects.update') {
+    if (method === 'tasks.projects.update') {
       const params = projectUpdateRpcSchema.parse(body.params)
       const project = requireProject(data, params)
 
@@ -859,7 +1388,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(enrichProject(data, project, true)))
     }
 
-    if (method === 'projects.delete') {
+    if (method === 'tasks.projects.delete') {
       const params = projectDeleteRpcSchema.parse(body.params)
       const project = requireProject(data, params)
 
@@ -869,13 +1398,13 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk({ ok: true, deletedProjectId: project.id }))
     }
 
-    if (method === 'labels.list') {
+    if (method === 'tasks.labels.list') {
       const params = projectSelectorSchema.parse(body.params)
       const project = requireProject(data, params)
       return c.json(rpcOk(project.labels))
     }
 
-    if (method === 'labels.create') {
+    if (method === 'tasks.labels.create') {
       const params = labelCreateRpcSchema.parse(body.params)
       const project = requireProject(data, params)
       const normalizedName = params.name.trim().toLowerCase()
@@ -897,7 +1426,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(label))
     }
 
-    if (method === 'labels.update') {
+    if (method === 'tasks.labels.update') {
       const params = labelUpdateRpcSchema.parse(body.params)
       const project = requireProject(data, params)
       const label = requireProjectLabel(project, params)
@@ -917,7 +1446,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(label))
     }
 
-    if (method === 'labels.delete') {
+    if (method === 'tasks.labels.delete') {
       const params = labelDeleteRpcSchema.parse(body.params)
       const project = requireProject(data, params)
       const label = requireProjectLabel(project, params)
@@ -933,7 +1462,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk({ ok: true, deletedLabelId: label.id }))
     }
 
-    if (method === 'tasks.list' || method === 'tasks.search') {
+    if (method === 'tasks.tasks.list' || method === 'tasks.tasks.search') {
       const params = tasksListParamsSchema.parse(body.params)
       const project =
         params && hasProjectSelector(params)
@@ -981,13 +1510,13 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(tasks))
     }
 
-    if (method === 'tasks.get') {
+    if (method === 'tasks.tasks.get') {
       const params = taskSelectorSchema.parse(body.params)
       const task = requireTask(data, params)
       return c.json(rpcOk(enrichTask(data, task)))
     }
 
-    if (method === 'tasks.create') {
+    if (method === 'tasks.tasks.create') {
       const params = taskCreateRpcSchema.parse(body.params)
       const project = requireProject(data, params)
       const labels = resolveTaskLabels(project, params) ?? []
@@ -1016,7 +1545,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(enrichTask(data, task)))
     }
 
-    if (method === 'tasks.update') {
+    if (method === 'tasks.tasks.update') {
       const params = taskUpdateRpcSchema.parse(body.params)
       const task = requireTask(data, params)
       const project = requireProject(data, { projectId: task.projectId })
@@ -1046,7 +1575,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(enrichTask(data, task)))
     }
 
-    if (method === 'tasks.delete') {
+    if (method === 'tasks.tasks.delete') {
       const params = taskDeleteRpcSchema.parse(body.params)
       const task = requireTask(data, params)
       data.tasks = data.tasks.filter((item) => item.id !== task.id)
@@ -1058,13 +1587,13 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk({ ok: true, deletedTaskId: task.id }))
     }
 
-    if (method === 'comments.list') {
+    if (method === 'tasks.comments.list') {
       const params = commentsListParamsSchema.parse(body.params)
       const task = requireTask(data, params)
       return c.json(rpcOk(task.comments ?? []))
     }
 
-    if (method === 'comments.create') {
+    if (method === 'tasks.comments.create') {
       const params = commentCreateRpcSchema.parse(body.params)
       const task = requireTask(data, params)
       const comment = makeComment(params)
@@ -1078,7 +1607,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk({ task: enrichTask(data, task), comment }))
     }
 
-    if (method === 'comments.update') {
+    if (method === 'tasks.comments.update') {
       const params = commentUpdateRpcSchema.parse(body.params)
       const task = requireTask(data, params)
       const comment = (task.comments ?? []).find(
@@ -1097,7 +1626,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk({ task: enrichTask(data, task), comment }))
     }
 
-    if (method === 'comments.delete') {
+    if (method === 'tasks.comments.delete') {
       const params = commentDeleteRpcSchema.parse(body.params)
       const task = requireTask(data, params)
       const initialLength = task.comments.length
@@ -1115,7 +1644,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk({ ok: true, deletedCommentId: params.commentId }))
     }
 
-    if (method === 'attachments.list') {
+    if (method === 'tasks.attachments.list') {
       const params = attachmentsListParamsSchema.parse(body.params)
       const task = requireTask(data, params)
       return c.json(rpcOk(task.attachments ?? []))
@@ -1138,6 +1667,7 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (error instanceof Error) {
       const messages: Record<string, string> = {
+        entity_id_required: 'This view requires an entityId.',
         project_not_found: 'Project not found.',
         task_not_found: 'Task not found.',
         label_not_found: 'Label not found.',

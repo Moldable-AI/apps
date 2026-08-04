@@ -147,6 +147,7 @@ export function useProject() {
     if (path) {
       await openProject(path)
     }
+    return path
   }, [selectFolder, openProject])
 
   // Close the current project

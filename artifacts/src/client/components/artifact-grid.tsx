@@ -1,6 +1,6 @@
 import { FileText, Globe, Layers, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '../lib/moldable-ui'
+import { Toolbar, ToolbarActions, ToolbarButton } from '@moldable-ai/ui'
 import type { ArtifactSummary } from '../../shared/types'
 import { ConfirmDialog } from './confirm-dialog'
 import { PageFrame } from './page-frame'
@@ -38,47 +38,55 @@ export function ArtifactGrid({
   creating,
 }: ArtifactGridProps) {
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-6 pb-[var(--chat-safe-padding)]">
-      {/* Scope row — no app-name header (the host titlebar already names the app). */}
-      <header className="mb-6 flex items-center justify-between gap-4">
-        <span className="text-muted-foreground text-sm">
-          {artifacts.length === 0
-            ? 'No artifacts yet'
-            : `${artifacts.length} artifact${artifacts.length === 1 ? '' : 's'}`}
-        </span>
-        <Button onClick={onNew} disabled={creating} className="cursor-pointer">
-          {creating ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Plus className="size-4" />
-          )}
-          New artifact
-        </Button>
-      </header>
+    <div className="w-full pb-[calc(var(--chat-safe-padding,0px)+2rem)]">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="border-0"
+      >
+        <ToolbarActions>
+          <ToolbarButton
+            onClick={onNew}
+            disabled={creating}
+            material="ultra-thin"
+            className="cursor-pointer"
+          >
+            {creating ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <Plus className="size-4" />
+            )}
+            New artifact
+          </ToolbarButton>
+        </ToolbarActions>
+      </Toolbar>
 
-      {artifacts.length === 0 ? (
-        <button
-          onClick={onNew}
-          className="border-border hover:border-primary/50 hover:bg-accent/40 flex aspect-[16/10] w-full max-w-sm cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed transition-colors"
-        >
-          <Plus className="text-muted-foreground size-8" />
-          <span className="text-muted-foreground text-sm">
-            Create your first artifact
-          </span>
-        </button>
-      ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {artifacts.map((artifact) => (
-            <ArtifactCard
-              key={artifact.id}
-              artifact={artifact}
-              workspaceId={workspaceId}
-              onOpen={onOpen}
-              onDelete={onDelete}
-            />
-          ))}
-        </div>
-      )}
+      <div className="mx-auto w-full max-w-6xl px-6 pt-1">
+        {artifacts.length === 0 ? (
+          <button
+            onClick={onNew}
+            className="border-border hover:border-primary/50 hover:bg-accent/40 flex aspect-[16/10] w-full max-w-sm cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed transition-colors"
+          >
+            <Plus className="text-muted-foreground size-8" />
+            <span className="text-muted-foreground text-sm">
+              Create your first artifact
+            </span>
+          </button>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {artifacts.map((artifact) => (
+              <ArtifactCard
+                key={artifact.id}
+                artifact={artifact}
+                workspaceId={workspaceId}
+                onOpen={onOpen}
+                onDelete={onDelete}
+              />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -146,7 +154,7 @@ function ArtifactCard({
             </span>
           ) : artifact.published ? (
             <span className="bg-background/85 text-foreground absolute right-2 top-2 flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium shadow">
-              <Globe className="size-3 text-emerald-500" /> Live
+              <Globe className="text-success size-3" /> Live
             </span>
           ) : null}
         </div>

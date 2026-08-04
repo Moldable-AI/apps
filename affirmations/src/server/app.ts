@@ -7,9 +7,20 @@ import {
   sanitizeId,
   writeJson,
 } from '@moldable-ai/storage'
-import { categories, getAffirmations } from '../lib/affirmations'
+import {
+  categories,
+  getAffirmations,
+  getDailyAffirmation,
+  getDayKey,
+} from '../lib/affirmations'
 import { type StreakState, calculateStreakCount } from '../lib/streak'
-import { Hono } from 'hono'
+import {
+  isKnownAffirmation,
+  nativeMutateParamsSchema,
+  nativeReadParamsSchema,
+  projectNativeAffirmations,
+} from './native-ui-api'
+import { type Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { z } from 'zod'
 
@@ -145,6 +156,211 @@ async function loadStreak(workspaceId?: string): Promise<StreakState | null> {
 
 function getRpcWorkspaceId(request: Request): string | undefined {
   return getRequestWorkspaceId(request)
+}
+
+// ---------------------------------------------------------------------------
+// UI intents (drive contract) — a single per-workspace slot the client polls
+// ---------------------------------------------------------------------------
+
+const UI_VIEW_IDS = ['home', 'daily', 'category', 'favorites'] as const
+
+type UiViewId = (typeof UI_VIEW_IDS)[number]
+
+type UiIntent = {
+  id: string
+  view: UiViewId
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+/** Model-readable catalog of every navigable surface in the client UI. */
+const UI_VIEWS: {
+  id: UiViewId
+  name: string
+  description: string
+  params?: Record<string, string>
+}[] = [
+  {
+    id: 'home',
+    name: 'Home',
+    description:
+      "The dashboard the app opens on: a dated greeting, a hero card with today's affirmation and the daily-visit streak, and a grid of the affirmation themes. Takes no entityId and no params.",
+  },
+  {
+    id: 'daily',
+    name: "Today's affirmation",
+    description:
+      "Full-screen card presenting today's affirmation (one fixed affirmation per calendar day) with a save-to-favorites heart. Takes no entityId and no params.",
+  },
+  {
+    id: 'category',
+    name: 'Theme viewer',
+    description:
+      'Full-screen viewer that steps through a shuffled deck of one theme\'s affirmations. Requires entityId: the category id from affirmations.categories or affirmations.ui.describe (e.g. "inner-peace"). Optional params.text: the exact text of an affirmation in that theme to show first; when omitted the deck opens on a random card.',
+    params: {
+      text: 'Optional exact affirmation text from the theme to display first (best-effort; ignored if not found in the theme).',
+    },
+  },
+  {
+    id: 'favorites',
+    name: 'Favorites',
+    description:
+      'Overlay listing every affirmation the user saved with the heart button, with the option to reopen or unsave each one. Takes no entityId and no params.',
+  },
+]
+
+function getUiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(workspaceId?: string): Promise<UiIntent | null> {
+  await ensureDir(getAppDataDir(workspaceId))
+  return readJson<UiIntent | null>(getUiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  intent: UiIntent | null,
+  workspaceId?: string,
+): Promise<void> {
+  await ensureDir(getAppDataDir(workspaceId))
+  await writeJson(getUiIntentPath(workspaceId), intent)
+}
+
+/** Queue a navigation intent. Single slot: the newest intent replaces any unacked one. */
+async function setUiIntent(
+  input: {
+    view: UiViewId
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+  workspaceId?: string,
+): Promise<UiIntent> {
+  const intent: UiIntent = {
+    id: crypto.randomUUID(),
+    view: input.view,
+    ...(input.entityId ? { entityId: input.entityId } : {}),
+    ...(input.params && Object.keys(input.params).length > 0
+      ? { params: input.params }
+      : {}),
+    createdAt: new Date().toISOString(),
+  }
+  await writeUiIntent(intent, workspaceId)
+  return intent
+}
+
+const uiDescribeParamsSchema = z.object({}).optional()
+
+const uiNavigateParamsSchema = z
+  .object({
+    view: z.enum(UI_VIEW_IDS),
+    entityId: z.string().min(1).optional(),
+    params: z.record(z.string(), z.unknown()).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.view === 'category' && !value.entityId) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['entityId'],
+        message:
+          'entityId (the category id) is required for the category view.',
+      })
+    }
+  })
+
+const uiShowTodayParamsSchema = z.object({}).optional()
+
+const uiShuffleParamsSchema = z.object({}).optional()
+
+const uiReadParamsSchema = z
+  .object({
+    view: z.enum(UI_VIEW_IDS).optional(),
+    entityId: z.string().min(1).optional(),
+  })
+  .optional()
+
+function categoryNotFound(c: Context, categoryId: string) {
+  return c.json(
+    {
+      ok: false,
+      error: {
+        code: 'category_not_found',
+        message: `Affirmations has no category "${categoryId}". Call affirmations.categories for valid category ids.`,
+      },
+    },
+    404,
+  )
+}
+
+/**
+ * Faithful machine-readable content behind a view (drive contract
+ * affirmations.ui.read) — structured JSON straight from the data layer.
+ * Returns null when the target category does not exist.
+ */
+async function buildUiReadResult(
+  params: { view?: UiViewId; entityId?: string },
+  workspaceId?: string,
+): Promise<Record<string, unknown> | null> {
+  const favorites = await loadFavorites(workspaceId)
+
+  // An entityId without an explicit view targets the theme viewer.
+  const view = params.view ?? (params.entityId ? 'category' : 'home')
+
+  if (view === 'category') {
+    const category = categories.find((item) => item.id === params.entityId)
+    if (!category) return null
+    const texts = getAffirmations(category.id)
+    return {
+      view: 'category',
+      category: {
+        id: category.id,
+        name: category.name,
+        blurb: category.blurb,
+      },
+      count: texts.length,
+      affirmations: texts.map((text) => ({
+        text,
+        isFavorite: favorites.includes(text),
+      })),
+    }
+  }
+
+  if (view === 'favorites') {
+    return { view: 'favorites', count: favorites.length, favorites }
+  }
+
+  const dayKey = getDayKey()
+  const dailyText = getDailyAffirmation()
+  const streak = await loadStreak(workspaceId)
+
+  if (view === 'daily') {
+    return {
+      view: 'daily',
+      dayKey,
+      affirmation: {
+        text: dailyText,
+        isFavorite: favorites.includes(dailyText),
+      },
+      streakDays: streak?.count ?? 0,
+    }
+  }
+
+  return {
+    view: 'home',
+    dayKey,
+    todaysAffirmation: {
+      text: dailyText,
+      isFavorite: favorites.includes(dailyText),
+    },
+    streakDays: streak?.count ?? 0,
+    favoritesCount: favorites.length,
+    categories: categories.map(({ id, name, blurb }) => ({
+      id,
+      name,
+      blurb,
+      affirmationCount: getAffirmations(id).length,
+    })),
+  }
 }
 
 function allAffirmations() {
@@ -322,6 +538,46 @@ app.post('/api/streak', async (c) => {
   }
 })
 
+// ---------------------------------------------------------------------------
+// Routes: UI intent (drive contract). The client fetches the slot and acks.
+// ---------------------------------------------------------------------------
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    const workspaceId = getRequestWorkspaceId(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    return c.json(intent, 200, { 'Cache-Control': 'no-store' })
+  } catch (error) {
+    if (isInvalidWorkspaceIdError(error)) {
+      return c.json({ error: 'Invalid workspace ID' }, 400)
+    }
+
+    console.error('Failed to read UI intent:', error)
+    return c.json({ error: 'Failed to read UI intent' }, 500)
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id?.trim()) {
+      return c.json({ error: 'Missing id query parameter' }, 400)
+    }
+    const workspaceId = getRequestWorkspaceId(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    const cleared = intent?.id === id
+    if (cleared) await writeUiIntent(null, workspaceId)
+    return c.json({ ok: true, cleared })
+  } catch (error) {
+    if (isInvalidWorkspaceIdError(error)) {
+      return c.json({ error: 'Invalid workspace ID' }, 400)
+    }
+
+    console.error('Failed to ack UI intent:', error)
+    return c.json({ error: 'Failed to ack UI intent' }, 500)
+  }
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   try {
     const workspaceId = getRpcWorkspaceId(c.req.raw)
@@ -368,6 +624,144 @@ app.post('/api/moldable/rpc', async (c) => {
       await ensureDir(getAppDataDir(workspaceId))
       await writeJson(getFavoritesPath(workspaceId), favorites)
       return c.json({ ok: true, result: favorites })
+    }
+
+    if (body.method === 'affirmations.native.read') {
+      const params = nativeReadParamsSchema.parse(body.params)
+      const favorites = await loadFavorites(workspaceId)
+      const streak = await loadStreak(workspaceId)
+      const result = projectNativeAffirmations(params, {
+        favorites,
+        streakCount: streak?.count ?? 0,
+      })
+      if (!result) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'native_content_not_found',
+              message: 'The requested affirmation content was not found.',
+            },
+          },
+          404,
+        )
+      }
+      return c.json({ ok: true, result })
+    }
+
+    if (body.method === 'affirmations.native.mutate') {
+      const params = nativeMutateParamsSchema.parse(body.params)
+      if (params.action === 'shuffle') {
+        return c.json({ ok: true, result: { ok: true, action: 'shuffle' } })
+      }
+
+      const current = await loadFavorites(workspaceId)
+      if (
+        !isKnownAffirmation(params.text) &&
+        !(current.includes(params.text) && !params.favorite)
+      ) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'affirmation_not_found',
+              message: 'Only an existing affirmation can be favorited.',
+            },
+          },
+          404,
+        )
+      }
+      const favorites = params.favorite
+        ? normalizeFavorites([...current, params.text])
+        : current.filter((favorite) => favorite !== params.text)
+      await ensureDir(getAppDataDir(workspaceId))
+      await writeJson(getFavoritesPath(workspaceId), favorites)
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          action: 'favorite',
+          text: params.text,
+          favorite: params.favorite,
+          notices: [
+            {
+              title: params.favorite
+                ? 'Saved to favorites'
+                : 'Removed from favorites',
+              message: params.favorite
+                ? 'This affirmation is ready whenever you need it.'
+                : 'This affirmation is no longer in your saved list.',
+            },
+          ],
+        },
+      })
+    }
+
+    if (body.method === 'affirmations.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params)
+      return c.json({ ok: true, result: { views: UI_VIEWS } })
+    }
+
+    if (body.method === 'affirmations.ui.navigate') {
+      const params = uiNavigateParamsSchema.parse(body.params)
+      if (params.view === 'category') {
+        const category = categories.find((item) => item.id === params.entityId)
+        if (!category) return categoryNotFound(c, params.entityId ?? '')
+      }
+      const intent = await setUiIntent(params, workspaceId)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'affirmations.ui.showToday') {
+      uiShowTodayParamsSchema.parse(body.params)
+      const intent = await setUiIntent({ view: 'daily' }, workspaceId)
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          intentId: intent.id,
+          dayKey: getDayKey(),
+          text: getDailyAffirmation(),
+        },
+      })
+    }
+
+    if (body.method === 'affirmations.ui.shuffle') {
+      uiShuffleParamsSchema.parse(body.params)
+      const affirmations = allAffirmations()
+      const item = affirmations[Math.floor(Math.random() * affirmations.length)]
+      const intent = await setUiIntent(
+        {
+          view: 'category',
+          entityId: item.categoryId,
+          params: { text: item.text },
+        },
+        workspaceId,
+      )
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id, affirmation: item },
+      })
+    }
+
+    if (body.method === 'affirmations.ui.read') {
+      const params = uiReadParamsSchema.parse(body.params) ?? {}
+      if (params.view === 'category' && !params.entityId) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'entity_id_required',
+              message:
+                'affirmations.ui.read needs entityId (the category id) to read the category view.',
+            },
+          },
+          400,
+        )
+      }
+      const result = await buildUiReadResult(params, workspaceId)
+      if (!result) return categoryNotFound(c, params.entityId ?? '')
+      return c.json({ ok: true, result })
     }
 
     return c.json(

@@ -1,4 +1,11 @@
-import { getWorkspaceFromRequest, sanitizeId } from '@moldable-ai/storage'
+import {
+  getAppDataDir,
+  getWorkspaceFromRequest,
+  readJson,
+  safePath,
+  sanitizeId,
+  writeJson,
+} from '@moldable-ai/storage'
 import { invokeAivaultJson } from '../lib/aivault'
 import {
   clearTokens,
@@ -6,8 +13,14 @@ import {
   isAuthenticated,
   saveTokens,
 } from '../lib/calendar/google-auth'
+import {
+  CALENDAR_UI_VIEWS,
+  type CalendarUiIntent,
+  type CalendarUiView,
+} from '../shared/ui-intent'
 import type { calendar_v3 } from 'googleapis'
 import { Hono } from 'hono'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
 export const app = new Hono()
@@ -71,6 +84,97 @@ interface CalendarEvent {
   conferenceProvider?: string | null
 }
 
+function formatCalendarDate(value: string | null | undefined, allDay = false) {
+  if (!value) return 'Not available'
+  const date = new Date(
+    allDay && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value,
+  )
+  if (Number.isNaN(date.getTime())) return value
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(allDay ? {} : { hour: 'numeric', minute: '2-digit' }),
+  }).format(date)
+}
+
+function humanizeCalendarStatus(value: string | null | undefined) {
+  if (!value) return 'No response'
+  return value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ')
+}
+
+function nativeCalendarLocation(event: CalendarEvent) {
+  const location = event.location?.trim()
+  if (!location) return event.conferenceUrl ? 'Video call' : 'No location'
+  if (/^(?:https?:\/\/|www\.)/i.test(location)) {
+    return event.conferenceUrl ? 'Video call' : 'Online event'
+  }
+  return location
+}
+
+function nativeCalendarEventSummary(event: CalendarEvent) {
+  return {
+    id: event.id,
+    title: event.title,
+    startLabel: event.isAllDay
+      ? `All day · ${formatCalendarDate(event.start, true)}`
+      : formatCalendarDate(event.start),
+    locationLabel: nativeCalendarLocation(event),
+    responseSummary: event.selfResponseStatus
+      ? humanizeCalendarStatus(event.selfResponseStatus)
+      : '',
+    responseStatusDraft: event.selfResponseStatus ?? 'needsAction',
+    leadingIcon: event.isAllDay
+      ? 'sun.max'
+      : event.conferenceUrl
+        ? 'video'
+        : event.location
+          ? 'mappin.and.ellipse'
+          : 'clock',
+  }
+}
+
+function nativeCalendarEvent(event: CalendarEvent) {
+  const attendees = (event.attendees ?? []).map((attendee) => ({
+    ...attendee,
+    displayName: attendee.displayName || attendee.email || 'Guest',
+    email: attendee.email || 'Email unavailable',
+    responseLabel: humanizeCalendarStatus(attendee.responseStatus),
+  }))
+  return {
+    id: event.id,
+    title: event.title,
+    isAllDay: event.isAllDay,
+    startLabel: event.isAllDay
+      ? `All day · ${formatCalendarDate(event.start, true)}`
+      : formatCalendarDate(event.start),
+    endLabel: event.isAllDay ? 'All day' : formatCalendarDate(event.end),
+    locationLabel: nativeCalendarLocation(event),
+    responseLabel: humanizeCalendarStatus(event.selfResponseStatus),
+    responseSummary: event.selfResponseStatus
+      ? humanizeCalendarStatus(event.selfResponseStatus)
+      : '',
+    organizerName:
+      event.organizer?.displayName || event.organizer?.email || 'Not available',
+    organizerEmail: event.organizer?.email || '',
+    conferenceLabel: event.conferenceProvider || 'No video meeting',
+    attendees: attendees.slice(0, 50),
+    attendeeSummary:
+      attendees.length > 50
+        ? `Showing 50 of ${attendees.length} guests`
+        : `${attendees.length} ${attendees.length === 1 ? 'guest' : 'guests'}`,
+    attendeeEmptyStates:
+      attendees.length === 0
+        ? [
+            {
+              title: 'No guest list',
+              description: 'This event has no attendee details.',
+            },
+          ]
+        : [],
+  }
+}
+
 interface CalendarListResponse {
   items?: calendar_v3.Schema$CalendarListEntry[]
 }
@@ -130,6 +234,33 @@ const upcomingEventsParamsSchema = z
   })
   .optional()
 
+const nativeEventsParamsSchema = z
+  .object({
+    view: z.enum(['today', 'upcoming', 'range', 'search']),
+    query: z.string().trim().min(1).max(200).optional(),
+    days: z.number().int().min(1).max(90).optional(),
+    timeMin: dateTimeParamSchema.optional(),
+    timeMax: dateTimeParamSchema.optional(),
+    maxResults: z.number().int().min(1).max(100).optional(),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.view === 'search' && !value.query) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'query is required for search.',
+        path: ['query'],
+      })
+    }
+    if (value.view === 'range' && (!value.timeMin || !value.timeMax)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'timeMin and timeMax are required for a range.',
+        path: ['timeMin'],
+      })
+    }
+  })
+
 const eventGetParamsSchema = z.object({
   id: z.string().min(1),
 })
@@ -153,6 +284,120 @@ const eventRsvpParamsSchema = z
   .refine((value) => value.eventId || value.iCalUid, {
     message: 'Either eventId or iCalUid is required.',
   })
+
+const calendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date in YYYY-MM-DD format.')
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`)
+    return (
+      !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+    )
+  }, 'Expected a real calendar date.')
+
+const calendarMonthSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}$/, 'Expected a month in YYYY-MM format.')
+  .refine((value) => {
+    const date = new Date(`${value}-01T00:00:00Z`)
+    return (
+      !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 7) === value
+    )
+  }, 'Expected a real calendar month.')
+
+const uiDescribeParamsSchema = z.object({}).optional()
+const uiNavigateParamsSchema = z.object({
+  view: z.enum(CALENDAR_UI_VIEWS),
+  entityId: z.string().optional(),
+  params: z.record(z.unknown()).optional(),
+})
+const uiReadParamsSchema = z
+  .object({
+    view: z.enum(CALENDAR_UI_VIEWS).optional(),
+    entityId: z.string().optional(),
+  })
+  .optional()
+const showDayParamsSchema = z.object({ date: calendarDateSchema })
+const showMonthParamsSchema = z.object({ month: calendarMonthSchema })
+
+const CALENDAR_UI_DESCRIPTIONS = [
+  {
+    id: 'day',
+    name: 'Day agenda',
+    description:
+      'Show one local calendar day in the agenda and select its cell in the month grid. entityId is a YYYY-MM-DD date.',
+  },
+  {
+    id: 'month',
+    name: 'Month grid',
+    description:
+      'Show one calendar month and its surrounding grid days. entityId is a YYYY-MM month.',
+  },
+] satisfies Array<{
+  id: CalendarUiView
+  name: string
+  description: string
+}>
+
+function uiIntentPath(workspaceId: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId: string,
+): Promise<CalendarUiIntent | null> {
+  const intent = await readJson<CalendarUiIntent | null>(
+    uiIntentPath(workspaceId),
+    null,
+  )
+  if (
+    !intent ||
+    typeof intent.id !== 'string' ||
+    !CALENDAR_UI_VIEWS.includes(intent.view)
+  ) {
+    return null
+  }
+  return intent
+}
+
+async function writeUiIntent(
+  workspaceId: string,
+  view: CalendarUiView,
+  entityId: string,
+  params?: Record<string, unknown>,
+): Promise<CalendarUiIntent> {
+  const intent: CalendarUiIntent = {
+    id: randomUUID(),
+    view,
+    entityId,
+    params,
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(uiIntentPath(workspaceId), intent)
+  return intent
+}
+
+function resolveUiTarget(input: {
+  view: CalendarUiView
+  entityId?: string
+  params?: Record<string, unknown>
+}) {
+  if (input.view === 'day') {
+    return calendarDateSchema.parse(input.entityId ?? input.params?.date)
+  }
+  return calendarMonthSchema.parse(input.entityId ?? input.params?.month)
+}
+
+function calendarReadRange(view: CalendarUiView, entityId: string) {
+  const start =
+    view === 'day'
+      ? new Date(`${entityId}T00:00:00`)
+      : new Date(`${entityId}-01T00:00:00`)
+  const end = new Date(start)
+  if (view === 'day') end.setDate(end.getDate() + 1)
+  else end.setMonth(end.getMonth() + 1)
+  return { timeMin: start.toISOString(), timeMax: end.toISOString() }
+}
 
 function mapGoogleEvent(event: calendar_v3.Schema$Event): CalendarEvent {
   const selfAttendee = event.attendees?.find((attendee) => attendee.self)
@@ -985,7 +1230,7 @@ app.get('/api/moldable/today', async (c) => {
       actions.push({
         type: 'rpc',
         label: 'Accept',
-        method: 'events.rsvp',
+        method: 'calendar.events.rsvp',
         params: { eventId: next.id, responseStatus: 'accepted' },
       })
     }
@@ -1019,6 +1264,31 @@ app.get('/api/moldable/today', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = workspaceIdFromRequest(c.req.raw)
+  if (!workspaceId) return c.json(workspaceRequiredResponse(), 400)
+  return c.json(await readUiIntent(workspaceId))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = workspaceIdFromRequest(c.req.raw)
+  if (!workspaceId) return c.json(workspaceRequiredResponse(), 400)
+  const id = c.req.query('id')
+  if (!id) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: 'intent_id_required', message: 'id is required.' },
+      },
+      400,
+    )
+  }
+  const current = await readUiIntent(workspaceId)
+  const deleted = current?.id === id
+  if (deleted) await writeJson(uiIntentPath(workspaceId), null)
+  return c.json({ ok: true, deleted })
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   if (!isBrokerRpcRequest(c.req.raw)) {
     return c.json(
@@ -1042,7 +1312,85 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = rpcRequestSchema.parse(await c.req.json())
     const rawParams = body.params ?? undefined
 
-    if (body.method === 'events.today') {
+    if (body.method === 'calendar.ui.describe') {
+      uiDescribeParamsSchema.parse(rawParams)
+      return c.json({
+        ok: true,
+        result: {
+          views: CALENDAR_UI_DESCRIPTIONS,
+          entities: 'Dates use YYYY-MM-DD; months use YYYY-MM.',
+        },
+      })
+    }
+
+    if (body.method === 'calendar.ui.navigate') {
+      const params = uiNavigateParamsSchema.parse(rawParams)
+      const entityId = resolveUiTarget(params)
+      const intent = await writeUiIntent(
+        workspaceId,
+        params.view,
+        entityId,
+        params.params,
+      )
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'calendar.ui.showDay') {
+      const params = showDayParamsSchema.parse(rawParams)
+      const intent = await writeUiIntent(workspaceId, 'day', params.date)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'calendar.ui.showMonth') {
+      const params = showMonthParamsSchema.parse(rawParams)
+      const intent = await writeUiIntent(workspaceId, 'month', params.month)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'calendar.ui.read') {
+      const params = uiReadParamsSchema.parse(rawParams) ?? {}
+      const view =
+        params.view ?? (params.entityId?.length === 7 ? 'month' : 'day')
+      const entityId = resolveUiTarget({
+        view,
+        entityId:
+          params.entityId ??
+          (view === 'day'
+            ? new Date().toISOString().slice(0, 10)
+            : new Date().toISOString().slice(0, 7)),
+      })
+      const range = calendarReadRange(view, entityId)
+      try {
+        const events = await fetchCalendarEvents(workspaceId, {
+          ...range,
+          includeDeclined: true,
+          maxResults: 2500,
+        })
+        return c.json({
+          ok: true,
+          result: { view, entityId, ...range, connected: true, events },
+        })
+      } catch (error) {
+        if (
+          (error instanceof Error && error.name === 'CalendarNotConnected') ||
+          isCalendarAuthError(error)
+        ) {
+          return c.json({
+            ok: true,
+            result: {
+              view,
+              entityId,
+              ...range,
+              connected: false,
+              events: [],
+            },
+          })
+        }
+        throw error
+      }
+    }
+
+    if (body.method === 'calendar.events.today') {
       const params = eventsListParamsSchema.parse(rawParams)
       const { timeMin, timeMax } = todayRange(params?.onlyFuture ?? true)
       const events = await fetchCalendarEvents(workspaceId, {
@@ -1058,7 +1406,88 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'events.upcoming') {
+    if (body.method === 'calendar.native.events') {
+      const params = nativeEventsParamsSchema.parse(rawParams)
+      const now = new Date()
+      let timeMin: string | undefined
+      let timeMax: string | undefined
+
+      if (params.view === 'today') {
+        const range = todayRange(false)
+        timeMin = range.timeMin
+        timeMax = range.timeMax
+      } else if (params.view === 'upcoming') {
+        const end = new Date(now)
+        end.setDate(end.getDate() + (params.days ?? 14))
+        timeMin = now.toISOString()
+        timeMax = end.toISOString()
+      } else if (params.view === 'range') {
+        timeMin = params.timeMin
+        timeMax = params.timeMax
+      }
+
+      try {
+        const events = filterEventsByQuery(
+          await fetchCalendarEvents(workspaceId, {
+            timeMin,
+            timeMax,
+            includeDeclined: true,
+            maxResults: params.maxResults ?? 50,
+          }),
+          params.query,
+        ).map(nativeCalendarEventSummary)
+        const emptyTitle =
+          params.view === 'search'
+            ? 'No matching events'
+            : params.view === 'upcoming'
+              ? 'Nothing coming up'
+              : 'No events scheduled'
+        return c.json({
+          ok: true,
+          result: {
+            connected: true,
+            events,
+            subtitle: `${events.length} ${events.length === 1 ? 'event' : 'events'}`,
+            emptyStates:
+              events.length === 0
+                ? [
+                    {
+                      title: emptyTitle,
+                      description:
+                        params.view === 'search'
+                          ? 'Try another title, guest, or location.'
+                          : 'Your calendar is clear for this period.',
+                    },
+                  ]
+                : [],
+          },
+        })
+      } catch (error) {
+        if (
+          (error instanceof Error && error.name === 'CalendarNotConnected') ||
+          isCalendarAuthError(error)
+        ) {
+          return c.json({
+            ok: true,
+            result: {
+              connected: false,
+              events: [],
+              subtitle: 'Calendar needs attention',
+              emptyStates: [
+                {
+                  title: 'Connect Calendar on your Mac',
+                  description:
+                    'Open Calendar on desktop to reconnect your Google account.',
+                },
+              ],
+            },
+          })
+        }
+        throw error
+      }
+    }
+
+    if (body.method === 'calendar.events.upcoming') {
       const upcomingParams = upcomingEventsParamsSchema.parse(rawParams)
       const now = new Date()
       const end = new Date(now)
@@ -1073,7 +1502,10 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: events })
     }
 
-    if (body.method === 'events.list' || body.method === 'events.search') {
+    if (
+      body.method === 'calendar.events.list' ||
+      body.method === 'calendar.events.search'
+    ) {
       const params = eventsListParamsSchema.parse(rawParams)
       const events = await fetchCalendarEvents(workspaceId, {
         timeMin: params?.timeMin,
@@ -1088,7 +1520,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'events.get') {
+    if (body.method === 'calendar.events.get') {
       const eventParams = eventGetParamsSchema.parse(rawParams)
       const event = await fetchEventById(workspaceId, eventParams.id)
 
@@ -1105,10 +1537,13 @@ app.post('/api/moldable/rpc', async (c) => {
         )
       }
 
-      return c.json({ ok: true, result: mapGoogleEvent(event) })
+      return c.json({
+        ok: true,
+        result: nativeCalendarEvent(mapGoogleEvent(event)),
+      })
     }
 
-    if (body.method === 'events.findByICalUid') {
+    if (body.method === 'calendar.events.findByICalUid') {
       const eventParams = eventFindByICalUidParamsSchema.parse(rawParams)
       const event = await findGoogleEventByICalUid(
         workspaceId,
@@ -1121,7 +1556,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (body.method === 'events.rsvp') {
+    if (body.method === 'calendar.events.rsvp') {
       const eventParams = eventRsvpParamsSchema.parse(rawParams)
       const event = await rsvpToGoogleEvent(workspaceId, eventParams)
 
@@ -1146,7 +1581,7 @@ app.post('/api/moldable/rpc', async (c) => {
       }
     }
 
-    if (body.method === 'calendars.list') {
+    if (body.method === 'calendar.calendars.list') {
       return c.json({
         ok: true,
         result: await fetchCalendarList(workspaceId),

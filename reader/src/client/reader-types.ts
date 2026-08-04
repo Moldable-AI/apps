@@ -6,12 +6,24 @@ import type { ReaderSettings } from '../shared/reader-settings'
  */
 
 export interface LibraryViewProps {
+  activeFolderId: string | null
+  onCloseFolder: () => void
   /** Open a book in the reader. */
-  onOpenBook: (bookId: string) => void
+  onOpenBook: (bookId: string, title: string) => void
+  onOpenFolder: (folderId: string, title: string) => void
 }
 
 export interface ReaderViewProps {
   bookId: string
+  /** Changes when a drive intent should remount the reader at server position. */
+  navigationId?: string
+  /** Exact persisted cursor supplied by a drive intent. */
+  navigationCursor?: {
+    chapterIndex: number
+    wordIndex: number
+  }
+  /** Exact paginated page supplied by a voice page-turn intent. */
+  navigationPageIndex?: number
   /** Return to the library. */
   onClose: () => void
 }

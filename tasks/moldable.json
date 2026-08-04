@@ -1,4 +1,5 @@
 {
+  "nativeUI": "native-ui.json",
   "name": "Tasks",
   "version": "0.1.10",
   "runtime": "vite_hono",
@@ -10,7 +11,7 @@
   "category": "productivity",
   "tags": [],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -22,7 +23,38 @@
         "description": "Read and manage local task projects in the active workspace.",
         "scopes": [
           {
-            "id": "projects.list",
+            "id": "tasks.native.read",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Read the mobile Tasks experience",
+            "description": "Return a bounded NativeUI projection for a project directory, one project, one task, or task search results.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "route": {
+                  "type": "string",
+                  "enum": ["projects", "project", "task", "search"]
+                },
+                "projectId": {
+                  "type": "string"
+                },
+                "taskId": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                }
+              },
+              "required": ["route"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "tasks.projects.list",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
             "name": "List projects",
             "description": "List projects with optional text filtering and task summaries.",
             "inputSchema": {
@@ -43,7 +75,9 @@
             }
           },
           {
-            "id": "projects.search",
+            "id": "tasks.projects.search",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Search projects",
             "description": "Search project names, keys, summaries, descriptions, and website URLs.",
             "inputSchema": {
@@ -64,7 +98,9 @@
             }
           },
           {
-            "id": "projects.get",
+            "id": "tasks.projects.get",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Get project",
             "description": "Get one project by ID, key, or exact name, including its tasks.",
             "inputSchema": {
@@ -83,7 +119,9 @@
             }
           },
           {
-            "id": "projects.create",
+            "id": "tasks.projects.create",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create project",
             "description": "Create a new local project.",
             "inputSchema": {
@@ -128,7 +166,9 @@
             }
           },
           {
-            "id": "projects.update",
+            "id": "tasks.projects.update",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update project",
             "description": "Update project name, key, summary, description, website, logo, or labels.",
             "inputSchema": {
@@ -183,7 +223,9 @@
             }
           },
           {
-            "id": "projects.delete",
+            "id": "tasks.projects.delete",
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete project",
             "description": "Delete a project and all of its tasks.",
             "inputSchema": {
@@ -209,7 +251,9 @@
         "description": "Read and manage local tasks, including status, priority, labels, comments, and attachments.",
         "scopes": [
           {
-            "id": "tasks.list",
+            "id": "tasks.tasks.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List tasks",
             "description": "List tasks with project, status, priority, label, completion, and text filters.",
             "inputSchema": {
@@ -259,7 +303,9 @@
             }
           },
           {
-            "id": "tasks.search",
+            "id": "tasks.tasks.search",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Search tasks",
             "description": "Search task titles, descriptions, acceptance criteria, and labels.",
             "inputSchema": {
@@ -297,7 +343,9 @@
             }
           },
           {
-            "id": "tasks.get",
+            "id": "tasks.tasks.get",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Get task",
             "description": "Get one task by task ID or task key, such as TES-1.",
             "inputSchema": {
@@ -322,7 +370,9 @@
             }
           },
           {
-            "id": "tasks.create",
+            "id": "tasks.tasks.create",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create task",
             "description": "Create a task in a project.",
             "inputSchema": {
@@ -425,7 +475,9 @@
             }
           },
           {
-            "id": "tasks.update",
+            "id": "tasks.tasks.update",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update task",
             "description": "Update task title, body, acceptance criteria, attachments, labels, status, priority, or completion state.",
             "inputSchema": {
@@ -536,7 +588,9 @@
             }
           },
           {
-            "id": "tasks.delete",
+            "id": "tasks.tasks.delete",
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete task",
             "description": "Delete one task.",
             "inputSchema": {
@@ -568,7 +622,9 @@
         "description": "Manage project labels and apply them to tasks.",
         "scopes": [
           {
-            "id": "labels.list",
+            "id": "tasks.labels.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List labels",
             "description": "List labels for a project.",
             "inputSchema": {
@@ -587,7 +643,9 @@
             }
           },
           {
-            "id": "labels.create",
+            "id": "tasks.labels.create",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Create label",
             "description": "Create a project label.",
             "inputSchema": {
@@ -613,7 +671,9 @@
             }
           },
           {
-            "id": "labels.update",
+            "id": "tasks.labels.update",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Update label",
             "description": "Update a label name or color.",
             "inputSchema": {
@@ -644,7 +704,9 @@
             }
           },
           {
-            "id": "labels.delete",
+            "id": "tasks.labels.delete",
+            "risk": "destructive",
+            "surfaces": ["voice"],
             "name": "Delete label",
             "description": "Delete a label and remove it from tasks.",
             "inputSchema": {
@@ -676,7 +738,9 @@
         "description": "Read and write comments on local tasks.",
         "scopes": [
           {
-            "id": "comments.list",
+            "id": "tasks.comments.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List comments",
             "description": "List comments for a task.",
             "inputSchema": {
@@ -698,7 +762,9 @@
             }
           },
           {
-            "id": "comments.create",
+            "id": "tasks.comments.create",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Create comment",
             "description": "Add a markdown comment to a task.",
             "inputSchema": {
@@ -727,7 +793,9 @@
             }
           },
           {
-            "id": "comments.update",
+            "id": "tasks.comments.update",
+            "risk": "important",
+            "surfaces": ["voice"],
             "name": "Update comment",
             "description": "Update a task comment.",
             "inputSchema": {
@@ -756,7 +824,9 @@
             }
           },
           {
-            "id": "comments.delete",
+            "id": "tasks.comments.delete",
+            "risk": "destructive",
+            "surfaces": ["voice"],
             "name": "Delete comment",
             "description": "Delete a task comment.",
             "inputSchema": {
@@ -789,7 +859,9 @@
         "description": "Read task attachment metadata, including local disk paths.",
         "scopes": [
           {
-            "id": "attachments.list",
+            "id": "tasks.attachments.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List attachments",
             "description": "List attachment names, sizes, MIME types, and saved local paths for a task.",
             "inputSchema": {
@@ -806,6 +878,103 @@
                 },
                 "number": {
                   "type": "number"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "tasks.drive",
+        "name": "Tasks UI drive",
+        "description": "Describe, navigate, read, and visibly drive the Tasks app in the active workspace.",
+        "scopes": [
+          {
+            "id": "tasks.ui.describe",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Describe Tasks views",
+            "description": "List every navigable Tasks view with model-readable descriptions and entity requirements. Call this before tasks.ui.navigate when the target view is unclear.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "id": "tasks.ui.navigate",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Navigate Tasks",
+            "description": "Navigate the open Tasks UI to the project directory, one project's task list, or one task detail. Writes a per-workspace last-wins intent that the client applies visibly.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["projects", "project", "task"],
+                  "description": "A view id returned by tasks.ui.describe."
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required for project and task: a project id from tasks.projects.list or task id from tasks.tasks.list."
+                },
+                "params": {
+                  "type": "object",
+                  "description": "Optional view settings. The project view accepts tab as tasks or readme."
+                }
+              },
+              "required": ["view"]
+            }
+          },
+          {
+            "id": "tasks.ui.showList",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Show task list",
+            "description": "Show the Tasks project directory, or show one project's task list when listId is supplied. listId is a project id from tasks.projects.list.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "listId": {
+                  "type": "string",
+                  "description": "Optional project id. Omit it to show the project directory."
+                }
+              }
+            }
+          },
+          {
+            "id": "tasks.tasks.complete",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Complete task",
+            "description": "Mark one task completed. This changes task state but can be reversed later with the existing tasks.tasks.update scope.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "taskId": {
+                  "type": "string",
+                  "description": "Task id from tasks.tasks.list."
+                }
+              },
+              "required": ["taskId"]
+            }
+          },
+          {
+            "id": "tasks.ui.read",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Read Tasks view",
+            "description": "Return faithful structured JSON for the open-task view model: project summaries and every non-completed task by default, or one project/task when view and entityId are supplied.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["projects", "project", "task"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required when reading one project or task."
                 }
               }
             }

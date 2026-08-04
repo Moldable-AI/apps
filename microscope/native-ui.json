@@ -1,0 +1,1101 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Browse science worlds, exploration notes, and generation jobs",
+  "entryRoute": "worlds",
+  "routes": [
+    {
+      "id": "worlds",
+      "title": "Microscope",
+      "root": "root",
+      "initialData": { "searchQuery": "" },
+      "query": {
+        "method": "microscope.ui.read",
+        "params": {
+          "view": "library",
+          "nativeProjection": true
+        }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "New exploration",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "generate",
+                "displayLabel": "Create an exploration"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "worlds-summary",
+            "worlds-counts",
+            "search-field",
+            "search-button",
+            "jobs-button",
+            "worlds-heading",
+            "world-list"
+          ]
+        },
+        {
+          "id": "worlds-summary",
+          "component": "Text",
+          "text": "Explore science worlds and inspect the knowledge attached to each specimen."
+        },
+        {
+          "id": "worlds-counts",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": ["entry-count", "generated-count"],
+          "columns": 2,
+          "spacing": 12
+        },
+        {
+          "id": "entry-count",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Entries",
+          "value": {
+            "path": "/data/summary/entryCount"
+          },
+          "icon": "atom"
+        },
+        {
+          "id": "generated-count",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Generated",
+          "value": {
+            "path": "/data/summary/generatedCount"
+          },
+          "icon": "sparkles"
+        },
+        {
+          "id": "search-field",
+          "component": "TextField",
+          "label": "Search explorations",
+          "value": { "path": "/searchQuery" },
+          "variant": "shortText"
+        },
+        {
+          "id": "search-button",
+          "component": "Button",
+          "child": "search-button-label",
+          "variant": "default",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "query": { "path": "/searchQuery" },
+                "displayLabel": "Search explorations"
+              }
+            }
+          }
+        },
+        {
+          "id": "search-button-label",
+          "component": "Text",
+          "text": "Search"
+        },
+        {
+          "id": "jobs-button",
+          "component": "Button",
+          "child": "jobs-button-label",
+          "variant": "default",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "jobs",
+                "displayLabel": "View generation jobs"
+              }
+            }
+          }
+        },
+        {
+          "id": "jobs-button-label",
+          "component": "Text",
+          "text": "View generation jobs"
+        },
+        {
+          "id": "worlds-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Science worlds",
+          "subtitle": "Choose a field to see its entries and prompt ideas"
+        },
+        {
+          "id": "world-list",
+          "component": "List",
+          "children": {
+            "path": "/data/categories",
+            "componentId": "world-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "world-button",
+          "component": "Button",
+          "child": "world-row",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "category",
+                "categoryId": {
+                  "path": "id"
+                },
+                "displayLabel": {
+                  "path": "name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "world-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "name"
+          },
+          "subtitle": {
+            "path": "description"
+          },
+          "metadata": {
+            "path": "scale"
+          }
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search explorations",
+      "root": "search-root",
+      "query": {
+        "method": "microscope.ui.read",
+        "params": {
+          "view": "library",
+          "nativeProjection": true,
+          "query": { "$route": "query" }
+        }
+      },
+      "components": [
+        {
+          "id": "search-root",
+          "component": "Column",
+          "children": ["search-header", "search-results", "search-empty"]
+        },
+        {
+          "id": "search-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Search results",
+          "subtitle": "Matching curated and generated explorations"
+        },
+        {
+          "id": "search-results",
+          "component": "List",
+          "children": {
+            "path": "/data/searchResults",
+            "componentId": "search-result-button"
+          }
+        },
+        {
+          "id": "search-result-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "search-result-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "entry",
+                "entryId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "search-result-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "scale" }
+        },
+        {
+          "id": "search-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/searchEmptyStates",
+            "componentId": "search-empty-state"
+          }
+        },
+        {
+          "id": "search-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "magnifyingglass",
+          "compact": true
+        }
+      ]
+    },
+    {
+      "id": "generate",
+      "title": "New exploration",
+      "root": "generate-root",
+      "initialData": {
+        "prompt": "",
+        "quality": "medium",
+        "modelProvider": "fal"
+      },
+      "components": [
+        {
+          "id": "generate-root",
+          "component": "Column",
+          "children": [
+            "generate-header",
+            "generate-prompt",
+            "generate-quality",
+            "generate-provider",
+            "generate-submit"
+          ]
+        },
+        {
+          "id": "generate-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Create an exploration",
+          "subtitle": "Describe the organism, structure, material, or machine you want to inspect"
+        },
+        {
+          "id": "generate-prompt",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "What should Microscope explore?",
+          "value": { "path": "/prompt" },
+          "minimumHeight": 140,
+          "maximumLength": 120,
+          "showsCount": true
+        },
+        {
+          "id": "generate-quality",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Image quality",
+          "value": { "path": "/quality" },
+          "options": [
+            { "label": "Standard", "value": "medium" },
+            { "label": "High", "value": "high" }
+          ]
+        },
+        {
+          "id": "generate-provider",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "3D provider",
+          "value": { "path": "/modelProvider" },
+          "options": [
+            { "label": "FAL", "value": "fal" },
+            { "label": "Tripo", "value": "tripo" }
+          ]
+        },
+        {
+          "id": "generate-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "generate-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/prompt" } }
+              },
+              "message": "Describe what you want to explore."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "generate-exploration",
+                "prompt": { "path": "/prompt" },
+                "quality": { "path": "/quality" },
+                "modelProvider": { "path": "/modelProvider" }
+              }
+            }
+          }
+        },
+        {
+          "id": "generate-submit-label",
+          "component": "Text",
+          "text": "Generate exploration"
+        }
+      ]
+    },
+    {
+      "id": "category",
+      "title": "Science world",
+      "root": "root",
+      "query": {
+        "method": "microscope.ui.read",
+        "params": {
+          "view": "category",
+          "nativeProjection": true,
+          "entityId": {
+            "$route": "categoryId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "category-title",
+            "category-description",
+            "category-scale",
+            "entries-heading",
+            "entry-list",
+            "entry-empty-states",
+            "entry-truncation",
+            "prompt-tags"
+          ]
+        },
+        {
+          "id": "category-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/category/name"
+          },
+          "level": 1
+        },
+        {
+          "id": "category-description",
+          "component": "Text",
+          "text": {
+            "path": "/data/category/description"
+          }
+        },
+        {
+          "id": "category-scale",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/category/scale"
+          },
+          "tone": "info",
+          "icon": "scope"
+        },
+        {
+          "id": "entries-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Explorations",
+          "subtitle": "Generated and library entries in this world"
+        },
+        {
+          "id": "entry-list",
+          "component": "List",
+          "children": {
+            "path": "/data/entries",
+            "componentId": "entry-button"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "entry-button",
+          "component": "Button",
+          "child": "entry-row",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "entry",
+                "entryId": {
+                  "path": "id"
+                },
+                "displayLabel": {
+                  "path": "title"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "entry-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "subtitle"
+          },
+          "metadata": {
+            "path": "scale"
+          }
+        },
+        {
+          "id": "entry-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "entry-empty-state"
+          }
+        },
+        {
+          "id": "entry-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "atom",
+          "compact": true
+        },
+        {
+          "id": "entry-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNote" },
+          "variant": "caption"
+        },
+        {
+          "id": "prompt-tags",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Ideas to explore",
+          "tags": { "path": "/data/category/prompts" },
+          "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "entry",
+      "title": "Exploration",
+      "root": "root",
+      "query": {
+        "method": "microscope.ui.read",
+        "params": {
+          "view": "entry",
+          "nativeProjection": true,
+          "entityId": {
+            "$route": "entryId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "entry-title",
+            "entry-hero",
+            "entry-subtitle",
+            "entry-description",
+            "entry-facts",
+            "cancel-actions",
+            "regenerate-actions",
+            "retry-background-actions",
+            "regenerate-model-actions",
+            "management-actions",
+            "observations-heading",
+            "observation-list",
+            "observation-empty-states",
+            "details-heading",
+            "detail-list"
+          ]
+        },
+        {
+          "id": "entry-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/entry/title"
+          },
+          "level": 1
+        },
+        {
+          "id": "entry-hero",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "/data/entry/imageAssetPath"
+          },
+          "description": {
+            "path": "/data/entry/title"
+          },
+          "placeholderIcon": "atom",
+          "aspectRatio": 1
+        },
+        {
+          "id": "entry-subtitle",
+          "component": "Text",
+          "text": {
+            "path": "/data/entry/subtitle"
+          }
+        },
+        {
+          "id": "entry-description",
+          "component": "Card",
+          "child": "entry-description-text"
+        },
+        {
+          "id": "entry-description-text",
+          "component": "Text",
+          "text": {
+            "path": "/data/entry/description"
+          }
+        },
+        {
+          "id": "entry-facts",
+          "component": "Column",
+          "children": ["entry-scale", "entry-source", "entry-status"]
+        },
+        {
+          "id": "entry-scale",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Scale",
+          "value": {
+            "path": "/data/entry/scale"
+          },
+          "icon": "scope"
+        },
+        {
+          "id": "entry-source",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Source",
+          "value": {
+            "path": "/data/entry/source"
+          },
+          "icon": "books.vertical"
+        },
+        {
+          "id": "entry-status",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Generation",
+          "value": {
+            "path": "/data/entry/status"
+          },
+          "icon": "sparkles"
+        },
+        {
+          "id": "cancel-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/cancelActions",
+            "componentId": "cancel-button"
+          }
+        },
+        {
+          "id": "cancel-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "cancel-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "cancel-generation",
+                "entryId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "cancel-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "regenerate-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/regenerateActions",
+            "componentId": "regenerate-button"
+          }
+        },
+        {
+          "id": "regenerate-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "regenerate-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "regenerate-exploration",
+                "entryId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "regenerate-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "retry-background-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/retryBackgroundActions",
+            "componentId": "retry-background-button"
+          }
+        },
+        {
+          "id": "retry-background-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "retry-background-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "retry-background",
+                "entryId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "retry-background-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "regenerate-model-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/regenerateModelActions",
+            "componentId": "regenerate-model-button"
+          }
+        },
+        {
+          "id": "regenerate-model-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "regenerate-model-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "regenerate-model",
+                "entryId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "regenerate-model-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "management-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/managementActions",
+            "componentId": "management-button"
+          }
+        },
+        {
+          "id": "management-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "management-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "organize",
+                "entryId": { "path": "id" },
+                "displayLabel": "Organize exploration"
+              }
+            }
+          }
+        },
+        {
+          "id": "management-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "observations-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Observations"
+        },
+        {
+          "id": "observation-list",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/observations",
+            "componentId": "observation-row"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "observation-row",
+          "component": "Text",
+          "text": {
+            "path": "."
+          }
+        },
+        {
+          "id": "observation-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/observationEmptyStates",
+            "componentId": "observation-empty-state"
+          }
+        },
+        {
+          "id": "observation-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "eye",
+          "compact": true
+        },
+        {
+          "id": "details-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Scientific details"
+        },
+        {
+          "id": "detail-list",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/details",
+            "componentId": "detail-row"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "detail-row",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": {
+            "path": "label"
+          },
+          "value": {
+            "path": "value"
+          }
+        }
+      ]
+    },
+    {
+      "id": "organize",
+      "title": "Organize Exploration",
+      "root": "organize-root",
+      "query": {
+        "method": "microscope.ui.read",
+        "params": {
+          "view": "entry",
+          "nativeProjection": true,
+          "entityId": { "$route": "entryId" }
+        }
+      },
+      "components": [
+        {
+          "id": "organize-root",
+          "component": "Column",
+          "children": [
+            "organize-title",
+            "organize-current",
+            "move-heading",
+            "move-list",
+            "delete-heading",
+            "delete-list"
+          ]
+        },
+        {
+          "id": "organize-title",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/entry/title" }
+        },
+        {
+          "id": "organize-current",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Current world",
+          "value": { "path": "/data/entry/subtitle" },
+          "detail": { "path": "/data/entry/scale" },
+          "icon": "folder"
+        },
+        {
+          "id": "move-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Move to another world",
+          "subtitle": "Choose an existing science world"
+        },
+        {
+          "id": "move-list",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/moveDestinations",
+            "componentId": "move-button"
+          }
+        },
+        {
+          "id": "move-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "move-row",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "move-exploration",
+                "entryId": { "path": "entryId" },
+                "categoryId": { "path": "categoryId" },
+                "displayLabel": { "path": "label" }
+              }
+            }
+          }
+        },
+        {
+          "id": "move-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "label" },
+          "subtitle": { "path": "detail" },
+          "leadingIcon": "folder"
+        },
+        {
+          "id": "delete-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Delete",
+          "subtitle": "Permanently remove this generated exploration and its assets"
+        },
+        {
+          "id": "delete-list",
+          "component": "List",
+          "children": {
+            "path": "/data/entry/deleteActions",
+            "componentId": "delete-button"
+          }
+        },
+        {
+          "id": "delete-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-exploration",
+                "entryId": { "path": "id" },
+                "displayLabel": "Delete exploration"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        }
+      ]
+    },
+    {
+      "id": "jobs",
+      "title": "Generation jobs",
+      "root": "root",
+      "query": {
+        "method": "microscope.list",
+        "params": {
+          "nativeProjection": true,
+          "limit": 12
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "jobs-header",
+            "job-list",
+            "job-empty-states",
+            "job-truncation"
+          ]
+        },
+        {
+          "id": "jobs-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Generated explorations",
+          "subtitle": { "path": "/data/summary" }
+        },
+        {
+          "id": "job-list",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/generated",
+            "componentId": "job-tile"
+          },
+          "columns": 2,
+          "spacing": 16
+        },
+        {
+          "id": "job-tile",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "imageAssetPath"
+          },
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "status"
+          },
+          "badge": {
+            "path": "modelStatus"
+          },
+          "placeholderIcon": "sparkles",
+          "aspectRatio": 1,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "entry",
+                "entryId": {
+                  "path": "id"
+                },
+                "displayLabel": {
+                  "path": "title"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "job-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "job-empty-state"
+          }
+        },
+        {
+          "id": "job-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "sparkles",
+          "compact": false
+        },
+        {
+          "id": "job-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNote" },
+          "variant": "caption"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "generate-exploration",
+      "method": "microscope.generate",
+      "params": {
+        "prompt": { "$context": "prompt" },
+        "quality": { "$context": "quality" },
+        "modelProvider": { "$context": "modelProvider" }
+      },
+      "risk": "important",
+      "successMessage": "Exploration generation started.",
+      "refreshRoute": "jobs"
+    },
+    {
+      "id": "cancel-generation",
+      "method": "microscope.cancel",
+      "params": { "id": { "$context": "entryId" } },
+      "risk": "low",
+      "successMessage": "Generation cancellation requested.",
+      "refreshRoute": "entry"
+    },
+    {
+      "id": "regenerate-exploration",
+      "method": "microscope.regenerate",
+      "params": { "id": { "$context": "entryId" } },
+      "risk": "important",
+      "successMessage": "Exploration regeneration started.",
+      "refreshRoute": "entry"
+    },
+    {
+      "id": "retry-background",
+      "method": "microscope.retryBackground",
+      "params": { "id": { "$context": "entryId" } },
+      "risk": "important",
+      "successMessage": "Background processing restarted.",
+      "refreshRoute": "entry"
+    },
+    {
+      "id": "regenerate-model",
+      "method": "microscope.regenerateModel",
+      "params": { "id": { "$context": "entryId" } },
+      "risk": "important",
+      "successMessage": "3D model generation restarted.",
+      "refreshRoute": "entry"
+    },
+    {
+      "id": "move-exploration",
+      "method": "microscope.move",
+      "params": {
+        "id": { "$context": "entryId" },
+        "categoryId": { "$context": "categoryId" }
+      },
+      "risk": "important",
+      "successMessage": "Exploration moved.",
+      "refreshRoute": "entry"
+    },
+    {
+      "id": "delete-exploration",
+      "method": "microscope.delete",
+      "params": { "id": { "$context": "entryId" } },
+      "risk": "destructive",
+      "successMessage": "Exploration deleted.",
+      "refreshRoute": "worlds",
+      "confirmation": {
+        "title": "Delete this exploration?",
+        "message": "This permanently removes the generated exploration and all of its workspace image and model assets.",
+        "confirmLabel": "Delete exploration"
+      }
+    }
+  ],
+  "limitations": [
+    "Interactive 3D, camera, lighting, and model controls remain on Mac.",
+    "Generated 2D images are available on iPhone through verified workspace-scoped asset aliases; built-in procedural specimens use native placeholders.",
+    "Starting explorations and changing generation quality/provider are available on iPhone; existing generated entries expose authoritative cancel, retry, move, and confirmed delete controls."
+  ]
+}

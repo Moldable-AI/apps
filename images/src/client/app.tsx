@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  ArrowLeft,
   Check,
   Copy,
   Download,
@@ -32,6 +33,10 @@ import {
   DialogTitle,
   Input,
   Switch,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarTitle,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -104,6 +109,26 @@ type ImageThread = {
   updatedAt: string
   latestImageUrl: string | null
   iterations: ImageIteration[]
+}
+
+type ImagesUiIntent = {
+  id: string
+  view: 'gallery' | 'image'
+  entityId?: string
+  params?: {
+    iterationId?: string
+    fullscreen?: boolean
+  }
+  createdAt: string
+}
+
+type AppApiChangedMessage = {
+  type: 'moldable:app-api-changed'
+  workspaceId?: string
+  callerAppId?: string
+  targetAppId?: string
+  method?: string
+  scopes?: string[]
 }
 
 type ThumbnailItem =
@@ -689,6 +714,11 @@ export function App() {
   const [selectedIterationId, setSelectedIterationId] = useState<string | null>(
     null,
   )
+  const [fullscreenImageOpen, setFullscreenImageOpen] = useState(false)
+  const [pendingUiIntent, setPendingUiIntent] = useState<ImagesUiIntent | null>(
+    null,
+  )
+  const seenUiIntentIds = useRef<Set<string>>(new Set())
   const [error, setError] = useState<string | null>(null)
   const [pendingImportFiles, setPendingImportFiles] = useState<File[]>([])
   const [pendingImportPaths, setPendingImportPaths] = useState<string[]>([])
@@ -920,6 +950,85 @@ export function App() {
     },
     [],
   )
+
+  const refreshUiIntent = useCallback(async () => {
+    try {
+      const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!response.ok) return
+      const intent = (await response.json()) as ImagesUiIntent | null
+      if (!intent?.id || seenUiIntentIds.current.has(intent.id)) return
+      setPendingUiIntent(intent)
+    } catch {
+      // Navigation intents are best-effort and retried on the next host event.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void refreshUiIntent()
+  }, [refreshUiIntent])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as AppApiChangedMessage | null
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'images') return
+      if (data.workspaceId && data.workspaceId !== workspaceId) return
+
+      const touchedMethods = new Set([data.method, ...(data.scopes ?? [])])
+      if (
+        [...touchedMethods].some(
+          (method) =>
+            method?.startsWith('images.') && !method.startsWith('images.ui.'),
+        )
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ['images', workspaceId],
+        })
+      }
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [queryClient, refreshUiIntent, workspaceId])
+
+  useEffect(() => {
+    if (!pendingUiIntent) return
+    if (pendingUiIntent.view === 'image') {
+      const thread = threads.find(
+        (candidate) => candidate.id === pendingUiIntent.entityId,
+      )
+      if (!thread) {
+        void queryClient.invalidateQueries({
+          queryKey: ['images', workspaceId],
+        })
+        return
+      }
+      const iterationId =
+        pendingUiIntent.params?.iterationId ??
+        selectedIterationIdForThread(thread)
+      openThread(thread, iterationId, 'none')
+      setFullscreenImageOpen(pendingUiIntent.params?.fullscreen === true)
+    } else {
+      closeSelectedThread('none')
+      setFullscreenImageOpen(false)
+    }
+
+    const intentId = pendingUiIntent.id
+    seenUiIntentIds.current.add(intentId)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intentId)}`,
+      { method: 'DELETE' },
+    )
+  }, [
+    closeSelectedThread,
+    fetchWithWorkspace,
+    openThread,
+    pendingUiIntent,
+    queryClient,
+    threads,
+    workspaceId,
+  ])
 
   useEffect(() => {
     resetMoldableNavigation()
@@ -1925,23 +2034,31 @@ export function App() {
     )
 
     return (
-      <main
+      <div
         className="image-view-emerge text-foreground relative flex h-full min-h-0 flex-col overflow-hidden"
         onDragEnter={handleDragEnter}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <header className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-4">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="relative z-10 gap-3 px-3 sm:px-4"
+        >
           <div className="flex min-w-0 items-center gap-1.5">
             <ToolBtn
-              label="Close image"
+              label="Back to images"
               onClick={() => closeSelectedThread('pop')}
             >
-              <X className="size-4" />
+              <ArrowLeft className="size-4" />
             </ToolBtn>
           </div>
-          <div className="border-border/60 bg-card/60 flex items-center gap-0.5 rounded-full border p-1 backdrop-blur">
+          <ToolbarContent>
+            <ToolbarTitle>{selectedThread.title || 'Image'}</ToolbarTitle>
+          </ToolbarContent>
+          <ToolbarActions className="border-border/60 bg-card/60 gap-0.5 rounded-full border p-1 backdrop-blur">
             <AspectRatioMenu
               value={displayedAspectRatio}
               busy={busy}
@@ -2059,8 +2176,8 @@ export function App() {
                 <Trash2 className="size-4" />
               )}
             </ToolBtn>
-          </div>
-        </header>
+          </ToolbarActions>
+        </Toolbar>
 
         <div className="relative min-h-0 flex-1 overflow-visible">
           <aside
@@ -2300,6 +2417,22 @@ export function App() {
                       alt={selectedThread.title}
                       imageClassName="max-h-[calc(100vh-var(--chat-safe-padding,0px)-11rem)] max-w-full object-contain"
                     />
+                    <Dialog
+                      open={fullscreenImageOpen}
+                      onOpenChange={setFullscreenImageOpen}
+                    >
+                      <DialogContent className="h-[100dvh] w-screen max-w-none rounded-none border-0 p-4">
+                        <DialogTitle className="sr-only">
+                          {selectedThread.title || 'Image'}
+                        </DialogTitle>
+                        <ZoomableImage
+                          src={selectedIteration.imageUrl}
+                          alt={selectedThread.title}
+                          className="h-full w-full"
+                          imageClassName="max-h-full max-w-full object-contain"
+                        />
+                      </DialogContent>
+                    </Dialog>
                   </>
                 ) : null}
               </div>
@@ -2337,27 +2470,24 @@ export function App() {
         {importChoiceDialog}
         {deleteIterationDialog}
         {removeBgKeyDialog}
-      </main>
+      </div>
     )
   }
 
   return (
-    <main
+    <div
       className="image-view-emerge bg-background text-foreground relative flex h-full min-h-0 flex-col overflow-hidden"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <header className="sr-only">
-        <div className="flex min-w-0 items-center gap-2">
-          {threads.length > 0 ? (
-            <span className="text-muted-foreground text-xs">
-              {threads.length} {threads.length === 1 ? 'thread' : 'threads'}
-            </span>
-          ) : null}
-        </div>
-      </header>
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        aria-label="Images toolbar"
+      />
 
       <section className="relative min-h-0 flex-1 overflow-y-auto px-3 py-3 pb-[calc(var(--chat-safe-padding,0px)+8rem)] sm:px-4 sm:py-4">
         {imagesQuery.isLoading ? (
@@ -2779,6 +2909,6 @@ export function App() {
           </DialogContent>
         ) : null}
       </Dialog>
-    </main>
+    </div>
   )
 }

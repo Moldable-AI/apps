@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import {
   type ReactNode,
+  type RefObject,
   type WheelEvent,
   useEffect,
   useLayoutEffect,
@@ -29,6 +30,12 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Toolbar,
+  ToolbarActions,
+  ToolbarBackButton,
+  ToolbarButton,
+  ToolbarContent,
+  ToolbarTitle,
   cn,
 } from '@moldable-ai/ui'
 import type { PianoInstrumentPack } from '../../shared/audio'
@@ -55,7 +62,9 @@ import {
   midiToPitch,
   midiToTone,
 } from '../piano-utils'
+import type { PlaybackTimeline } from '../playback-timeline'
 import type { AudioLoadState } from '../use-piano-audio'
+import { usePlaybackMidiState } from '../use-playback-midi-state'
 import { FallingNotes } from './falling-notes'
 import { PianoKeyboard } from './piano-keyboard'
 import { SoundPicker } from './sound-picker'
@@ -69,14 +78,12 @@ interface PracticeViewProps {
   onPracticePartChange: (part: PracticePart) => void
   onSplitMidiChange: (midi: number) => void
   duration: number
-  cursor: number
-  visualCursor: number
+  timeline: PlaybackTimeline
   isPlaying: boolean
-  activeMidi: Set<number>
-  upcomingMidi: Set<number>
   presetId: PianoPresetId
   loadState: AudioLoadState
   soundLoadingLabel?: string | null
+  playbackNotice?: string | null
   isSongLoading: boolean
   isSongError: boolean
   onBack: () => void
@@ -463,6 +470,60 @@ function TutorialPanel({
   )
 }
 
+function getTutorialSectionIndex(
+  sections: readonly SongTutorialSection[],
+  cursor: number,
+) {
+  if (sections.length === 0) return -1
+  for (let index = 0; index < sections.length; index += 1) {
+    if (cursor < sections[index].end) return index
+  }
+  return sections.length - 1
+}
+
+function PlaybackTutorialPanel({
+  song,
+  timeline,
+  onSeek,
+  courseContext,
+}: {
+  song: PianoSong
+  timeline: PlaybackTimeline
+  onSeek: (cursor: number) => void
+  courseContext?: CourseContext | null
+}) {
+  const sections = useMemo(
+    () => song.tutorial?.sections ?? [],
+    [song.tutorial?.sections],
+  )
+  const [sectionCursor, setSectionCursor] = useState(() => timeline.getCursor())
+
+  useEffect(() => {
+    let sectionIndex = getTutorialSectionIndex(sections, timeline.getCursor())
+    setSectionCursor(timeline.getCursor())
+
+    return timeline.subscribe((cursor) => {
+      const nextSectionIndex = getTutorialSectionIndex(sections, cursor)
+      if (nextSectionIndex === sectionIndex) return
+      sectionIndex = nextSectionIndex
+      setSectionCursor(cursor)
+    })
+  }, [sections, timeline])
+
+  const activeSection =
+    sections[getTutorialSectionIndex(sections, sectionCursor)] ?? null
+
+  return (
+    <TutorialPanel
+      song={song}
+      activeSection={activeSection}
+      cursor={sectionCursor}
+      onSeek={onSeek}
+      courseContext={courseContext}
+    />
+  )
+}
+
 function SplitNoteDialog({
   open,
   splitMidi,
@@ -604,19 +665,18 @@ function PartPicker({
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button
+          <ToolbarButton
             type="button"
+            material="ultra-thin"
             aria-label={`Practice part: ${selected.label}`}
-            className={cn(
-              'border-border/50 bg-muted/15 hover:bg-muted/30 inline-flex h-7 max-w-[170px] cursor-pointer items-center gap-1.5 rounded-full border pl-2.5 pr-1.5 text-[11.5px] font-medium transition-colors',
-            )}
+            className="max-w-[170px] cursor-pointer"
           >
             <span className="truncate">{selected.shortLabel}</span>
             <span className="text-muted-foreground/75 piano-mono hidden text-[10px] sm:inline">
               {midiToPitch(splitMidi)}
             </span>
             <ChevronDown className="size-3 shrink-0 opacity-60" />
-          </button>
+          </ToolbarButton>
         </PopoverTrigger>
         <PopoverContent
           align="end"
@@ -782,6 +842,171 @@ function SpeedControl({
   )
 }
 
+function usePlaybackCursor(
+  timeline: PlaybackTimeline,
+  isPlaying: boolean,
+  isVisible: boolean,
+) {
+  const [cursor, setCursor] = useState(() => timeline.getCursor())
+
+  useEffect(() => {
+    let lastUpdate = 0
+    return timeline.subscribe((nextCursor) => {
+      if (isPlaying && !isVisible) return
+      const now = performance.now()
+      if (isPlaying && now - lastUpdate < 1000 / 30) return
+      lastUpdate = now
+      setCursor((current) => (current === nextCursor ? current : nextCursor))
+    })
+  }, [isPlaying, isVisible, timeline])
+
+  return cursor
+}
+
+function PlaybackControls({
+  timeline,
+  duration,
+  isPlaying,
+  isScrubbing,
+  controlsVisible,
+  hasTutorial,
+  onTogglePlay,
+  onRestart,
+  onSeek,
+  onScrubStart,
+  onScrubEnd,
+  playbackSpeed,
+  onPlaybackSpeedChange,
+}: {
+  timeline: PlaybackTimeline
+  duration: number
+  isPlaying: boolean
+  isScrubbing: boolean
+  controlsVisible: boolean
+  hasTutorial: boolean
+  onTogglePlay: () => void
+  onRestart: () => void
+  onSeek: (cursor: number) => void
+  onScrubStart: () => void
+  onScrubEnd: (cursor: number) => void
+  playbackSpeed: number
+  onPlaybackSpeedChange: (speed: number) => void
+}) {
+  const cursor = usePlaybackCursor(timeline, isPlaying, controlsVisible)
+  const progress = duration > 0 ? Math.min(1, cursor / duration) : 0
+
+  return (
+    <div
+      className={cn(
+        'pointer-events-none fixed left-0 z-30 flex justify-center px-4 transition-all duration-300 ease-out',
+        controlsVisible
+          ? 'translate-y-0 opacity-100'
+          : 'pointer-events-none translate-y-2 opacity-0',
+      )}
+      style={{
+        right: hasTutorial ? TUTORIAL_PANEL_WIDTH : 0,
+        bottom:
+          'calc(var(--piano-action-dock-safe-padding, var(--chat-safe-padding, 0px)) + 0.75rem)',
+      }}
+    >
+      <div className="bg-background/90 border-border/60 pointer-events-auto flex h-12 items-center gap-2 rounded-full border px-2 shadow-2xl shadow-black/15 backdrop-blur-xl">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground hover:text-foreground size-8 cursor-pointer rounded-full"
+          onClick={onRestart}
+          aria-label="Restart"
+          title="Restart"
+        >
+          <SkipBack className="size-3.5" fill="currentColor" />
+        </Button>
+        <button
+          type="button"
+          onClick={() => onSeek(Math.max(0, timeline.getCursor() - 10))}
+          aria-label="Back 10 seconds"
+          title="Back 10 seconds"
+          className={cn(
+            'text-muted-foreground hover:text-foreground inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-full px-2 transition-colors',
+            'hover:bg-muted/70',
+          )}
+        >
+          <RotateCcw className="size-3.5" />
+          <span className="piano-mono text-[9px] font-semibold tabular-nums">
+            10
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onTogglePlay}
+          className={cn(
+            'bg-foreground text-background flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[12.5px] font-medium',
+            'transition-transform hover:scale-[1.02] active:scale-95',
+          )}
+          aria-label={isPlaying ? 'Pause' : 'Play'}
+        >
+          {isPlaying ? (
+            <Pause className="size-3.5" />
+          ) : (
+            <Play className="-ml-0.5 size-3.5" />
+          )}
+          {isPlaying ? 'Pause' : 'Play'}
+        </button>
+
+        <div className="relative mx-1 flex h-8 w-28 items-center sm:w-40">
+          <div className="bg-muted/45 absolute inset-x-0 h-1 rounded-full" />
+          <div
+            className={cn(
+              'bg-foreground/85 absolute left-0 h-1 rounded-full',
+              !isScrubbing && 'transition-[width] duration-100 ease-linear',
+            )}
+            style={{ width: `${progress * 100}%` }}
+          />
+          <div
+            className={cn(
+              'bg-foreground absolute size-2.5 -translate-x-1/2 rounded-full shadow-sm',
+              !isScrubbing && 'transition-[left] duration-100 ease-linear',
+            )}
+            style={{ left: `${progress * 100}%` }}
+          />
+          <input
+            type="range"
+            min={0}
+            max={Math.max(duration, 0.1)}
+            step={0.01}
+            value={Math.min(cursor, duration)}
+            onChange={(event) => onSeek(Number(event.target.value))}
+            onPointerDown={() => {
+              onScrubStart()
+            }}
+            onPointerUp={(event) => {
+              onScrubEnd(Number(event.currentTarget.value))
+            }}
+            onKeyDown={() => {
+              onScrubStart()
+            }}
+            onKeyUp={(event) => {
+              onScrubEnd(Number(event.currentTarget.value))
+            }}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            aria-label="Playback position"
+          />
+        </div>
+
+        <div className="piano-mono text-muted-foreground/90 flex min-w-[78px] items-center justify-center gap-1 px-1.5 text-[11px]">
+          <span className="text-foreground">{formatDuration(cursor)}</span>
+          <span>/</span>
+          <span>{formatDuration(duration)}</span>
+        </div>
+
+        <div className="bg-border/60 mx-0.5 h-5 w-px" />
+
+        <SpeedControl speed={playbackSpeed} onChange={onPlaybackSpeedChange} />
+      </div>
+    </div>
+  )
+}
+
 const MIN_FALL_HEIGHT = 240
 const MAX_FALL_HEIGHT = 540
 const KEY_CENTER_BY_MIDI = new Map(
@@ -799,6 +1024,103 @@ function clampScrollTarget(
   return Math.max(0, Math.min(totalWidth - visibleWidth, target))
 }
 
+function PlaybackStage({
+  notes,
+  timeline,
+  isPlaying,
+  playbackSpeed,
+  height,
+  revealKey,
+  noteTones,
+  onKeyPress,
+  stageRef,
+}: {
+  notes: PianoNote[]
+  timeline: PlaybackTimeline
+  isPlaying: boolean
+  playbackSpeed: number
+  height: number
+  revealKey: string
+  noteTones: Map<number, string>
+  onKeyPress: (midi: number) => void
+  stageRef: RefObject<HTMLDivElement | null>
+}) {
+  const { activeMidi, activeNoteIds, upcomingMidi } = usePlaybackMidiState(
+    notes,
+    timeline,
+    1.6,
+  )
+
+  // Follow the played range only when it reaches the visible keyboard edge.
+  // This effect now runs on actual note-boundary changes, not every frame.
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const trackedMidi =
+      activeMidi.size > 0 ? [...activeMidi] : [...upcomingMidi]
+    if (trackedMidi.length === 0) return
+    const totalWidth = stage.scrollWidth
+    const visibleWidth = stage.clientWidth
+    if (totalWidth <= visibleWidth) return
+
+    const centers = trackedMidi
+      .map((midi) => KEY_CENTER_BY_MIDI.get(midi))
+      .filter((center): center is number => center !== undefined)
+    if (centers.length === 0) return
+
+    const minX = Math.min(...centers)
+    const maxX = Math.max(...centers)
+    const currentLeft = stage.scrollLeft
+    const currentRight = currentLeft + visibleWidth
+    const edgePadding = Math.min(
+      Math.max(visibleWidth * 0.18, 56),
+      visibleWidth * 0.34,
+    )
+    const safeLeft = currentLeft + edgePadding
+    const safeRight = currentRight - edgePadding
+
+    let target: number | null = null
+    if (minX < safeLeft) {
+      target = minX - edgePadding
+    } else if (maxX > safeRight) {
+      target = maxX - visibleWidth + edgePadding
+    }
+    if (target === null) return
+
+    const nextLeft = clampScrollTarget(target, totalWidth, visibleWidth)
+    if (Math.abs(nextLeft - currentLeft) < 8) return
+    stage.scrollTo({
+      left: nextLeft,
+      behavior:
+        Math.abs(nextLeft - currentLeft) > visibleWidth * 0.6
+          ? 'auto'
+          : 'smooth',
+    })
+  }, [activeMidi, stageRef, upcomingMidi])
+
+  return (
+    <>
+      <FallingNotes
+        notes={notes}
+        timeline={timeline}
+        activeNoteIds={activeNoteIds}
+        isPlaying={isPlaying}
+        playbackSpeed={playbackSpeed}
+        height={height}
+        revealKey={revealKey}
+      />
+      <div className="relative pb-3">
+        <PianoKeyboard
+          activeMidi={activeMidi}
+          upcomingMidi={upcomingMidi}
+          noteTones={noteTones}
+          onKeyPress={onKeyPress}
+        />
+      </div>
+    </>
+  )
+}
+
 export function PracticeView({
   song,
   practiceNotes,
@@ -808,16 +1130,15 @@ export function PracticeView({
   onPracticePartChange,
   onSplitMidiChange,
   duration,
-  cursor,
-  visualCursor,
+  timeline,
   isPlaying,
-  activeMidi,
-  upcomingMidi,
   presetId,
   loadState,
   soundLoadingLabel,
+  playbackNotice,
   isSongLoading,
   isSongError,
+  onBack,
   onTogglePlay,
   onRestart,
   onSeek,
@@ -871,53 +1192,6 @@ export function PracticeView({
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-
-  // Auto-scroll horizontally only when the played range nears the visible edge.
-  useEffect(() => {
-    if (!stageRef.current) return
-    const trackedMidi =
-      activeMidi.size > 0 ? [...activeMidi] : [...upcomingMidi]
-    if (trackedMidi.length === 0) return
-    const stage = stageRef.current
-    const totalWidth = stage.scrollWidth
-    const visibleWidth = stage.clientWidth
-    if (totalWidth <= visibleWidth) return
-
-    const centers = trackedMidi
-      .map((midi) => KEY_CENTER_BY_MIDI.get(midi))
-      .filter((center): center is number => center !== undefined)
-    if (centers.length === 0) return
-
-    const minX = Math.min(...centers)
-    const maxX = Math.max(...centers)
-    const currentLeft = stage.scrollLeft
-    const currentRight = currentLeft + visibleWidth
-    const edgePadding = Math.min(
-      Math.max(visibleWidth * 0.18, 56),
-      visibleWidth * 0.34,
-    )
-    const safeLeft = currentLeft + edgePadding
-    const safeRight = currentRight - edgePadding
-
-    let target: number | null = null
-    if (minX < safeLeft) {
-      target = minX - edgePadding
-    } else if (maxX > safeRight) {
-      target = maxX - visibleWidth + edgePadding
-    }
-
-    if (target === null) return
-    const nextLeft = clampScrollTarget(target, totalWidth, visibleWidth)
-    if (Math.abs(nextLeft - currentLeft) < 8) return
-
-    stage.scrollTo({
-      left: nextLeft,
-      behavior:
-        Math.abs(nextLeft - currentLeft) > visibleWidth * 0.6
-          ? 'auto'
-          : 'smooth',
-    })
-  }, [activeMidi, upcomingMidi])
 
   // Netflix-style: auto-hide controls 2s after playback starts; show on activity
   useEffect(() => {
@@ -1003,19 +1277,6 @@ export function PracticeView({
       ? 'Loading piano samples…'
       : `Loading piano samples · ${loadingSamples}%`
 
-  const progress = duration > 0 ? Math.min(1, cursor / duration) : 0
-  const activeTutorialSection = useMemo(() => {
-    const sections = song.tutorial?.sections ?? []
-    if (sections.length === 0) return null
-    return (
-      sections.find(
-        (section) => cursor >= section.start && cursor < section.end,
-      ) ??
-      sections.find((section) => cursor < section.start) ??
-      sections[sections.length - 1] ??
-      null
-    )
-  }, [cursor, song.tutorial?.sections])
   const hasTutorial = Boolean(song.tutorial)
 
   return (
@@ -1024,53 +1285,65 @@ export function PracticeView({
       className="animate-piano-view-forward relative flex h-full min-h-0 flex-col overflow-hidden"
     >
       {/* Top chrome */}
-      <header className="animate-piano-chrome-in border-border/40 bg-background/85 z-20 flex h-12 shrink-0 items-center gap-3 border-b px-3 backdrop-blur-xl">
-        <div className="min-w-0 flex-1">
-          <h2 className="piano-serif truncate text-[15px] font-semibold leading-tight tracking-tight">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="animate-piano-chrome-in border-border/40 bg-background/85 gap-3 border-b backdrop-blur-xl"
+      >
+        <ToolbarBackButton
+          onClick={onBack}
+          label={courseContext ? 'Back to course' : 'Back to library'}
+          className="shrink-0"
+        />
+        <ToolbarContent>
+          <ToolbarTitle className="piano-serif font-semibold tracking-tight">
             {song.title}
-          </h2>
-        </div>
-        <div className="text-muted-foreground/80 piano-mono hidden text-[11px] sm:block">
-          {practicePart === 'all'
-            ? `${song.notes.length} notes`
-            : `${practiceNotes.length}/${song.notes.length} notes`}{' '}
-          · {getTempoLabel(song)} · {getMeterLabel(song)}
-        </div>
-        <PartPicker
-          value={practicePart}
-          splitMidi={splitMidi}
-          suggestedSplitMidi={suggestedSplitMidi}
-          onChange={onPracticePartChange}
-          onSplitMidiChange={onSplitMidiChange}
-        />
-        <SoundPicker
-          packs={instrumentPacks}
-          activePackId={activePackId}
-          activeInstrumentId={activeInstrumentId}
-          onActiveInstrumentChange={onActiveInstrumentChange}
-          onInstallPack={onInstallPack}
-          installingPackIds={installingPackIds}
-          isLoading={isAudioOptionsLoading}
-        />
-        <div className="border-border/50 bg-muted/15 flex shrink-0 items-center rounded-full border p-0.5">
-          {PIANO_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              className={cn(
-                'h-6 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition-colors',
-                preset.id === presetId
-                  ? 'bg-foreground text-background'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-              title={preset.description}
-              onClick={() => onPresetChange(preset.id)}
-            >
-              {preset.name}
-            </button>
-          ))}
-        </div>
-      </header>
+          </ToolbarTitle>
+        </ToolbarContent>
+        <ToolbarActions className="gap-3">
+          <div className="text-muted-foreground/80 piano-mono hidden text-[11px] sm:block">
+            {practicePart === 'all'
+              ? `${song.notes.length} notes`
+              : `${practiceNotes.length}/${song.notes.length} notes`}{' '}
+            · {getTempoLabel(song)} · {getMeterLabel(song)}
+          </div>
+          <PartPicker
+            value={practicePart}
+            splitMidi={splitMidi}
+            suggestedSplitMidi={suggestedSplitMidi}
+            onChange={onPracticePartChange}
+            onSplitMidiChange={onSplitMidiChange}
+          />
+          <SoundPicker
+            packs={instrumentPacks}
+            activePackId={activePackId}
+            activeInstrumentId={activeInstrumentId}
+            onActiveInstrumentChange={onActiveInstrumentChange}
+            onInstallPack={onInstallPack}
+            installingPackIds={installingPackIds}
+            isLoading={isAudioOptionsLoading}
+          />
+          <div className="border-border/50 bg-muted/15 flex shrink-0 items-center rounded-full border p-0.5">
+            {PIANO_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className={cn(
+                  'h-6 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition-colors',
+                  preset.id === presetId
+                    ? 'bg-foreground text-background'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                title={preset.description}
+                onClick={() => onPresetChange(preset.id)}
+              >
+                {preset.name}
+              </button>
+            ))}
+          </div>
+        </ToolbarActions>
+      </Toolbar>
 
       {/* Overlay toasts — absolute so they don't shift the stage layout */}
       {soundLoadingLabel || loadState.status === 'loading' ? (
@@ -1086,6 +1359,20 @@ export function PracticeView({
         <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
           <div className="border-destructive/40 bg-destructive/10 text-destructive pointer-events-auto inline-flex max-w-[28rem] items-center gap-2 rounded-md border px-3 py-1.5 text-[11px] shadow-sm backdrop-blur">
             {loadState.error}
+          </div>
+        </div>
+      ) : null}
+
+      {playbackNotice &&
+      !soundLoadingLabel &&
+      loadState.status !== 'loading' &&
+      loadState.status !== 'error' ? (
+        <div
+          className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4"
+          aria-live="polite"
+        >
+          <div className="border-border/50 bg-background/90 text-foreground pointer-events-auto inline-flex max-w-[32rem] items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] shadow-sm backdrop-blur">
+            {playbackNotice}
           </div>
         </div>
       ) : null}
@@ -1116,30 +1403,26 @@ export function PracticeView({
               >
                 <div className="flex-1" />
                 {stageHeight !== null ? (
-                  <FallingNotes
+                  <PlaybackStage
                     notes={practiceNotes}
-                    cursor={visualCursor}
+                    timeline={timeline}
+                    isPlaying={isPlaying}
+                    playbackSpeed={playbackSpeed}
                     height={stageHeight}
                     revealKey={song.id}
-                  />
-                ) : null}
-                <div className="relative pb-3">
-                  <PianoKeyboard
-                    activeMidi={activeMidi}
-                    upcomingMidi={upcomingMidi}
                     noteTones={noteTones}
                     onKeyPress={onPreviewKey}
+                    stageRef={stageRef}
                   />
-                </div>
+                ) : null}
               </div>
             )}
           </div>
         </div>
         {hasTutorial ? (
-          <TutorialPanel
+          <PlaybackTutorialPanel
             song={song}
-            activeSection={activeTutorialSection}
-            cursor={cursor}
+            timeline={timeline}
             onSeek={onSeek}
             courseContext={courseContext ?? null}
           />
@@ -1147,122 +1430,27 @@ export function PracticeView({
       </div>
 
       {/* Floating control dock — fixed, chat-aware, auto-hide while playing */}
-      <div
-        className={cn(
-          'pointer-events-none fixed left-0 z-30 flex justify-center px-4 transition-all duration-300 ease-out',
-          controlsVisible
-            ? 'translate-y-0 opacity-100'
-            : 'pointer-events-none translate-y-2 opacity-0',
-        )}
-        style={{
-          right: hasTutorial ? TUTORIAL_PANEL_WIDTH : 0,
-          bottom:
-            'calc(var(--piano-action-dock-safe-padding, var(--chat-safe-padding, 0px)) + 0.75rem)',
+      <PlaybackControls
+        timeline={timeline}
+        duration={duration}
+        isPlaying={isPlaying}
+        isScrubbing={isScrubbing}
+        controlsVisible={controlsVisible}
+        hasTutorial={hasTutorial}
+        onTogglePlay={onTogglePlay}
+        onRestart={onRestart}
+        onSeek={onSeek}
+        onScrubStart={() => {
+          setIsScrubbing(true)
+          onScrubStart()
         }}
-      >
-        <div className="bg-background/90 border-border/60 pointer-events-auto flex h-12 items-center gap-2 rounded-full border px-2 shadow-2xl shadow-black/15 backdrop-blur-xl">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="text-muted-foreground hover:text-foreground size-8 cursor-pointer rounded-full"
-            onClick={onRestart}
-            aria-label="Restart"
-            title="Restart"
-          >
-            <SkipBack className="size-3.5" fill="currentColor" />
-          </Button>
-          <button
-            type="button"
-            onClick={() => onSeek(Math.max(0, cursor - 10))}
-            aria-label="Back 10 seconds"
-            title="Back 10 seconds"
-            className={cn(
-              'text-muted-foreground hover:text-foreground inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-full px-2 transition-colors',
-              'hover:bg-muted/70',
-            )}
-          >
-            <RotateCcw className="size-3.5" />
-            <span className="piano-mono text-[9px] font-semibold tabular-nums">
-              10
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={onTogglePlay}
-            className={cn(
-              'bg-foreground text-background flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[12.5px] font-medium',
-              'transition-transform hover:scale-[1.02] active:scale-95',
-            )}
-            aria-label={isPlaying ? 'Pause' : 'Play'}
-          >
-            {isPlaying ? (
-              <Pause className="size-3.5" />
-            ) : (
-              <Play className="-ml-0.5 size-3.5" />
-            )}
-            {isPlaying ? 'Pause' : 'Play'}
-          </button>
-
-          {/* Inline scrubber */}
-          <div className="relative mx-1 flex h-8 w-28 items-center sm:w-40">
-            <div className="bg-muted/45 absolute inset-x-0 h-1 rounded-full" />
-            <div
-              className={cn(
-                'bg-foreground/85 absolute left-0 h-1 rounded-full',
-                !isScrubbing && 'transition-[width] duration-100 ease-linear',
-              )}
-              style={{ width: `${progress * 100}%` }}
-            />
-            <div
-              className={cn(
-                'bg-foreground absolute size-2.5 -translate-x-1/2 rounded-full shadow-sm',
-                !isScrubbing && 'transition-[left] duration-100 ease-linear',
-              )}
-              style={{ left: `${progress * 100}%` }}
-            />
-            <input
-              type="range"
-              min={0}
-              max={Math.max(duration, 0.1)}
-              step={0.01}
-              value={Math.min(cursor, duration)}
-              onChange={(event) => onSeek(Number(event.target.value))}
-              onPointerDown={() => {
-                setIsScrubbing(true)
-                onScrubStart()
-              }}
-              onPointerUp={(event) => {
-                setIsScrubbing(false)
-                onScrubEnd(Number(event.currentTarget.value))
-              }}
-              onKeyDown={() => {
-                setIsScrubbing(true)
-                onScrubStart()
-              }}
-              onKeyUp={(event) => {
-                setIsScrubbing(false)
-                onScrubEnd(Number(event.currentTarget.value))
-              }}
-              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-              aria-label="Playback position"
-            />
-          </div>
-
-          <div className="piano-mono text-muted-foreground/90 flex min-w-[78px] items-center justify-center gap-1 px-1.5 text-[11px]">
-            <span className="text-foreground">{formatDuration(cursor)}</span>
-            <span>/</span>
-            <span>{formatDuration(duration)}</span>
-          </div>
-
-          <div className="bg-border/60 mx-0.5 h-5 w-px" />
-
-          <SpeedControl
-            speed={playbackSpeed}
-            onChange={onPlaybackSpeedChange}
-          />
-        </div>
-      </div>
+        onScrubEnd={(nextCursor) => {
+          setIsScrubbing(false)
+          onScrubEnd(nextCursor)
+        }}
+        playbackSpeed={playbackSpeed}
+        onPlaybackSpeedChange={onPlaybackSpeedChange}
+      />
     </div>
   )
 }

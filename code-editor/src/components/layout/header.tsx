@@ -1,7 +1,7 @@
 'use client'
 
-import { ChevronRight, PanelLeft, PanelRight } from 'lucide-react'
-import { Button } from '@moldable-ai/ui'
+import { ArrowLeft, ChevronRight, PanelLeft, PanelRight } from 'lucide-react'
+import { Button, Toolbar, ToolbarActions, ToolbarGroup } from '@moldable-ai/ui'
 
 interface HeaderProps {
   projectName: string
@@ -11,6 +11,7 @@ interface HeaderProps {
   isBrowserOpen: boolean
   onToggleSidebar: () => void
   onToggleBrowser: () => void
+  onBack: () => void
 }
 
 export function Header({
@@ -21,6 +22,7 @@ export function Header({
   isBrowserOpen,
   onToggleSidebar,
   onToggleBrowser,
+  onBack,
 }: HeaderProps) {
   // Generate breadcrumbs from active file path
   const breadcrumbs = activeFilePath
@@ -28,13 +30,24 @@ export function Header({
     : []
 
   return (
-    <header className="bg-muted/30 flex h-10 shrink-0 items-center justify-between border-b px-2">
-      <div className="flex items-center gap-2">
+    <Toolbar position="top" variant="panel" material="none">
+      <ToolbarGroup>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7 cursor-pointer"
+          onClick={onBack}
+          title="Back to projects"
+          aria-label="Back to projects"
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+
         {/* Sidebar toggle - Cmd/Ctrl+B */}
         <Button
           variant="ghost"
           size="icon"
-          className="size-7"
+          className="size-7 cursor-pointer"
           onClick={onToggleSidebar}
           title={`${isSidebarOpen ? 'Hide' : 'Show'} sidebar (⌘B)`}
         >
@@ -59,19 +72,21 @@ export function Header({
             </span>
           ))}
         </nav>
-      </div>
+      </ToolbarGroup>
 
       {/* Browser toggle - Cmd/Ctrl+Option+B */}
-      <Button
-        variant={isBrowserOpen ? 'secondary' : 'ghost'}
-        size="sm"
-        className="inline-flex h-7 items-center gap-1.5 px-2 text-xs"
-        onClick={onToggleBrowser}
-        title={`${isBrowserOpen ? 'Hide' : 'Show'} browser (⌘⌥B)`}
-      >
-        <PanelRight className="size-3.5 shrink-0" />
-        <span>Browser</span>
-      </Button>
-    </header>
+      <ToolbarActions>
+        <Button
+          variant={isBrowserOpen ? 'secondary' : 'ghost'}
+          size="sm"
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 px-2 text-xs"
+          onClick={onToggleBrowser}
+          title={`${isBrowserOpen ? 'Hide' : 'Show'} browser (⌘⌥B)`}
+        >
+          <PanelRight className="size-3.5 shrink-0" />
+          <span>Browser</span>
+        </Button>
+      </ToolbarActions>
+    </Toolbar>
   )
 }

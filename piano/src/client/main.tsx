@@ -2,16 +2,18 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
+  AppFrame,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
 import { App } from './app'
 import './globals.css'
-import './moldable-chat-safe-area'
+import { installMoldableDeliveryLifecycle } from './moldable-delivery-lifecycle'
 import { QueryProvider } from './query-provider'
 
 installMoldableFrameLifecycle()
+installMoldableDeliveryLifecycle()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -19,7 +21,9 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider>
         <WorkspaceProvider>
           <QueryProvider>
-            <App />
+            <AppFrame nativeMaterial={{ background: true }}>
+              <App />
+            </AppFrame>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

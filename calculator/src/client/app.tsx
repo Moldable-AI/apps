@@ -4,7 +4,6 @@ import {
   Delete,
   History as HistoryIcon,
   Loader2,
-  Search,
   Sigma,
   Trash2,
 } from 'lucide-react'
@@ -12,7 +11,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Badge,
   Button,
+  IconButton,
   Input,
+  SearchField,
+  SegmentedControl,
+  SegmentedControlItem,
   Select,
   SelectContent,
   SelectItem,
@@ -24,8 +27,9 @@ import {
   SheetTitle,
   Tabs,
   TabsContent,
-  ToggleGroup,
-  ToggleGroupItem,
+  Toolbar,
+  ToolbarActions,
+  ToolbarCenter,
   useWorkspace,
 } from '@moldable-ai/ui'
 import {
@@ -46,6 +50,26 @@ type AngleMode = 'deg' | 'rad'
 interface CalcSeed {
   expr: string
   nonce: number
+}
+
+interface ConvertSeed {
+  category?: CategoryId
+  nonce: number
+}
+
+interface HistorySeed {
+  query?: string
+  nonce: number
+}
+
+// Navigation intent queued by the server's drive contract
+// (calculator.ui.navigate / calculator.ui.showHistory).
+interface UiIntent {
+  id: string
+  view: 'calc' | 'convert' | 'history'
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
 }
 
 // ---------------------------------------------------------------------------
@@ -257,24 +281,17 @@ function CalculatorPane({ seed }: { seed: CalcSeed }) {
               <Sigma className="size-3.5" />
               Scientific
             </button>
-            <ToggleGroup
-              type="single"
-              size="sm"
+            <SegmentedControl
+              aria-label="Angle mode"
               value={angleMode}
-              onValueChange={(v) => v && setAngleMode(v as AngleMode)}
+              onValueChange={(value) => setAngleMode(value as AngleMode)}
+              density="compact"
               aria-hidden={!scientific}
-              className={cn(
-                'bg-muted rounded-md p-0.5',
-                !scientific && 'pointer-events-none invisible',
-              )}
+              className={cn(!scientific && 'pointer-events-none invisible')}
             >
-              <ToggleGroupItem value="deg" className="px-2.5 text-xs">
-                DEG
-              </ToggleGroupItem>
-              <ToggleGroupItem value="rad" className="px-2.5 text-xs">
-                RAD
-              </ToggleGroupItem>
-            </ToggleGroup>
+              <SegmentedControlItem value="deg">DEG</SegmentedControlItem>
+              <SegmentedControlItem value="rad">RAD</SegmentedControlItem>
+            </SegmentedControl>
           </div>
 
           <div className="mt-3 text-right">
@@ -355,7 +372,7 @@ function KeypadButton({
 // Convert
 // ---------------------------------------------------------------------------
 
-function ConvertPane() {
+function ConvertPane({ seed }: { seed: ConvertSeed }) {
   const [categoryId, setCategoryId] = useState<CategoryId>('length')
   const [value, setValue] = useState('1')
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
@@ -367,6 +384,11 @@ function ConvertPane() {
   const [to, setTo] = useState(category.units[1]?.id ?? category.units[0].id)
   const record = useRecordHistory()
   const isCurrency = categoryId === 'currency'
+
+  useEffect(() => {
+    if (seed.nonce === 0 || !seed.category) return
+    setCategoryId(seed.category)
+  }, [seed])
 
   // Live exchange rates — only fetched while the Currency category is active.
   const ratesQuery = useQuery({
@@ -500,7 +522,7 @@ function ConvertPane() {
             To
           </label>
           <div className="flex gap-2">
-            <div className="border-input bg-muted/40 flex h-9 flex-1 items-center justify-end rounded-md border px-3 font-mono text-lg tabular-nums">
+            <div className="border-input bg-muted/40 h-control-md flex flex-1 items-center justify-end rounded-md border px-3 font-mono text-lg tabular-nums">
               {computed ?? '—'}
             </div>
             <UnitSelect units={category.units} value={to} onChange={setTo} />
@@ -593,10 +615,21 @@ function relativeTime(iso: string): string {
   return new Date(then).toLocaleDateString()
 }
 
-function HistoryPane({ onReuse }: { onReuse: (entry: HistoryEntry) => void }) {
+function HistoryPane({
+  onReuse,
+  seed,
+}: {
+  onReuse: (entry: HistoryEntry) => void
+  seed: HistorySeed
+}) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    if (seed.nonce === 0) return
+    setSearch(seed.query ?? '')
+  }, [seed])
 
   const historyQuery = useQuery({
     queryKey: ['history', workspaceId, search],
@@ -635,26 +668,24 @@ function HistoryPane({ onReuse }: { onReuse: (entry: HistoryEntry) => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex gap-2 px-5 py-3">
-        <div className="relative flex-1">
-          <Search className="text-muted-foreground absolute left-2.5 top-1/2 size-4 -translate-y-1/2" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search calculations…"
-            className="pl-8"
-          />
-        </div>
-        <Button
+        <SearchField
+          aria-label="Search calculation history"
+          value={search}
+          onValueChange={setSearch}
+          placeholder="Search calculations…"
+          className="flex-1"
+        />
+        <IconButton
+          label="Clear all history"
+          tooltip
           type="button"
           variant="ghost"
-          size="icon"
           onClick={() => clearAll.mutate()}
           disabled={!entries.length}
-          aria-label="Clear all history"
           className="text-muted-foreground hover:text-destructive cursor-pointer disabled:cursor-default"
         >
           <Trash2 className="size-4" />
-        </Button>
+        </IconButton>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)]">
@@ -717,15 +748,19 @@ const TABS = [
 ] as const
 
 export function App() {
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const [tab, setTab] = useState('calc')
-  const [seed, setSeed] = useState<CalcSeed>({ expr: '', nonce: 0 })
+  const [calcSeed, setCalcSeed] = useState<CalcSeed>({ expr: '', nonce: 0 })
+  const [convertSeed, setConvertSeed] = useState<ConvertSeed>({ nonce: 0 })
+  const [historySeed, setHistorySeed] = useState<HistorySeed>({ nonce: 0 })
   const [historyOpen, setHistoryOpen] = useState(false)
   const nonce = useRef(0)
+  const seenIntentIds = useRef(new Set<string>())
 
   // Re-using a past calculation drops it into the keypad and closes the panel.
   const reuse = useCallback((entry: HistoryEntry) => {
     nonce.current += 1
-    setSeed({
+    setCalcSeed({
       expr:
         entry.kind === 'calc' ? entry.expression : String(entry.resultValue),
       nonce: nonce.current,
@@ -734,8 +769,78 @@ export function App() {
     setHistoryOpen(false)
   }, [])
 
+  const applyUiIntent = useCallback(
+    async (intent: UiIntent) => {
+      nonce.current += 1
+      const nextNonce = nonce.current
+
+      if (intent.view === 'calc') {
+        setCalcSeed({
+          expr:
+            typeof intent.params?.expression === 'string'
+              ? intent.params.expression
+              : '',
+          nonce: nextNonce,
+        })
+        setTab('calc')
+        setHistoryOpen(false)
+      } else if (intent.view === 'convert') {
+        const requestedCategory = intent.params?.category
+        const category = CATEGORIES.find(
+          (candidate) => candidate.id === requestedCategory,
+        )?.id
+        setConvertSeed({ category, nonce: nextNonce })
+        setTab('convert')
+        setHistoryOpen(false)
+      } else {
+        setHistorySeed({
+          query:
+            typeof intent.params?.query === 'string'
+              ? intent.params.query
+              : undefined,
+          nonce: nextNonce,
+        })
+        setHistoryOpen(true)
+      }
+
+      seenIntentIds.current.add(intent.id)
+      await fetchWithWorkspace(
+        `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+        { method: 'DELETE' },
+      )
+    },
+    [fetchWithWorkspace],
+  )
+
+  const consumeUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as UiIntent | null
+    if (!intent || seenIntentIds.current.has(intent.id)) return
+    await applyUiIntent(intent)
+  }, [applyUiIntent, fetchWithWorkspace])
+
+  useEffect(() => {
+    void consumeUiIntent()
+    const handleDriveMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: string
+        workspaceId?: string
+        targetAppId?: string
+        method?: string
+      }
+      if (data.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'calculator' || data.workspaceId !== workspaceId)
+        return
+      if (!data.method?.startsWith('calculator.')) return
+      void consumeUiIntent()
+    }
+    window.addEventListener('message', handleDriveMessage)
+    return () => window.removeEventListener('message', handleDriveMessage)
+  }, [consumeUiIntent, workspaceId])
+
   return (
-    <div className="bg-background text-foreground flex h-screen flex-col">
+    <div className="bg-background text-foreground flex h-full min-h-0 flex-col">
       {/* No in-app title — Moldable Desktop shows the app name in the macOS
           title bar, so duplicating it here would be redundant. */}
       <Tabs
@@ -743,48 +848,43 @@ export function App() {
         onValueChange={setTab}
         className="flex min-h-0 flex-1 flex-col"
       >
-        {/* Toolbar: the two modes (underline tabs) on the left, History as a
-            utility action on the right — History is a record of what you did in
-            those modes, not a third mode, so it opens on demand in a panel. */}
-        <div className="border-border/60 border-b">
-          <div className="mx-auto flex w-full max-w-md items-stretch px-2">
-            <nav className="flex items-stretch">
-              {TABS.map((t) => {
-                const active = tab === t.id
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setTab(t.id)}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      'relative cursor-pointer px-4 py-3.5 text-sm font-medium transition-colors',
-                      active
-                        ? 'text-foreground'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {t.label}
-                    <span
-                      className={cn(
-                        'bg-primary absolute inset-x-2 -bottom-px h-0.5 rounded-full transition-opacity',
-                        active ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                  </button>
-                )
-              })}
-            </nav>
-            <button
+        {/* The two modes are centered in the native title area while History
+            remains an independent trailing utility action. It is a record of
+            what happened in those modes, not a third mode. */}
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          density="default"
+          className="border-border/60 border-b"
+        >
+          <ToolbarCenter>
+            <SegmentedControl
+              aria-label="Calculator mode"
+              value={tab}
+              onValueChange={setTab}
+              density="compact"
+            >
+              {TABS.map((item) => (
+                <SegmentedControlItem key={item.id} value={item.id}>
+                  {item.label}
+                </SegmentedControlItem>
+              ))}
+            </SegmentedControl>
+          </ToolbarCenter>
+          <ToolbarActions>
+            <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={() => setHistoryOpen(true)}
-              className="text-muted-foreground hover:text-foreground hover:bg-muted/60 my-auto ml-auto flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors"
+              className="text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <HistoryIcon className="size-4" />
               History
-            </button>
-          </div>
-        </div>
+            </Button>
+          </ToolbarActions>
+        </Toolbar>
 
         {/* Pad the bottom by the host chat dock's safe-area inset (same pattern
             as Piano/Mail) so the keypad and Save button are never hidden behind
@@ -794,13 +894,13 @@ export function App() {
             value="calc"
             className="mt-0 h-full min-h-0 overflow-hidden"
           >
-            <CalculatorPane seed={seed} />
+            <CalculatorPane seed={calcSeed} />
           </TabsContent>
           <TabsContent
             value="convert"
             className="mt-0 h-full min-h-0 overflow-y-auto pb-[calc(var(--chat-safe-padding,0px)+1rem)]"
           >
-            <ConvertPane />
+            <ConvertPane seed={convertSeed} />
           </TabsContent>
         </div>
       </Tabs>
@@ -813,10 +913,10 @@ export function App() {
           className="flex w-full max-w-sm flex-col gap-0 p-0"
           style={{ maxHeight: '100dvh' }}
         >
-          <SheetHeader className="border-border border-b px-5 py-4">
+          <SheetHeader className="border-border/40 border-b px-5 py-4">
             <SheetTitle>History</SheetTitle>
           </SheetHeader>
-          <HistoryPane onReuse={reuse} />
+          <HistoryPane onReuse={reuse} seed={historySeed} />
         </SheetContent>
       </Sheet>
     </div>

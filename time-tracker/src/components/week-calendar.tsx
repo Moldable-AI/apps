@@ -156,7 +156,8 @@ export function WeekCalendar({
                         key={projectId}
                         className="w-full"
                         style={{
-                          backgroundColor: project?.color || '#6b7280',
+                          backgroundColor:
+                            project?.color || 'var(--muted-foreground)',
                           height: `${(duration / totalDuration) * 100}%`,
                           minHeight: '4px',
                         }}

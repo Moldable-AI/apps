@@ -22,7 +22,6 @@ import {
   isDateValue,
   isDurationValue,
   isEntityListValue,
-  isScalarValue,
   isSeriesValue,
   isTableValue,
 } from '../lib/format'

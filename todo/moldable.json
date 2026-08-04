@@ -1,4 +1,5 @@
 {
+  "nativeUI": "native-ui.json",
   "name": "Todo",
   "version": "0.1.12",
   "aliases": ["tasks", "checklist"],
@@ -13,7 +14,7 @@
   "category": "productivity",
   "tags": ["tasks", "todo", "checklist", "productivity"],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -25,7 +26,35 @@
         "description": "Read and manage Todo tasks in the active workspace.",
         "scopes": [
           {
-            "id": "todos.list",
+            "id": "todo.native.read",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Read the mobile Todo experience",
+            "description": "Return a bounded NativeUI projection for the all, active, completed, or detail view.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["all", "active", "completed", "detail"]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              },
+              "required": ["view"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "todo.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List todos",
             "description": "List todos with optional filters for text, priority, due date, and completion status.",
             "inputSchema": {
@@ -58,7 +87,9 @@
             }
           },
           {
-            "id": "todos.search",
+            "id": "todo.search",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Search todos",
             "description": "Search todos by title with the same filters as list.",
             "inputSchema": {
@@ -83,7 +114,9 @@
             }
           },
           {
-            "id": "todos.get",
+            "id": "todo.get",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Get todo",
             "description": "Get one todo by ID.",
             "inputSchema": {
@@ -97,7 +130,9 @@
             }
           },
           {
-            "id": "todos.create",
+            "id": "todo.create",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create todo",
             "description": "Create a new todo.",
             "inputSchema": {
@@ -122,7 +157,9 @@
             }
           },
           {
-            "id": "todos.update",
+            "id": "todo.update",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update todo",
             "description": "Update todo title, priority, due date, or completion state.",
             "inputSchema": {
@@ -149,7 +186,9 @@
             }
           },
           {
-            "id": "todos.complete",
+            "id": "todo.complete",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Complete todo",
             "description": "Mark a todo complete or active.",
             "inputSchema": {
@@ -166,7 +205,9 @@
             }
           },
           {
-            "id": "todos.delete",
+            "id": "todo.delete",
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete todo",
             "description": "Delete one todo by ID.",
             "inputSchema": {
@@ -177,6 +218,81 @@
                 }
               },
               "required": ["id"]
+            }
+          }
+        ]
+      },
+      {
+        "id": "todo.drive",
+        "name": "Todo UI drive",
+        "description": "Describe, navigate, read, and visibly drive the Todo app in the active workspace.",
+        "scopes": [
+          {
+            "id": "todo.ui.describe",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Describe Todo views",
+            "description": "List the all, active, and completed Todo views, including how an optional todo entityId is used.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "id": "todo.ui.navigate",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Navigate Todo",
+            "description": "Show the all, active, or completed Todo filter in the open app, optionally focusing a real todo by entityId. Writes a per-workspace last-wins UI intent.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["all", "active", "completed"],
+                  "description": "A view id returned by todo.ui.describe."
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Optional todo id from todo.list to focus."
+                },
+                "params": {
+                  "type": "object",
+                  "description": "Reserved for view-specific options."
+                }
+              },
+              "required": ["view"]
+            }
+          },
+          {
+            "id": "todo.ui.show",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Show Todo",
+            "description": "Bring the open Todo app to its unfiltered all-todos view using a per-workspace UI intent.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "id": "todo.ui.read",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Read Todo view",
+            "description": "Return faithful structured JSON for all todos or a requested all, active, or completed view. With entityId, return that todo's complete data.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["all", "active", "completed"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Optional todo id from todo.list."
+                }
+              }
             }
           }
         ]

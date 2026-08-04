@@ -48,6 +48,8 @@ import {
   PopoverContent,
   PopoverTrigger,
   ScrollArea,
+  Toolbar,
+  ToolbarActions,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -180,8 +182,33 @@ export function EmailView({
         closing ? 'emails-reader-pop-out' : 'emails-reader-pop-in',
       )}
     >
-      <div className="pointer-events-none absolute right-4 top-3 z-20 flex items-center gap-2">
-        <div className="pointer-events-auto flex items-center gap-2">
+      <Toolbar position="top" variant="plain" material="none" className="px-4">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onBack}
+          className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs"
+          title="Back to inbox"
+        >
+          <ArrowLeft className="size-3.5" />
+          <span>{folder.label}</span>
+        </Button>
+        <ToolbarActions className="gap-2">
+          <div className="flex items-center gap-1">
+            <ReaderNavButton
+              label="Previous email"
+              icon={ChevronLeft}
+              disabled={!canGoPrevious}
+              onClick={onPrevious}
+            />
+            <ReaderNavButton
+              label="Next email"
+              icon={ChevronRight}
+              disabled={!canGoNext}
+              onClick={onNext}
+            />
+          </div>
           {hasHtml ? (
             <div className="bg-muted flex h-9 items-center gap-0.5 rounded-full p-0.5">
               <ChromeButton
@@ -233,7 +260,7 @@ export function EmailView({
                 <Star
                   className={cn(
                     'mr-2 size-4',
-                    display.starred && 'fill-current text-amber-500',
+                    display.starred && 'text-warning fill-current',
                   )}
                 />
                 {display.starred ? 'Unstar' : 'Star'}
@@ -262,42 +289,12 @@ export function EmailView({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
       <ScrollArea className="min-h-0 flex-1">
-        <div className="px-6 pb-[calc(var(--chat-safe-padding,0px)+8rem)] pt-[54px] sm:px-10 lg:px-16">
+        <div className="px-6 pb-[calc(var(--chat-safe-padding,0px)+8rem)] pt-8 sm:px-10 lg:px-16">
           <div className="mx-auto min-h-full w-full max-w-[44rem]">
-            <div className="mb-6 flex items-center justify-between gap-3">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={onBack}
-                className="text-muted-foreground hover:bg-muted hover:text-foreground -ml-2 h-8 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs"
-                title="Back to inbox"
-              >
-                <ArrowLeft className="size-3.5" />
-                <span>Mail</span>
-                <ChevronRight className="size-3 opacity-40" />
-                <span className="text-foreground/70">{folder.label}</span>
-              </Button>
-              <div className="flex items-center gap-1">
-                <ReaderNavButton
-                  label="Previous email"
-                  icon={ChevronLeft}
-                  disabled={!canGoPrevious}
-                  onClick={onPrevious}
-                />
-                <ReaderNavButton
-                  label="Next email"
-                  icon={ChevronRight}
-                  disabled={!canGoNext}
-                  onClick={onNext}
-                />
-              </div>
-            </div>
-
             <h1 className="emails-serif text-foreground text-3xl leading-tight sm:text-[2.4rem]">
               {display.subject || '(No subject)'}
             </h1>
@@ -646,10 +643,10 @@ function CalendarInviteCard({ invite }: { invite: CalendarInvite }) {
       try {
         const result = await callMoldableApp<CalendarRpcEvent | null>(
           'calendar',
-          'events.findByICalUid',
+          'calendar.events.findByICalUid',
           { iCalUid: invite.uid },
           {
-            scopes: ['events.findByICalUid'],
+            scopes: ['calendar.events.findByICalUid'],
             timeoutMs: 45_000,
             requestAccess: true,
           },
@@ -684,14 +681,14 @@ function CalendarInviteCard({ invite }: { invite: CalendarInvite }) {
     try {
       const updated = await callMoldableApp<CalendarRpcEvent>(
         'calendar',
-        'events.rsvp',
+        'calendar.events.rsvp',
         {
           eventId: event?.id,
           iCalUid: invite.uid,
           responseStatus,
         },
         {
-          scopes: ['events.rsvp'],
+          scopes: ['calendar.events.rsvp'],
           timeoutMs: 45_000,
           requestAccess: true,
         },

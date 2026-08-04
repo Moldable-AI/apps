@@ -23,12 +23,7 @@ import {
   removeTarget,
   saveTarget,
 } from './store'
-import type {
-  DeployResult,
-  HostingProviderId,
-  HostingProviderInfo,
-  HostingTarget,
-} from './types'
+import type { DeployResult, HostingProviderInfo, HostingTarget } from './types'
 
 export async function providerInfos(
   workspaceId: string,

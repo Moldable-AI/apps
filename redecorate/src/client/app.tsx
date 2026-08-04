@@ -28,6 +28,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppFrameContent,
   Button,
   Dialog,
   DialogContent,
@@ -37,6 +38,10 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarTitle,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -51,6 +56,7 @@ import {
 import { type Catalog, StyleLibrary } from './components/style-library'
 import { ZoomableImage } from './components/zoomable-image'
 import type { PromptTemplate, SpaceKind, StylePreset } from '../shared/catalog'
+import type { RedecorateUiIntent } from '../shared/ui-intent'
 
 // ─── Types (mirror the server's serialized shapes) ───────────────────────────
 
@@ -958,31 +964,36 @@ function ViewHeader({
   actions?: ReactNode
 }) {
   return (
-    <header className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-4">
+    <Toolbar
+      position="top"
+      variant="plain"
+      material="none"
+      className="relative z-10 gap-3 px-3 sm:px-4"
+    >
       <div className="flex min-w-0 items-center gap-1.5">
         {onBack ? (
           <ToolBtn label={backLabel} onClick={onBack}>
             <ArrowLeft className="size-4" />
           </ToolBtn>
         ) : null}
-        {emoji ? (
-          <span className="ml-0.5 text-lg leading-none">{emoji}</span>
-        ) : null}
         {title ? (
-          <h1 className="rd-serif text-foreground truncate text-lg font-semibold">
-            {title}
-          </h1>
-        ) : null}
-        {subtitle ? (
-          <span className="text-muted-foreground rd-mono ml-1.5 shrink-0 text-[12px]">
-            {subtitle}
-          </span>
+          <ToolbarContent>
+            <ToolbarTitle className="rd-serif text-lg font-semibold">
+              {emoji ? `${emoji} ` : ''}
+              {title}
+            </ToolbarTitle>
+            {subtitle ? (
+              <span className="text-muted-foreground rd-mono truncate text-[11px]">
+                {subtitle}
+              </span>
+            ) : null}
+          </ToolbarContent>
         ) : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        <ToolbarActions className="gap-2">{actions}</ToolbarActions>
       ) : null}
-    </header>
+    </Toolbar>
   )
 }
 
@@ -992,6 +1003,13 @@ type ImportMessage =
   | { type: 'moldable:file-drag-over'; paths?: string[] }
   | { type: 'moldable:file-drag-leave' }
   | { type: 'moldable:file-drop'; paths?: string[] }
+
+type AppApiChangedMessage = {
+  type: 'moldable:app-api-changed'
+  workspaceId?: string
+  targetAppId?: string
+  method?: string
+}
 
 const ALL_DESIGNS = '__all__'
 const FAVORITES = '__favorites__'
@@ -1023,11 +1041,56 @@ export function App() {
   const [showOriginal, setShowOriginal] = useState(false)
   const [copied, setCopied] = useState(false)
   const [designTitleDraft, setDesignTitleDraft] = useState('')
+  const [pendingUiIntent, setPendingUiIntent] =
+    useState<RedecorateUiIntent | null>(null)
+  const seenUiIntentIdsRef = useRef(new Set<string>())
   const skipNextTitleSaveRef = useRef(false)
   const selectedCoverRef = useRef<{
     designId: string
     coverIterationId: string | null
   } | null>(null)
+
+  const refreshUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as RedecorateUiIntent | null
+    if (!intent || seenUiIntentIdsRef.current.has(intent.id)) return
+    setPendingUiIntent(intent)
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    seenUiIntentIdsRef.current.clear()
+    setPendingUiIntent(null)
+    void refreshUiIntent()
+  }, [refreshUiIntent, workspaceId])
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent<AppApiChangedMessage>) => {
+      const message = event.data
+      if (
+        message?.type !== 'moldable:app-api-changed' ||
+        message.targetAppId !== 'redecorate' ||
+        message.workspaceId !== workspaceId
+      ) {
+        return
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ['designs', workspaceId],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['folders', workspaceId],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['presets', workspaceId],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['style-panel-state', workspaceId],
+      })
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [queryClient, refreshUiIntent, workspaceId])
 
   // ── Queries ──
   const designsQuery = useQuery({
@@ -1145,6 +1208,58 @@ export function App() {
     popMoldableNavigation()
     setCollectionId(null)
   }, [])
+
+  useEffect(() => {
+    const intent = pendingUiIntent
+    if (!intent || seenUiIntentIdsRef.current.has(intent.id)) return
+
+    if (intent.view === 'design') {
+      const design = intent.entityId
+        ? designs.find((item) => item.id === intent.entityId && !item.archived)
+        : undefined
+      if (!design) return
+      resetMoldableNavigation()
+      pushMoldableNavigation({
+        id: `design:${design.id}`,
+        title: design.title || 'Design',
+      })
+      setCollectionId(null)
+      setSelectedDesignId(design.id)
+      setSelectedIterationId(null)
+      setShowOriginal(false)
+    } else if (intent.view === 'folder') {
+      const folder = intent.entityId
+        ? folders.find((item) => item.id === intent.entityId)
+        : undefined
+      if (!folder) return
+      resetMoldableNavigation()
+      pushMoldableNavigation({
+        id: `collection:${folder.id}`,
+        title: folder.name,
+      })
+      setSelectedDesignId(null)
+      setSelectedIterationId(null)
+      setCollectionId(folder.id)
+    } else {
+      resetMoldableNavigation()
+      setSelectedDesignId(null)
+      setSelectedIterationId(null)
+      setCollectionId(
+        intent.view === 'all'
+          ? ALL_DESIGNS
+          : intent.view === 'favorites'
+            ? FAVORITES
+            : null,
+      )
+    }
+
+    seenUiIntentIdsRef.current.add(intent.id)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [designs, fetchWithWorkspace, folders, pendingUiIntent])
 
   const upsertDesignInCache = useCallback(
     (design: Design) => {
@@ -1956,14 +2071,21 @@ export function App() {
       baseIteration.id !== selectedIteration.id
 
     return (
-      <main
+      <AppFrameContent
+        scrollable={false}
+        chatSafe={false}
         className="animate-rd-view-in text-foreground relative flex h-full min-h-0 flex-col overflow-hidden"
         onDragEnter={onDragEnter}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        <header className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-4">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="relative z-10 gap-3 px-3 sm:px-4"
+        >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             <ToolBtn label="Back (Esc)" onClick={closeDesign}>
               <ArrowLeft className="size-4" />
@@ -1998,7 +2120,7 @@ export function App() {
               />
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <ToolbarActions className="gap-2">
             <button
               type="button"
               disabled={designPending}
@@ -2094,8 +2216,8 @@ export function App() {
                 <Trash2 className="size-4" />
               </ToolBtn>
             </div>
-          </div>
-        </header>
+          </ToolbarActions>
+        </Toolbar>
 
         <section className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-5 pb-2 sm:px-8">
           {isRendering ? (
@@ -2279,7 +2401,7 @@ export function App() {
             )
           }}
         />
-      </main>
+      </AppFrameContent>
     )
   }
 
@@ -2301,7 +2423,9 @@ export function App() {
           : (openFolder?.emoji ?? '📁')
 
     return (
-      <main
+      <AppFrameContent
+        scrollable={false}
+        chatSafe={false}
         className="animate-rd-view-in relative flex h-full min-h-0 flex-col overflow-hidden"
         onDragEnter={onDragEnter}
         onDragOver={onDragOver}
@@ -2437,7 +2561,7 @@ export function App() {
             })
           }}
         />
-      </main>
+      </AppFrameContent>
     )
   }
 
@@ -2457,7 +2581,9 @@ export function App() {
   const loading = designsQuery.isLoading || foldersQuery.isLoading
 
   return (
-    <main
+    <AppFrameContent
+      scrollable={false}
+      chatSafe={false}
       className="animate-rd-view-back relative flex h-full min-h-0 flex-col overflow-hidden"
       onDragEnter={onDragEnter}
       onDragOver={onDragOver}
@@ -2567,7 +2693,7 @@ export function App() {
           await createFolderMutation.mutateAsync({ name, emoji })
         }}
       />
-    </main>
+    </AppFrameContent>
   )
 }
 

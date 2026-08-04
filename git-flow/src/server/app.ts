@@ -4,6 +4,7 @@ import {
   readJson,
   safePath,
   sanitizeId,
+  writeJson,
 } from '@moldable-ai/storage'
 import {
   addFileToGitignore,
@@ -39,7 +40,9 @@ import { generateAppJson } from '../lib/llm/generate-json.server'
 import { readFile, stat } from 'fs/promises'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { createHash, randomUUID } from 'node:crypto'
 import path from 'path'
+import { z } from 'zod'
 
 const MAX_COMMIT_DIFF_CHARS = 60000
 const MAX_REVIEW_DIFF_CHARS = 120000
@@ -125,6 +128,92 @@ type RpcRequest = {
 
 type RpcParams = Record<string, unknown>
 type RpcStatus = 400 | 404 | 500
+
+const GIT_UI_VIEWS = [
+  'repositories',
+  'repository',
+  'changes',
+  'history',
+] as const
+type GitUiView = (typeof GIT_UI_VIEWS)[number]
+type GitUiIntent = {
+  id: string
+  view: GitUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+const uiDescribeParamsSchema = z.object({})
+const uiNavigateParamsSchema = z.object({
+  view: z.enum(GIT_UI_VIEWS),
+  entityId: z.string().trim().min(1).max(4096).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const uiShowRepoParamsSchema = z.object({
+  repoId: z.string().trim().min(1).max(4096).optional(),
+})
+const uiReadParamsSchema = z.object({
+  view: z.enum(GIT_UI_VIEWS).optional(),
+  entityId: z.string().trim().min(1).max(4096).optional(),
+  nativeProjection: z.boolean().optional(),
+})
+const commitParamsSchema = z
+  .object({
+    repoPath: z.string().trim().min(1).max(4096),
+    paths: z.array(z.string().trim().min(1).max(4096)).min(1).optional(),
+    summary: z.string().trim().min(1).max(200).optional(),
+    description: z.string().trim().max(20_000).optional(),
+  })
+  .strict()
+
+const GIT_UI_DESCRIPTIONS = [
+  {
+    id: 'repositories',
+    name: 'Repository list',
+    description:
+      'The home screen listing repositories already tracked by Git. Takes no entityId.',
+  },
+  {
+    id: 'repository',
+    name: 'Repository detail',
+    description:
+      'Open one tracked repository detail screen. entityId is its repository path from git-flow.repos.list.',
+  },
+  {
+    id: 'changes',
+    name: 'Changed files',
+    description:
+      'Open a tracked repository on its changed-files tab. entityId is its repository path.',
+  },
+  {
+    id: 'history',
+    name: 'Commit history',
+    description:
+      'Open a tracked repository on its commit-history tab. entityId is its repository path.',
+  },
+] satisfies Array<{ id: GitUiView; name: string; description: string }>
+
+function uiIntentPath(workspaceId?: string) {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(workspaceId?: string): Promise<GitUiIntent | null> {
+  return readJson<GitUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function setUiIntent(
+  workspaceId: string | undefined,
+  target: Omit<GitUiIntent, 'id' | 'createdAt'>,
+) {
+  const intent: GitUiIntent = {
+    ...target,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(uiIntentPath(workspaceId), intent)
+  return intent
+}
 
 const commitMessageSchema = {
   type: 'object',
@@ -279,6 +368,31 @@ function stringParam(params: RpcParams, key: string): string | undefined {
   return typeof value === 'string' ? value : undefined
 }
 
+const NATIVE_REPO_ID_PREFIX = 'git-repo-'
+
+function nativeRepoId(repoPath: string): string {
+  return `${NATIVE_REPO_ID_PREFIX}${createHash('sha256')
+    .update(path.resolve(repoPath))
+    .digest('hex')
+    .slice(0, 24)}`
+}
+
+async function resolveRepoReference(
+  reference: string | undefined,
+  workspaceId: string | undefined,
+): Promise<string | undefined> {
+  if (!reference?.startsWith(NATIVE_REPO_ID_PREFIX)) {
+    return resolveKnownRepoPath(reference, workspaceId)
+  }
+  const repository = (await getRecentRepos(workspaceId)).find(
+    (candidate) => nativeRepoId(candidate.path) === reference,
+  )
+  if (!repository) {
+    throw new Error('Repository must be opened in Git before using it here.')
+  }
+  return resolveKnownRepoPath(repository.path, workspaceId)
+}
+
 function stringArrayParam(params: RpcParams, key: string): string[] {
   const value = params[key]
   return Array.isArray(value)
@@ -356,7 +470,7 @@ ${truncateDiff(diff)}`
 
   const generated = await generateAppJson<CommitMessageJson>({
     workspaceId,
-    purpose: 'git.commit-message',
+    purpose: 'git-flow.commit-message',
     schema: commitMessageSchema,
     schemaName: 'commit_message',
     schemaDescription: 'A Conventional Commit summary and optional body.',
@@ -386,6 +500,81 @@ Use only the selected changed files and diff provided by the user.`,
   }
 
   return { summary, description }
+}
+
+type CommitChangesInput = {
+  repoPath?: string
+  paths?: string[]
+  summary?: string
+  description?: string
+  mode: 'selected' | 'all'
+  push?: boolean
+}
+
+// Shared by the UI action route and broker RPC so staging, hooks, commit-message
+// generation, push checks, and result reporting cannot drift between callers.
+async function commitChanges(input: CommitChangesInput, workspaceId?: string) {
+  const requestedRepoPath = await resolveKnownRepoPath(
+    input.repoPath,
+    workspaceId,
+  )
+  const status = await getStatus(requestedRepoPath, workspaceId)
+  const repoPath = status.repoPath
+  if (!repoPath) {
+    throw new Error('A tracked repository path is required.')
+  }
+
+  const currentPaths = status.files.map((file) => file.path)
+  if (currentPaths.length === 0) {
+    throw new Error(`${status.repoName} has no uncommitted changes.`)
+  }
+
+  const paths =
+    input.mode === 'all' ? currentPaths : [...new Set(input.paths ?? [])]
+  if (paths.length === 0) {
+    throw new Error('At least one selected file is required.')
+  }
+
+  const message =
+    input.summary !== undefined
+      ? {
+          summary: input.summary,
+          description: input.description ?? '',
+        }
+      : await generateCommitMessage(paths, workspaceId, repoPath)
+
+  const commit = await (input.mode === 'all' ? commitAllFiles : commitFiles)(
+    paths,
+    message.summary,
+    message.description,
+    workspaceId,
+    repoPath,
+  )
+  const push = input.push ? await pushCommits(workspaceId, repoPath) : undefined
+  const finalStatus = await getStatus(repoPath, workspaceId)
+
+  if (input.push && finalStatus.files.length > 0) {
+    throw new Error(
+      `${status.repoName} pushed, but ${finalStatus.files.length} uncommitted change${
+        finalStatus.files.length === 1 ? '' : 's'
+      } remain. Review the repo and run Commit & push again.`,
+    )
+  }
+
+  return {
+    success: true,
+    commit: commit.commit,
+    push,
+    repoPath,
+    repoName: status.repoName,
+    branch: status.currentBranch,
+    summary: message.summary,
+    description: message.description,
+    paths,
+    fileCount: paths.length,
+    remainingCount: finalStatus.files.length,
+    remainingPaths: finalStatus.files.map((file) => file.path),
+  }
 }
 
 async function reviewCode(
@@ -1001,41 +1190,32 @@ app.post('/api/git', async (c) => {
     const body = await c.req.json<GitPostBody>()
 
     if (body.action === 'commit') {
-      const repoPath = await resolveKnownRepoPath(body.repoPath, workspaceId)
-      const result = await commitFiles(
-        body.paths ?? [],
-        body.summary ?? '',
-        body.description ?? '',
+      const result = await commitChanges(
+        {
+          repoPath: body.repoPath,
+          paths: body.paths,
+          summary: body.summary ?? '',
+          description: body.description ?? '',
+          mode: 'selected',
+        },
         workspaceId,
-        repoPath,
       )
       return c.json(result)
     }
 
     if (body.action === 'commitAndPush') {
-      const repoPath = await resolveKnownRepoPath(body.repoPath, workspaceId)
-      const commit = await commitFiles(
-        body.paths ?? [],
-        body.summary ?? '',
-        body.description ?? '',
+      const result = await commitChanges(
+        {
+          repoPath: body.repoPath,
+          paths: body.paths,
+          summary: body.summary ?? '',
+          description: body.description ?? '',
+          mode: 'selected',
+          push: true,
+        },
         workspaceId,
-        repoPath,
       )
-      const push = await pushCommits(workspaceId, repoPath)
-      if (repoPath) {
-        const finalStatus = await getStatus(repoPath, workspaceId)
-        const remainingCount = finalStatus.files.length
-        if (remainingCount > 0) {
-          const repoName =
-            finalStatus.repoName || repoPath.split('/').pop() || repoPath
-          throw new Error(
-            `${repoName} pushed, but ${remainingCount} uncommitted change${
-              remainingCount === 1 ? '' : 's'
-            } remain. Review the repo and run Commit & push again.`,
-          )
-        }
-      }
-      return c.json({ success: true, commit, push })
+      return c.json(result)
     }
 
     if (body.action === 'generateCommitMessage') {
@@ -1159,6 +1339,22 @@ app.post('/api/git', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getRequestWorkspaceId(c.req.raw)), 200, {
+    'Cache-Control': 'no-store',
+  })
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const id = c.req.query('id')
+  if (!id) return c.json({ error: 'An intent id is required' }, 400)
+  const workspaceId = getRequestWorkspaceId(c.req.raw)
+  const current = await readUiIntent(workspaceId)
+  const deleted = current?.id === id
+  if (deleted) await writeJson(uiIntentPath(workspaceId), null)
+  return c.json({ ok: true, deleted })
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   const workspaceId = getRpcWorkspaceId(c.req.raw)
 
@@ -1166,7 +1362,7 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = (await c.req.json()) as RpcRequest
     const method = typeof body.method === 'string' ? body.method : ''
     const params = asParams(body.params)
-    const repoPath = await resolveKnownRepoPath(
+    const repoPath = await resolveRepoReference(
       stringParam(params, 'repoPath'),
       workspaceId,
     )
@@ -1176,7 +1372,186 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(error.body, error.status)
     }
 
-    if (method === 'git.status') {
+    if (method === 'git-flow.ui.describe') {
+      uiDescribeParamsSchema.parse(params)
+      return c.json({
+        ok: true,
+        result: {
+          views: GIT_UI_DESCRIPTIONS,
+          entities:
+            'Repository entity ids are tracked repository paths returned by git-flow.repos.list.',
+        },
+      })
+    }
+
+    if (method === 'git-flow.ui.navigate') {
+      const navigation = uiNavigateParamsSchema.parse(params)
+      if (navigation.view === 'repositories') {
+        const intent = await setUiIntent(workspaceId, { view: 'repositories' })
+        return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+      }
+      if (!navigation.entityId) {
+        const error = rpcError(
+          'entity_id_required',
+          `The ${navigation.view} view requires a tracked repository entityId.`,
+        )
+        return c.json(error.body, error.status)
+      }
+      const resolvedRepo = await resolveRepoReference(
+        navigation.entityId,
+        workspaceId,
+      )
+      const intent = await setUiIntent(workspaceId, {
+        view: navigation.view,
+        entityId: resolvedRepo,
+        params: navigation.params,
+      })
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (method === 'git-flow.ui.showRepo') {
+      const request = uiShowRepoParamsSchema.parse(params)
+      const requestedRepo = await resolveRepoReference(
+        request.repoId,
+        workspaceId,
+      )
+      const status = await getStatus(requestedRepo, workspaceId)
+      const intent = await setUiIntent(workspaceId, {
+        view: 'repository',
+        entityId: status.repoPath,
+      })
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          intentId: intent.id,
+          repoId: status.repoPath,
+        },
+      })
+    }
+
+    if (method === 'git-flow.ui.read') {
+      const request = uiReadParamsSchema.parse(params)
+      if (request.view === 'repositories') {
+        const allRepositories = await getRecentRepos(workspaceId)
+        const visibleRepositories = allRepositories.slice(0, 24)
+        const repositories = visibleRepositories.map((repository) =>
+          request.nativeProjection
+            ? {
+                id: nativeRepoId(repository.path),
+                name: repository.name,
+                branch: repository.branch || 'Detached HEAD',
+                statusLabel: repository.isDirty
+                  ? `${repository.changedCount} changed`
+                  : 'Clean',
+              }
+            : {
+                ...repository,
+                branch: repository.branch || 'Detached HEAD',
+                statusLabel: repository.isDirty
+                  ? `${repository.changedCount} changed`
+                  : 'Clean',
+              },
+        )
+        return c.json({
+          ok: true,
+          result: {
+            view: 'repositories',
+            repositories,
+            truncationNote:
+              allRepositories.length > repositories.length
+                ? `Showing the first ${repositories.length} tracked repositories.`
+                : '',
+            emptyStates:
+              repositories.length === 0
+                ? [
+                    {
+                      title: 'No tracked repositories',
+                      description:
+                        'Open a repository in Git on Mac and it will appear here.',
+                    },
+                  ]
+                : [],
+          },
+        })
+      }
+      const requestedRepo = await resolveRepoReference(
+        request.entityId,
+        workspaceId,
+      )
+      const status = await getStatus(requestedRepo, workspaceId)
+      const projectedRepoId = request.nativeProjection
+        ? nativeRepoId(status.repoPath)
+        : status.repoPath
+      const files = status.files.slice(0, 40).map((file) => ({
+        ...file,
+        repoId: projectedRepoId,
+      }))
+      const branches = status.branches.slice(0, 30)
+      return c.json({
+        ok: true,
+        result: {
+          view: request.view ?? 'repository',
+          repoId: projectedRepoId,
+          repoName: status.repoName,
+          currentBranch: status.currentBranch,
+          branches,
+          branchRows: branches.map((branch) => ({
+            name: branch,
+            currentLabel: branch === status.currentBranch ? 'Current' : '',
+          })),
+          branchSummary: `${status.branches.length.toLocaleString()} ${status.branches.length === 1 ? 'branch' : 'branches'}`,
+          branchEmptyStates:
+            status.branches.length === 0
+              ? [
+                  {
+                    title: 'No local branches found',
+                    description:
+                      'The repository may be newly initialized or currently detached.',
+                  },
+                ]
+              : [],
+          branchTruncation:
+            status.branches.length > branches.length
+              ? `Showing ${branches.length} of ${status.branches.length.toLocaleString()} branches.`
+              : '',
+          isClean: status.isClean,
+          statusLabel: status.isClean
+            ? 'Working tree clean'
+            : `${status.files.length.toLocaleString()} ${status.files.length === 1 ? 'change' : 'changes'}`,
+          files,
+          changeSummary: status.isClean
+            ? 'No changed or untracked files'
+            : `${status.files.length.toLocaleString()} changed or untracked ${status.files.length === 1 ? 'file' : 'files'}`,
+          changeEmptyStates: status.isClean
+            ? [
+                {
+                  title: 'Working tree clean',
+                  description: 'There are no changed or untracked files.',
+                },
+              ]
+            : [],
+          changeTruncation:
+            status.files.length > files.length
+              ? `Showing ${files.length} of ${status.files.length.toLocaleString()} changed files.`
+              : '',
+          commitActions: status.isClean
+            ? []
+            : [
+                {
+                  repoId: request.nativeProjection
+                    ? nativeRepoId(status.repoPath)
+                    : status.repoPath,
+                  label: `Commit all ${status.files.length.toLocaleString()} ${status.files.length === 1 ? 'change' : 'changes'}`,
+                },
+              ],
+          ahead: status.ahead,
+          tracking: status.tracking,
+        },
+      })
+    }
+
+    if (method === 'git-flow.status') {
       const [status, repos] = await Promise.all([
         getStatus(repoPath, workspaceId),
         getRecentRepos(workspaceId),
@@ -1184,11 +1559,11 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: { ...status, recentRepos: repos } })
     }
 
-    if (method === 'git.repos.list') {
+    if (method === 'git-flow.repos.list') {
       return c.json({ ok: true, result: await getRecentRepos(workspaceId) })
     }
 
-    if (method === 'git.repo.set') {
+    if (method === 'git-flow.repo.set') {
       const path = stringParam(params, 'path')
       if (!path) {
         const error = rpcError('invalid_params', 'path is required')
@@ -1198,7 +1573,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: status })
     }
 
-    if (method === 'git.repo.remove') {
+    if (method === 'git-flow.repo.remove') {
       const path = stringParam(params, 'path')
       if (!path) {
         const error = rpcError('invalid_params', 'path is required')
@@ -1207,20 +1582,21 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: await removeRepo(path, workspaceId) })
     }
 
-    if (method === 'git.diff') {
+    if (method === 'git-flow.diff') {
       const filePath = stringParam(params, 'filePath')
       const maxChars = numberParam(params, 'maxChars') ?? MAX_REVIEW_DIFF_CHARS
       const diff = await getDiff(repoPath, filePath, workspaceId)
       return c.json({
         ok: true,
         result: {
+          title: filePath ?? 'Working tree diff',
           diff: truncateDiff(diff, maxChars),
           truncated: diff.length > maxChars,
         },
       })
     }
 
-    if (method === 'git.commitDiff') {
+    if (method === 'git-flow.commitDiff') {
       const hash = stringParam(params, 'hash')
       if (!hash) {
         const error = rpcError('invalid_params', 'hash is required')
@@ -1231,23 +1607,77 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: {
+          title: hash,
           diff: truncateDiff(diff, maxChars),
           truncated: diff.length > maxChars,
         },
       })
     }
 
-    if (method === 'git.history') {
+    if (method === 'git-flow.history') {
       const limit = Math.min(
         Math.max(numberParam(params, 'limit') ?? DEFAULT_HISTORY_LIMIT, 1),
         MAX_HISTORY_LIMIT,
       )
       const offset = Math.max(numberParam(params, 'offset') ?? 0, 0)
       const history = await getHistory(repoPath, workspaceId, { offset, limit })
+      if (params.nativeProjection === true) {
+        return c.json({
+          ok: true,
+          result: {
+            summary:
+              history.length === 0
+                ? 'No commits yet'
+                : `${history.length} most recent ${history.length === 1 ? 'commit' : 'commits'}`,
+            commits: history.map((commit) => {
+              const date = new Date(commit.date)
+              return {
+                hash: commit.hash,
+                ...(repoPath ? { repoId: nativeRepoId(repoPath) } : {}),
+                message: commit.message,
+                author_name: commit.author_name,
+                dateLabel: Number.isNaN(date.getTime())
+                  ? commit.date
+                  : date.toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year:
+                        date.getFullYear() === new Date().getFullYear()
+                          ? undefined
+                          : 'numeric',
+                    }),
+              }
+            }),
+            emptyStates:
+              history.length === 0
+                ? [
+                    {
+                      title: 'No commits yet',
+                      description:
+                        'This repository does not have any commit history.',
+                    },
+                  ]
+                : [],
+          },
+        })
+      }
       return c.json({ ok: true, result: history })
     }
 
-    if (method === 'git.generateCommitMessage') {
+    if (method === 'git-flow.commit') {
+      const request = commitParamsSchema.parse(params)
+      const result = await commitChanges(
+        {
+          ...request,
+          repoPath,
+          mode: request.paths ? 'selected' : 'all',
+        },
+        workspaceId,
+      )
+      return c.json({ ok: true, result })
+    }
+
+    if (method === 'git-flow.generateCommitMessage') {
       const result = await generateCommitMessage(
         stringArrayParam(params, 'paths'),
         workspaceId,
@@ -1256,7 +1686,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'git.reviewCode') {
+    if (method === 'git-flow.reviewCode') {
       const result = await reviewCode(
         stringArrayParam(params, 'paths'),
         workspaceId,
@@ -1265,7 +1695,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'git.editors.list') {
+    if (method === 'git-flow.editors.list') {
       const editors = await getDetectedEditors(workspaceId)
       return c.json({ ok: true, result: editors })
     }
@@ -1281,6 +1711,19 @@ app.post('/api/moldable/rpc', async (c) => {
       404,
     )
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Git received invalid drive parameters.',
+            issues: error.issues,
+          },
+        },
+        400,
+      )
+    }
     console.error('Git RPC failed:', error)
     return c.json(
       {

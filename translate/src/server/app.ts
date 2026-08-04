@@ -2,13 +2,19 @@ import {
   ensureDir,
   getAppDataDir,
   getWorkspaceFromRequest,
+  readJson,
   safePath,
   writeJson,
 } from '@moldable-ai/storage'
 import { isWithinDeepLTextRequestLimit } from '../lib/deepl-limits'
-import { type Language, isLanguage } from '../lib/languages'
+import { type Language, isLanguage, languageLabel } from '../lib/languages'
 import { translateText } from '../lib/translation-service'
-import type { SourceSelection, TranslationRecord } from '../lib/types'
+import {
+  TRANSLATE_UI_VIEWS,
+  type TranslateUiIntent,
+  type TranslateUiView,
+  type TranslationRecord,
+} from '../lib/types'
 import { type Context, Hono } from 'hono'
 import { cors } from 'hono/cors'
 import fs from 'node:fs/promises'
@@ -16,6 +22,21 @@ import { z } from 'zod'
 
 const HISTORY_LIMIT = 100
 const historyMutationQueues = new Map<string, Promise<void>>()
+
+function nativeTranslationRecord(record: TranslationRecord) {
+  return {
+    ...record,
+    sourceLanguageLabel: languageLabel(record.sourceLanguage),
+    targetLanguageLabel: languageLabel(record.targetLanguage),
+    languagePairLabel: `${languageLabel(record.sourceLanguage)} → ${languageLabel(record.targetLanguage)}`,
+    createdLabel: new Date(record.createdAt).toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+  }
+}
 
 const languageCodeSchema = z.string().refine(isLanguage, {
   message: 'Unsupported language code',
@@ -61,6 +82,11 @@ const historyListParamsSchema = z
   })
   .optional()
 
+const historyDeleteParamsSchema = z
+  .object({ id: z.string().trim().min(1).max(160) })
+  .strict()
+const emptyParamsSchema = z.object({}).strict().optional()
+
 const detectParamsSchema = z
   .object({
     text: z.string().min(1),
@@ -69,6 +95,40 @@ const detectParamsSchema = z
     message: 'DeepL text translation requests must be 128 KiB or smaller.',
     path: ['text'],
   })
+
+const translateUiViewSchema = z.enum(TRANSLATE_UI_VIEWS)
+const uiDescribeParamsSchema = z.object({}).optional()
+const uiNavigateParamsSchema = z.object({
+  view: translateUiViewSchema,
+  entityId: z.string().trim().min(1).max(160).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const uiShowHistoryParamsSchema = z.object({}).optional()
+const uiReadParamsSchema = z
+  .object({
+    view: translateUiViewSchema.optional(),
+    entityId: z.string().trim().min(1).max(160).optional(),
+  })
+  .optional()
+
+const TRANSLATE_UI_VIEW_DESCRIPTIONS = [
+  {
+    id: 'translator',
+    name: 'Translation workspace',
+    description:
+      'The side-by-side source and translated text workspace. entityId may be a record id from translate.history.list to restore that translation.',
+  },
+  {
+    id: 'history',
+    name: 'Translation history',
+    description:
+      'The history sheet listing recent translations, newest first. Takes no entityId.',
+  },
+] satisfies Array<{
+  id: TranslateUiView
+  name: string
+  description: string
+}>
 
 export const app = new Hono()
 app.use('/api/moldable/today', async (c, next) => {
@@ -106,6 +166,10 @@ app.use('/api/*', cors())
 
 function getHistoryPath(workspaceId?: string): string {
   return safePath(getAppDataDir(workspaceId), 'history.json')
+}
+
+function getUiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
 }
 
 function getRpcWorkspaceId(request: Request): string | undefined {
@@ -179,6 +243,116 @@ async function saveHistory(
 ): Promise<void> {
   await ensureDir(getAppDataDir(workspaceId))
   await writeJson(getHistoryPath(workspaceId), records.slice(0, HISTORY_LIMIT))
+}
+
+async function deleteHistoryRecord(id: string, workspaceId?: string) {
+  return runHistoryMutation(workspaceId, async () => {
+    const history = await loadHistory(workspaceId)
+    const next = history.filter((record) => record.id !== id)
+    if (next.length === history.length) throw new Error('translation_not_found')
+    await saveHistory(next, workspaceId)
+    return { deleted: true, id, remaining: next.length }
+  })
+}
+
+async function clearTranslationHistory(workspaceId?: string) {
+  return runHistoryMutation(workspaceId, async () => {
+    const history = await loadHistory(workspaceId)
+    await saveHistory([], workspaceId)
+    return { cleared: history.length }
+  })
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<TranslateUiIntent | null> {
+  return readJson<TranslateUiIntent | null>(getUiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  input: {
+    view: TranslateUiView
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+) {
+  await ensureDir(getAppDataDir(workspaceId))
+  const intent: TranslateUiIntent = {
+    id: crypto.randomUUID(),
+    ...input,
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(getUiIntentPath(workspaceId), intent)
+  return intent
+}
+
+async function resolveUiNavigation(
+  workspaceId: string | undefined,
+  input: z.infer<typeof uiNavigateParamsSchema>,
+) {
+  if (input.view === 'history' && input.entityId) {
+    throw new Error('history_entity_not_supported')
+  }
+  if (input.entityId) {
+    const history = await loadHistory(workspaceId)
+    if (!history.some((record) => record.id === input.entityId)) {
+      throw new Error('translation_not_found')
+    }
+  }
+  return input
+}
+
+async function readTranslationView(
+  workspaceId: string | undefined,
+  params: z.infer<typeof uiReadParamsSchema>,
+) {
+  const history = await loadHistory(workspaceId)
+  if (params?.entityId) {
+    const record = history.find((item) => item.id === params.entityId)
+    if (!record) throw new Error('translation_not_found')
+    return {
+      view: params.view ?? 'translator',
+      translation: nativeTranslationRecord(record),
+      deleteActions: [{}],
+      emptyStates: [],
+    }
+  }
+  const view = params?.view ?? 'history'
+  const countLabel = `${history.length.toLocaleString()} ${history.length === 1 ? 'translation' : 'translations'}`
+  return {
+    view,
+    count: history.length,
+    countLabel,
+    translations: history.map(nativeTranslationRecord),
+    resultPanels: [],
+    successNotices: [],
+    emptyStates:
+      view === 'translator'
+        ? [
+            {
+              title: 'Ready to translate',
+              description:
+                'Type or paste text, then choose the language you want.',
+            },
+          ]
+        : history.length === 0
+          ? [
+              {
+                title: 'No translations yet',
+                description:
+                  'Translations you make on any device will appear here.',
+              },
+            ]
+          : [],
+    recentTranslations: history.slice(0, 4).map(nativeTranslationRecord),
+    historyDestinations: history.length > 4 ? [{}] : [],
+    clearActions: history.length > 0 ? [{ count: history.length }] : [],
+    recentSections:
+      history.length > 0
+        ? [{ title: 'Recent', subtitle: 'Private to this workspace' }]
+        : [],
+  }
 }
 
 async function addHistoryRecord(
@@ -344,6 +518,54 @@ app.get('/api/history', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    return c.json(await readUiIntent(getWorkspaceFromRequest(c.req.raw)))
+  } catch (error) {
+    return c.json(
+      {
+        error:
+          error instanceof Error ? error.message : 'Failed to read UI intent',
+      },
+      500,
+    )
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id) return c.json({ error: 'An intent id is required.' }, 400)
+    const workspaceId = getWorkspaceFromRequest(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    const deleted = intent?.id === id
+    if (deleted) {
+      await fs.unlink(getUiIntentPath(workspaceId)).catch((error: unknown) => {
+        if (
+          !(
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'ENOENT'
+          )
+        ) {
+          throw error
+        }
+      })
+    }
+    return c.json({ ok: true, deleted })
+  } catch (error) {
+    return c.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Failed to acknowledge UI intent',
+      },
+      500,
+    )
+  }
+})
+
 app.post('/api/history', async (c) => {
   try {
     const workspaceId = getWorkspaceFromRequest(c.req.raw)
@@ -414,11 +636,95 @@ app.post('/api/moldable/rpc', async (c) => {
 
     const body = rpcRequestSchema.parse(rawBody.data)
 
+    if (body.method === 'translate.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: {
+          views: TRANSLATE_UI_VIEW_DESCRIPTIONS,
+          entities: 'Use translation record ids from translate.history.list.',
+        },
+      })
+    }
+
+    if (body.method === 'translate.ui.navigate') {
+      const params = await resolveUiNavigation(
+        workspaceId,
+        uiNavigateParamsSchema.parse(body.params),
+      )
+      const intent = await writeUiIntent(workspaceId, params)
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (body.method === 'translate.ui.showHistory') {
+      uiShowHistoryParamsSchema.parse(body.params)
+      const intent = await writeUiIntent(workspaceId, { view: 'history' })
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (body.method === 'translate.ui.read') {
+      const params = uiReadParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: await readTranslationView(workspaceId, params),
+      })
+    }
+
     if (body.method === 'translate.text') {
       const params = translateRequestSchema.parse(body.params)
       const result = await runTranslation(params)
       await saveTranslationToHistory(params, result, workspaceId)
-      return c.json({ ok: true, result })
+      const updatedHistory = await loadHistory(workspaceId)
+      const recentTranslations = updatedHistory
+        .slice(0, 4)
+        .map(nativeTranslationRecord)
+      return c.json({
+        ok: true,
+        result: {
+          ...result,
+          resultPanels: result.translatedText
+            ? [
+                {
+                  translatedText: result.translatedText,
+                  detectedSourceLanguage: result.detectedSourceLanguage,
+                  detectedSourceLanguageLabel: languageLabel(
+                    result.detectedSourceLanguage,
+                  ),
+                  targetLanguage: params.to,
+                  targetLanguageLabel: languageLabel(params.to),
+                },
+              ]
+            : [],
+          successNotices: result.translatedText
+            ? [
+                {
+                  title: 'Translated',
+                  message: 'Saved to translation history.',
+                },
+              ]
+            : [],
+          emptyStates: result.translatedText
+            ? []
+            : [
+                {
+                  title: 'Nothing to translate',
+                  description: 'Enter some text and try again.',
+                },
+              ],
+          recentTranslations,
+          historyDestinations: updatedHistory.length > 4 ? [{}] : [],
+          recentSections:
+            recentTranslations.length > 0
+              ? [{ title: 'Recent', subtitle: 'Private to this workspace' }]
+              : [],
+        },
+      })
     }
 
     if (body.method === 'translate.detect') {
@@ -438,6 +744,22 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: history.slice(0, params?.limit ?? 50),
+      })
+    }
+
+    if (body.method === 'translate.history.delete') {
+      const params = historyDeleteParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: await deleteHistoryRecord(params.id, workspaceId),
+      })
+    }
+
+    if (body.method === 'translate.history.clear') {
+      emptyParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: await clearTranslationHistory(workspaceId),
       })
     }
 
@@ -478,6 +800,32 @@ app.post('/api/moldable/rpc', async (c) => {
           error: { code: 'translation_failed', message },
         },
         502,
+      )
+    }
+
+    if (message === 'translation_not_found') {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'translation_not_found',
+            message: 'Translation record was not found.',
+          },
+        },
+        404,
+      )
+    }
+
+    if (message === 'history_entity_not_supported') {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_navigation',
+            message: 'The history view does not take an entityId.',
+          },
+        },
+        400,
       )
     }
 

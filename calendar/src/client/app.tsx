@@ -14,13 +14,14 @@ import {
   LogOut,
   MapPin,
   RotateCw,
-  Search,
   Users,
   Video,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AppFrame,
+  AppFrameContent,
   Avatar,
   AvatarFallback,
   Button,
@@ -30,19 +31,20 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  Input,
+  IconButton,
   Popover,
   PopoverContent,
   PopoverTrigger,
   ScrollArea,
+  SearchField,
   Separator,
   Skeleton,
-  pushMoldableNavigation,
-  resetMoldableNavigation,
-  useMoldableNavigationPop,
+  Toolbar,
+  ToolbarActions,
   useWorkspace,
 } from '@moldable-ai/ui'
 import { cn } from '@/lib/utils'
+import type { CalendarUiIntent } from '../shared/ui-intent'
 import {
   addDays,
   addMonths,
@@ -262,13 +264,13 @@ export default function FullPage() {
   const [error, setError] = useState<string | null>(null)
   const [authenticated, setAuthenticated] = useState(false)
   const [selectedDate, setSelectedDate] = useState(new Date())
-  const [selectedDateStack, setSelectedDateStack] = useState<Date[]>([])
   const [currentMonth, setCurrentMonth] = useState(new Date())
   const [slideDir, setSlideDir] = useState<'next' | 'prev' | null>(null)
   const [search, setSearch] = useState('')
   const [errorDismissed, setErrorDismissed] = useState(false)
   const queryClient = useQueryClient()
   const touchStartRef = useRef<number | null>(null)
+  const seenIntentIds = useRef<Set<string>>(new Set())
 
   const visibleRange = useMemo(() => {
     return {
@@ -322,33 +324,55 @@ export default function FullPage() {
     if (queryError) setErrorDismissed(false)
   }, [queryError])
 
-  useEffect(() => {
-    resetMoldableNavigation()
+  const selectDate = useCallback((day: Date) => {
+    setSelectedDate(day)
   }, [])
 
-  const selectDate = useCallback(
-    (day: Date, sync: 'push' | 'none' = 'push') => {
-      if (isSameDay(day, selectedDate)) return
-      if (sync === 'push') {
-        setSelectedDateStack((stack) => [...stack, selectedDate].slice(-50))
-        pushMoldableNavigation({
-          id: `date:${format(day, 'yyyy-MM-dd')}`,
-          title: format(day, 'MMM d'),
+  const consumeUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as CalendarUiIntent | null
+    if (!intent || seenIntentIds.current.has(intent.id)) return
+
+    if (intent.view === 'day') {
+      const day = parse(intent.entityId, 'yyyy-MM-dd', new Date())
+      selectDate(day)
+      setCurrentMonth(day)
+    } else {
+      const month = parse(`${intent.entityId}-01`, 'yyyy-MM-dd', new Date())
+      setCurrentMonth(month)
+      setSelectedDate(month)
+    }
+
+    seenIntentIds.current.add(intent.id)
+    await fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [fetchWithWorkspace, selectDate])
+
+  useEffect(() => {
+    void consumeUiIntent()
+    const handleDriveMessage = (event: MessageEvent) => {
+      const data = event.data as {
+        type?: string
+        workspaceId?: string
+        targetAppId?: string
+        method?: string
+      }
+      if (data.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'calendar' || data.workspaceId !== workspaceId)
+        return
+      if (data.method?.startsWith('calendar.')) {
+        void queryClient.invalidateQueries({
+          queryKey: ['events', workspaceId],
         })
       }
-      setSelectedDate(day)
-    },
-    [selectedDate],
-  )
-
-  useMoldableNavigationPop(() => {
-    const previousDate = selectedDateStack[selectedDateStack.length - 1]
-    if (!previousDate) return
-
-    setSelectedDateStack((stack) => stack.slice(0, -1))
-    setSelectedDate(previousDate)
-    setCurrentMonth(previousDate)
-  })
+      void consumeUiIntent()
+    }
+    window.addEventListener('message', handleDriveMessage)
+    return () => window.removeEventListener('message', handleDriveMessage)
+  }, [consumeUiIntent, queryClient, workspaceId])
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
@@ -538,155 +562,229 @@ export default function FullPage() {
 
   if (showConnectScreen) {
     return (
-      <div className="bg-background flex h-screen flex-col items-center justify-center p-8 text-center">
-        <div className="bg-primary/10 mb-6 rounded-full p-4">
-          <CalendarDays className="text-primary size-12" />
-        </div>
-        <h1 className="text-foreground mb-2 text-2xl font-bold tracking-tight">
-          Calendar
-        </h1>
-        <p className="text-muted-foreground mb-8 max-w-sm">
-          Connect your Google Calendar to sync your meetings and see your daily
-          agenda at a glance.
-        </p>
-
-        {error && (
-          <div className="border-destructive/50 bg-destructive/10 text-destructive mb-4 rounded-lg border p-4 text-sm">
-            {error}
+      <AppFrame>
+        <AppFrameContent
+          className="flex flex-col items-center justify-center p-8 text-center"
+          style={{
+            paddingBlockEnd:
+              'calc(var(--window-content-inset-bottom, 0px) + var(--chat-safe-padding, 0px) + 2rem)',
+          }}
+        >
+          <div className="bg-primary/10 mb-6 rounded-full p-4">
+            <CalendarDays className="text-primary size-12" />
           </div>
-        )}
+          <h1 className="text-foreground mb-2 text-2xl font-bold tracking-tight">
+            Calendar
+          </h1>
+          <p className="text-muted-foreground mb-8 max-w-sm">
+            Connect your Google Calendar to sync your meetings and see your
+            daily agenda at a glance.
+          </p>
 
-        {connectLoading ? (
-          <Button size="lg" disabled className="gap-2">
-            <Loader2 className="size-4 animate-spin" />
-            Connecting...
-          </Button>
-        ) : (
-          <button
-            type="button"
-            onClick={handleConnect}
-            className="flex h-10 cursor-pointer items-center gap-3 rounded-sm border border-[#747775] bg-white px-3 font-['Roboto',sans-serif] text-sm font-medium text-[#1f1f1f] shadow-sm transition-shadow hover:shadow-md active:bg-[#f8f8f8]"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 48 48"
-              xmlns="http://www.w3.org/2000/svg"
+          {error && (
+            <div className="border-destructive/50 bg-destructive/10 text-destructive mb-4 rounded-lg border p-4 text-sm">
+              {error}
+            </div>
+          )}
+
+          {connectLoading ? (
+            <Button size="lg" disabled className="gap-2">
+              <Loader2 className="size-4 animate-spin" />
+              Connecting...
+            </Button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleConnect}
+              className="flex h-10 cursor-pointer items-center gap-3 rounded-sm border border-[#747775] bg-white px-3 font-['Roboto',sans-serif] text-sm font-medium text-[#1f1f1f] shadow-sm transition-shadow hover:shadow-md active:bg-[#f8f8f8]"
             >
-              <path
-                fill="#EA4335"
-                d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-              />
-              <path
-                fill="#4285F4"
-                d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-              />
-              <path
-                fill="#34A853"
-                d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-              />
-            </svg>
-            <span>Sign in with Google</span>
-          </button>
-        )}
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 48 48"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  fill="#EA4335"
+                  d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                />
+              </svg>
+              <span>Sign in with Google</span>
+            </button>
+          )}
 
-        <p className="text-muted-foreground mt-6 max-w-xs text-center text-xs">
-          Your calendar data is stored locally on your device.{' '}
-          <a
-            href="https://moldable.sh/legal/privacy#7-google-api-services"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary hover:underline"
-          >
-            Privacy Policy
-          </a>
-        </p>
-      </div>
+          <p className="text-muted-foreground mt-6 max-w-xs text-center text-xs">
+            Your calendar data is stored locally on your device.{' '}
+            <a
+              href="https://moldable.sh/legal/privacy#7-google-api-services"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary hover:underline"
+            >
+              Privacy Policy
+            </a>
+          </p>
+        </AppFrameContent>
+      </AppFrame>
     )
   }
 
   return (
-    <div className="bg-background flex h-screen flex-row overflow-hidden">
-      {/* Agenda sidebar — the product. Borrows the meetings app's "Coming up"
-          editorial language: a big serif date, a today dot, and dashed rules. */}
-      <aside className="border-border bg-card/30 flex min-h-0 w-72 flex-col border-r">
-        <div
-          className="cal-dashed-separator flex items-start gap-3 px-5 pb-4 pt-5"
-          style={{ '--cal-dash-inset': '1.25rem' } as React.CSSProperties}
-        >
-          <span className="font-serif text-[2.75rem] leading-[0.8]">
-            {format(selectedDate, 'd')}
-          </span>
-          <div className="pt-0.5">
-            <div className="flex items-center gap-1.5">
-              <span className="font-serif text-[1.7rem] leading-none">
-                {format(selectedDate, 'MMMM')}
-              </span>
-              {isToday(selectedDate) && (
-                <span
-                  className="bg-primary size-1.5 shrink-0 rounded-full"
-                  aria-hidden
-                />
-              )}
-            </div>
-            <p className="text-muted-foreground mt-1.5 text-sm">
-              {isToday(selectedDate) ? 'Today' : format(selectedDate, 'EEEE')} ·{' '}
-              {format(selectedDate, 'yyyy')}
-            </p>
+    <AppFrame>
+      <Toolbar
+        position="top"
+        density="default"
+        className="relative h-14 gap-4 px-4"
+      >
+        {isFetching && !loading && (
+          <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden">
+            <div className="bg-primary/70 h-full w-1/4 animate-[cal-progress_1s_ease-in-out_infinite]" />
           </div>
+        )}
+
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <SearchField
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Search events"
+            aria-label="Search events"
+            density="compact"
+            className="max-w-64"
+          />
         </div>
 
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="space-y-4 px-5 pb-[calc(var(--chat-safe-padding,0px)+1.25rem)] pt-5">
-            {/* All-day section, pinned at the top with no time label. */}
-            {allDayEvents.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
-                  All day
-                </p>
-                {allDayEvents.map((event) => {
-                  const color = eventColor(event)
-                  return (
-                    <EventPopover
-                      key={event.id}
-                      event={event}
-                      formatTimeRange={formatTimeRange}
-                      openExternalLink={openExternalLink}
-                    >
-                      <button
-                        type="button"
-                        className="hover:bg-muted/60 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left transition-colors"
-                        style={{
-                          borderLeft: `3px solid ${color ?? 'var(--primary)'}`,
-                        }}
-                      >
-                        <span className="text-foreground flex-1 truncate text-sm font-medium">
-                          {event.title}
-                        </span>
-                        {event.conferenceUrl && (
-                          <Video className="text-muted-foreground size-3.5 shrink-0" />
-                        )}
-                      </button>
-                    </EventPopover>
-                  )
-                })}
-              </div>
-            )}
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={prevMonth}
+            className="size-8"
+            aria-label="Previous month"
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+          <h2 className="min-w-36 text-center text-sm font-semibold tracking-tight">
+            {format(currentMonth, 'MMMM yyyy')}
+          </h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={nextMonth}
+            className="size-8"
+            aria-label="Next month"
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={goToToday}
+            className="ml-1 h-8 px-3 text-xs font-medium"
+          >
+            Today
+          </Button>
+        </div>
 
-            {/* Timed events. */}
-            {timedEvents.length === 0 && allDayEvents.length === 0 ? (
-              <EmptyAgenda openExternalLink={openExternalLink} />
-            ) : (
-              timedEvents.length > 0 && (
-                <div className="relative space-y-3">
-                  {timedEvents.map((event) => {
-                    const declined = event.selfResponseStatus === 'declined'
-                    const cancelled = event.status === 'cancelled'
-                    const dimmed = event.isPastEvent || declined
+        <ToolbarActions className="flex-1 justify-end">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-8 cursor-pointer rounded-full p-0"
+                aria-label="Account menu"
+              >
+                <Avatar size="sm" className="size-8">
+                  <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                    {accountEmail ? initials(null, accountEmail) : 'GC'}
+                  </AvatarFallback>
+                </Avatar>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel className="flex flex-col gap-0.5">
+                <span className="text-muted-foreground text-xs font-normal">
+                  Connected account
+                </span>
+                <span className="truncate text-sm font-medium">
+                  {accountEmail ?? 'Google Calendar'}
+                </span>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => openExternalLink('https://calendar.google.com')}
+                className="cursor-pointer"
+              >
+                <ExternalLink className="size-3.5" />
+                Open Google Calendar
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={handleDisconnect}
+                className="text-destructive focus:text-destructive cursor-pointer"
+              >
+                <LogOut className="size-3.5" />
+                Disconnect
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </ToolbarActions>
+      </Toolbar>
+      <AppFrameContent
+        scrollable={false}
+        chatSafe={false}
+        className="flex flex-row"
+      >
+        {/* Agenda sidebar — the product. Borrows the meetings app's "Coming up"
+          editorial language: a big serif date, a today dot, and dashed rules. */}
+        <aside className="border-border bg-card/30 flex min-h-0 w-72 flex-col border-r">
+          <div
+            className="cal-dashed-separator flex items-start gap-3 px-5 pb-4 pt-5"
+            style={{ '--cal-dash-inset': '1.25rem' } as React.CSSProperties}
+          >
+            <span className="font-serif text-[2.75rem] leading-[0.8]">
+              {format(selectedDate, 'd')}
+            </span>
+            <div className="pt-0.5">
+              <div className="flex items-center gap-1.5">
+                <span className="font-serif text-[1.7rem] leading-none">
+                  {format(selectedDate, 'MMMM')}
+                </span>
+                {isToday(selectedDate) && (
+                  <span
+                    className="bg-primary size-1.5 shrink-0 rounded-full"
+                    aria-hidden
+                  />
+                )}
+              </div>
+              <p className="text-muted-foreground mt-1.5 text-sm">
+                {isToday(selectedDate) ? 'Today' : format(selectedDate, 'EEEE')}{' '}
+                · {format(selectedDate, 'yyyy')}
+              </p>
+            </div>
+          </div>
+
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="space-y-4 px-5 pb-[calc(var(--chat-safe-padding,0px)+1.25rem)] pt-5">
+              {/* All-day section, pinned at the top with no time label. */}
+              {allDayEvents.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                    All day
+                  </p>
+                  {allDayEvents.map((event) => {
                     const color = eventColor(event)
                     return (
                       <EventPopover
@@ -697,286 +795,248 @@ export default function FullPage() {
                       >
                         <button
                           type="button"
-                          className={cn(
-                            'group flex w-full gap-3 rounded-md px-1 py-1 text-left transition-colors',
-                            'hover:bg-muted/50',
-                            dimmed && 'opacity-60',
-                          )}
+                          className="hover:bg-muted/60 flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left transition-colors"
+                          style={{
+                            borderLeft: `3px solid ${color ?? 'var(--primary)'}`,
+                          }}
                         >
-                          <div className="flex w-14 shrink-0 flex-col pt-0.5">
-                            <span
-                              className={cn(
-                                'text-xs font-semibold tabular-nums',
-                                event.isPastEvent
-                                  ? 'text-muted-foreground'
-                                  : 'text-primary',
-                              )}
-                            >
-                              {format(parseISO(event.start), 'h:mm')}
-                            </span>
-                            <span className="text-muted-foreground text-[11px] uppercase tabular-nums">
-                              {format(parseISO(event.start), 'aa')}
-                            </span>
-                          </div>
-                          <div
-                            className="mt-1 w-0.5 shrink-0 self-stretch rounded-full"
-                            style={{
-                              backgroundColor: color ?? 'var(--primary)',
-                            }}
-                          />
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex items-start gap-1.5">
-                              <span
-                                className={cn(
-                                  'flex-1 text-sm font-medium leading-snug',
-                                  (cancelled || declined) &&
-                                    'decoration-muted-foreground/40 line-through',
-                                )}
-                              >
-                                {event.title}
-                              </span>
-                              {event.conferenceUrl && (
-                                <Video className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
-                              )}
-                            </div>
-                            <p className="text-muted-foreground text-xs tabular-nums">
-                              {format(parseISO(event.start), 'h:mm')} –{' '}
-                              {format(parseISO(event.end), 'h:mm aa')}
-                            </p>
-                            {event.location && (
-                              <div className="text-muted-foreground flex items-center gap-1 text-xs">
-                                <MapPin className="size-3 shrink-0" />
-                                <span className="truncate">
-                                  {event.location}
-                                </span>
-                              </div>
-                            )}
-                            {event.attendees && event.attendees.length > 1 && (
-                              <div className="text-muted-foreground flex items-center gap-1 text-xs">
-                                <Users className="size-3 shrink-0" />
-                                <span>{event.attendees.length} guests</span>
-                              </div>
-                            )}
-                          </div>
+                          <span className="text-foreground flex-1 truncate text-sm font-medium">
+                            {event.title}
+                          </span>
+                          {event.conferenceUrl && (
+                            <Video className="text-muted-foreground size-3.5 shrink-0" />
+                          )}
                         </button>
                       </EventPopover>
                     )
                   })}
                 </div>
-              )
-            )}
-          </div>
-        </ScrollArea>
-      </aside>
+              )}
 
-      {/* Grid column */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Three-zone header: identity/search · navigation · account. */}
-        <header className="border-border bg-card/50 relative flex h-14 shrink-0 items-center gap-4 border-b px-4 backdrop-blur-sm">
-          {/* Subtle progress bar while a (background) fetch is in flight. */}
-          {isFetching && !loading && (
-            <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden">
-              <div className="bg-primary/70 h-full w-1/4 animate-[cal-progress_1s_ease-in-out_infinite]" />
+              {/* Timed events. */}
+              {timedEvents.length === 0 && allDayEvents.length === 0 ? (
+                <EmptyAgenda openExternalLink={openExternalLink} />
+              ) : (
+                timedEvents.length > 0 && (
+                  <div className="relative space-y-3">
+                    {timedEvents.map((event) => {
+                      const declined = event.selfResponseStatus === 'declined'
+                      const cancelled = event.status === 'cancelled'
+                      const dimmed = event.isPastEvent || declined
+                      const color = eventColor(event)
+                      return (
+                        <EventPopover
+                          key={event.id}
+                          event={event}
+                          formatTimeRange={formatTimeRange}
+                          openExternalLink={openExternalLink}
+                        >
+                          <button
+                            type="button"
+                            className={cn(
+                              'group flex w-full gap-3 rounded-md px-1 py-1 text-left transition-colors',
+                              'hover:bg-muted/50',
+                              dimmed && 'opacity-60',
+                            )}
+                          >
+                            <div className="flex w-14 shrink-0 flex-col pt-0.5">
+                              <span
+                                className={cn(
+                                  'text-xs font-semibold tabular-nums',
+                                  event.isPastEvent
+                                    ? 'text-muted-foreground'
+                                    : 'text-primary',
+                                )}
+                              >
+                                {format(parseISO(event.start), 'h:mm')}
+                              </span>
+                              <span className="text-muted-foreground text-[11px] uppercase tabular-nums">
+                                {format(parseISO(event.start), 'aa')}
+                              </span>
+                            </div>
+                            <div
+                              className="mt-1 w-0.5 shrink-0 self-stretch rounded-full"
+                              style={{
+                                backgroundColor: color ?? 'var(--primary)',
+                              }}
+                            />
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-start gap-1.5">
+                                <span
+                                  className={cn(
+                                    'flex-1 text-sm font-medium leading-snug',
+                                    (cancelled || declined) &&
+                                      'decoration-muted-foreground/40 line-through',
+                                  )}
+                                >
+                                  {event.title}
+                                </span>
+                                {event.conferenceUrl && (
+                                  <Video className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
+                                )}
+                              </div>
+                              <p className="text-muted-foreground text-xs tabular-nums">
+                                {format(parseISO(event.start), 'h:mm')} –{' '}
+                                {format(parseISO(event.end), 'h:mm aa')}
+                              </p>
+                              {event.location && (
+                                <div className="text-muted-foreground flex items-center gap-1 text-xs">
+                                  <MapPin className="size-3 shrink-0" />
+                                  <span className="truncate">
+                                    {event.location}
+                                  </span>
+                                </div>
+                              )}
+                              {event.attendees &&
+                                event.attendees.length > 1 && (
+                                  <div className="text-muted-foreground flex items-center gap-1 text-xs">
+                                    <Users className="size-3 shrink-0" />
+                                    <span>{event.attendees.length} guests</span>
+                                  </div>
+                                )}
+                            </div>
+                          </button>
+                        </EventPopover>
+                      )
+                    })}
+                  </div>
+                )
+              )}
+            </div>
+          </ScrollArea>
+        </aside>
+
+        {/* Grid column */}
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          {/* Error banner — honest failure state with retry. */}
+          {showErrorBanner && (
+            <div className="border-destructive/50 bg-destructive/10 text-destructive flex items-center gap-3 border-b px-4 py-2.5 text-sm">
+              <AlertCircle className="size-4 shrink-0" />
+              <span className="flex-1">
+                Couldn’t load your calendar. Check your connection and try
+                again.
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setErrorDismissed(true)
+                  refetch()
+                }}
+                className="border-destructive/40 text-destructive hover:bg-destructive/10 h-7 gap-1.5 px-2.5 text-xs"
+              >
+                <RotateCw className="size-3" />
+                Retry
+              </Button>
+              <IconButton
+                label="Dismiss calendar error"
+                tooltip
+                size="xs"
+                variant="ghost"
+                onClick={() => setErrorDismissed(true)}
+              >
+                <X className="size-4" />
+              </IconButton>
             </div>
           )}
 
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <div className="relative w-full max-w-64">
-              <Search className="text-muted-foreground pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search events"
-                className="h-8 pl-8 pr-7 text-sm"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  className="text-muted-foreground hover:text-foreground absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
-                  aria-label="Clear search"
+          <main className="flex flex-1 flex-col overflow-hidden">
+            {/* Weekday header */}
+            <div className="border-border bg-muted/20 grid grid-cols-7 border-b">
+              {WEEKDAYS.map((day) => (
+                <div
+                  key={day}
+                  className="text-muted-foreground py-2 text-center text-[11px] font-semibold uppercase tracking-widest"
                 >
-                  <X className="size-3.5" />
-                </button>
-              )}
+                  {day}
+                </div>
+              ))}
             </div>
-          </div>
 
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={prevMonth}
-              className="size-8"
-              aria-label="Previous month"
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <h2 className="min-w-36 text-center text-sm font-semibold tracking-tight">
-              {format(currentMonth, 'MMMM yyyy')}
-            </h2>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={nextMonth}
-              className="size-8"
-              aria-label="Next month"
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={goToToday}
-              className="ml-1 h-8 px-3 text-xs font-medium"
-            >
-              Today
-            </Button>
-          </div>
-
-          <div className="flex flex-1 items-center justify-end">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="ring-offset-background focus-visible:ring-ring cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                  aria-label="Account menu"
-                >
-                  <Avatar size="sm" className="size-8">
-                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                      {accountEmail ? initials(null, accountEmail) : 'GC'}
-                    </AvatarFallback>
-                  </Avatar>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="flex flex-col gap-0.5">
-                  <span className="text-muted-foreground text-xs font-normal">
-                    Connected account
-                  </span>
-                  <span className="truncate text-sm font-medium">
-                    {accountEmail ?? 'Google Calendar'}
-                  </span>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() =>
-                    openExternalLink('https://calendar.google.com')
-                  }
-                  className="cursor-pointer"
-                >
-                  <ExternalLink className="size-3.5" />
-                  Open Google Calendar
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={handleDisconnect}
-                  className="text-destructive focus:text-destructive cursor-pointer"
-                >
-                  <LogOut className="size-3.5" />
-                  Disconnect
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </header>
-
-        {/* Error banner — honest failure state with retry. */}
-        {showErrorBanner && (
-          <div className="border-destructive/50 bg-destructive/10 text-destructive flex items-center gap-3 border-b px-4 py-2.5 text-sm">
-            <AlertCircle className="size-4 shrink-0" />
-            <span className="flex-1">
-              Couldn’t load your calendar. Check your connection and try again.
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setErrorDismissed(true)
-                refetch()
-              }}
-              className="border-destructive/40 text-destructive hover:bg-destructive/10 h-7 gap-1.5 px-2.5 text-xs"
-            >
-              <RotateCw className="size-3" />
-              Retry
-            </Button>
-            <button
-              type="button"
-              onClick={() => setErrorDismissed(true)}
-              className="hover:text-foreground cursor-pointer"
-              aria-label="Dismiss"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-        )}
-
-        <main className="flex flex-1 flex-col overflow-hidden">
-          {/* Weekday header */}
-          <div className="border-border bg-muted/20 grid grid-cols-7 border-b">
-            {WEEKDAYS.map((day) => (
+            {/* Grid */}
+            <div className="relative flex-1 overflow-auto">
               <div
-                key={day}
-                className="text-muted-foreground py-2 text-center text-[11px] font-semibold uppercase tracking-widest"
+                tabIndex={0}
+                role="grid"
+                aria-label="Month calendar — use arrow keys to change month"
+                key={animKey}
+                data-dir={slideDir ?? undefined}
+                onKeyDown={handleGridKeyDown}
+                onTouchStart={handleTouchStart}
+                onTouchEnd={handleTouchEnd}
+                className="cal-grid-anim grid min-h-full select-none auto-rows-fr grid-cols-7 pb-[var(--chat-safe-padding)] outline-none"
               >
-                {day}
-              </div>
-            ))}
-          </div>
+                {calendarDays.map((day) => {
+                  const dayEvents = dayEventsFor(day)
+                  const isSelected = isSameDay(day, selectedDate)
+                  const isCurrentMonth = isSameMonth(day, currentMonth)
+                  const today = isToday(day)
 
-          {/* Grid */}
-          <div className="relative flex-1 overflow-auto">
-            <div
-              tabIndex={0}
-              role="grid"
-              aria-label="Month calendar — use arrow keys to change month"
-              key={animKey}
-              data-dir={slideDir ?? undefined}
-              onKeyDown={handleGridKeyDown}
-              onTouchStart={handleTouchStart}
-              onTouchEnd={handleTouchEnd}
-              className="cal-grid-anim grid min-h-full select-none auto-rows-fr grid-cols-7 pb-[var(--chat-safe-padding)] outline-none"
-            >
-              {calendarDays.map((day) => {
-                const dayEvents = dayEventsFor(day)
-                const isSelected = isSameDay(day, selectedDate)
-                const isCurrentMonth = isSameMonth(day, currentMonth)
-                const today = isToday(day)
-
-                return (
-                  <button
-                    type="button"
-                    key={day.toISOString()}
-                    role="gridcell"
-                    aria-selected={isSelected}
-                    onClick={() => selectDate(day)}
-                    className={cn(
-                      'border-border hover:bg-muted/40 group relative flex min-h-[100px] flex-col border-b border-r p-2 text-left transition-colors focus:outline-none',
-                      !isCurrentMonth && 'bg-muted/5 text-muted-foreground/40',
-                      isSelected &&
-                        'bg-primary/[0.07] ring-primary z-10 ring-2 ring-inset',
-                    )}
-                  >
-                    <span
+                  return (
+                    <button
+                      type="button"
+                      key={day.toISOString()}
+                      role="gridcell"
+                      aria-selected={isSelected}
+                      onClick={() => selectDate(day)}
                       className={cn(
-                        'inline-flex size-7 items-center justify-center rounded-full text-sm font-medium transition-colors',
-                        today
-                          ? 'bg-primary text-primary-foreground'
-                          : isSelected
-                            ? 'ring-primary text-primary font-semibold ring-2'
-                            : isCurrentMonth
-                              ? 'text-foreground'
-                              : 'text-muted-foreground/30',
+                        'border-border hover:bg-muted/40 group relative flex min-h-[100px] flex-col border-b border-r p-2 text-left transition-colors focus:outline-none',
+                        !isCurrentMonth &&
+                          'bg-muted/5 text-muted-foreground/40',
+                        isSelected &&
+                          'bg-primary/[0.07] ring-primary z-10 ring-2 ring-inset',
                       )}
                     >
-                      {format(day, 'd')}
-                    </span>
+                      <span
+                        className={cn(
+                          'inline-flex size-7 items-center justify-center rounded-full text-sm font-medium transition-colors',
+                          today
+                            ? 'bg-primary text-primary-foreground'
+                            : isSelected
+                              ? 'ring-primary text-primary font-semibold ring-2'
+                              : isCurrentMonth
+                                ? 'text-foreground'
+                                : 'text-muted-foreground/30',
+                        )}
+                      >
+                        {format(day, 'd')}
+                      </span>
 
-                    <div className="mt-1.5 w-full flex-1 space-y-1 overflow-hidden">
-                      {dayEvents.slice(0, 4).map((event) => {
-                        const color = eventColor(event)
+                      <div className="mt-1.5 w-full flex-1 space-y-1 overflow-hidden">
+                        {dayEvents.slice(0, 4).map((event) => {
+                          const color = eventColor(event)
 
-                        // All-day: subtle full-width colored bar (not a loud fill).
-                        if (event.isAllDay) {
+                          // All-day: subtle full-width colored bar (not a loud fill).
+                          if (event.isAllDay) {
+                            return (
+                              <EventPopover
+                                key={event.id}
+                                event={event}
+                                formatTimeRange={formatTimeRange}
+                                openExternalLink={openExternalLink}
+                              >
+                                <div
+                                  className="flex cursor-pointer items-center gap-1 truncate rounded-[3px] px-1.5 py-0.5 text-[11px] font-medium"
+                                  style={{
+                                    backgroundColor: color
+                                      ? `${color}22`
+                                      : 'var(--muted)',
+                                    color: color ?? undefined,
+                                    borderLeft: `3px solid ${color ?? 'var(--primary)'}`,
+                                  }}
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {event.conferenceUrl && (
+                                    <Video className="size-2.5 shrink-0" />
+                                  )}
+                                  <span className="truncate">
+                                    {event.title}
+                                  </span>
+                                </div>
+                              </EventPopover>
+                            )
+                          }
+
                           return (
                             <EventPopover
                               key={event.id}
@@ -985,89 +1045,63 @@ export default function FullPage() {
                               openExternalLink={openExternalLink}
                             >
                               <div
-                                className="flex cursor-pointer items-center gap-1 truncate rounded-[3px] px-1.5 py-0.5 text-[11px] font-medium"
+                                className={cn(
+                                  'flex cursor-pointer items-center gap-1.5 truncate rounded-[3px] px-1.5 py-0.5 text-[11px] transition-colors',
+                                  event.isPastEvent && 'opacity-55',
+                                  !color && 'hover:bg-muted/60',
+                                )}
                                 style={{
                                   backgroundColor: color
-                                    ? `${color}22`
-                                    : 'var(--muted)',
+                                    ? `${color}1f`
+                                    : undefined,
                                   color: color ?? undefined,
-                                  borderLeft: `3px solid ${color ?? 'var(--primary)'}`,
+                                  borderLeft: color
+                                    ? `2px solid ${color}`
+                                    : undefined,
                                 }}
                                 onClick={(e) => e.stopPropagation()}
                               >
+                                {!color && (
+                                  <div
+                                    className={cn(
+                                      'size-1.5 shrink-0 rounded-full',
+                                      event.isPastEvent
+                                        ? 'bg-muted-foreground'
+                                        : 'bg-primary',
+                                    )}
+                                  />
+                                )}
                                 {event.conferenceUrl && (
                                   <Video className="size-2.5 shrink-0" />
                                 )}
-                                <span className="truncate">{event.title}</span>
+                                <span
+                                  className={cn(
+                                    'truncate',
+                                    event.status === 'cancelled' &&
+                                      'line-through',
+                                  )}
+                                >
+                                  {event.title}
+                                </span>
                               </div>
                             </EventPopover>
                           )
-                        }
-
-                        return (
-                          <EventPopover
-                            key={event.id}
-                            event={event}
-                            formatTimeRange={formatTimeRange}
-                            openExternalLink={openExternalLink}
-                          >
-                            <div
-                              className={cn(
-                                'flex cursor-pointer items-center gap-1.5 truncate rounded-[3px] px-1.5 py-0.5 text-[11px] transition-colors',
-                                event.isPastEvent && 'opacity-55',
-                                !color && 'hover:bg-muted/60',
-                              )}
-                              style={{
-                                backgroundColor: color
-                                  ? `${color}1f`
-                                  : undefined,
-                                color: color ?? undefined,
-                                borderLeft: color
-                                  ? `2px solid ${color}`
-                                  : undefined,
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {!color && (
-                                <div
-                                  className={cn(
-                                    'size-1.5 shrink-0 rounded-full',
-                                    event.isPastEvent
-                                      ? 'bg-muted-foreground'
-                                      : 'bg-primary',
-                                  )}
-                                />
-                              )}
-                              {event.conferenceUrl && (
-                                <Video className="size-2.5 shrink-0" />
-                              )}
-                              <span
-                                className={cn(
-                                  'truncate',
-                                  event.status === 'cancelled' &&
-                                    'line-through',
-                                )}
-                              >
-                                {event.title}
-                              </span>
-                            </div>
-                          </EventPopover>
-                        )
-                      })}
-                      {dayEvents.length > 4 && (
-                        <div className="text-muted-foreground/70 pl-1 text-[11px] font-medium">
-                          +{dayEvents.length - 4} more
-                        </div>
-                      )}
-                    </div>
-                  </button>
-                )
-              })}
+                        })}
+                        {dayEvents.length > 4 && (
+                          <div className="text-muted-foreground/70 pl-1 text-[11px] font-medium">
+                            +{dayEvents.length - 4} more
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-          </div>
-        </main>
-      </div>
-    </div>
+          </main>
+        </div>
+      </AppFrameContent>
+    </AppFrame>
   )
 }
 
@@ -1185,7 +1219,7 @@ function EventPopover({
                     label="Yes"
                     icon={<Check className="size-3.5" />}
                     active={currentRsvp === 'accepted'}
-                    activeClass="border-green-600/60 bg-green-600/10 text-green-700 dark:text-green-400"
+                    activeClass="border-success/40 bg-success/10 text-success"
                     disabled={rsvp.isPending}
                     onClick={() => rsvp.mutate('accepted')}
                   />
@@ -1193,7 +1227,7 @@ function EventPopover({
                     label="Maybe"
                     icon={<HelpCircle className="size-3.5" />}
                     active={currentRsvp === 'tentative'}
-                    activeClass="border-amber-500/60 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                    activeClass="border-warning/40 bg-warning/10 text-warning-foreground"
                     disabled={rsvp.isPending}
                     onClick={() => rsvp.mutate('tentative')}
                   />
@@ -1234,7 +1268,7 @@ function EventPopover({
                         className={cn(
                           'text-[9px] font-semibold',
                           attendee.responseStatus === 'accepted'
-                            ? 'bg-green-600/15 text-green-700 dark:text-green-400'
+                            ? 'bg-success/15 text-success'
                             : attendee.responseStatus === 'declined'
                               ? 'bg-destructive/15 text-destructive'
                               : 'bg-muted text-muted-foreground',
@@ -1298,20 +1332,20 @@ function RsvpButton({
   onClick: () => void
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size="sm"
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        'flex h-8 cursor-pointer items-center justify-center gap-1 rounded-md border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-        active
-          ? activeClass
-          : 'border-border text-muted-foreground hover:bg-muted/50',
+        'h-8 cursor-pointer gap-1 text-xs',
+        active ? activeClass : 'text-muted-foreground hover:bg-muted/50',
       )}
     >
       {icon}
       {label}
-    </button>
+    </Button>
   )
 }
 
@@ -1350,55 +1384,65 @@ function EmptyAgenda({
 
 function CalendarSkeleton() {
   return (
-    <div className="bg-background flex h-screen flex-row overflow-hidden">
-      <aside className="border-border bg-card/30 flex w-72 flex-col border-r">
-        <div className="space-y-2 px-5 pb-3 pt-5">
-          <Skeleton className="h-7 w-28" />
-          <Skeleton className="h-4 w-36" />
-        </div>
-        <Separator />
-        <div className="space-y-4 p-5">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="flex gap-3">
-              <Skeleton className="h-8 w-12 shrink-0" />
-              <div className="flex-1 space-y-1.5">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-3 w-2/3" />
+    <AppFrame>
+      <Toolbar
+        position="top"
+        density="default"
+        className="h-14 justify-between px-4"
+      >
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="size-8 rounded-full" />
+      </Toolbar>
+      <AppFrameContent
+        scrollable={false}
+        chatSafe={false}
+        className="flex flex-row"
+      >
+        <aside className="border-border bg-card/30 flex w-72 flex-col border-r">
+          <div className="space-y-2 px-5 pb-3 pt-5">
+            <Skeleton className="h-7 w-28" />
+            <Skeleton className="h-4 w-36" />
+          </div>
+          <Separator />
+          <div className="space-y-4 p-5">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="flex gap-3">
+                <Skeleton className="h-8 w-12 shrink-0" />
+                <div className="flex-1 space-y-1.5">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-3 w-2/3" />
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </aside>
+            ))}
+          </div>
+        </aside>
 
-      <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="border-border bg-card/50 flex h-14 shrink-0 items-center justify-between border-b px-4">
-          <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="size-8 rounded-full" />
-        </header>
-        <div className="border-border bg-muted/20 grid grid-cols-7 border-b">
-          {WEEKDAYS.map((day) => (
-            <div
-              key={day}
-              className="text-muted-foreground py-2 text-center text-[11px] font-semibold uppercase tracking-widest"
-            >
-              {day}
-            </div>
-          ))}
+        <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="border-border bg-muted/20 grid grid-cols-7 border-b">
+            {WEEKDAYS.map((day) => (
+              <div
+                key={day}
+                className="text-muted-foreground py-2 text-center text-[11px] font-semibold uppercase tracking-widest"
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+          <div className="grid flex-1 auto-rows-fr grid-cols-7">
+            {Array.from({ length: 42 }).map((_, i) => (
+              <div
+                key={i}
+                className="border-border flex min-h-[100px] flex-col gap-2 border-b border-r p-2"
+              >
+                <Skeleton className="size-7 rounded-full" />
+                {i % 3 === 0 && <Skeleton className="h-3 w-3/4" />}
+                {i % 4 === 0 && <Skeleton className="h-3 w-1/2" />}
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="grid flex-1 auto-rows-fr grid-cols-7">
-          {Array.from({ length: 42 }).map((_, i) => (
-            <div
-              key={i}
-              className="border-border flex min-h-[100px] flex-col gap-2 border-b border-r p-2"
-            >
-              <Skeleton className="size-7 rounded-full" />
-              {i % 3 === 0 && <Skeleton className="h-3 w-3/4" />}
-              {i % 4 === 0 && <Skeleton className="h-3 w-1/2" />}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
+      </AppFrameContent>
+    </AppFrame>
   )
 }

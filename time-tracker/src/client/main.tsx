@@ -9,7 +9,6 @@ import {
 import { Providers } from '@/components/providers'
 import HomePage from './app'
 import './globals.css'
-import './moldable-chat-safe-area'
 
 installMoldableFrameLifecycle()
 

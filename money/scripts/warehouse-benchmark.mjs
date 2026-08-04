@@ -42,9 +42,8 @@ const synthetic = generateMoneyDataset({
 await measure('filesystem: write sharded facts', () =>
   writeFactShards(outputDir, synthetic),
 )
-const aggregateBuild = await measure(
-  'filesystem ETL: build aggregates/projection',
-  () => buildFilesystemWarehouse(outputDir),
+await measure('filesystem ETL: build aggregates/projection', () =>
+  buildFilesystemWarehouse(outputDir),
 )
 const sqliteBuild = await measure('sqlite cache: build indexed db', () =>
   buildSqliteCache(outputDir, synthetic),
@@ -69,9 +68,8 @@ const healthSynthetic = generateHealthDataset({
 await measure('health-like: write daily sample facts', () =>
   writeHealthFactShards(outputDir, healthSynthetic),
 )
-const healthAgg = await measure(
-  'health-like ETL: build daily/monthly aggregates',
-  () => buildHealthAggregates(outputDir),
+await measure('health-like ETL: build daily/monthly aggregates', () =>
+  buildHealthAggregates(outputDir),
 )
 const healthRaw = await measure('health-like query: sample fact scan', () =>
   queryHealthByFactScan(outputDir, now),

@@ -1,6 +1,14 @@
 'use client'
 
-import { ImagePlus, Loader2, Search, Trash2, X } from 'lucide-react'
+import {
+  Bookmark,
+  Home,
+  ImagePlus,
+  Loader2,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react'
 import {
   type ClipboardEvent,
   type DragEvent,
@@ -34,10 +42,14 @@ interface AddPlantProps {
   createManual: (input: {
     commonName: string
     scientificName?: string
+    ownershipStatus: 'owned' | 'wishlist'
     room?: string
     heroImagePath?: string
   }) => Promise<void>
-  onIdentifyPhoto: (media: MediaResult) => Promise<void>
+  onIdentifyPhoto: (
+    media: MediaResult,
+    ownershipStatus: 'owned' | 'wishlist',
+  ) => Promise<void>
   importPaths: (paths: string[]) => Promise<MediaResult[]>
 }
 
@@ -64,6 +76,9 @@ export function AddPlant({
   importPaths,
 }: AddPlantProps) {
   const [tab, setTab] = useState<'photo' | 'manual'>('photo')
+  const [ownershipStatus, setOwnershipStatus] = useState<'owned' | 'wishlist'>(
+    'owned',
+  )
 
   // From-photo state
   const [uploaded, setUploaded] = useState<MediaResult | null>(null)
@@ -85,6 +100,7 @@ export function AddPlant({
   useEffect(() => {
     if (open) return
     setTab('photo')
+    setOwnershipStatus('owned')
     setUploaded(null)
     setUploading(false)
     setIdentifying(false)
@@ -194,7 +210,7 @@ export function AddPlant({
     setIdentifying(true)
     setPhotoError(null)
     try {
-      await onIdentifyPhoto(uploaded)
+      await onIdentifyPhoto(uploaded, ownershipStatus)
       onClose()
     } catch (e) {
       setPhotoError(
@@ -219,7 +235,9 @@ export function AddPlant({
       await createManual({
         commonName: name,
         scientificName: scientificName.trim() || undefined,
-        room: room.trim() || undefined,
+        ownershipStatus,
+        room:
+          ownershipStatus === 'owned' ? room.trim() || undefined : undefined,
       })
       onClose()
     } catch (e) {
@@ -237,6 +255,33 @@ export function AddPlant({
             Identify from a photo, or enter the details yourself.
           </DialogDescription>
         </DialogHeader>
+
+        <div
+          className="border-border flex gap-2 border-b px-5 py-3"
+          role="group"
+          aria-label="Plant status"
+        >
+          <Button
+            type="button"
+            size="sm"
+            variant={ownershipStatus === 'owned' ? 'default' : 'outline'}
+            className="flex-1 cursor-pointer gap-1.5"
+            onClick={() => setOwnershipStatus('owned')}
+          >
+            <Home className="size-4" />
+            My plant
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={ownershipStatus === 'wishlist' ? 'default' : 'outline'}
+            className="flex-1 cursor-pointer gap-1.5"
+            onClick={() => setOwnershipStatus('wishlist')}
+          >
+            <Bookmark className="size-4" />
+            Future plant
+          </Button>
+        </div>
 
         <Tabs
           value={tab}
@@ -363,8 +408,9 @@ export function AddPlant({
             </div>
 
             <p className="text-muted-foreground mt-4 text-xs">
-              We&apos;ll identify it from the photo and build a care plan — you
-              can confirm or adjust it next.
+              {ownershipStatus === 'wishlist'
+                ? 'We’ll identify it and save its care guide without starting watering reminders.'
+                : 'We’ll identify it from the photo and build a care plan — you can confirm or adjust it next.'}
             </p>
 
             <Button
@@ -412,20 +458,27 @@ export function AddPlant({
                   placeholder="Dracaena trifasciata"
                 />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="plant-room">
-                  Room{' '}
-                  <span className="text-muted-foreground font-normal">
-                    (optional)
-                  </span>
-                </Label>
-                <Input
-                  id="plant-room"
-                  value={room}
-                  onChange={(e) => setRoom(e.target.value)}
-                  placeholder="Living room"
-                />
-              </div>
+              {ownershipStatus === 'owned' ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="plant-room">
+                    Room{' '}
+                    <span className="text-muted-foreground font-normal">
+                      (optional)
+                    </span>
+                  </Label>
+                  <Input
+                    id="plant-room"
+                    value={room}
+                    onChange={(e) => setRoom(e.target.value)}
+                    placeholder="Living room"
+                  />
+                </div>
+              ) : (
+                <p className="bg-muted/40 text-muted-foreground rounded-lg px-3 py-2 text-xs">
+                  Future plants keep their photos and care guides, but stay out
+                  of rooms and watering reminders until you get one.
+                </p>
+              )}
 
               {manualError && (
                 <p className="text-destructive text-xs">{manualError}</p>

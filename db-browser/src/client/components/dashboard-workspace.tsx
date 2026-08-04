@@ -2335,12 +2335,12 @@ function setChartChatInstructions({
     {
       type: 'moldable:set-chat-instructions',
       text: [
-        'The user is editing a DB Browser dashboard chart. Keep the user focused on the current chart and use the app-owned DB Browser APIs rather than editing files.',
+        'The user is editing a Database dashboard chart. Keep the user focused on the current chart and use the app-owned Database APIs rather than editing files.',
         '',
-        'Use listMoldableAppApi if you need the exact schema for app methods. For saved charts, update the chart through callMoldableAppApi with db.dashboardCharts.update using dashboardName/chartName or dashboardId/chartId. Use db.dashboardCharts.edit for surgical SQL-only changes. Preserve existing chart fields unless the user asks to change them. Prefer read-only SQL. Do not run write, admin, import, export, or transaction workflows.',
+        'Use listMoldableAppApi if you need the exact schema for app methods. For saved charts, update the chart through callMoldableAppApi with db-browser.dashboardCharts.update using dashboardName/chartName or dashboardId/chartId. Use db-browser.dashboardCharts.edit for surgical SQL-only changes. Preserve existing chart fields unless the user asks to change them. Prefer read-only SQL. Do not run write, admin, import, export, or transaction workflows.',
         mode === 'edit'
-          ? 'After calling db.dashboardCharts.update, the open chart editor will refresh from the app-api change event so the user can see the new query/config and keep tweaking.'
-          : 'This chart draft is not saved yet. You can help write SQL and choose settings in chat; only call db.dashboardCharts.create if the user explicitly wants you to create a saved chart from this draft.',
+          ? 'After calling db-browser.dashboardCharts.update, the open chart editor will refresh from the app-api change event so the user can see the new query/config and keep tweaking.'
+          : 'This chart draft is not saved yet. You can help write SQL and choose settings in chat; only call db-browser.dashboardCharts.create if the user explicitly wants you to create a saved chart from this draft.',
         '',
         `Connection id: ${connectionId}`,
         `Dashboard id: ${dashboard.id}`,
@@ -2612,7 +2612,7 @@ function ChartSeriesEditor({
                     updateSeriesItem(index, { name: event.target.value })
                   }
                   placeholder={item.column || 'Display name'}
-                  className="h-9"
+                  className="h-control-md"
                 />
               </div>
               <ToolbarTooltip label="Remove series">

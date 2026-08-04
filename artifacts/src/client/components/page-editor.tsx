@@ -1,9 +1,9 @@
 import {
   ChevronDown,
   Copy,
+  History,
   Image as ImageIcon,
   Loader2,
-  Maximize,
   MessageSquarePlus,
   Monitor,
   Palette,
@@ -13,6 +13,13 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import {
+  ToolbarButton,
+  ToolbarControlGroup,
+  ToolbarIconButton,
+  ToolbarOverflowMenu,
+  ToolbarTitleField,
+} from '@moldable-ai/ui'
 import type { Api } from '../lib/api'
 import { Button } from '../lib/moldable-ui'
 import {
@@ -25,10 +32,10 @@ import {
 } from '../../shared/templates'
 import type { Artifact } from '../../shared/types'
 import {
+  ArtifactEditorTitlebar,
   HistoryPanel,
   PublishMenu,
   type PublishState,
-  ToolBtn,
   postToMoldable,
 } from './editor-shared'
 import { PageFrame } from './page-frame'
@@ -39,6 +46,7 @@ interface PageEditorProps {
   workspaceId?: string
   api: Api
   publishState: PublishState
+  onBack: () => void
   onChanged: () => void
   onPublish: (id: string) => Promise<{ url: string } | void>
   onUnpublish: (id: string) => void
@@ -56,6 +64,7 @@ export function PageEditor({
   workspaceId,
   api,
   publishState,
+  onBack,
   onChanged,
   onPublish,
   onUnpublish,
@@ -101,71 +110,92 @@ export function PageEditor({
   const width = DEVICE_WIDTH[device]
 
   return (
-    <div className="bg-background flex h-screen flex-col pb-[var(--chat-safe-padding)]">
-      {/* Top bar — names the open artifact (scope), not the app. */}
-      <header className="border-border flex items-center gap-3 border-b px-4 py-2.5">
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
-          }}
-          className="min-w-0 flex-1 truncate bg-transparent text-base font-semibold outline-none"
-          aria-label="Artifact title"
-        />
-
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="border-border bg-muted/40 flex items-center gap-0.5 rounded-full border p-1">
-            <ToolBtn
-              label={
-                template ? `Template: ${template.name}` : 'Choose a template'
-              }
-              onClick={() => setStylePickerOpen(true)}
+    <div className="flex h-screen flex-col bg-transparent pb-[var(--chat-safe-padding)]">
+      <ArtifactEditorTitlebar
+        onBack={onBack}
+        title={
+          <ToolbarTitleField
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+            }}
+            className="w-[clamp(8rem,24vw,24rem)]"
+            aria-label="Artifact title"
+          />
+        }
+        actions={
+          <>
+            <ToolbarControlGroup
+              aria-label="Editing tools"
+              className="rounded-pill"
             >
-              <Palette className="size-4" />
-            </ToolBtn>
-            <ToolBtn
-              label="Edit in chat"
-              onClick={() =>
-                postToMoldable({
-                  type: 'moldable:set-chat-input',
-                  text: `Edit the "${artifact.title}" page: `,
-                })
-              }
+              <ToolbarIconButton
+                label={
+                  template ? `Template: ${template.name}` : 'Choose a template'
+                }
+                onClick={() => setStylePickerOpen(true)}
+              >
+                <Palette />
+              </ToolbarIconButton>
+              <ToolbarIconButton
+                label="Edit in chat"
+                onClick={() =>
+                  postToMoldable({
+                    type: 'moldable:set-chat-input',
+                    text: `Edit the "${artifact.title}" page: `,
+                  })
+                }
+              >
+                <MessageSquarePlus />
+              </ToolbarIconButton>
+              <ToolbarIconButton
+                label="Assets"
+                onClick={() => setAssetsOpen(true)}
+              >
+                <ImageIcon />
+              </ToolbarIconButton>
+            </ToolbarControlGroup>
+            <ToolbarControlGroup
+              aria-label="History and sharing"
+              className="rounded-pill"
             >
-              <MessageSquarePlus className="size-4" />
-            </ToolBtn>
-            <ToolBtn
-              label="Assets (images)"
-              onClick={() => setAssetsOpen(true)}
+              <ToolbarOverflowMenu
+                items={[
+                  {
+                    id: 'history',
+                    label: 'Version history',
+                    icon: History,
+                  },
+                ]}
+                onSelectItem={(id) => {
+                  if (id === 'history') setHistoryOpen(true)
+                }}
+              />
+              <PublishMenu
+                artifact={artifact}
+                api={api}
+                canPublish={canPublish}
+                publishState={publishState}
+                onPublish={onPublish}
+                onUnpublish={onUnpublish}
+              />
+            </ToolbarControlGroup>
+            <ToolbarButton
+              onClick={() => setFullscreen(true)}
+              title="Preview full screen"
+              variant="default"
+              className="rounded-pill"
             >
-              <ImageIcon className="size-4" />
-            </ToolBtn>
-            <HistoryButton onClick={() => setHistoryOpen(true)} />
-            <PublishMenu
-              artifact={artifact}
-              api={api}
-              canPublish={canPublish}
-              publishState={publishState}
-              onPublish={onPublish}
-              onUnpublish={onUnpublish}
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setFullscreen(true)}
-            title="Preview full screen"
-            className="bg-primary text-primary-foreground inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium shadow-sm transition-opacity hover:opacity-90"
-          >
-            <Maximize className="size-4" /> Preview
-          </button>
-        </div>
-      </header>
+              Preview
+            </ToolbarButton>
+          </>
+        }
+      />
 
       {publishState.error ? (
-        <div className="bg-destructive/10 text-destructive border-destructive/20 border-b px-4 py-2 text-xs">
+        <div className="border-destructive/20 bg-destructive/10 text-destructive border-b px-4 py-2 text-xs">
           {publishState.error}
         </div>
       ) : null}
@@ -265,14 +295,6 @@ export function PageEditor({
         />
       ) : null}
     </div>
-  )
-}
-
-function HistoryButton({ onClick }: { onClick: () => void }) {
-  return (
-    <ToolBtn label="Version history" onClick={onClick}>
-      <RotateCcw className="size-4" />
-    </ToolBtn>
   )
 }
 
@@ -437,7 +459,10 @@ function PageAssetsPanel({
     setActivePreset(next)
     const recipe = next ? presetImageStyle(preset) : defaultImageStyle(template)
     setStyle(recipe)
-    void api.setImageStyle(artifact.id, { style: recipe, presetId: next ?? '' })
+    void api.setImageStyle(artifact.id, {
+      style: recipe,
+      presetId: next ?? '',
+    })
   }
 
   const generate = async () => {
@@ -493,7 +518,7 @@ function PageAssetsPanel({
       onClick={onClose}
     >
       <div
-        className="bg-background border-border flex h-full w-96 flex-col border-l shadow-xl"
+        className="border-border bg-background flex h-full w-96 flex-col border-l shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="border-border flex items-center justify-between border-b px-4 py-3">

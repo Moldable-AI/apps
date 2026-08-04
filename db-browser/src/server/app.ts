@@ -1,4 +1,6 @@
+import { readJson, safePath, writeJson } from '@moldable-ai/storage'
 import type { Dashboard, DashboardChart } from '../shared/types'
+import type { QueryResultResponse } from '../shared/types'
 import {
   appendQueryHistory,
   createDashboard,
@@ -38,6 +40,39 @@ import {
 } from './db'
 import { getDataDir, getWorkspaceId, jsonError } from './moldable'
 import { Hono } from 'hono'
+import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
+
+type ZodParser<T> = {
+  parse(value: unknown): T
+  optional(): ZodParser<T | undefined>
+}
+type ZodStringParser = ZodParser<string> & {
+  trim(): ZodStringParser
+  min(value: number): ZodStringParser
+  max(value: number): ZodStringParser
+}
+type ZodShape = Record<string, ZodParser<unknown>>
+type ParsedShape<T extends ZodShape> = {
+  [K in keyof T]: T[K] extends ZodParser<infer V> ? V : never
+}
+type ZodApi = {
+  string(): ZodStringParser
+  unknown(): ZodParser<unknown>
+  enum<const T extends readonly [string, ...string[]]>(
+    values: T,
+  ): ZodParser<T[number]>
+  object<T extends ZodShape>(shape: T): ZodParser<ParsedShape<T>>
+  record<T>(
+    key: ZodParser<string>,
+    value: ZodParser<T>,
+  ): ZodParser<Record<string, T>>
+}
+
+const requireFromMoldableUi = createRequire(
+  import.meta.resolve('@moldable-ai/ui'),
+)
+const { z } = requireFromMoldableUi('zod') as { z: ZodApi }
 
 export const app = new Hono()
 
@@ -75,7 +110,151 @@ function requiredWorkspaceId(workspaceId?: string) {
   return workspaceId ?? 'personal'
 }
 
-type RpcStatus = 400 | 404 | 500
+type RpcStatus = 400 | 404 | 409 | 500
+
+const DB_UI_VIEWS = ['connections', 'table', 'query', 'dashboard'] as const
+type DbUiView = (typeof DB_UI_VIEWS)[number]
+type DbUiIntent = {
+  id: string
+  view: DbUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+type DbDriveState = Omit<DbUiIntent, 'id' | 'createdAt'> & {
+  lastQueryResult?: {
+    connectionId: string
+    sql: string
+    result: QueryResultResponse
+  }
+}
+
+const uiDescribeParamsSchema = z.object({})
+const uiNavigateParamsSchema = z.object({
+  view: z.enum(DB_UI_VIEWS),
+  entityId: z.string().trim().min(1).max(512).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const uiOpenTableParamsSchema = z.object({
+  table: z.string().trim().min(1).max(512),
+})
+const uiReadParamsSchema = z.object({
+  view: z.enum(DB_UI_VIEWS).optional(),
+  entityId: z.string().trim().min(1).max(512).optional(),
+})
+const queryRunParamsSchema = z.object({
+  connectionId: z.string().trim().min(1).max(200).optional(),
+  sql: z.string().trim().min(1).max(250_000),
+})
+
+const DB_UI_DESCRIPTIONS = [
+  {
+    id: 'connections',
+    name: 'Connections',
+    description:
+      'The saved database connection picker and settings. Takes no entityId.',
+  },
+  {
+    id: 'table',
+    name: 'Table preview',
+    description:
+      'Open a table or view and show its bounded row preview. entityId is schema.table; an unqualified table name is accepted only when unique.',
+  },
+  {
+    id: 'query',
+    name: 'SQL workspace',
+    description:
+      'Show the saved read-only SQL editor tabs and most recent query result. Optional entityId is a saved SQL tab id.',
+  },
+  {
+    id: 'dashboard',
+    name: 'Dashboard workspace',
+    description:
+      'Show saved analytics dashboards. Optional entityId is a dashboard id.',
+  },
+] satisfies Array<{ id: DbUiView; name: string; description: string }>
+
+function uiIntentPath(dataDir: string) {
+  return safePath(dataDir, 'ui-intent.json')
+}
+
+function driveStatePath(dataDir: string) {
+  return safePath(dataDir, 'drive-state.json')
+}
+
+async function readUiIntent(dataDir: string): Promise<DbUiIntent | null> {
+  return readJson<DbUiIntent | null>(uiIntentPath(dataDir), null)
+}
+
+async function setUiIntent(
+  dataDir: string,
+  target: Omit<DbUiIntent, 'id' | 'createdAt'>,
+) {
+  const intent: DbUiIntent = {
+    ...target,
+    id: randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
+  await Promise.all([
+    writeJson(uiIntentPath(dataDir), intent),
+    writeJson(driveStatePath(dataDir), target),
+  ])
+  return intent
+}
+
+async function resolveTableTarget(
+  workspaceId: string,
+  dataDir: string,
+  tableInput: string,
+  preferences: Awaited<ReturnType<typeof getPreferences>>,
+) {
+  const connectionId = await resolveConnectionId(
+    workspaceId,
+    dataDir,
+    preferences.activeConnectionId,
+  )
+  const schemas = await getExplorer(
+    workspaceId,
+    dataDir,
+    connectionId,
+    preferences.queryTimeoutMs,
+  )
+  const dot = tableInput.indexOf('.')
+  const requestedSchema = dot > 0 ? tableInput.slice(0, dot) : null
+  const requestedTable = dot > 0 ? tableInput.slice(dot + 1) : tableInput
+  const matches = schemas.flatMap((schema) =>
+    schema.tables
+      .filter(
+        (table) =>
+          table.name === requestedTable &&
+          (!requestedSchema || schema.name === requestedSchema),
+      )
+      .map((table) => ({
+        connectionId,
+        schema: schema.name,
+        table: table.name,
+        type: table.type,
+      })),
+  )
+  if (matches.length === 0) throw new Error(`Table ${tableInput} not found`)
+  if (matches.length > 1) {
+    const error = new Error(
+      `Table ${tableInput} is ambiguous; use schema.table`,
+    )
+    error.name = 'AmbiguousTable'
+    throw error
+  }
+  return matches[0]
+}
+
+function isZodError(error: unknown): error is { issues: unknown[] } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'issues' in error &&
+    Array.isArray(error.issues)
+  )
+}
 
 function rpcError(code: string, message: string, status: RpcStatus = 400) {
   return {
@@ -108,6 +287,18 @@ function ensureSqlTerminator(sql: string) {
 
 function queryHistoryTitle(sql: string) {
   return sql.split('\n')[0]?.trim().slice(0, 80) || 'SQL query'
+}
+
+function nativeCellText(value: unknown): string {
+  if (value === null) return 'NULL'
+  if (value === undefined) return ''
+  const text =
+    typeof value === 'string'
+      ? value
+      : typeof value === 'object'
+        ? JSON.stringify(value)
+        : String(value)
+  return text.length > 240 ? `${text.slice(0, 237)}…` : text
 }
 
 function normalizedLookup(value: string) {
@@ -348,6 +539,22 @@ app.get('/api/moldable/today', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getDataDir(c)), 200, {
+    'Cache-Control': 'no-store',
+  })
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const id = c.req.query('id')
+  if (!id) return jsonError(c, 'An intent id is required', 400)
+  const dataDir = getDataDir(c)
+  const current = await readUiIntent(dataDir)
+  const deleted = current?.id === id
+  if (deleted) await writeJson(uiIntentPath(dataDir), null)
+  return c.json({ ok: true, deleted })
+})
+
 app.post('/api/moldable/rpc', async (c) => {
   const workspaceId = requiredWorkspaceId(getWorkspaceId(c))
   const dataDir = getDataDir(c)
@@ -363,17 +570,243 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(error.body, error.status)
     }
 
-    if (method === 'db.connections.list') {
+    if (method === 'db-browser.ui.describe') {
+      uiDescribeParamsSchema.parse(params)
       return c.json({
         ok: true,
         result: {
-          connections: await listConnections(workspaceId, dataDir),
+          views: DB_UI_DESCRIPTIONS,
+          entities:
+            'Use schema.table from db-browser.schema.list for tables; SQL tab and dashboard ids come from their existing list scopes.',
+        },
+      })
+    }
+
+    if (method === 'db-browser.ui.navigate') {
+      const navigation = uiNavigateParamsSchema.parse(params)
+      if (navigation.view === 'connections') {
+        const intent = await setUiIntent(dataDir, { view: 'connections' })
+        return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+      }
+      if (navigation.view === 'table') {
+        if (!navigation.entityId) {
+          const error = rpcError(
+            'entity_id_required',
+            'The table view requires schema.table as entityId.',
+          )
+          return c.json(error.body, error.status)
+        }
+        const table = await resolveTableTarget(
+          workspaceId,
+          dataDir,
+          navigation.entityId,
+          preferences,
+        )
+        const intent = await setUiIntent(dataDir, {
+          view: 'table',
+          entityId: `${table.schema}.${table.table}`,
+          params: table,
+        })
+        return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+      }
+
+      const connectionId = await resolveRpcConnectionId(
+        workspaceId,
+        dataDir,
+        navigation.params ?? {},
+      )
+      if (navigation.view === 'query' && navigation.entityId) {
+        const sqlWorkspace = await getSqlWorkspace(
+          workspaceId,
+          dataDir,
+          connectionId,
+        )
+        if (!sqlWorkspace.tabs.some((tab) => tab.id === navigation.entityId)) {
+          const error = rpcError('sql_tab_not_found', 'SQL tab not found', 404)
+          return c.json(error.body, error.status)
+        }
+      }
+      if (navigation.view === 'dashboard' && navigation.entityId) {
+        const dashboardWorkspace = await getDashboardWorkspace(
+          workspaceId,
+          dataDir,
+          connectionId,
+        )
+        if (
+          !dashboardWorkspace.dashboards.some(
+            (dashboard) => dashboard.id === navigation.entityId,
+          )
+        ) {
+          const error = rpcError(
+            'dashboard_not_found',
+            'Dashboard not found',
+            404,
+          )
+          return c.json(error.body, error.status)
+        }
+      }
+      const intent = await setUiIntent(dataDir, {
+        view: navigation.view,
+        entityId: navigation.entityId,
+        params: { ...navigation.params, connectionId },
+      })
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (method === 'db-browser.ui.openTable') {
+      const { table: tableInput } = uiOpenTableParamsSchema.parse(params)
+      const table = await resolveTableTarget(
+        workspaceId,
+        dataDir,
+        tableInput,
+        preferences,
+      )
+      const intent = await setUiIntent(dataDir, {
+        view: 'table',
+        entityId: `${table.schema}.${table.table}`,
+        params: table,
+      })
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id, table },
+      })
+    }
+
+    if (method === 'db-browser.ui.read') {
+      const request = uiReadParamsSchema.parse(params)
+      const state = await readJson<DbDriveState | null>(
+        driveStatePath(dataDir),
+        null,
+      )
+      const view = request.view ?? state?.view ?? 'connections'
+      const entityId = request.entityId ?? state?.entityId
+      if (view === 'connections') {
+        return c.json({
+          ok: true,
+          result: {
+            view,
+            connections: await listConnections(workspaceId, dataDir),
+            preferences,
+          },
+        })
+      }
+      if (view === 'table') {
+        if (!entityId) {
+          const error = rpcError(
+            'entity_id_required',
+            'Reading the table view requires schema.table.',
+          )
+          return c.json(error.body, error.status)
+        }
+        const table = await resolveTableTarget(
+          workspaceId,
+          dataDir,
+          entityId,
+          preferences,
+        )
+        return c.json({
+          ok: true,
+          result: {
+            view,
+            connectionId: table.connectionId,
+            ...(await previewTable(
+              workspaceId,
+              dataDir,
+              table.connectionId,
+              table.schema,
+              table.table,
+              200,
+              0,
+              preferences.queryTimeoutMs,
+            )),
+          },
+        })
+      }
+      const connectionId = await resolveRpcConnectionId(
+        workspaceId,
+        dataDir,
+        state?.params ?? {},
+      )
+      if (view === 'query') {
+        const sqlWorkspace = await getSqlWorkspace(
+          workspaceId,
+          dataDir,
+          connectionId,
+        )
+        return c.json({
+          ok: true,
+          result: {
+            view,
+            connectionId,
+            sqlWorkspace,
+            lastQueryResult: state?.lastQueryResult ?? null,
+          },
+        })
+      }
+      return c.json({
+        ok: true,
+        result: {
+          view,
+          connectionId,
+          dashboardWorkspace: await getDashboardWorkspace(
+            workspaceId,
+            dataDir,
+            connectionId,
+          ),
+        },
+      })
+    }
+
+    if (method === 'db-browser.query.run') {
+      const query = queryRunParamsSchema.parse(params)
+      const connectionId = await resolveConnectionId(
+        workspaceId,
+        dataDir,
+        query.connectionId,
+      )
+      const result = await runReadOnlyQuery(
+        workspaceId,
+        dataDir,
+        connectionId,
+        query.sql,
+        preferences.queryTimeoutMs,
+      )
+      await appendQueryHistory(workspaceId, dataDir, connectionId, {
+        sql: ensureSqlTerminator(query.sql),
+        title: queryHistoryTitle(query.sql),
+        rowCount: result.rowCount,
+        executionMs: result.executionMs,
+      }).catch(() => undefined)
+      await writeJson(driveStatePath(dataDir), {
+        view: 'query',
+        params: { connectionId },
+        lastQueryResult: { connectionId, sql: query.sql, result },
+      } satisfies DbDriveState)
+      return c.json({ ok: true, result: { connectionId, ...result } })
+    }
+
+    if (method === 'db-browser.connections.list') {
+      const connections = await listConnections(workspaceId, dataDir)
+      return c.json({
+        ok: true,
+        result: {
+          connections,
+          emptyStates:
+            connections.length === 0
+              ? [
+                  {
+                    title: 'No database connections',
+                    description:
+                      'Add a PostgreSQL connection in Database on Mac to browse it here.',
+                  },
+                ]
+              : [],
           preferences,
         },
       })
     }
 
-    if (method === 'db.context.get') {
+    if (method === 'db-browser.context.get') {
       const connections = await listConnections(workspaceId, dataDir)
       const connectionId = connections.length
         ? await resolveConnectionId(workspaceId, dataDir, params.connectionId)
@@ -412,27 +845,75 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (method === 'db.schema.list') {
+    if (method === 'db-browser.schema.list') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
         params,
       )
+      const schemas = await getExplorer(
+        workspaceId,
+        dataDir,
+        connectionId,
+        preferences.queryTimeoutMs,
+      )
+      const projectedSchemas = schemas.map((schema) => ({
+        ...schema,
+        tables: schema.tables.map((table) => ({
+          ...table,
+          schema: schema.name,
+        })),
+      }))
+      if (params.nativeProjection === true) {
+        const totalTables = projectedSchemas.reduce(
+          (count, schema) => count + schema.tables.length,
+          0,
+        )
+        const requestedMax =
+          typeof params.maxTables === 'number' ? params.maxTables : 80
+        let remaining = Math.min(Math.max(Math.floor(requestedMax), 1), 120)
+        const visibleSchemas: typeof projectedSchemas = []
+        for (const schema of projectedSchemas) {
+          if (visibleSchemas.length >= 12 || remaining <= 0) break
+          const tables = schema.tables.slice(0, remaining)
+          if (tables.length === 0) continue
+          visibleSchemas.push({ ...schema, tables })
+          remaining -= tables.length
+        }
+        const visibleTables = visibleSchemas.reduce(
+          (count, schema) => count + schema.tables.length,
+          0,
+        )
+        return c.json({
+          ok: true,
+          result: {
+            connectionId,
+            summary: `${totalTables.toLocaleString()} ${totalTables === 1 ? 'table' : 'tables'} across ${projectedSchemas.length.toLocaleString()} ${projectedSchemas.length === 1 ? 'schema' : 'schemas'}`,
+            schemas: visibleSchemas,
+            emptyStates:
+              totalTables === 0
+                ? [
+                    {
+                      title: 'No tables found',
+                      description:
+                        'This connection is available, but it does not expose any tables.',
+                    },
+                  ]
+                : [],
+            truncationNote:
+              visibleTables < totalTables
+                ? `Showing ${visibleTables} of ${totalTables.toLocaleString()} tables. Ask Moldable to inspect a specific schema or table.`
+                : '',
+          },
+        })
+      }
       return c.json({
         ok: true,
-        result: {
-          connectionId,
-          schemas: await getExplorer(
-            workspaceId,
-            dataDir,
-            connectionId,
-            preferences.queryTimeoutMs,
-          ),
-        },
+        result: { connectionId, schemas: projectedSchemas },
       })
     }
 
-    if (method === 'db.schema.search') {
+    if (method === 'db-browser.schema.search') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -451,29 +932,170 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (method === 'db.schema.describe') {
+    if (method === 'db-browser.schema.describe') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
         params,
       )
+      const described = await describeTable(
+        workspaceId,
+        dataDir,
+        connectionId,
+        typeof params.schema === 'string' ? params.schema : '',
+        typeof params.table === 'string' ? params.table : '',
+        preferences.queryTimeoutMs,
+      )
       return c.json({
         ok: true,
         result: {
           connectionId,
-          ...(await describeTable(
-            workspaceId,
-            dataDir,
-            connectionId,
-            typeof params.schema === 'string' ? params.schema : '',
-            typeof params.table === 'string' ? params.table : '',
-            preferences.queryTimeoutMs,
-          )),
+          ...described,
+          columns: described.columns.map((column) => ({
+            ...column,
+            nullableLabel: column.nullable ? 'Nullable' : 'Required',
+          })),
+          columnEmptyStates:
+            described.columns.length === 0
+              ? [
+                  {
+                    title: 'No columns found',
+                    description:
+                      'This table is available, but it did not return any column definitions.',
+                  },
+                ]
+              : [],
         },
       })
     }
 
-    if (method === 'db.query.runReadonly') {
+    if (method === 'db-browser.native.tablePreview') {
+      const connectionId = await resolveRpcConnectionId(
+        workspaceId,
+        dataDir,
+        params,
+      )
+      const schema =
+        typeof params.schema === 'string' ? params.schema.trim() : ''
+      const table = typeof params.table === 'string' ? params.table.trim() : ''
+      if (!schema || !table) throw new Error('Schema and table are required')
+      const preview = await previewTable(
+        workspaceId,
+        dataDir,
+        connectionId,
+        schema,
+        table,
+        25,
+        0,
+        preferences.queryTimeoutMs,
+      )
+      const columns = preview.columns.slice(0, 12).map((column) => column.name)
+      return c.json({
+        ok: true,
+        result: {
+          connectionId,
+          schema,
+          table,
+          columns,
+          rows: preview.rows
+            .slice(0, 25)
+            .map((row) => columns.map((column) => nativeCellText(row[column]))),
+          tableSections: preview.rows.length > 0 ? [{}] : [],
+          caption: `${preview.rowCount.toLocaleString()} ${preview.rowCount === 1 ? 'row' : 'rows'} shown · ${columns.length} ${columns.length === 1 ? 'column' : 'columns'}`,
+          truncationNote:
+            preview.columns.length > columns.length || preview.hasMore
+              ? 'Preview is bounded to 25 rows and 12 columns. Use Database on Mac or an explicit read-only query for more.'
+              : '',
+          emptyStates:
+            preview.rows.length === 0
+              ? [
+                  {
+                    title: 'No rows',
+                    description:
+                      'This table returned no records in the bounded preview.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
+
+    if (method === 'db-browser.native.queries') {
+      const connectionId = await resolveRpcConnectionId(
+        workspaceId,
+        dataDir,
+        params,
+      )
+      const workspace = await getSqlWorkspace(
+        workspaceId,
+        dataDir,
+        connectionId,
+      )
+      return c.json({
+        ok: true,
+        result: {
+          connectionId,
+          countLabel: `${workspace.tabs.length.toLocaleString()} saved ${workspace.tabs.length === 1 ? 'query' : 'queries'}`,
+          tabs: workspace.tabs.map((tab) => ({
+            id: tab.id,
+            title: tab.title || 'Untitled query',
+            sqlPreview:
+              tab.sql.trim().replaceAll(/\s+/g, ' ').slice(0, 180) ||
+              'Empty SQL tab',
+            stateLabel: tab.id === workspace.activeTabId ? 'Active' : '',
+          })),
+          emptyStates:
+            workspace.tabs.length === 0
+              ? [
+                  {
+                    title: 'No saved queries',
+                    description:
+                      'Create a SQL tab in Database on Mac to see it here.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
+
+    if (method === 'db-browser.native.dashboards') {
+      const connectionId = await resolveRpcConnectionId(
+        workspaceId,
+        dataDir,
+        params,
+      )
+      const workspace = await getDashboardWorkspace(
+        workspaceId,
+        dataDir,
+        connectionId,
+      )
+      return c.json({
+        ok: true,
+        result: {
+          connectionId,
+          countLabel: `${workspace.dashboards.length.toLocaleString()} ${workspace.dashboards.length === 1 ? 'dashboard' : 'dashboards'}`,
+          dashboards: workspace.dashboards.map((dashboard) => ({
+            id: dashboard.id,
+            title: dashboard.title,
+            subtitle: `${dashboard.charts.length.toLocaleString()} ${dashboard.charts.length === 1 ? 'chart' : 'charts'}`,
+            stateLabel:
+              dashboard.id === workspace.activeDashboardId ? 'Active' : '',
+          })),
+          emptyStates:
+            workspace.dashboards.length === 0
+              ? [
+                  {
+                    title: 'No dashboards',
+                    description:
+                      'Create a dashboard in Database on Mac to see it here.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
+
+    if (method === 'db-browser.query.runReadonly') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -504,7 +1126,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (method === 'db.query.explain') {
+    if (method === 'db-browser.query.explain') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -537,7 +1159,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (method === 'db.sqlTabs.list') {
+    if (method === 'db-browser.sqlTabs.list') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -549,7 +1171,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (method === 'db.sqlTabs.create') {
+    if (method === 'db-browser.sqlTabs.create') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -565,7 +1187,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.sqlTabs.update') {
+    if (method === 'db-browser.sqlTabs.update') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -582,7 +1204,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.sqlTabs.edit') {
+    if (method === 'db-browser.sqlTabs.edit') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -598,7 +1220,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.sqlTabs.select') {
+    if (method === 'db-browser.sqlTabs.select') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -614,7 +1236,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: workspace })
     }
 
-    if (method === 'db.dashboards.list') {
+    if (method === 'db-browser.dashboards.list') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -626,7 +1248,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (method === 'db.dashboards.create') {
+    if (method === 'db-browser.dashboards.create') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -642,7 +1264,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.dashboards.update') {
+    if (method === 'db-browser.dashboards.update') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -665,7 +1287,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.dashboards.delete') {
+    if (method === 'db-browser.dashboards.delete') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -687,7 +1309,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.dashboards.select') {
+    if (method === 'db-browser.dashboards.select') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -709,7 +1331,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.dashboardCharts.list') {
+    if (method === 'db-browser.dashboardCharts.list') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -735,7 +1357,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (method === 'db.dashboardCharts.create') {
+    if (method === 'db-browser.dashboardCharts.create') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -758,7 +1380,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.dashboardCharts.update') {
+    if (method === 'db-browser.dashboardCharts.update') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -782,7 +1404,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.dashboardCharts.edit') {
+    if (method === 'db-browser.dashboardCharts.edit') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -809,7 +1431,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result })
     }
 
-    if (method === 'db.dashboardCharts.delete') {
+    if (method === 'db-browser.dashboardCharts.delete') {
       const connectionId = await resolveRpcConnectionId(
         workspaceId,
         dataDir,
@@ -835,13 +1457,30 @@ app.post('/api/moldable/rpc', async (c) => {
     const error = rpcError('method_not_found', `Unknown method: ${method}`, 404)
     return c.json(error.body, error.status)
   } catch (error) {
+    if (isZodError(error)) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Database received invalid drive parameters.',
+            issues: error.issues,
+          },
+        },
+        400,
+      )
+    }
+    if (error instanceof Error && error.name === 'AmbiguousTable') {
+      const response = rpcError('ambiguous_table', error.message, 409)
+      return c.json(response.body, response.status)
+    }
     return c.json(
       {
         ok: false,
         error: {
           code: 'db_browser_rpc_failed',
           message:
-            error instanceof Error ? error.message : 'DB Browser RPC failed',
+            error instanceof Error ? error.message : 'Database RPC failed',
         },
       },
       400,

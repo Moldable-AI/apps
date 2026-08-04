@@ -6,7 +6,9 @@
   "private": true,
   "scripts": {
     "generate-manifest": "node scripts/generate-manifest.js",
-    "lint": "eslint .",
+    "app:lint": "node scripts/lint-moldable-app.js",
+    "apps:lint": "node scripts/lint-moldable-app.js",
+    "lint": "eslint . && node scripts/lint-moldable-app.js",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write . --ignore-path .prettierignore --cache --cache-location .prettiercache",
     "format:check": "prettier --check . --ignore-path .prettierignore --cache --cache-location .prettiercache",

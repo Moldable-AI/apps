@@ -1,11 +1,4 @@
-import {
-  ArrowLeft,
-  Check,
-  Circle,
-  Loader2,
-  Play,
-  RotateCcw,
-} from 'lucide-react'
+import { Check, Circle, Loader2, Play, RotateCcw } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { useMemo, useState } from 'react'
 import {
@@ -18,6 +11,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Toolbar,
+  ToolbarActions,
+  ToolbarBackButton,
+  ToolbarContent,
+  ToolbarTitle,
   cn,
 } from '@moldable-ai/ui'
 import {
@@ -94,20 +92,27 @@ export function CourseView({
 
   return (
     <div className="animate-piano-view-forward relative flex h-full min-h-0 flex-col overflow-hidden">
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="border-border/40 border-b"
+      >
+        <ToolbarBackButton
+          onClick={onBack}
+          label="Back to library"
+          className="shrink-0"
+        />
+        <ToolbarContent>
+          <ToolbarTitle className="piano-serif">{course.title}</ToolbarTitle>
+        </ToolbarContent>
+        <ToolbarActions />
+      </Toolbar>
       <div className="piano-no-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div
-          className="mx-auto w-full max-w-3xl px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-6"
+          className="mx-auto w-full max-w-3xl px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-8"
           style={style}
         >
-          <button
-            type="button"
-            onClick={onBack}
-            className="text-muted-foreground hover:text-foreground -ml-1.5 mb-4 inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs transition-colors"
-          >
-            <ArrowLeft className="size-3.5" />
-            Library
-          </button>
-
           <section className="mb-8">
             <p
               className="text-[10px] font-medium uppercase tracking-[0.18em]"
@@ -116,9 +121,6 @@ export function CourseView({
               {DIFFICULTY_LABELS[course.difficulty]} · ~
               {course.estimatedMinutes} min
             </p>
-            <h1 className="piano-serif text-foreground mt-2 text-4xl font-semibold leading-tight tracking-tight">
-              {course.title}
-            </h1>
             <p className="text-muted-foreground mt-3 max-w-2xl text-sm leading-6">
               {course.description}
             </p>

@@ -2,6 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
+  AppFrame,
+  AppFrameContent,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
@@ -9,7 +11,6 @@ import {
 import { QueryProvider } from '@/lib/query-provider'
 import Home from './app'
 import './globals.css'
-import './moldable-chat-safe-area'
 
 installMoldableFrameLifecycle()
 
@@ -19,7 +20,11 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider>
         <WorkspaceProvider>
           <QueryProvider>
-            <Home />
+            <AppFrame>
+              <AppFrameContent scrollable={false} chatSafe={false}>
+                <Home />
+              </AppFrameContent>
+            </AppFrame>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

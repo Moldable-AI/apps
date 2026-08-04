@@ -1,0 +1,661 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "A fast mobile Todo client with clear active and completed views, task details, and reversible completion controls.",
+  "limitations": [
+    "Due-date editing remains on desktop until the native date/timezone contract is validated; permanent deletion is available only through the package-authored destructive confirmation."
+  ],
+  "entryRoute": "all",
+  "routes": [
+    {
+      "id": "all",
+      "title": "Todo",
+      "root": "all-root",
+      "query": {
+        "method": "todo.native.read",
+        "params": { "view": "all", "limit": 50 }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "New todo",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create",
+                "displayLabel": "Create todo"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "all-root",
+          "component": "Column",
+          "children": [
+            "overview-label",
+            "active-open",
+            "completed-open",
+            "all-label",
+            "todos",
+            "empty-note",
+            "all-truncation"
+          ]
+        },
+        {
+          "id": "overview-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Overview",
+          "subtitle": "Choose a focused list"
+        },
+        {
+          "id": "active-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "active-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "active" }
+            }
+          }
+        },
+        {
+          "id": "active-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Active",
+          "subtitle": "Things still to do",
+          "trailingText": { "path": "/data/summary/activeLabel" },
+          "leadingIcon": "circle"
+        },
+        {
+          "id": "completed-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "completed-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "completed" }
+            }
+          }
+        },
+        {
+          "id": "completed-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Completed",
+          "subtitle": "Finished work",
+          "trailingText": { "path": "/data/summary/completedLabel" },
+          "leadingIcon": "checkmark.circle.fill"
+        },
+        {
+          "id": "all-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "All todos",
+          "trailingText": { "path": "/data/summary/totalLabel" }
+        },
+        {
+          "id": "todos",
+          "component": "List",
+          "children": { "path": "/data/todos", "componentId": "todo-button" }
+        },
+        {
+          "id": "todo-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "todo-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "detail",
+                "todoId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "todo-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "dueDateLabel" },
+          "metadata": { "path": "priorityLabel" },
+          "trailingText": { "path": "completionLabel" },
+          "leadingIcon": { "path": "leadingIcon" }
+        },
+        {
+          "id": "empty-note",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "empty-state"
+          }
+        },
+        {
+          "id": "empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "checklist",
+          "compact": false
+        },
+        {
+          "id": "all-truncation",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/truncationNotice" }
+        }
+      ]
+    },
+    {
+      "id": "active",
+      "title": "Active",
+      "root": "active-root",
+      "query": {
+        "method": "todo.native.read",
+        "params": { "view": "active", "limit": 50 }
+      },
+      "components": [
+        {
+          "id": "active-root",
+          "component": "Column",
+          "children": [
+            "active-section",
+            "active-list",
+            "active-empty",
+            "active-truncation"
+          ]
+        },
+        {
+          "id": "active-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Still to do",
+          "subtitle": "Sorted by the saved Todo order",
+          "trailingText": { "path": "/data/summary/activeLabel" }
+        },
+        {
+          "id": "active-list",
+          "component": "List",
+          "children": { "path": "/data/todos", "componentId": "active-button" }
+        },
+        {
+          "id": "active-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "active-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "detail",
+                "todoId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "active-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "dueDateLabel" },
+          "metadata": { "path": "priorityLabel" },
+          "leadingIcon": { "path": "leadingIcon" }
+        },
+        {
+          "id": "active-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "active-empty-state"
+          }
+        },
+        {
+          "id": "active-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "checkmark.circle",
+          "compact": false
+        },
+        {
+          "id": "active-truncation",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/truncationNotice" }
+        }
+      ]
+    },
+    {
+      "id": "completed",
+      "title": "Completed",
+      "root": "completed-root",
+      "query": {
+        "method": "todo.native.read",
+        "params": { "view": "completed", "limit": 50 }
+      },
+      "components": [
+        {
+          "id": "completed-root",
+          "component": "Column",
+          "children": [
+            "completed-section",
+            "completed-list",
+            "completed-empty",
+            "completed-truncation"
+          ]
+        },
+        {
+          "id": "completed-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Finished",
+          "subtitle": "Tap an item to review or reopen it",
+          "trailingText": { "path": "/data/summary/completedLabel" }
+        },
+        {
+          "id": "completed-list",
+          "component": "List",
+          "children": {
+            "path": "/data/todos",
+            "componentId": "completed-button"
+          }
+        },
+        {
+          "id": "completed-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "completed-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "detail",
+                "todoId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "completed-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": "Completed",
+          "metadata": { "path": "updatedAtLabel" },
+          "trailingText": { "path": "priorityLabel" },
+          "leadingIcon": { "path": "leadingIcon" }
+        },
+        {
+          "id": "completed-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "completed-empty-state"
+          }
+        },
+        {
+          "id": "completed-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "checkmark.seal",
+          "compact": false
+        },
+        {
+          "id": "completed-truncation",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/truncationNotice" }
+        }
+      ]
+    },
+    {
+      "id": "detail",
+      "title": "Todo",
+      "root": "detail-root",
+      "query": {
+        "method": "todo.get",
+        "params": { "id": { "$route": "todoId" } }
+      },
+      "components": [
+        {
+          "id": "detail-root",
+          "component": "Column",
+          "children": [
+            "detail-title",
+            "detail-card",
+            "edit-open",
+            "state-actions-label",
+            "state-actions",
+            "delete-todo",
+            "state-note"
+          ]
+        },
+        {
+          "id": "detail-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        { "id": "detail-card", "component": "Card", "child": "detail-fields" },
+        {
+          "id": "detail-fields",
+          "component": "Column",
+          "children": [
+            "detail-completed",
+            "detail-priority",
+            "detail-due",
+            "detail-created"
+          ]
+        },
+        {
+          "id": "detail-completed",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Completed",
+          "value": { "path": "/data/completedLabel" }
+        },
+        {
+          "id": "detail-priority",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Priority",
+          "value": { "path": "/data/priorityLabel" }
+        },
+        {
+          "id": "detail-due",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Due",
+          "value": { "path": "/data/dueDateLabel" }
+        },
+        {
+          "id": "detail-created",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Created",
+          "value": { "path": "/data/createdAtLabel" }
+        },
+        {
+          "id": "edit-open",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "edit-open-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit",
+                "todoId": { "path": "/data/id" },
+                "displayLabel": "Edit todo"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-open-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Edit todo",
+          "subtitle": "Change title or priority",
+          "leadingIcon": "square.and.pencil"
+        },
+        {
+          "id": "state-actions-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Status"
+        },
+        {
+          "id": "state-actions",
+          "component": "List",
+          "direction": "horizontal",
+          "children": {
+            "path": "/data/statusActions",
+            "componentId": "status-action"
+          }
+        },
+        {
+          "id": "status-action",
+          "component": "Button",
+          "variant": "primary",
+          "child": "status-action-text",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "set-completed",
+                "id": { "path": "id" },
+                "completed": { "path": "completed" }
+              }
+            }
+          }
+        },
+        {
+          "id": "status-action-text",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "delete-todo",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-todo-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-todo",
+                "id": { "path": "/data/id" },
+                "displayLabel": "Delete todo"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-todo-label",
+          "component": "Text",
+          "text": "Delete todo"
+        },
+        {
+          "id": "state-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "The status above is reloaded from Todo after every completion change.",
+          "icon": "checkmark.circle",
+          "tone": "success"
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "New todo",
+      "root": "create-root",
+      "initialData": { "draft": { "title": "", "priority": "medium" } },
+      "components": [
+        {
+          "id": "create-root",
+          "component": "Column",
+          "children": ["create-title", "create-priority", "create-submit"]
+        },
+        {
+          "id": "create-title",
+          "component": "TextField",
+          "label": "Title",
+          "placeholder": "What needs doing?",
+          "value": { "path": "/draft/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-priority",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Priority",
+          "value": { "path": "/draft/priority" },
+          "options": [
+            { "label": "Low", "value": "low" },
+            { "label": "Medium", "value": "medium" },
+            { "label": "High", "value": "high" }
+          ]
+        },
+        {
+          "id": "create-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/title" } }
+              },
+              "message": "Enter a todo title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-todo",
+                "title": { "path": "/draft/title" },
+                "priority": { "path": "/draft/priority" },
+                "displayLabel": "Create todo"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-submit-label",
+          "component": "Text",
+          "text": "Create todo"
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Edit todo",
+      "root": "edit-root",
+      "query": {
+        "method": "todo.get",
+        "params": { "id": { "$route": "todoId" } }
+      },
+      "components": [
+        {
+          "id": "edit-root",
+          "component": "Column",
+          "children": ["edit-title", "edit-priority", "edit-submit"]
+        },
+        {
+          "id": "edit-title",
+          "component": "TextField",
+          "label": "Title",
+          "value": { "path": "/data/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-priority",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Priority",
+          "value": { "path": "/data/priority" },
+          "options": [
+            { "label": "Low", "value": "low" },
+            { "label": "Medium", "value": "medium" },
+            { "label": "High", "value": "high" }
+          ]
+        },
+        {
+          "id": "edit-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/title" } }
+              },
+              "message": "Enter a todo title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "save-todo",
+                "id": { "path": "/data/id" },
+                "title": { "path": "/data/title" },
+                "priority": { "path": "/data/priority" },
+                "displayLabel": "Save todo"
+              }
+            }
+          }
+        },
+        { "id": "edit-submit-label", "component": "Text", "text": "Save" }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "set-completed",
+      "method": "todo.complete",
+      "params": {
+        "id": { "$context": "id" },
+        "completed": { "$context": "completed" }
+      },
+      "risk": "low",
+      "refreshRoute": "detail",
+      "successMessage": "Todo updated"
+    },
+    {
+      "id": "create-todo",
+      "method": "todo.create",
+      "params": {
+        "title": { "$context": "title" },
+        "priority": { "$context": "priority" }
+      },
+      "risk": "important",
+      "refreshRoute": "all",
+      "successMessage": "Todo created"
+    },
+    {
+      "id": "save-todo",
+      "method": "todo.update",
+      "params": {
+        "id": { "$context": "id" },
+        "title": { "$context": "title" },
+        "priority": { "$context": "priority" }
+      },
+      "risk": "important",
+      "refreshRoute": "detail",
+      "successMessage": "Todo saved"
+    },
+    {
+      "id": "delete-todo",
+      "method": "todo.delete",
+      "params": { "id": { "$context": "id" } },
+      "risk": "destructive",
+      "refreshRoute": "all",
+      "confirmation": {
+        "title": "Delete todo?",
+        "message": "This permanently removes this todo from the current workspace.",
+        "confirmLabel": "Delete todo"
+      },
+      "successMessage": "Todo deleted"
+    }
+  ]
+}

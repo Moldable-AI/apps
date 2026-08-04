@@ -1,0 +1,1212 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "A focused mobile Tasks client for project triage, task details, reversible completion, comments, labels, and attachment metadata.",
+  "limitations": [
+    "Project/task create, edit, completion, and confirmed permanent deletion ship. Comments, attachments, labels, project README/logo, and advanced status workflows remain desktop-first."
+  ],
+  "entryRoute": "projects",
+  "routes": [
+    {
+      "id": "projects",
+      "title": "Projects",
+      "root": "projects-root",
+      "query": {
+        "method": "tasks.native.read",
+        "params": { "route": "projects" }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "New project",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create-project",
+                "displayLabel": "Create project"
+              }
+            }
+          }
+        },
+        {
+          "id": "search",
+          "label": "Search tasks",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "displayLabel": "Search tasks"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "projects-root",
+          "component": "Column",
+          "children": [
+            "projects-metrics",
+            "projects-section",
+            "projects-list",
+            "projects-empty"
+          ]
+        },
+        {
+          "id": "projects-metrics",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "columns": 2,
+          "children": ["project-count", "open-task-count"]
+        },
+        {
+          "id": "project-count",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Projects",
+          "value": { "path": "/data/summary/projectCountLabel" }
+        },
+        {
+          "id": "open-task-count",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Open tasks",
+          "value": { "path": "/data/summary/openTaskCountLabel" }
+        },
+        {
+          "id": "projects-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Your projects",
+          "subtitle": "Open a project to review its work"
+        },
+        {
+          "id": "projects-list",
+          "component": "List",
+          "children": {
+            "path": "/data/summary/projects",
+            "componentId": "project-button"
+          }
+        },
+        {
+          "id": "project-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "project-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "project",
+                "projectId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "project-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "subtitle": { "path": "summaryDisplay" },
+          "metadata": { "path": "key" },
+          "trailingText": { "path": "taskCountLabels/total" },
+          "leadingIcon": { "path": "leadingIcon" }
+        },
+        {
+          "id": "projects-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "projects-empty-state"
+          }
+        },
+        {
+          "id": "projects-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "folder",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "title": "Project",
+      "root": "project-root",
+      "query": {
+        "method": "tasks.native.read",
+        "params": { "route": "project", "projectId": { "$route": "projectId" } }
+      },
+      "components": [
+        {
+          "id": "project-root",
+          "component": "Column",
+          "children": [
+            "project-title",
+            "project-summary",
+            "project-key",
+            "project-metrics",
+            "project-edit",
+            "task-create-open",
+            "tasks-label",
+            "project-tasks",
+            "project-empty",
+            "project-delete"
+          ]
+        },
+        {
+          "id": "project-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/name" },
+          "level": 1
+        },
+        {
+          "id": "project-summary",
+          "component": "Text",
+          "text": { "path": "/data/summaryDisplay" }
+        },
+        {
+          "id": "project-key",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/key" },
+          "tone": "neutral"
+        },
+        {
+          "id": "project-metrics",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "columns": 2,
+          "children": [
+            "project-open",
+            "project-progress",
+            "project-done",
+            "project-total"
+          ]
+        },
+        {
+          "id": "project-open",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Open",
+          "value": { "path": "/data/taskCountLabels/open" }
+        },
+        {
+          "id": "project-progress",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "In progress",
+          "value": { "path": "/data/taskCountLabels/inProgress" }
+        },
+        {
+          "id": "project-done",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Completed",
+          "value": { "path": "/data/taskCountLabels/completed" }
+        },
+        {
+          "id": "project-total",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Total",
+          "value": { "path": "/data/taskCountLabels/total" }
+        },
+        {
+          "id": "project-edit",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "project-edit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-project",
+                "projectId": { "path": "/data/id" },
+                "displayLabel": "Edit project"
+              }
+            }
+          }
+        },
+        {
+          "id": "project-edit-label",
+          "component": "Text",
+          "text": "Edit project"
+        },
+        {
+          "id": "task-create-open",
+          "component": "Button",
+          "variant": "primary",
+          "child": "task-create-open-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create-task",
+                "projectId": { "path": "/data/id" },
+                "displayLabel": "Create task"
+              }
+            }
+          }
+        },
+        {
+          "id": "task-create-open-label",
+          "component": "Text",
+          "text": "New task"
+        },
+        {
+          "id": "tasks-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Tasks",
+          "trailingText": { "path": "/data/taskCountLabels/total" }
+        },
+        {
+          "id": "project-tasks",
+          "component": "List",
+          "children": { "path": "/data/tasks", "componentId": "task-button" }
+        },
+        {
+          "id": "project-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "project-empty-state"
+          }
+        },
+        {
+          "id": "project-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "checklist"
+        },
+        {
+          "id": "task-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "task-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "task",
+                "taskId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "task-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "statusLabel" },
+          "metadata": { "path": "key" },
+          "trailingText": { "path": "priorityLabel" },
+          "leadingIcon": { "path": "leadingIcon" }
+        },
+        {
+          "id": "project-delete",
+          "component": "Button",
+          "variant": "default",
+          "child": "project-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-project",
+                "projectId": { "path": "/data/id" },
+                "displayLabel": "Delete project"
+              }
+            }
+          }
+        },
+        {
+          "id": "project-delete-label",
+          "component": "Text",
+          "text": "Delete project and tasks"
+        }
+      ]
+    },
+    {
+      "id": "edit-project",
+      "title": "Edit project",
+      "root": "edit-project-root",
+      "query": {
+        "method": "tasks.native.read",
+        "params": { "route": "project", "projectId": { "$route": "projectId" } }
+      },
+      "components": [
+        {
+          "id": "edit-project-root",
+          "component": "Column",
+          "children": [
+            "edit-project-name",
+            "edit-project-key",
+            "edit-project-summary",
+            "edit-project-submit"
+          ]
+        },
+        {
+          "id": "edit-project-name",
+          "component": "TextField",
+          "label": "Name",
+          "value": { "path": "/data/nameDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-project-key",
+          "component": "TextField",
+          "label": "Key",
+          "value": { "path": "/data/keyDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-project-summary",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Summary",
+          "value": { "path": "/data/summaryDraft" },
+          "minimumHeight": 100,
+          "maximumLength": 180,
+          "showsCount": true
+        },
+        {
+          "id": "edit-project-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-project-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/nameDraft" } }
+              },
+              "message": "Enter a project name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "update-project",
+                "projectId": { "path": "/data/id" },
+                "name": { "path": "/data/nameDraft" },
+                "key": { "path": "/data/keyDraft" },
+                "summary": { "path": "/data/summaryDraft" },
+                "displayLabel": "Save project"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-project-submit-label",
+          "component": "Text",
+          "text": "Save project"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search tasks",
+      "root": "search-root",
+      "initialData": { "draft": { "query": "" } },
+      "components": [
+        {
+          "id": "search-root",
+          "component": "Column",
+          "children": ["search-field", "search-submit"]
+        },
+        {
+          "id": "search-field",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Tasks",
+          "placeholder": "Search tasks",
+          "value": { "path": "/draft/query" }
+        },
+        {
+          "id": "search-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "search-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/query" } }
+              },
+              "message": "Enter something to search for."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search-results",
+                "query": { "path": "/draft/query" },
+                "displayLabel": "Search tasks"
+              }
+            }
+          }
+        },
+        { "id": "search-submit-label", "component": "Text", "text": "Search" }
+      ]
+    },
+    {
+      "id": "search-results",
+      "title": "Results",
+      "root": "search-results-root",
+      "query": {
+        "method": "tasks.native.read",
+        "params": { "route": "search", "query": { "$route": "query" } }
+      },
+      "components": [
+        {
+          "id": "search-results-root",
+          "component": "Column",
+          "children": [
+            "search-results-heading",
+            "search-results-subtitle",
+            "search-results-list",
+            "search-results-empty"
+          ]
+        },
+        {
+          "id": "search-results-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "search-results-subtitle",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "search-results-list",
+          "component": "List",
+          "children": {
+            "path": "/data/tasks",
+            "componentId": "search-result-button"
+          }
+        },
+        {
+          "id": "search-result-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "search-result-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "task",
+                "taskId": { "path": "id" },
+                "displayLabel": "Open task"
+              }
+            }
+          }
+        },
+        {
+          "id": "search-result-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "projectName" },
+          "metadata": { "path": "key" },
+          "trailingText": { "path": "statusLabel" },
+          "leadingIcon": { "path": "leadingIcon" }
+        },
+        {
+          "id": "search-results-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "search-results-empty-state"
+          }
+        },
+        {
+          "id": "search-results-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "magnifyingglass"
+        }
+      ]
+    },
+    {
+      "id": "create-project",
+      "title": "New project",
+      "root": "create-project-root",
+      "initialData": { "draft": { "name": "", "key": "", "summary": "" } },
+      "components": [
+        {
+          "id": "create-project-root",
+          "component": "Column",
+          "children": [
+            "create-project-name",
+            "create-project-key",
+            "create-project-summary",
+            "create-project-submit"
+          ]
+        },
+        {
+          "id": "create-project-name",
+          "component": "TextField",
+          "label": "Name",
+          "placeholder": "Project name",
+          "value": { "path": "/draft/name" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-project-key",
+          "component": "TextField",
+          "label": "Key (optional)",
+          "placeholder": "Auto-generated",
+          "value": { "path": "/draft/key" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-project-summary",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Summary",
+          "value": { "path": "/draft/summary" },
+          "minimumHeight": 100,
+          "maximumLength": 180,
+          "showsCount": true
+        },
+        {
+          "id": "create-project-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-project-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/name" } }
+              },
+              "message": "Enter a project name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-project",
+                "name": { "path": "/draft/name" },
+                "key": { "path": "/draft/key" },
+                "summary": { "path": "/draft/summary" },
+                "displayLabel": "Create project"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-project-submit-label",
+          "component": "Text",
+          "text": "Create project"
+        }
+      ]
+    },
+    {
+      "id": "create-task",
+      "title": "New task",
+      "root": "create-task-root",
+      "query": {
+        "method": "tasks.native.read",
+        "params": { "route": "project", "projectId": { "$route": "projectId" } }
+      },
+      "initialData": {
+        "draft": {
+          "title": "",
+          "description": "",
+          "acceptanceCriteria": "",
+          "priority": "none"
+        }
+      },
+      "components": [
+        {
+          "id": "create-task-root",
+          "component": "Column",
+          "children": [
+            "create-task-project",
+            "create-task-title",
+            "create-task-description",
+            "create-task-criteria",
+            "create-task-priority",
+            "create-task-submit"
+          ]
+        },
+        {
+          "id": "create-task-project",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "/data/name" },
+          "subtitle": "New task"
+        },
+        {
+          "id": "create-task-title",
+          "component": "TextField",
+          "label": "Title",
+          "value": { "path": "/draft/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-task-description",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Description",
+          "value": { "path": "/draft/description" },
+          "minimumHeight": 130,
+          "maximumLength": 20000,
+          "showsCount": true
+        },
+        {
+          "id": "create-task-criteria",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Acceptance criteria",
+          "value": { "path": "/draft/acceptanceCriteria" },
+          "minimumHeight": 100,
+          "maximumLength": 12000,
+          "showsCount": true
+        },
+        {
+          "id": "create-task-priority",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Priority",
+          "value": { "path": "/draft/priority" },
+          "options": [
+            { "label": "None", "value": "none" },
+            { "label": "Low", "value": "low" },
+            { "label": "Medium", "value": "medium" },
+            { "label": "High", "value": "high" }
+          ]
+        },
+        {
+          "id": "create-task-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-task-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/title" } }
+              },
+              "message": "Enter a task title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-task",
+                "projectId": { "path": "/data/id" },
+                "title": { "path": "/draft/title" },
+                "description": { "path": "/draft/description" },
+                "acceptanceCriteria": { "path": "/draft/acceptanceCriteria" },
+                "priority": { "path": "/draft/priority" },
+                "displayLabel": "Create task"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-task-submit-label",
+          "component": "Text",
+          "text": "Create task"
+        }
+      ]
+    },
+    {
+      "id": "task",
+      "title": "Task",
+      "root": "task-root",
+      "query": {
+        "method": "tasks.native.read",
+        "params": { "route": "task", "taskId": { "$route": "taskId" } }
+      },
+      "components": [
+        {
+          "id": "task-root",
+          "component": "Column",
+          "children": [
+            "task-key",
+            "task-title",
+            "task-state",
+            "task-description-label",
+            "task-description",
+            "criteria-label",
+            "criteria",
+            "labels-label",
+            "labels",
+            "labels-empty",
+            "attachments-label",
+            "attachments",
+            "attachments-empty",
+            "comments-label",
+            "comments",
+            "comments-empty",
+            "task-actions",
+            "task-edit",
+            "task-action-note",
+            "task-delete"
+          ]
+        },
+        {
+          "id": "task-key",
+          "component": "Text",
+          "text": { "path": "/data/key" },
+          "variant": "caption"
+        },
+        {
+          "id": "task-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "task-state",
+          "component": "Row",
+          "children": ["task-status", "task-priority"]
+        },
+        {
+          "id": "task-status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/statusLabel" },
+          "tone": "info"
+        },
+        {
+          "id": "task-priority",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/priorityLabel" },
+          "tone": "neutral"
+        },
+        {
+          "id": "task-description-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Description"
+        },
+        {
+          "id": "task-description",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/descriptionDisplay" }
+        },
+        {
+          "id": "criteria-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Acceptance criteria"
+        },
+        {
+          "id": "criteria",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/acceptanceCriteriaDisplay" }
+        },
+        {
+          "id": "labels-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Labels"
+        },
+        {
+          "id": "labels",
+          "component": "List",
+          "direction": "horizontal",
+          "children": {
+            "path": "/data/labels",
+            "componentId": "label-template"
+          }
+        },
+        {
+          "id": "label-template",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "name" },
+          "tone": "neutral"
+        },
+        {
+          "id": "labels-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/labelEmptyStates",
+            "componentId": "labels-empty-state"
+          }
+        },
+        {
+          "id": "labels-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "tag",
+          "compact": true
+        },
+        {
+          "id": "attachments-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Attachments"
+        },
+        {
+          "id": "attachments",
+          "component": "List",
+          "children": {
+            "path": "/data/attachments",
+            "componentId": "attachment-template"
+          }
+        },
+        {
+          "id": "attachment-template",
+          "component": "FileAttachment",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "name": { "path": "name" },
+          "detail": { "path": "type" },
+          "size": { "path": "sizeLabel" }
+        },
+        {
+          "id": "attachments-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/attachmentEmptyStates",
+            "componentId": "attachments-empty-state"
+          }
+        },
+        {
+          "id": "attachments-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "paperclip",
+          "compact": true
+        },
+        {
+          "id": "comments-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Comments"
+        },
+        {
+          "id": "comments",
+          "component": "List",
+          "children": {
+            "path": "/data/comments",
+            "componentId": "comment-template"
+          }
+        },
+        {
+          "id": "comment-template",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "authorName" },
+          "subtitle": { "path": "content" },
+          "trailingText": { "path": "createdAtLabel" },
+          "leadingIcon": "person.crop.circle"
+        },
+        {
+          "id": "comments-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/commentEmptyStates",
+            "componentId": "comments-empty-state"
+          }
+        },
+        {
+          "id": "comments-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "bubble.left",
+          "compact": true
+        },
+        {
+          "id": "task-actions",
+          "component": "List",
+          "direction": "horizontal",
+          "children": {
+            "path": "/data/statusActions",
+            "componentId": "complete-task"
+          }
+        },
+        {
+          "id": "complete-task",
+          "component": "Button",
+          "variant": "primary",
+          "child": "complete-task-text",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "complete-task",
+                "taskId": { "path": "taskId" }
+              }
+            }
+          }
+        },
+        {
+          "id": "complete-task-text",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "task-edit",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "task-edit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-task",
+                "taskId": { "path": "/data/id" },
+                "displayLabel": "Edit task"
+              }
+            }
+          }
+        },
+        { "id": "task-edit-label", "component": "Text", "text": "Edit task" },
+        {
+          "id": "task-action-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Completion is saved to Tasks and this page reloads from the authoritative record.",
+          "icon": "checkmark.circle",
+          "tone": "info"
+        },
+        {
+          "id": "task-delete",
+          "component": "Button",
+          "variant": "default",
+          "child": "task-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-task",
+                "taskId": { "path": "/data/id" },
+                "displayLabel": "Delete task"
+              }
+            }
+          }
+        },
+        {
+          "id": "task-delete-label",
+          "component": "Text",
+          "text": "Delete task"
+        }
+      ]
+    },
+    {
+      "id": "edit-task",
+      "title": "Edit task",
+      "root": "edit-task-root",
+      "query": {
+        "method": "tasks.native.read",
+        "params": { "route": "task", "taskId": { "$route": "taskId" } }
+      },
+      "components": [
+        {
+          "id": "edit-task-root",
+          "component": "Column",
+          "children": [
+            "edit-task-title",
+            "edit-task-description",
+            "edit-task-criteria",
+            "edit-task-priority",
+            "edit-task-submit"
+          ]
+        },
+        {
+          "id": "edit-task-title",
+          "component": "TextField",
+          "label": "Title",
+          "value": { "path": "/data/titleDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-task-description",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Description",
+          "value": { "path": "/data/descriptionDraft" },
+          "minimumHeight": 130,
+          "maximumLength": 20000,
+          "showsCount": true
+        },
+        {
+          "id": "edit-task-criteria",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Acceptance criteria",
+          "value": { "path": "/data/acceptanceCriteriaDraft" },
+          "minimumHeight": 100,
+          "maximumLength": 12000,
+          "showsCount": true
+        },
+        {
+          "id": "edit-task-priority",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Priority",
+          "value": { "path": "/data/priorityDraft" },
+          "options": [
+            { "label": "None", "value": "none" },
+            { "label": "Low", "value": "low" },
+            { "label": "Medium", "value": "medium" },
+            { "label": "High", "value": "high" }
+          ]
+        },
+        {
+          "id": "edit-task-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-task-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/titleDraft" } }
+              },
+              "message": "Enter a task title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "update-task",
+                "taskId": { "path": "/data/id" },
+                "title": { "path": "/data/titleDraft" },
+                "description": { "path": "/data/descriptionDraft" },
+                "acceptanceCriteria": {
+                  "path": "/data/acceptanceCriteriaDraft"
+                },
+                "priority": { "path": "/data/priorityDraft" },
+                "displayLabel": "Save task"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-task-submit-label",
+          "component": "Text",
+          "text": "Save task"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "complete-task",
+      "method": "tasks.tasks.complete",
+      "params": { "taskId": { "$context": "taskId" } },
+      "risk": "low",
+      "refreshRoute": "task",
+      "successMessage": "Task completed"
+    },
+    {
+      "id": "create-project",
+      "method": "tasks.projects.create",
+      "params": {
+        "name": { "$context": "name" },
+        "key": { "$context": "key" },
+        "summary": { "$context": "summary" }
+      },
+      "risk": "important",
+      "refreshRoute": "projects",
+      "successMessage": "Project created"
+    },
+    {
+      "id": "create-task",
+      "method": "tasks.tasks.create",
+      "params": {
+        "projectId": { "$context": "projectId" },
+        "title": { "$context": "title" },
+        "description": { "$context": "description" },
+        "acceptanceCriteria": { "$context": "acceptanceCriteria" },
+        "priority": { "$context": "priority" }
+      },
+      "risk": "important",
+      "refreshRoute": "project",
+      "successMessage": "Task created"
+    },
+    {
+      "id": "update-project",
+      "method": "tasks.projects.update",
+      "params": {
+        "projectId": { "$context": "projectId" },
+        "name": { "$context": "name" },
+        "key": { "$context": "key" },
+        "summary": { "$context": "summary" }
+      },
+      "risk": "important",
+      "refreshRoute": "project",
+      "successMessage": "Project saved"
+    },
+    {
+      "id": "delete-project",
+      "method": "tasks.projects.delete",
+      "params": { "projectId": { "$context": "projectId" } },
+      "risk": "destructive",
+      "refreshRoute": "projects",
+      "successMessage": "Project deleted",
+      "confirmation": {
+        "title": "Delete this project and every task?",
+        "message": "This permanently deletes the project and all tasks, comments, and attachment records inside it. This cannot be undone.",
+        "confirmLabel": "Delete Project"
+      }
+    },
+    {
+      "id": "update-task",
+      "method": "tasks.tasks.update",
+      "params": {
+        "taskId": { "$context": "taskId" },
+        "title": { "$context": "title" },
+        "description": { "$context": "description" },
+        "acceptanceCriteria": { "$context": "acceptanceCriteria" },
+        "priority": { "$context": "priority" }
+      },
+      "risk": "important",
+      "refreshRoute": "task",
+      "successMessage": "Task saved"
+    },
+    {
+      "id": "delete-task",
+      "method": "tasks.tasks.delete",
+      "params": { "taskId": { "$context": "taskId" } },
+      "risk": "destructive",
+      "refreshRoute": "projects",
+      "successMessage": "Task deleted",
+      "confirmation": {
+        "title": "Delete this task?",
+        "message": "This permanently deletes the task, its comments, and its attachment records. This cannot be undone.",
+        "confirmLabel": "Delete Task"
+      }
+    }
+  ]
+}

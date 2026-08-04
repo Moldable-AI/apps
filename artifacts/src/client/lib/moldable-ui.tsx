@@ -1,6 +1,8 @@
 import {
   type ButtonHTMLAttributes,
   Component,
+  type ComponentPropsWithoutRef,
+  type ComponentType,
   type ErrorInfo,
   type InputHTMLAttributes,
   type ReactNode,
@@ -12,11 +14,41 @@ import {
   useRef,
   useState,
 } from 'react'
+import {
+  AppFrame as SharedAppFrame,
+  AppFrameContent as SharedAppFrameContent,
+  ThemeProvider as SharedThemeProvider,
+  installMoldableFrameLifecycle as installSharedMoldableFrameLifecycle,
+} from '@moldable-ai/ui'
+
+// Keep the shared frame implementation while presenting its native-element
+// props through this app's React type graph. The published package can be
+// resolved through a separate pnpm peer context in installed apps.
+export const AppFrame = SharedAppFrame as ComponentType<
+  ComponentPropsWithoutRef<'div'> & {
+    mode?: 'auto' | 'embedded' | 'window'
+    nativeMaterial?: {
+      background?: boolean
+      sidebar?: boolean
+    }
+  }
+>
+
+export const AppFrameContent = SharedAppFrameContent as ComponentType<
+  ComponentPropsWithoutRef<'main'> & {
+    scrollable?: boolean
+    chatSafe?: boolean
+  }
+>
+
+export const installMoldableFrameLifecycle = installSharedMoldableFrameLifecycle
+
+export const ThemeProvider = SharedThemeProvider as ComponentType<{
+  children: ReactNode
+  sidebarStyle?: 'platform' | 'floating' | 'edge-to-edge'
+}>
 
 export const WORKSPACE_HEADER = 'x-moldable-workspace'
-
-type Theme = 'light' | 'dark' | 'system'
-type ResolvedTheme = 'light' | 'dark'
 
 interface WorkspaceContextValue {
   workspaceId: string
@@ -73,62 +105,6 @@ export function useWorkspace() {
   return context
 }
 
-function systemTheme(): ResolvedTheme {
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
-    ? 'dark'
-    : 'light'
-}
-
-function storedTheme(): Theme {
-  const fromUrl = urlParam('theme')
-  if (fromUrl === 'light' || fromUrl === 'dark' || fromUrl === 'system') {
-    return fromUrl
-  }
-  const stored = localStorage.getItem('moldable-theme')
-  return stored === 'light' || stored === 'dark' || stored === 'system'
-    ? stored
-    : 'system'
-}
-
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => storedTheme())
-
-  useEffect(() => {
-    const resolved = theme === 'system' ? systemTheme() : theme
-    document.documentElement.classList.remove('light', 'dark')
-    document.documentElement.classList.add(resolved)
-    localStorage.setItem('moldable-theme', theme)
-  }, [theme])
-
-  useEffect(() => {
-    if (theme !== 'system') return
-    const query = window.matchMedia('(prefers-color-scheme: dark)')
-    const update = () => {
-      document.documentElement.classList.remove('light', 'dark')
-      document.documentElement.classList.add(systemTheme())
-    }
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [theme])
-
-  const value = useMemo(
-    () => ({
-      theme,
-      resolvedTheme: theme === 'system' ? systemTheme() : theme,
-      setTheme,
-    }),
-    [theme],
-  )
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
-}
-
-const ThemeContext = createContext<{
-  theme: Theme
-  resolvedTheme: ResolvedTheme
-  setTheme: (theme: Theme) => void
-} | null>(null)
-
 export function isInMoldable() {
   return typeof window !== 'undefined' && window.parent !== window
 }
@@ -164,10 +140,6 @@ export function useMoldableNavigationPop(handler: () => void) {
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [])
-}
-
-export function installMoldableFrameLifecycle() {
-  sendToMoldable({ type: 'moldable:frame-ready' })
 }
 
 function cn(...classes: Array<string | false | null | undefined>) {

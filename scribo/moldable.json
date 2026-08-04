@@ -1,5 +1,6 @@
 {
   "name": "Scribo Languages",
+  "nativeUI": "native-ui.json",
   "version": "0.1.13",
   "aliases": ["translation", "languages"],
   "visibility": "public",
@@ -12,9 +13,12 @@
   "iconPath": "public/icon.png",
   "category": "education",
   "tags": ["languages", "translation", "learning", "journal"],
+  "window": {
+    "titlebar": "app"
+  },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
-    "@moldable-ai/editor": "^0.1.18",
+    "@moldable-ai/ui": "^0.2.41",
+    "@moldable-ai/editor": "^0.1.39",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -50,7 +54,9 @@
                   "maximum": 200
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "scribo.entries.search",
@@ -71,7 +77,9 @@
                   "maximum": 200
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "scribo.entries.get",
@@ -85,7 +93,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "scribo.entries.create",
@@ -110,7 +120,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "scribo.entries.update",
@@ -139,7 +151,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "scribo.entries.delete",
@@ -153,7 +167,9 @@
                 }
               },
               "required": ["id"]
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "scribo.translate",
@@ -177,7 +193,92 @@
                 }
               },
               "required": ["markdown", "from", "to"]
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          }
+        ]
+      },
+      {
+        "id": "scribo.drive",
+        "name": "Drive Scribo",
+        "description": "Inspect and navigate Scribo's journal interface for voice-driven workflows.",
+        "scopes": [
+          {
+            "id": "scribo.ui.describe",
+            "name": "Describe Scribo views",
+            "description": "Return a language-model-readable catalog of Scribo's navigable views.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "scribo.ui.navigate",
+            "name": "Navigate Scribo",
+            "description": "Queue navigation to the document list or a specific journal document.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["documents", "document"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required existing journal entry ID for the document view."
+                },
+                "params": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": ["view"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "scribo.ui.read",
+            "name": "Read Scribo",
+            "description": "Read faithful structured journal data; a document read includes its complete source text and translation.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["documents", "document"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Required existing journal entry ID when reading a document."
+                }
+              },
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "scribo.ui.openDocument",
+            "name": "Open document",
+            "description": "Open an existing Scribo journal document in its editor.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "documentId": {
+                  "type": "string",
+                  "description": "Existing journal entry ID."
+                }
+              },
+              "required": ["documentId"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           }
         ]
       }

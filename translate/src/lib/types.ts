@@ -19,3 +19,15 @@ export interface TranslationRecord {
   /** ISO timestamp of when the translation was made. */
   createdAt: string
 }
+
+export const TRANSLATE_UI_VIEWS = ['translator', 'history'] as const
+
+export type TranslateUiView = (typeof TRANSLATE_UI_VIEWS)[number]
+
+export interface TranslateUiIntent {
+  id: string
+  view: TranslateUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}

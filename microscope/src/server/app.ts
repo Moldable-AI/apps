@@ -189,6 +189,55 @@ const rpcRequestSchema = z.object({
   params: z.unknown().optional(),
 })
 
+type MicroscopeUiIntent = {
+  id: string
+  view: 'library' | 'category' | 'entry'
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+const MICROSCOPE_UI_VIEWS = [
+  {
+    id: 'library',
+    name: 'Science worlds',
+    description:
+      'The top-level library of science categories such as cells, animals, chemistry, earth, space, and machines. Takes no entityId and no params.',
+  },
+  {
+    id: 'category',
+    name: 'Science category',
+    description:
+      'One science world showing its generated exploration entries and prompt ideas. Requires entityId set to a category id returned by microscope.list.',
+  },
+  {
+    id: 'entry',
+    name: 'Exploration entry',
+    description:
+      'The interactive 2D/3D specimen analysis with description, observations, scientific details, scale, related prompts, and render status. Requires entityId set to an exploration id returned by microscope.list.',
+  },
+] as const
+
+const microscopeUiViewSchema = z.enum(['library', 'category', 'entry'])
+const microscopeUiNavigateSchema = z
+  .object({
+    view: microscopeUiViewSchema,
+    entityId: z.string().trim().min(1).optional(),
+    params: z.object({}).strict().optional(),
+  })
+  .strict()
+const microscopeUiReadSchema = z
+  .object({
+    view: microscopeUiViewSchema.optional(),
+    entityId: z.string().trim().min(1).optional(),
+    nativeProjection: z.boolean().optional(),
+    query: z.string().trim().max(120).optional(),
+  })
+  .strict()
+  .optional()
+const openEntrySchema = z.object({ entryId: z.string().trim().min(1) }).strict()
+const emptyParamsSchema = z.object({}).strict().optional()
+
 const app = new Hono()
 
 app.use('/api/moldable/today', async (c, next) => {
@@ -298,6 +347,37 @@ function dataDir(workspaceId?: string): string {
 
 function storePath(workspaceId?: string): string {
   return safePath(dataDir(workspaceId), STORE_FILE)
+}
+
+function uiIntentPath(workspaceId?: string): string {
+  return safePath(dataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<MicroscopeUiIntent | null> {
+  return readJson<MicroscopeUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  intent: MicroscopeUiIntent | null,
+) {
+  await ensureDir(dataDir(workspaceId))
+  await writeJson(uiIntentPath(workspaceId), intent)
+}
+
+async function queueUiIntent(
+  workspaceId: string | undefined,
+  input: Omit<MicroscopeUiIntent, 'id' | 'createdAt'>,
+) {
+  const intent: MicroscopeUiIntent = {
+    id: randomUUID(),
+    ...input,
+    createdAt: new Date().toISOString(),
+  }
+  await writeUiIntent(workspaceId, intent)
+  return intent
 }
 
 function settingsPath(workspaceId?: string): string {
@@ -424,6 +504,14 @@ async function saveGenerated(
   await writeJson(storePath(workspaceId), explorations)
 }
 
+async function findExploration(workspaceId: string | undefined, id: string) {
+  return (
+    SPECIMENS.find((specimen) => specimen.id === id) ??
+    (await loadGenerated(workspaceId)).find((item) => item.id === id) ??
+    null
+  )
+}
+
 async function loadSettings(
   workspaceId: string | undefined,
 ): Promise<MicroscopeSettings> {
@@ -449,10 +537,15 @@ async function saveSettings(
 function serializeGenerated(
   exploration: GeneratedExploration,
   workspaceId?: string,
-): GeneratedExploration {
+): GeneratedExploration & { imageAssetPath?: string } {
   const modelVariants = modelVariantsWithUrls(exploration, workspaceId)
   return {
     ...exploration,
+    ...(exploration.imageFileName
+      ? {
+          imageAssetPath: `assets/${exploration.id}/${exploration.imageFileName}`,
+        }
+      : {}),
     sourceImageUrl: exploration.sourceImageFileName
       ? imageUrl(
           exploration.id,
@@ -2304,6 +2397,21 @@ app.get('/api/library', async (c) => {
   return c.json(response)
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getWorkspaceId(c.req.raw)))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getWorkspaceId(c.req.raw)
+  const expectedId = c.req.query('id')
+  const intent = await readUiIntent(workspaceId)
+  if (!intent || (expectedId && expectedId !== intent.id)) {
+    return c.json({ ok: true, deleted: false })
+  }
+  await writeUiIntent(workspaceId, null)
+  return c.json({ ok: true, deleted: true })
+})
+
 app.get('/api/explorations', async (c) => {
   const workspaceId = getWorkspaceId(c.req.raw)
   await resumeRecoverableModelJobs(workspaceId)
@@ -2554,15 +2662,466 @@ app.post('/api/moldable/rpc', async (c) => {
     )
   }
 
-  if (request.data.method === 'microscope.list') {
+  if (request.data.method === 'microscope.ui.describe') {
+    const parsed = emptyParamsSchema.safeParse(request.data.params)
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Microscope received invalid RPC parameters.',
+            detail: parsed.error.flatten(),
+          },
+        },
+        400,
+      )
+    }
     return c.json({
       ok: true,
       result: {
-        categories: CATEGORIES,
-        specimens: SPECIMENS,
-        generated: (await loadGenerated(workspaceId)).map((item) =>
-          serializeGenerated(item, workspaceId),
-        ),
+        views: MICROSCOPE_UI_VIEWS,
+        entities:
+          'Category ids and generated exploration entry ids are returned by microscope.list.',
+      },
+    })
+  }
+
+  if (request.data.method === 'microscope.ui.navigate') {
+    const parsed = microscopeUiNavigateSchema.safeParse(request.data.params)
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Microscope received invalid RPC parameters.',
+            detail: parsed.error.flatten(),
+          },
+        },
+        400,
+      )
+    }
+    const params = parsed.data
+    if (params.view === 'library') {
+      if (params.entityId || params.params) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_params',
+              message: 'The library view takes no entityId or params.',
+            },
+          },
+          400,
+        )
+      }
+    } else if (!params.entityId) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: `The ${params.view} view requires an entityId.`,
+          },
+        },
+        400,
+      )
+    } else if (
+      params.view === 'category' &&
+      !CATEGORIES.some((category) => category.id === params.entityId)
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'category_not_found',
+            message: `Microscope category ${params.entityId} was not found.`,
+          },
+        },
+        404,
+      )
+    } else if (
+      params.view === 'entry' &&
+      !(await findExploration(workspaceId, params.entityId))
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'entry_not_found',
+            message: `Microscope entry ${params.entityId} was not found.`,
+          },
+        },
+        404,
+      )
+    }
+    const intent = await queueUiIntent(workspaceId, params)
+    return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+  }
+
+  if (request.data.method === 'microscope.ui.openEntry') {
+    const parsed = openEntrySchema.safeParse(request.data.params)
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Microscope received invalid RPC parameters.',
+            detail: parsed.error.flatten(),
+          },
+        },
+        400,
+      )
+    }
+    if (!(await findExploration(workspaceId, parsed.data.entryId))) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'entry_not_found',
+            message: `Microscope entry ${parsed.data.entryId} was not found.`,
+          },
+        },
+        404,
+      )
+    }
+    const intent = await queueUiIntent(workspaceId, {
+      view: 'entry',
+      entityId: parsed.data.entryId,
+    })
+    return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+  }
+
+  if (request.data.method === 'microscope.ui.read') {
+    const parsed = microscopeUiReadSchema.safeParse(request.data.params)
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Microscope received invalid RPC parameters.',
+            detail: parsed.error.flatten(),
+          },
+        },
+        400,
+      )
+    }
+    const params = parsed.data
+    if (params?.entityId) {
+      if (params.view === 'category') {
+        const category = CATEGORIES.find(
+          (candidate) => candidate.id === params.entityId,
+        )
+        if (!category) {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'category_not_found',
+                message: `Microscope category ${params.entityId} was not found.`,
+              },
+            },
+            404,
+          )
+        }
+        const allEntries = [
+          ...SPECIMENS,
+          ...(await loadGenerated(workspaceId)),
+        ].filter((entry) => entry.categoryId === category.id)
+        const entries = allEntries.slice(0, params.nativeProjection ? 24 : 40)
+        const projectedCategory = params.nativeProjection
+          ? {
+              id: category.id,
+              name: category.name,
+              description: category.description,
+              scale: category.scale,
+              prompts: category.prompts.slice(0, 6),
+            }
+          : category
+        const projectedEntries = params.nativeProjection
+          ? entries.map((entry) => ({
+              id: entry.id,
+              title: entry.title,
+              subtitle: entry.subtitle,
+              scale: entry.scale,
+            }))
+          : entries
+        return c.json({
+          ok: true,
+          result: {
+            view: 'category',
+            category: projectedCategory,
+            entries: projectedEntries,
+            emptyStates:
+              allEntries.length === 0
+                ? [
+                    {
+                      title: 'No explorations yet',
+                      description:
+                        'Ask Moldable to create an exploration in this science world.',
+                    },
+                  ]
+                : [],
+            truncationNote:
+              allEntries.length > entries.length
+                ? `Showing ${entries.length} of ${allEntries.length.toLocaleString()} explorations.`
+                : '',
+          },
+        })
+      }
+      const entry = await findExploration(workspaceId, params.entityId)
+      if (!entry) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'entry_not_found',
+              message: `Microscope entry ${params.entityId} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const serializedEntry =
+        entry.source === 'generated'
+          ? serializeGenerated(entry, workspaceId)
+          : entry
+      const generatedIsWorking =
+        serializedEntry.source === 'generated' &&
+        (serializedEntry.status === 'generating' ||
+          serializedEntry.backgroundStatus === 'removing' ||
+          serializedEntry.modelStatus === 'rendering')
+      const projectedEntry = params?.nativeProjection
+        ? {
+            id: serializedEntry.id,
+            title: serializedEntry.title,
+            subtitle: serializedEntry.subtitle,
+            description: serializedEntry.description.slice(0, 1_600),
+            scale: serializedEntry.scale,
+            source:
+              serializedEntry.source === 'generated' ? 'Generated' : 'Library',
+            status:
+              serializedEntry.source === 'generated'
+                ? serializedEntry.status === 'ready'
+                  ? 'Ready'
+                  : serializedEntry.status === 'generating'
+                    ? 'Generating'
+                    : serializedEntry.status === 'canceled'
+                      ? 'Canceled'
+                      : 'Failed'
+                : 'Curated',
+            ...(serializedEntry.source === 'generated' &&
+            serializedEntry.imageAssetPath
+              ? { imageAssetPath: serializedEntry.imageAssetPath }
+              : {}),
+            cancelActions:
+              serializedEntry.source === 'generated' && generatedIsWorking
+                ? [{ id: serializedEntry.id, label: 'Cancel generation' }]
+                : [],
+            regenerateActions:
+              serializedEntry.source === 'generated' && !generatedIsWorking
+                ? [{ id: serializedEntry.id, label: 'Regenerate exploration' }]
+                : [],
+            retryBackgroundActions:
+              serializedEntry.source === 'generated' &&
+              serializedEntry.backgroundStatus === 'failed'
+                ? [
+                    {
+                      id: serializedEntry.id,
+                      label: 'Retry background removal',
+                    },
+                  ]
+                : [],
+            regenerateModelActions:
+              serializedEntry.source === 'generated' &&
+              serializedEntry.modelStatus === 'failed'
+                ? [{ id: serializedEntry.id, label: 'Retry 3D model' }]
+                : [],
+            managementActions:
+              serializedEntry.source === 'generated'
+                ? [{ id: serializedEntry.id, label: 'Move or delete' }]
+                : [],
+            moveDestinations:
+              serializedEntry.source === 'generated'
+                ? CATEGORIES.filter(
+                    (category) => category.id !== serializedEntry.categoryId,
+                  ).map((category) => ({
+                    entryId: serializedEntry.id,
+                    categoryId: category.id,
+                    label: category.name,
+                    detail: category.scale,
+                  }))
+                : [],
+            deleteActions:
+              serializedEntry.source === 'generated'
+                ? [{ id: serializedEntry.id, label: 'Delete exploration' }]
+                : [],
+            observations: serializedEntry.observations
+              .slice(0, 6)
+              .map((observation) => observation.slice(0, 500)),
+            details: serializedEntry.details.slice(0, 8).map((detail) => ({
+              label: detail.label.slice(0, 80),
+              value: detail.value.slice(0, 500),
+            })),
+          }
+        : serializedEntry
+      return c.json({
+        ok: true,
+        result: {
+          view: 'entry',
+          entry: projectedEntry,
+          observationEmptyStates:
+            projectedEntry.observations.length === 0
+              ? [
+                  {
+                    title: 'No observations recorded',
+                    description:
+                      'This generated exploration has scientific details but no observation notes yet.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
+    if (params?.view === 'category' || params?.view === 'entry') {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: `Reading the ${params.view} view requires an entityId.`,
+          },
+        },
+        400,
+      )
+    }
+    const generated = await loadGenerated(workspaceId)
+    const normalizedQuery = params?.query?.toLocaleLowerCase()
+    const searchResults = normalizedQuery
+      ? [
+          ...SPECIMENS,
+          ...generated.map((entry) => serializeGenerated(entry, workspaceId)),
+        ]
+          .filter((entry) =>
+            [entry.title, entry.subtitle, entry.description, entry.scale]
+              .join(' ')
+              .toLocaleLowerCase()
+              .includes(normalizedQuery),
+          )
+          .slice(0, 40)
+          .map((entry) => ({
+            id: entry.id,
+            title: entry.title,
+            subtitle: entry.subtitle,
+            scale: entry.scale,
+          }))
+      : []
+    return c.json({
+      ok: true,
+      result: {
+        view: 'library',
+        summary: {
+          categoryCount: CATEGORIES.length,
+          entryCount: SPECIMENS.length + generated.length,
+          generatedCount: generated.length,
+        },
+        categories: params?.nativeProjection
+          ? CATEGORIES.map(({ id, name, description, scale }) => ({
+              id,
+              name,
+              description,
+              scale,
+            }))
+          : CATEGORIES,
+        searchResults,
+        searchEmptyStates:
+          searchResults.length === 0
+            ? [
+                normalizedQuery
+                  ? {
+                      title: 'No matching explorations',
+                      description: `No science worlds or entries matched “${params?.query}”.`,
+                    }
+                  : {
+                      title: 'Search science worlds',
+                      description:
+                        'Enter a specimen, structure, material, or machine to explore.',
+                    },
+              ]
+            : [],
+        ...(params?.nativeProjection
+          ? {}
+          : {
+              entries: [
+                ...SPECIMENS,
+                ...generated.map((entry) =>
+                  serializeGenerated(entry, workspaceId),
+                ),
+              ],
+            }),
+      },
+    })
+  }
+
+  if (request.data.method === 'microscope.list') {
+    const generated = (await loadGenerated(workspaceId)).map((item) =>
+      serializeGenerated(item, workspaceId),
+    )
+    const params: Record<string, unknown> =
+      request.data.params && typeof request.data.params === 'object'
+        ? (request.data.params as Record<string, unknown>)
+        : {}
+    const nativeProjection = params.nativeProjection === true
+    const requestedLimit = typeof params.limit === 'number' ? params.limit : 24
+    const visibleGenerated = nativeProjection
+      ? generated.slice(
+          0,
+          Math.min(Math.max(Math.floor(requestedLimit), 1), 16),
+        )
+      : generated
+    const projectedGenerated = nativeProjection
+      ? visibleGenerated.map((entry) => ({
+          id: entry.id,
+          title: entry.title,
+          status:
+            entry.status === 'ready'
+              ? 'Ready'
+              : entry.status === 'generating'
+                ? 'Generating'
+                : entry.status === 'canceled'
+                  ? 'Canceled'
+                  : 'Failed',
+          modelStatus: entry.modelStatus ?? 'pending',
+          ...(entry.imageAssetPath
+            ? { imageAssetPath: entry.imageAssetPath }
+            : {}),
+        }))
+      : visibleGenerated
+    return c.json({
+      ok: true,
+      result: {
+        ...(nativeProjection
+          ? {}
+          : { categories: CATEGORIES, specimens: SPECIMENS }),
+        generated: projectedGenerated,
+        summary: `${generated.length.toLocaleString()} generated ${generated.length === 1 ? 'exploration' : 'explorations'}`,
+        emptyStates:
+          generated.length === 0
+            ? [
+                {
+                  title: 'No generated explorations yet',
+                  description:
+                    'Create one with Moldable and its image or model status will appear here.',
+                },
+              ]
+            : [],
+        truncationNote:
+          generated.length > visibleGenerated.length
+            ? `Showing the ${visibleGenerated.length} most recent generation jobs.`
+            : '',
       },
     })
   }
@@ -2746,6 +3305,77 @@ app.post('/api/moldable/rpc', async (c) => {
     return c.json({
       ok: true,
       result: serializeGenerated(exploration, workspaceId),
+    })
+  }
+
+  if (request.data.method === 'microscope.move') {
+    const parsed = moveSchema.safeParse(request.data.params)
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Exploration id and destination category are required.',
+            detail: parsed.error.flatten(),
+          },
+        },
+        400,
+      )
+    }
+    const exploration = await moveExploration(
+      workspaceId,
+      parsed.data.id,
+      parsed.data.categoryId,
+    )
+    if (!exploration) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'exploration_or_category_not_found',
+            message: 'Generated exploration or category was not found.',
+          },
+        },
+        404,
+      )
+    }
+    return c.json({
+      ok: true,
+      result: serializeGenerated(exploration, workspaceId),
+    })
+  }
+
+  if (request.data.method === 'microscope.delete') {
+    const parsed = cancelSchema.safeParse(request.data.params)
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Generated exploration id is required.',
+            detail: parsed.error.flatten(),
+          },
+        },
+        400,
+      )
+    }
+    if (!(await deleteExploration(workspaceId, parsed.data.id))) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'exploration_not_found',
+            message: 'Generated exploration was not found.',
+          },
+        },
+        404,
+      )
+    }
+    return c.json({
+      ok: true,
+      result: { deleted: true, id: parsed.data.id },
     })
   }
 

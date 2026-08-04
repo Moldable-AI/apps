@@ -1,0 +1,712 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Browse generated image threads and inspect their version history",
+  "entryRoute": "gallery",
+  "routes": [
+    {
+      "id": "gallery",
+      "title": "Images",
+      "root": "gallery-root",
+      "query": {
+        "method": "images.native.read",
+        "params": { "route": "gallery", "limit": 8 }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "Generate image",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create",
+                "displayLabel": "Generate image"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "gallery-root",
+          "component": "Column",
+          "children": [
+            "gallery-header",
+            "gallery-grid",
+            "gallery-empty",
+            "gallery-truncation"
+          ]
+        },
+        {
+          "id": "gallery-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Recent work",
+          "subtitle": { "path": "/data/summary" }
+        },
+        {
+          "id": "gallery-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": { "path": "/data/images", "componentId": "gallery-tile" },
+          "columns": 2,
+          "spacing": 14
+        },
+        {
+          "id": "gallery-tile",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": { "path": "imageURL" },
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "description": { "path": "title" },
+          "badge": { "path": "badge" },
+          "placeholderIcon": "photo",
+          "aspectRatio": 1,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "thread",
+                "threadId": { "path": "id" },
+                "displayLabel": "Open image thread"
+              }
+            }
+          }
+        },
+        {
+          "id": "gallery-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "gallery-empty-item"
+          }
+        },
+        {
+          "id": "gallery-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "photo.on.rectangle.angled",
+          "compact": true
+        },
+        {
+          "id": "gallery-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "thread",
+      "title": "Image thread",
+      "root": "thread-root",
+      "query": {
+        "method": "images.native.read",
+        "params": {
+          "route": "thread",
+          "id": { "$route": "threadId" },
+          "limit": 8
+        }
+      },
+      "components": [
+        {
+          "id": "thread-root",
+          "component": "Column",
+          "children": [
+            "thread-title",
+            "thread-status",
+            "thread-detail",
+            "thread-progress",
+            "thread-errors",
+            "cancel-actions",
+            "retry-actions",
+            "thread-prompt",
+            "thread-header",
+            "thread-grid",
+            "thread-empty",
+            "thread-truncation",
+            "thread-limitations",
+            "delete-thread"
+          ]
+        },
+        {
+          "id": "thread-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "thread-status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/statusLabel" },
+          "tone": "neutral",
+          "icon": "sparkles"
+        },
+        {
+          "id": "thread-detail",
+          "component": "Text",
+          "text": { "path": "/data/detail" },
+          "variant": "caption"
+        },
+        {
+          "id": "thread-progress",
+          "component": "List",
+          "children": {
+            "path": "/data/progressNotices",
+            "componentId": "thread-progress-item"
+          }
+        },
+        {
+          "id": "thread-progress-item",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "hourglass",
+          "tone": "info"
+        },
+        {
+          "id": "thread-errors",
+          "component": "List",
+          "children": {
+            "path": "/data/errorNotices",
+            "componentId": "thread-error-item"
+          }
+        },
+        {
+          "id": "thread-error-item",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "exclamationmark.triangle",
+          "tone": "error"
+        },
+        {
+          "id": "cancel-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/cancelActions",
+            "componentId": "cancel-button"
+          }
+        },
+        {
+          "id": "cancel-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "cancel-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "cancel-generation",
+                "threadId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "cancel-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "retry-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/retryActions",
+            "componentId": "retry-button"
+          }
+        },
+        {
+          "id": "retry-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "retry-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "retry-generation",
+                "threadId": { "path": "id" }
+              }
+            }
+          }
+        },
+        {
+          "id": "retry-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "thread-prompt",
+          "component": "DisclosureGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Prompt",
+          "children": ["thread-prompt-text"],
+          "initiallyExpanded": false
+        },
+        {
+          "id": "thread-prompt-text",
+          "component": "Text",
+          "text": { "path": "/data/prompt" },
+          "variant": "body"
+        },
+        {
+          "id": "thread-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Versions",
+          "subtitle": "Newest first"
+        },
+        {
+          "id": "thread-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/iterations",
+            "componentId": "thread-version"
+          },
+          "columns": 2,
+          "spacing": 14
+        },
+        {
+          "id": "thread-version",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": { "path": "imageURL" },
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "placeholderIcon": "photo",
+          "aspectRatio": 1.5,
+          "imageContentMode": "fit",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "iteration",
+                "threadId": { "path": "threadId" },
+                "iterationId": { "path": "id" },
+                "displayLabel": "Open image version"
+              }
+            }
+          }
+        },
+        {
+          "id": "thread-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/iterationEmptyStates",
+            "componentId": "thread-empty-item"
+          }
+        },
+        {
+          "id": "thread-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "photo",
+          "compact": true
+        },
+        {
+          "id": "thread-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        },
+        {
+          "id": "thread-limitations",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Reference workflows",
+          "message": "File import and reference-image upload remain on Mac until NativeUI has a verified image picker.",
+          "icon": "photo.badge.plus",
+          "tone": "neutral"
+        },
+        {
+          "id": "delete-thread",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-thread-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-thread",
+                "threadId": { "path": "/data/threadId" },
+                "displayLabel": "Delete image thread"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-thread-label",
+          "component": "Text",
+          "text": "Delete image thread"
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "Generate image",
+      "root": "create-root",
+      "initialData": {
+        "draft": { "prompt": "", "aspectRatio": "square", "quality": "auto" }
+      },
+      "components": [
+        {
+          "id": "create-root",
+          "component": "Column",
+          "children": [
+            "create-prompt",
+            "create-ratio",
+            "create-quality",
+            "create-submit"
+          ]
+        },
+        {
+          "id": "create-prompt",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Prompt",
+          "placeholder": "Describe the image",
+          "value": { "path": "/draft/prompt" },
+          "minimumHeight": 160,
+          "maximumLength": 6000,
+          "showsCount": true
+        },
+        {
+          "id": "create-ratio",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Aspect ratio",
+          "value": { "path": "/draft/aspectRatio" },
+          "options": [
+            { "label": "Square", "value": "square" },
+            { "label": "Portrait", "value": "portrait" },
+            { "label": "Landscape", "value": "landscape" }
+          ]
+        },
+        {
+          "id": "create-quality",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Quality",
+          "value": { "path": "/draft/quality" },
+          "options": [
+            { "label": "Auto", "value": "auto" },
+            { "label": "Medium", "value": "medium" },
+            { "label": "High", "value": "high" }
+          ]
+        },
+        {
+          "id": "create-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/prompt" } }
+              },
+              "message": "Describe the image to generate."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "generate-image",
+                "prompt": { "path": "/draft/prompt" },
+                "aspectRatio": { "path": "/draft/aspectRatio" },
+                "quality": { "path": "/draft/quality" },
+                "displayLabel": "Generate image"
+              }
+            }
+          }
+        },
+        { "id": "create-submit-label", "component": "Text", "text": "Generate" }
+      ]
+    },
+    {
+      "id": "iteration",
+      "title": "Image version",
+      "root": "iteration-root",
+      "query": {
+        "method": "images.native.read",
+        "params": {
+          "route": "iteration",
+          "id": { "$route": "threadId" },
+          "iterationId": { "$route": "iterationId" }
+        }
+      },
+      "initialData": { "draft": { "remixPrompt": "" } },
+      "components": [
+        {
+          "id": "iteration-root",
+          "component": "Column",
+          "children": [
+            "iteration-thread",
+            "iteration-title",
+            "iteration-image",
+            "iteration-facts",
+            "iteration-prompt",
+            "iteration-ratio",
+            "iteration-save-ratio",
+            "remix-header",
+            "remix-prompt",
+            "remix-submit",
+            "delete-iteration"
+          ]
+        },
+        {
+          "id": "iteration-thread",
+          "component": "Text",
+          "text": { "path": "/data/threadTitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "iteration-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "iteration-image",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": { "path": "/data/imageURL" },
+          "title": { "path": "/data/title" },
+          "subtitle": { "path": "/data/aspectRatioLabel" },
+          "description": { "path": "/data/prompt" },
+          "placeholderIcon": "photo",
+          "aspectRatio": 1
+        },
+        {
+          "id": "iteration-facts",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Version",
+          "value": { "path": "/data/kindLabel" },
+          "detail": { "path": "/data/size" }
+        },
+        {
+          "id": "iteration-prompt",
+          "component": "Text",
+          "text": { "path": "/data/prompt" },
+          "variant": "body"
+        },
+        {
+          "id": "iteration-ratio",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Generate another ratio",
+          "value": { "path": "/data/aspectRatio" },
+          "options": [
+            { "label": "Square", "value": "square" },
+            { "label": "Portrait", "value": "portrait" },
+            { "label": "Story", "value": "story" },
+            { "label": "Landscape", "value": "landscape" },
+            { "label": "Wide", "value": "widescreen" }
+          ]
+        },
+        {
+          "id": "iteration-save-ratio",
+          "component": "Button",
+          "variant": "default",
+          "child": "iteration-save-ratio-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "set-aspect-ratio",
+                "threadId": { "path": "/data/threadId" },
+                "iterationId": { "path": "/data/id" },
+                "aspectRatio": { "path": "/data/aspectRatio" },
+                "displayLabel": "Generate aspect ratio"
+              }
+            }
+          }
+        },
+        {
+          "id": "iteration-save-ratio-label",
+          "component": "Text",
+          "text": "Generate selected ratio"
+        },
+        {
+          "id": "remix-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Remix this version",
+          "subtitle": "Creates a child version in the same thread"
+        },
+        {
+          "id": "remix-prompt",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Edit prompt",
+          "placeholder": "What should change?",
+          "value": { "path": "/draft/remixPrompt" },
+          "minimumHeight": 140,
+          "maximumLength": 6000,
+          "showsCount": true
+        },
+        {
+          "id": "remix-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "remix-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/remixPrompt" } }
+              },
+              "message": "Describe the edit."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "remix-image",
+                "threadId": { "path": "/data/threadId" },
+                "iterationId": { "path": "/data/id" },
+                "prompt": { "path": "/draft/remixPrompt" },
+                "aspectRatio": { "path": "/data/aspectRatio" },
+                "displayLabel": "Remix image"
+              }
+            }
+          }
+        },
+        {
+          "id": "remix-submit-label",
+          "component": "Text",
+          "text": "Remix image"
+        },
+        {
+          "id": "delete-iteration",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-iteration-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-iteration",
+                "threadId": { "path": "/data/threadId" },
+                "iterationId": { "path": "/data/id" },
+                "displayLabel": "Delete image version"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-iteration-label",
+          "component": "Text",
+          "text": "Delete this version"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "generate-image",
+      "method": "images.generate",
+      "params": {
+        "prompt": { "$context": "prompt" },
+        "aspectRatio": { "$context": "aspectRatio" },
+        "quality": { "$context": "quality" }
+      },
+      "risk": "important",
+      "successMessage": "Image generation started.",
+      "refreshRoute": "gallery"
+    },
+    {
+      "id": "cancel-generation",
+      "method": "images.cancel",
+      "params": {
+        "id": { "$context": "threadId" },
+        "deleteEmptyThread": false
+      },
+      "risk": "important",
+      "successMessage": "Generation cancellation requested.",
+      "refreshRoute": "thread"
+    },
+    {
+      "id": "retry-generation",
+      "method": "images.retry",
+      "params": { "id": { "$context": "threadId" } },
+      "risk": "important",
+      "successMessage": "Image generation restarted.",
+      "refreshRoute": "thread"
+    },
+    {
+      "id": "set-aspect-ratio",
+      "method": "images.setAspectRatio",
+      "params": {
+        "id": { "$context": "threadId" },
+        "baseIterationId": { "$context": "iterationId" },
+        "aspectRatio": { "$context": "aspectRatio" }
+      },
+      "risk": "important",
+      "successMessage": "Aspect-ratio generation started.",
+      "refreshRoute": "thread"
+    },
+    {
+      "id": "remix-image",
+      "method": "images.edit",
+      "params": {
+        "id": { "$context": "threadId" },
+        "baseIterationId": { "$context": "iterationId" },
+        "prompt": { "$context": "prompt" },
+        "aspectRatio": { "$context": "aspectRatio" }
+      },
+      "risk": "important",
+      "successMessage": "Image remix started.",
+      "refreshRoute": "thread"
+    },
+    {
+      "id": "delete-iteration",
+      "method": "images.deleteIteration",
+      "params": {
+        "id": { "$context": "threadId" },
+        "iterationId": [{ "$context": "iterationId" }]
+      },
+      "risk": "destructive",
+      "confirmation": {
+        "title": "Delete image version?",
+        "message": "This permanently removes the selected image version from the workspace thread.",
+        "confirmLabel": "Delete version"
+      },
+      "successMessage": "Image version deleted.",
+      "refreshRoute": "thread"
+    },
+    {
+      "id": "delete-thread",
+      "method": "images.deleteThread",
+      "params": { "id": { "$context": "threadId" } },
+      "risk": "destructive",
+      "confirmation": {
+        "title": "Delete image thread?",
+        "message": "This permanently removes every version and workspace asset in this image thread.",
+        "confirmLabel": "Delete thread"
+      },
+      "successMessage": "Image thread deleted.",
+      "refreshRoute": "gallery"
+    }
+  ],
+  "limitations": [
+    "NativeUI can start prompt-based generation, remix, cancel, retry, and confirm thread/version deletion. Reference-image import, background removal, branching, download, and sharing remain conversational or desktop-based."
+  ]
+}

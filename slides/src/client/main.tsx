@@ -8,7 +8,6 @@ import {
 } from './lib/moldable-ui'
 import { App } from './app'
 import './globals.css'
-import './moldable-chat-safe-area'
 import { QueryProvider } from './query-provider'
 
 installMoldableFrameLifecycle()

@@ -28,6 +28,11 @@ import {
   type AppCommand,
   Button,
   Input,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
+  ToolbarDescription,
+  ToolbarTitle,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -84,6 +89,22 @@ import type {
 
 const DRAFT_FOLDER_ID = 'DRAFTS'
 const READER_CLOSE_ANIMATION_MS = 110
+
+type MailUiIntent = {
+  id: string
+  view: 'inbox' | 'message'
+  entityId?: string
+  createdAt: string
+}
+
+type AppApiChangedMessage = {
+  type: 'moldable:app-api-changed'
+  workspaceId?: string
+  callerAppId?: string
+  targetAppId?: string
+  method?: string
+  scopes?: string[]
+}
 
 function collapseMessagesIntoThreads(messages: MailMessageSummary[]) {
   const groups = new Map<string, MailMessageSummary[]>()
@@ -352,7 +373,12 @@ export function App() {
   const [contactSearch, setContactSearch] = useState('')
   const [draftClosePromptOpen, setDraftClosePromptOpen] = useState(false)
   const [readerClosing, setReaderClosing] = useState(false)
+  const [pendingUiIntent, setPendingUiIntent] = useState<MailUiIntent | null>(
+    null,
+  )
+  const seenUiIntentIds = useRef<Set<string>>(new Set())
   const selectedIdRef = useRef<string | null>(null)
+  const readerNavigationIdRef = useRef<string | null>(null)
   const readerHistoryOpenRef = useRef(false)
   const readerClosingRef = useRef(false)
   const readerCloseTimerRef = useRef<number | null>(null)
@@ -503,11 +529,16 @@ export function App() {
       } else {
         window.history.pushState(nextState, '')
         readerHistoryOpenRef.current = true
-        pushMoldableNavigation({ id: `message:${id}`, title: 'Email' })
+        const navigationId = `message:${id}`
+        readerNavigationIdRef.current = pushMoldableNavigation({
+          id: navigationId,
+          title:
+            messages.find((message) => message.id === id)?.subject || 'Email',
+        })
       }
       setSelectedId(id)
     },
-    [cancelReaderCloseAnimation],
+    [cancelReaderCloseAnimation, messages],
   )
 
   const replaceReaderMessage = useCallback(
@@ -530,24 +561,127 @@ export function App() {
 
   const dismissReader = useCallback(
     (sync: 'pop' | 'none' = 'pop') => {
+      const navigationId = readerNavigationIdRef.current
       cancelReaderCloseAnimation()
-      if (sync === 'pop') popMoldableNavigation()
+      readerNavigationIdRef.current = null
       readerHistoryOpenRef.current = false
       replaceReaderHistoryWithInbox()
       setSelectedId(null)
+      if (sync === 'pop' && navigationId) {
+        popMoldableNavigation(navigationId)
+      }
     },
     [cancelReaderCloseAnimation, replaceReaderHistoryWithInbox],
   )
 
   const closeReader = useCallback(
     (sync: 'pop' | 'none' = 'pop') => {
-      if (sync === 'pop') popMoldableNavigation()
+      const navigationId = readerNavigationIdRef.current
+      readerNavigationIdRef.current = null
       readerHistoryOpenRef.current = false
       replaceReaderHistoryWithInbox()
       animateReaderClose()
+      if (sync === 'pop' && navigationId) {
+        popMoldableNavigation(navigationId)
+      }
     },
     [animateReaderClose, replaceReaderHistoryWithInbox],
   )
+
+  const refreshUiIntent = useCallback(async () => {
+    try {
+      const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+      if (!response.ok) return
+      const intent = (await response.json()) as MailUiIntent | null
+      if (!intent?.id || seenUiIntentIds.current.has(intent.id)) return
+      setPendingUiIntent(intent)
+    } catch {
+      // Best-effort; the next host event retries the single-slot intent.
+    }
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    void refreshUiIntent()
+  }, [refreshUiIntent])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as AppApiChangedMessage | null
+      if (data?.type !== 'moldable:app-api-changed') return
+      if (data.targetAppId !== 'mail') return
+      if (data.workspaceId && data.workspaceId !== workspaceId) return
+
+      const touched = new Set([data.method, ...(data.scopes ?? [])])
+      if (
+        [...touched].some(
+          (method) =>
+            method?.startsWith('mail.messages.') ||
+            method?.startsWith('mail.messages.'),
+        )
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: ['mail-messages', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['mail-message', workspaceId],
+        })
+        void queryClient.invalidateQueries({
+          queryKey: ['mail-thread', workspaceId],
+        })
+      }
+      if ([...touched].some((method) => method?.startsWith('mail.drafts.'))) {
+        void queryClient.invalidateQueries({
+          queryKey: ['mail-drafts', workspaceId],
+        })
+      }
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [queryClient, refreshUiIntent, workspaceId])
+
+  useEffect(() => {
+    if (!pendingUiIntent) return
+    if (pendingUiIntent.view === 'message') {
+      const id = pendingUiIntent.entityId
+      if (!id) return
+      if (!messages.some((message) => message.id === id)) {
+        if (folderId !== 'all' || query) {
+          setFolderId('all')
+          setInboxMode('inbox')
+          setQuery('')
+        }
+        void queryClient.invalidateQueries({
+          queryKey: ['mail-messages', workspaceId],
+        })
+        return
+      }
+      openReaderMessage(id)
+    } else {
+      setFolderId('INBOX')
+      setInboxMode('inbox')
+      setQuery('')
+      dismissReader('none')
+    }
+
+    const intentId = pendingUiIntent.id
+    seenUiIntentIds.current.add(intentId)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intentId)}`,
+      { method: 'DELETE' },
+    )
+  }, [
+    dismissReader,
+    fetchWithWorkspace,
+    folderId,
+    messages,
+    openReaderMessage,
+    pendingUiIntent,
+    query,
+    queryClient,
+    workspaceId,
+  ])
 
   const actionMutation = useMessageAction({
     onRemoveCurrent: dismissReader,
@@ -569,23 +703,11 @@ export function App() {
     [actionMutation],
   )
 
-  const openComposer = useCallback(
-    (nextComposer: ComposerState) => {
-      if (!composer) {
-        pushMoldableNavigation({
-          id: nextComposer.draftId
-            ? `compose:${nextComposer.draftId}`
-            : 'compose:new',
-          title: 'Compose',
-        })
-      }
-      setComposer(nextComposer)
-    },
-    [composer],
-  )
+  const openComposer = useCallback((nextComposer: ComposerState) => {
+    setComposer(nextComposer)
+  }, [])
 
-  const closeComposer = useCallback((sync: 'pop' | 'none' = 'pop') => {
-    if (sync === 'pop') popMoldableNavigation()
+  const closeComposer = useCallback((_sync: 'pop' | 'none' = 'pop') => {
     setComposer(null)
     setDraftClosePromptOpen(false)
   }, [])
@@ -786,20 +908,6 @@ export function App() {
   }, [])
 
   useMoldableNavigationPop(() => {
-    if (composer) {
-      if (hasDraftContent(composer)) {
-        setDraftClosePromptOpen(true)
-        pushMoldableNavigation({
-          id: composer.draftId ? `compose:${composer.draftId}` : 'compose:new',
-          title: 'Compose',
-        })
-        return
-      }
-
-      closeComposer('none')
-      return
-    }
-
     if (selectedIdRef.current) {
       closeReader('none')
     }
@@ -1237,9 +1345,9 @@ export function App() {
 
   if (statusQuery.isLoading) {
     return (
-      <main className="bg-background text-foreground flex min-h-screen items-center justify-center">
+      <div className="bg-background text-foreground flex h-full min-h-0 items-center justify-center">
         <Loader2 className="text-muted-foreground size-5 animate-spin" />
-      </main>
+      </div>
     )
   }
 
@@ -1268,7 +1376,7 @@ export function App() {
   )
 
   return (
-    <main className="bg-background text-foreground flex h-screen min-h-0 flex-col overflow-hidden">
+    <div className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
       {readerOpen ? (
         <EmailView
           message={messageQuery.data}
@@ -1510,7 +1618,7 @@ export function App() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </main>
+    </div>
   )
 }
 
@@ -1562,18 +1670,14 @@ function InboxHeader({
   onClearSearch,
 }: InboxHeaderProps) {
   return (
-    <header className="shrink-0 px-5 pb-2 pt-5">
-      <div className="mx-auto w-full max-w-[44rem]">
-        <div className="flex items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="emails-serif text-foreground text-[2rem] leading-none sm:text-[2.4rem]">
-              Inbox
-            </h1>
-            <p className="text-muted-foreground mt-1.5 truncate text-xs">
-              {account}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
+    <div className="shrink-0">
+      <Toolbar position="top" variant="plain" material="none" className="px-5">
+        <div className="mx-auto flex w-full max-w-[44rem] items-center gap-4">
+          <ToolbarContent>
+            <ToolbarTitle className="emails-serif text-xl">Inbox</ToolbarTitle>
+            <ToolbarDescription>{account}</ToolbarDescription>
+          </ToolbarContent>
+          <ToolbarActions>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
@@ -1620,142 +1724,146 @@ function InboxHeader({
               <PenLine className="size-4" />
               <span className="hidden sm:inline">Compose</span>
             </Button>
-          </div>
+          </ToolbarActions>
         </div>
+      </Toolbar>
 
-        <form className="mt-5" onSubmit={onSearch}>
-          <div className="relative">
-            <Search className="text-muted-foreground pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2" />
-            <Input
-              data-mail-search-input
-              value={searchInput}
-              onChange={(event) => onSearchInputChange(event.target.value)}
-              placeholder="Ask in plain English, e.g. unread with attachments"
-              aria-label="Search mail with natural language"
-              className={cn(
-                'emails-search-input bg-muted/50 h-10 rounded-full border-transparent pl-10 pr-10 text-[13.5px]',
-                'placeholder:text-muted-foreground/70',
-              )}
-            />
-            {searchTranslating ? (
-              <div className="text-muted-foreground pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
-                <Loader2 className="size-4 animate-spin" />
-              </div>
-            ) : query || searchInput ? (
-              <div className="text-muted-foreground/70 pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1 text-[10.5px]">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      className="text-muted-foreground hover:bg-muted hover:text-foreground pointer-events-auto flex size-6 cursor-pointer items-center justify-center rounded-full"
-                      onClick={onClearSearch}
-                      aria-label="Clear search"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">
-                    <p>Clear search</p>
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-            ) : null}
-          </div>
-          {searchError ? (
-            <p className="text-destructive mt-1.5 px-3 text-[11px]">
-              {searchError}
-            </p>
-          ) : generatedSearch && query ? (
-            <p className="text-muted-foreground mt-1.5 truncate px-3 text-[11px]">
-              Gmail search:{' '}
-              <code className="bg-muted text-foreground rounded px-1 py-0.5 font-mono">
-                {query}
-              </code>
-            </p>
-          ) : null}
-        </form>
-
-        <nav className="mt-4 flex gap-1 overflow-x-auto pb-1">
-          {[
-            {
-              id: 'TRIAGED',
-              folderId: 'INBOX',
-              inboxMode: 'triaged' as const,
-              label: 'Triaged',
-              icon: Sparkles,
-            },
-            {
-              ...folders[0],
-              folderId: 'INBOX',
-              inboxMode: 'inbox' as const,
-            },
-            ...(snoozedCount > 0 || folderId === 'SNOOZED'
-              ? [{ ...folders[1], folderId: 'SNOOZED' }]
-              : []),
-            ...(draftCount > 0
-              ? [
-                  {
-                    id: DRAFT_FOLDER_ID,
-                    folderId: DRAFT_FOLDER_ID,
-                    label: 'Drafts',
-                    icon: FileText,
-                  },
-                ]
-              : []),
-            ...folders
-              .slice(2)
-              .map((folder) => ({ ...folder, folderId: folder.id })),
-          ].map((folder) => {
-            if (!folder) return null
-            const Icon = folder.icon
-            const active =
-              folder.folderId === 'INBOX'
-                ? folderId === 'INBOX' && folder.inboxMode === inboxMode
-                : folder.folderId === folderId
-            const count =
-              folder.id === 'TRIAGED'
-                ? triagedCount
-                : folder.id === 'INBOX'
-                  ? unreadCount
-                  : folder.id === DRAFT_FOLDER_ID
-                    ? draftCount
-                    : folder.id === 'SNOOZED'
-                      ? snoozedCount
-                      : 0
-
-            return (
-              <button
-                key={folder.id}
-                type="button"
+      <div className="px-5 pb-2 pt-3">
+        <div className="mx-auto w-full max-w-[44rem]">
+          <form onSubmit={onSearch}>
+            <div className="relative">
+              <Search className="text-muted-foreground pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2" />
+              <Input
+                data-mail-search-input
+                value={searchInput}
+                onChange={(event) => onSearchInputChange(event.target.value)}
+                placeholder="Ask in plain English, e.g. unread with attachments"
+                aria-label="Search mail with natural language"
                 className={cn(
-                  'flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors',
-                  active
-                    ? 'bg-foreground text-background'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  'emails-search-input bg-muted/50 h-10 rounded-full border-transparent pl-10 pr-10 text-[13.5px]',
+                  'placeholder:text-muted-foreground/70',
                 )}
-                onClick={() =>
-                  onFolderChange(folder.folderId, folder.inboxMode)
-                }
-              >
-                <Icon className="size-3.5" />
-                <span>{folder.label}</span>
-                {count > 0 ? (
-                  <span
-                    className={cn(
-                      'ml-0.5 rounded-full px-1.5 text-[10px] font-semibold tabular-nums',
-                      active
-                        ? 'bg-background/20 text-background'
-                        : 'bg-muted text-foreground/90',
-                    )}
-                  >
-                    {count}
-                  </span>
-                ) : null}
-              </button>
-            )
-          })}
-        </nav>
+              />
+              {searchTranslating ? (
+                <div className="text-muted-foreground pointer-events-none absolute right-4 top-1/2 -translate-y-1/2">
+                  <Loader2 className="size-4 animate-spin" />
+                </div>
+              ) : query || searchInput ? (
+                <div className="text-muted-foreground/70 pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1 text-[10.5px]">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="text-muted-foreground hover:bg-muted hover:text-foreground pointer-events-auto flex size-6 cursor-pointer items-center justify-center rounded-full"
+                        onClick={onClearSearch}
+                        aria-label="Clear search"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      <p>Clear search</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              ) : null}
+            </div>
+            {searchError ? (
+              <p className="text-destructive mt-1.5 px-3 text-[11px]">
+                {searchError}
+              </p>
+            ) : generatedSearch && query ? (
+              <p className="text-muted-foreground mt-1.5 truncate px-3 text-[11px]">
+                Gmail search:{' '}
+                <code className="bg-muted text-foreground rounded px-1 py-0.5 font-mono">
+                  {query}
+                </code>
+              </p>
+            ) : null}
+          </form>
+
+          <nav className="mt-4 flex gap-1 overflow-x-auto pb-1">
+            {[
+              {
+                id: 'TRIAGED',
+                folderId: 'INBOX',
+                inboxMode: 'triaged' as const,
+                label: 'Triaged',
+                icon: Sparkles,
+              },
+              {
+                ...folders[0],
+                folderId: 'INBOX',
+                inboxMode: 'inbox' as const,
+              },
+              ...(snoozedCount > 0 || folderId === 'SNOOZED'
+                ? [{ ...folders[1], folderId: 'SNOOZED' }]
+                : []),
+              ...(draftCount > 0
+                ? [
+                    {
+                      id: DRAFT_FOLDER_ID,
+                      folderId: DRAFT_FOLDER_ID,
+                      label: 'Drafts',
+                      icon: FileText,
+                    },
+                  ]
+                : []),
+              ...folders
+                .slice(2)
+                .map((folder) => ({ ...folder, folderId: folder.id })),
+            ].map((folder) => {
+              if (!folder) return null
+              const Icon = folder.icon
+              const active =
+                folder.folderId === 'INBOX'
+                  ? folderId === 'INBOX' && folder.inboxMode === inboxMode
+                  : folder.folderId === folderId
+              const count =
+                folder.id === 'TRIAGED'
+                  ? triagedCount
+                  : folder.id === 'INBOX'
+                    ? unreadCount
+                    : folder.id === DRAFT_FOLDER_ID
+                      ? draftCount
+                      : folder.id === 'SNOOZED'
+                        ? snoozedCount
+                        : 0
+
+              return (
+                <button
+                  key={folder.id}
+                  type="button"
+                  className={cn(
+                    'flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors',
+                    active
+                      ? 'bg-foreground text-background'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                  onClick={() =>
+                    onFolderChange(folder.folderId, folder.inboxMode)
+                  }
+                >
+                  <Icon className="size-3.5" />
+                  <span>{folder.label}</span>
+                  {count > 0 ? (
+                    <span
+                      className={cn(
+                        'ml-0.5 rounded-full px-1.5 text-[10px] font-semibold tabular-nums',
+                        active
+                          ? 'bg-background/20 text-background'
+                          : 'bg-muted text-foreground/90',
+                      )}
+                    >
+                      {count}
+                    </span>
+                  ) : null}
+                </button>
+              )
+            })}
+          </nav>
+        </div>
       </div>
-    </header>
+    </div>
   )
 }

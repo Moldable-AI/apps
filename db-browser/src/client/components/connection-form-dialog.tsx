@@ -50,8 +50,8 @@ function environmentDotClass(environment: string) {
 }
 
 function policyDotClass(policyMode: ConnectionPolicyMode) {
-  if (policyMode === 'read-only') return 'bg-emerald-500'
-  if (policyMode === 'write') return 'bg-amber-500'
+  if (policyMode === 'read-only') return 'bg-success'
+  if (policyMode === 'write') return 'bg-warning'
   return 'bg-destructive'
 }
 
@@ -134,7 +134,7 @@ export function ConnectionFormDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="top-[calc((100dvh-var(--chat-safe-padding,0px))/2)] flex max-h-[calc(100dvh-var(--chat-safe-padding,0px)-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+      <DialogContent className="flex max-h-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogHeader className="px-6 pb-4 pr-12 pt-6">
           <DialogTitle>
             {mode === 'edit' ? 'Edit connection' : 'New connection'}

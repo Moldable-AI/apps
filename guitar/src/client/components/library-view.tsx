@@ -31,6 +31,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  Toolbar,
+  ToolbarActions,
+  ToolbarContent,
   cn,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -621,9 +624,11 @@ function CoursesTabContent({
 function EditableFolderTitle({
   folder,
   onRename,
+  compact = false,
 }: {
   folder: Folder
   onRename: (name: string) => void
+  compact?: boolean
 }) {
   const ref = useRef<HTMLHeadingElement>(null)
   const [editing, setEditing] = useState(false)
@@ -703,7 +708,8 @@ function EditableFolderTitle({
         }
       }}
       className={cn(
-        'guitar-serif text-foreground text-3xl font-semibold tracking-tight',
+        'guitar-serif text-foreground font-semibold tracking-tight',
+        compact ? 'text-[15px]' : 'text-3xl',
         'inline cursor-text whitespace-pre-wrap break-words outline-none',
       )}
     />
@@ -1126,6 +1132,59 @@ export function LibraryView({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      {openFolder ? (
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="animate-guitar-chrome-in border-border/40 border-b"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setFilter('')
+              onCloseFolder()
+            }}
+            aria-label="Back to library"
+            className="size-8 shrink-0 cursor-pointer rounded-full"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+          <ToolbarContent>
+            <EditableFolderTitle
+              compact
+              folder={openFolder}
+              onRename={(name) => {
+                void renameFolder(openFolder.id, name)
+              }}
+            />
+          </ToolbarContent>
+          <ToolbarActions className="gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground hover:text-destructive cursor-pointer gap-1.5 rounded-full px-3 text-[12px]"
+              onClick={() => setFolderPendingDelete(openFolder)}
+            >
+              <Trash2 className="size-3.5" />
+              Delete
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
+              onClick={() => setCatalogOpen(true)}
+            >
+              <Search className="size-3.5" />
+              Find guitar pieces
+            </Button>
+          </ToolbarActions>
+        </Toolbar>
+      ) : null}
       <div className="guitar-no-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-5xl px-6 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-10">
           {!openFolder && courseSummaries.length > 0 ? (
@@ -1177,58 +1236,15 @@ export function LibraryView({
           ) : null}
 
           {!openFolder && view === 'courses' ? null : openFolder ? (
-            <section className="animate-guitar-chrome-in mb-10">
-              <button
-                type="button"
-                onClick={() => {
-                  setFilter('')
-                  onCloseFolder()
-                }}
-                className="text-muted-foreground hover:text-foreground -ml-1.5 mb-2 inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1.5 text-xs transition-colors"
+            <section className="animate-guitar-chrome-in mb-6">
+              <p
+                className="text-[10px] font-medium uppercase tracking-[0.18em]"
+                style={{ color: openFolder.tone }}
               >
-                <ArrowLeft className="size-3.5" />
-                Library
-              </button>
-              <div className="flex items-end justify-between gap-4">
-                <div className="min-w-0">
-                  <p
-                    className="mb-2 text-[10px] font-medium uppercase tracking-[0.18em]"
-                    style={{ color: openFolder.tone }}
-                  >
-                    {totalSongsInScope === 1
-                      ? '1 song'
-                      : `${totalSongsInScope} songs`}
-                  </p>
-                  <EditableFolderTitle
-                    folder={openFolder}
-                    onRename={(name) => {
-                      void renameFolder(openFolder.id, name)
-                    }}
-                  />
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground hover:text-destructive cursor-pointer gap-1.5 rounded-full px-3 text-[12px]"
-                    onClick={() => setFolderPendingDelete(openFolder)}
-                  >
-                    <Trash2 className="size-3.5" />
-                    Delete folder
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
-                    onClick={() => setCatalogOpen(true)}
-                  >
-                    <Search className="size-3.5" />
-                    Find guitar pieces
-                  </Button>
-                </div>
-              </div>
+                {totalSongsInScope === 1
+                  ? '1 song'
+                  : `${totalSongsInScope} songs`}
+              </p>
             </section>
           ) : (
             <section className="animate-guitar-chrome-in mb-10 flex items-end justify-between gap-4">

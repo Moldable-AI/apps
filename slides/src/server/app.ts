@@ -1,3 +1,9 @@
+import {
+  getAppDataDir,
+  readJson,
+  safePath,
+  writeJson,
+} from '@moldable-ai/storage'
 import { composeDeckHtml, escapeHtml } from '../shared/render'
 import {
   MAX_RUNTIME_STATE_BYTES,
@@ -10,6 +16,7 @@ import {
   templateTheme,
 } from '../shared/templates'
 import type { Deck, PublishedInfo } from '../shared/types'
+import { SLIDES_UI_VIEW_IDS, type SlidesUiIntent } from '../shared/ui-intent'
 import { editSlideImage, generateSlideImage } from './images'
 import {
   getWorkspaceId,
@@ -55,6 +62,7 @@ import {
 } from './store'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { z } from 'zod'
 
 export const app = new Hono()
 
@@ -90,6 +98,62 @@ app.use('/api/moldable/today', async (c, next) => {
 })
 const APP_ID = process.env.MOLDABLE_APP_ID ?? 'slides'
 const CLIENT_REQUEST_HEADER = 'x-slides-client'
+
+const uiDescribeParamsSchema = z.object({}).strict().optional()
+const uiNavigateParamsSchema = z
+  .object({
+    view: z.enum(SLIDES_UI_VIEW_IDS),
+    entityId: z.string().min(1).optional(),
+    params: z
+      .object({ slideIndex: z.number().int().nonnegative().optional() })
+      .strict()
+      .optional(),
+  })
+  .strict()
+const uiReadParamsSchema = z
+  .object({
+    view: z.enum(SLIDES_UI_VIEW_IDS).optional(),
+    entityId: z.string().min(1).optional(),
+    deckId: z.string().min(1).optional(),
+    slideIndex: z.number().int().nonnegative().optional(),
+  })
+  .strict()
+  .optional()
+const presentStartParamsSchema = z
+  .object({ deckId: z.string().min(1) })
+  .strict()
+const emptyParamsSchema = z.object({}).strict()
+const presentGotoParamsSchema = z
+  .object({ slideIndex: z.number().int().nonnegative() })
+  .strict()
+const nativeReadParamsSchema = z
+  .object({
+    route: z.enum(['library', 'deck', 'slide']),
+    deckId: z.string().min(1).optional(),
+    slideIndex: z.number().int().nonnegative().optional(),
+    limit: z.number().int().min(1).max(24).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.route !== 'library' && !value.deckId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['deckId'],
+        message: 'deckId is required.',
+      })
+    }
+    if (value.route === 'slide' && value.slideIndex === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['slideIndex'],
+        message: 'slideIndex is required.',
+      })
+    }
+  })
+
+interface PresentationState {
+  deckId: string
+  slideIndex: number
+}
 
 app.use('/api/*', async (c, next) => {
   const rawWorkspace = rawWorkspaceId(c)
@@ -136,6 +200,147 @@ function deckPublishMetadata(
 
 app.get('/api/moldable/health', (c) => {
   return c.json({ appId: APP_ID, status: 'ok' })
+})
+
+function uiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+function presentationStatePath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'presentation-state.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<SlidesUiIntent | null> {
+  return readJson<SlidesUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function queueUiIntent(
+  workspaceId: string | undefined,
+  input: Omit<SlidesUiIntent, 'id' | 'createdAt'>,
+): Promise<SlidesUiIntent> {
+  const intent: SlidesUiIntent = {
+    ...input,
+    id: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(uiIntentPath(workspaceId), intent)
+  return intent
+}
+
+async function requireDeck(
+  workspaceId: string | undefined,
+  deckId: string,
+): Promise<Deck> {
+  const deck = await getDeck(workspaceId, deckId)
+  if (!deck) {
+    throw new OperationError('deck_not_found', `No deck: ${deckId}`, 404)
+  }
+  return deck
+}
+
+function requireSlideIndex(deck: Deck, slideIndex: number): number {
+  if (slideIndex >= deck.slides.length) {
+    throw new OperationError(
+      'slide_not_found',
+      `Slide index ${slideIndex} is outside deck ${deck.id}.`,
+      404,
+    )
+  }
+  return slideIndex
+}
+
+function decodeHtmlEntities(value: string): string {
+  const named: Record<string, string> = {
+    amp: '&',
+    apos: "'",
+    gt: '>',
+    lt: '<',
+    nbsp: ' ',
+    quot: '"',
+  }
+  return value.replace(
+    /&(#x[\da-f]+|#\d+|[a-z]+);/gi,
+    (entity, code: string) => {
+      if (code[0] !== '#') return named[code.toLowerCase()] ?? entity
+      const radix = code[1]?.toLowerCase() === 'x' ? 16 : 10
+      const digits = radix === 16 ? code.slice(2) : code.slice(1)
+      const point = Number.parseInt(digits, radix)
+      return Number.isFinite(point) ? String.fromCodePoint(point) : entity
+    },
+  )
+}
+
+function slideText(bodyHtml: string): string {
+  return decodeHtmlEntities(
+    bodyHtml
+      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(?:div|h[1-6]|li|p|section|tr)>/gi, '\n')
+      .replace(/<li\b[^>]*>/gi, '• ')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+async function setPresentation(
+  workspaceId: string | undefined,
+  deck: Deck,
+  slideIndex: number,
+): Promise<{ deckId: string; slideIndex: number; intentId: string }> {
+  requireSlideIndex(deck, slideIndex)
+  const state = { deckId: deck.id, slideIndex }
+  await writeJson(presentationStatePath(workspaceId), state)
+  const intent = await queueUiIntent(workspaceId, {
+    view: 'presentation',
+    entityId: deck.id,
+    params: { slideIndex },
+  })
+  return { ...state, intentId: intent.id }
+}
+
+async function changePresentation(
+  workspaceId: string | undefined,
+  change: 'next' | 'prev' | number,
+): Promise<{ deckId: string; slideIndex: number; intentId: string }> {
+  const state = await readJson<PresentationState | null>(
+    presentationStatePath(workspaceId),
+    null,
+  )
+  if (!state) {
+    throw new OperationError(
+      'presentation_not_started',
+      'Start a presentation before changing slides.',
+      409,
+    )
+  }
+  const deck = await requireDeck(workspaceId, state.deckId)
+  const slideIndex =
+    typeof change === 'number'
+      ? requireSlideIndex(deck, change)
+      : Math.min(
+          Math.max(state.slideIndex + (change === 'next' ? 1 : -1), 0),
+          Math.max(deck.slides.length - 1, 0),
+        )
+  return setPresentation(workspaceId, deck, slideIndex)
+}
+
+app.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(await readUiIntent(getWorkspaceId(c)))
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  const workspaceId = getWorkspaceId(c)
+  const intent = await readUiIntent(workspaceId)
+  const id = c.req.query('id')
+  const deleted = Boolean(intent && id && intent.id === id)
+  if (deleted) await writeJson(uiIntentPath(workspaceId), null)
+  return c.json({ ok: true, deleted })
 })
 
 // Quiet by default: surface a gentle resume for the latest deck, no attention
@@ -732,6 +937,19 @@ app.post('/api/moldable/rpc', async (c) => {
     }
     return c.json({ ok: true, result })
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Slides received invalid RPC parameters.',
+            detail: z.flattenError(error),
+          },
+        },
+        400,
+      )
+    }
     if (error instanceof OperationError) {
       return c.json(
         { ok: false, error: { code: error.code, message: error.message } },
@@ -770,6 +988,232 @@ async function dispatch(
   }
 
   switch (method) {
+    case 'slides.native.read': {
+      const params = nativeReadParamsSchema.parse(p)
+      if (params.route === 'library') {
+        const decks = (await listDecks(workspaceId)).map(summarize)
+        const limit = params.limit ?? 24
+        const visible = decks.slice(0, limit)
+        return {
+          summary: `${decks.length} ${decks.length === 1 ? 'deck' : 'decks'}`,
+          decks: visible.map((deck) => ({
+            id: deck.id,
+            title: deck.title,
+            subtitle: `${deck.slideCount} ${deck.slideCount === 1 ? 'slide' : 'slides'}${deck.subtitle?.trim() ? ` · ${deck.subtitle.trim().slice(0, 120)}` : ''}`,
+            status: deck.published
+              ? 'Published'
+              : deck.publishPending
+                ? 'Publishing'
+                : 'Draft',
+          })),
+          emptyStates:
+            decks.length === 0
+              ? [
+                  {
+                    title: 'No decks yet',
+                    description:
+                      'Create a presentation with Moldable and it will appear here.',
+                  },
+                ]
+              : [],
+          truncationNotice:
+            decks.length > visible.length
+              ? `Showing the ${visible.length} most recently updated decks.`
+              : '',
+        }
+      }
+
+      const deck = await requireDeck(workspaceId, params.deckId!)
+      const slides = deck.slides.map((slide, index) => ({
+        deckId: deck.id,
+        slideId: slide.id,
+        index,
+        number: String(index + 1),
+        title: slide.name || `Slide ${index + 1}`,
+        summary: slideText(slide.bodyHtml).slice(0, 180) || 'Visual slide',
+        notes: slide.notes?.trim() ?? '',
+      }))
+      if (params.route === 'deck') {
+        const limit = params.limit ?? 24
+        const visible = slides.slice(0, limit)
+        return {
+          id: deck.id,
+          title: deck.title,
+          subtitle: deck.subtitle ?? '',
+          detail: `${slides.length} ${slides.length === 1 ? 'slide' : 'slides'} · ${deck.density === 'high' ? 'Reading-first' : 'Speaker-led'}`,
+          publishLabel: deck.published
+            ? 'Published'
+            : deck.publishPending
+              ? 'Publishing'
+              : 'Draft',
+          publishTone: deck.published
+            ? 'success'
+            : deck.publishPending
+              ? 'pending'
+              : 'neutral',
+          publishActions:
+            !deck.publishPending && !deck.published
+              ? [{ id: deck.id, label: 'Publish deck' }]
+              : [],
+          unpublishActions:
+            !deck.publishPending && deck.published
+              ? [{ id: deck.id, label: 'Unpublish deck' }]
+              : [],
+          slides: visible,
+          emptyStates:
+            slides.length === 0
+              ? [
+                  {
+                    title: 'No slides yet',
+                    description:
+                      'Ask Moldable to add the first slide to this deck.',
+                  },
+                ]
+              : [],
+          truncationNotice:
+            slides.length > visible.length
+              ? `Showing the first ${visible.length} slides.`
+              : '',
+        }
+      }
+
+      const index = requireSlideIndex(deck, params.slideIndex!)
+      const slide = slides[index]!
+      return {
+        deckTitle: deck.title,
+        deckId: deck.id,
+        slideId: slide.slideId,
+        slideIndex: index,
+        title: slide.title,
+        position: `Slide ${index + 1} of ${slides.length}`,
+        summary: slide.summary,
+        notes: slide.notes,
+        noteSections: slide.notes
+          ? [{ title: 'Speaker notes', text: slide.notes }]
+          : [],
+        noteEmptyStates: slide.notes
+          ? []
+          : [
+              {
+                title: 'No speaker notes',
+                description: 'This slide does not have any speaker notes yet.',
+              },
+            ],
+        previousRoutes:
+          index > 0
+            ? [
+                {
+                  deckId: deck.id,
+                  slideIndex: index - 1,
+                  label: 'Previous slide',
+                },
+              ]
+            : [],
+        nextRoutes:
+          index + 1 < slides.length
+            ? [{ deckId: deck.id, slideIndex: index + 1, label: 'Next slide' }]
+            : [],
+      }
+    }
+    case 'slides.ui.describe':
+      uiDescribeParamsSchema.parse(p)
+      return {
+        appId: 'slides',
+        summary:
+          'A presentation editor with a deck library, slide editor, and native full-screen presentation mode.',
+        views: [
+          {
+            id: 'decks',
+            description:
+              'The deck library, showing every presentation in the workspace and its slide count and publish status.',
+            entityId: 'Not used.',
+          },
+          {
+            id: 'editor',
+            description:
+              'The editor for one deck, with its slide rail and selected slide canvas.',
+            entityId: 'Required existing deck ID.',
+          },
+          {
+            id: 'presentation',
+            description:
+              'The native full-screen presentation overlay for an existing deck at a zero-based slide index.',
+            entityId: 'Required existing deck ID.',
+          },
+        ],
+      }
+    case 'slides.ui.navigate': {
+      const params = uiNavigateParamsSchema.parse(p)
+      if (params.view !== 'decks' && !params.entityId) {
+        throw new OperationError(
+          'missing_entity_id',
+          `entityId is required for the ${params.view} view.`,
+        )
+      }
+      if (params.entityId) {
+        const deck = await requireDeck(workspaceId, params.entityId)
+        const index = params.params?.slideIndex ?? 0
+        if (params.view === 'presentation') {
+          return setPresentation(workspaceId, deck, index)
+        }
+        if (params.params?.slideIndex !== undefined) {
+          requireSlideIndex(deck, index)
+        }
+      }
+      const intent = await queueUiIntent(workspaceId, params)
+      return { intentId: intent.id }
+    }
+    case 'slides.ui.read': {
+      const params = uiReadParamsSchema.parse(p) ?? {}
+      const requestedDeckId = params.deckId ?? params.entityId
+      if (!requestedDeckId) {
+        return {
+          view: params.view ?? 'decks',
+          decks: (await listDecks(workspaceId)).map(summarize),
+        }
+      }
+      const deck = await requireDeck(workspaceId, requestedDeckId)
+      const slides = deck.slides.map((slide, index) => ({
+        index,
+        id: slide.id,
+        name: slide.name,
+        text: slideText(slide.bodyHtml),
+        speakerNotes: slide.notes ?? '',
+      }))
+      if (params.slideIndex !== undefined) {
+        requireSlideIndex(deck, params.slideIndex)
+      }
+      return {
+        view: params.view ?? 'editor',
+        deck: {
+          id: deck.id,
+          title: deck.title,
+          subtitle: deck.subtitle ?? '',
+          density: deck.density,
+          slideCount: slides.length,
+          slide:
+            params.slideIndex === undefined
+              ? undefined
+              : slides[params.slideIndex],
+          slides: params.slideIndex === undefined ? slides : undefined,
+        },
+      }
+    }
+    case 'slides.present.start': {
+      const params = presentStartParamsSchema.parse(p)
+      const deck = await requireDeck(workspaceId, params.deckId)
+      return setPresentation(workspaceId, deck, 0)
+    }
+    case 'slides.present.next':
+      emptyParamsSchema.parse(p)
+      return changePresentation(workspaceId, 'next')
+    case 'slides.present.prev':
+      emptyParamsSchema.parse(p)
+      return changePresentation(workspaceId, 'prev')
+    case 'slides.present.goto': {
+      const params = presentGotoParamsSchema.parse(p)
+      return changePresentation(workspaceId, params.slideIndex)
+    }
     case 'slides.decks.list':
       return (await listDecks(workspaceId)).map(summarize)
     case 'slides.decks.get': {

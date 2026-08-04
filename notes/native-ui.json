@@ -1,0 +1,539 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "A focused iPhone Notes app for browsing active notes, bounded search, and comfortable Markdown reading.",
+  "entryRoute": "home",
+  "routes": [
+    {
+      "id": "home",
+      "title": "Notes",
+      "root": "home-root",
+      "query": {
+        "method": "notes.native.read",
+        "params": { "route": "home", "limit": 20 }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "New note",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create",
+                "displayLabel": "Create note"
+              }
+            }
+          }
+        },
+        {
+          "id": "search",
+          "label": "Search notes",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "displayLabel": "Search notes"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "home-root",
+          "component": "Column",
+          "children": [
+            "home-subtitle",
+            "home-section",
+            "home-list",
+            "home-empty"
+          ]
+        },
+        {
+          "id": "home-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "home-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Recently updated"
+        },
+        {
+          "id": "home-list",
+          "component": "List",
+          "children": {
+            "path": "/data/notes",
+            "componentId": "home-note-button"
+          }
+        },
+        {
+          "id": "home-note-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "home-note-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "noteId": { "path": "id" },
+                "displayLabel": "Open note"
+              }
+            }
+          }
+        },
+        {
+          "id": "home-note-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "snippet" },
+          "metadata": { "path": "updatedAtLabel" },
+          "trailingText": { "path": "status" },
+          "leadingIcon": { "path": "leadingIcon" }
+        },
+        {
+          "id": "home-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "home-empty-state"
+          }
+        },
+        {
+          "id": "home-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "note.text",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search",
+      "root": "search-root",
+      "initialData": { "draft": { "query": "" } },
+      "components": [
+        {
+          "id": "search-root",
+          "component": "Column",
+          "children": [
+            "search-heading",
+            "search-field",
+            "search-submit",
+            "search-note"
+          ]
+        },
+        {
+          "id": "search-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Search notes",
+          "level": 1
+        },
+        {
+          "id": "search-field",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Notes",
+          "placeholder": "Title, content, or label",
+          "value": { "path": "/draft/query" }
+        },
+        {
+          "id": "search-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "search-submit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "results",
+                "query": { "path": "/draft/query" },
+                "displayLabel": "Search notes"
+              }
+            }
+          }
+        },
+        {
+          "id": "search-submit-label",
+          "component": "Text",
+          "text": "Search notes"
+        },
+        {
+          "id": "search-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Search runs only when you tap Search notes.",
+          "icon": "magnifyingglass",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "title": "Results",
+      "root": "results-root",
+      "query": {
+        "method": "notes.native.read",
+        "params": {
+          "route": "search",
+          "query": { "$route": "query" },
+          "limit": 20
+        }
+      },
+      "components": [
+        {
+          "id": "results-root",
+          "component": "Column",
+          "children": [
+            "results-heading",
+            "results-subtitle",
+            "results-list",
+            "results-empty"
+          ]
+        },
+        {
+          "id": "results-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "results-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "results-list",
+          "component": "List",
+          "children": {
+            "path": "/data/notes",
+            "componentId": "result-note-button"
+          }
+        },
+        {
+          "id": "result-note-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "result-note-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "noteId": { "path": "id" },
+                "displayLabel": "Open note"
+              }
+            }
+          }
+        },
+        {
+          "id": "result-note-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "snippet" },
+          "metadata": { "path": "updatedAtLabel" },
+          "trailingText": { "path": "status" },
+          "leadingIcon": { "path": "leadingIcon" }
+        },
+        {
+          "id": "results-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "results-empty-state"
+          }
+        },
+        {
+          "id": "results-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "magnifyingglass",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "note",
+      "title": "Note",
+      "root": "note-root",
+      "query": {
+        "method": "notes.native.read",
+        "params": { "route": "note", "id": { "$route": "noteId" } }
+      },
+      "components": [
+        {
+          "id": "note-root",
+          "component": "Column",
+          "children": [
+            "note-heading",
+            "note-tags",
+            "note-updated",
+            "note-divider",
+            "note-content",
+            "note-truncation",
+            "note-edit",
+            "note-trash"
+          ]
+        },
+        {
+          "id": "note-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "note-tags",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "tags": { "path": "/data/statusTags" },
+          "tone": "neutral"
+        },
+        {
+          "id": "note-updated",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Updated",
+          "value": { "path": "/data/updatedAtLabel" },
+          "icon": "clock"
+        },
+        { "id": "note-divider", "component": "Divider", "axis": "horizontal" },
+        {
+          "id": "note-content",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/contentDisplay" }
+        },
+        {
+          "id": "note-truncation",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/truncationNotice" }
+        },
+        {
+          "id": "note-edit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "note-edit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit",
+                "noteId": { "path": "/data/id" },
+                "displayLabel": "Edit note"
+              }
+            }
+          }
+        },
+        { "id": "note-edit-label", "component": "Text", "text": "Edit" },
+        {
+          "id": "note-trash",
+          "component": "Button",
+          "variant": "default",
+          "child": "note-trash-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "trash-note",
+                "id": { "path": "/data/id" },
+                "displayLabel": "Move note to Trash"
+              }
+            }
+          }
+        },
+        {
+          "id": "note-trash-label",
+          "component": "Text",
+          "text": "Move to Trash"
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "New note",
+      "root": "create-root",
+      "initialData": { "draft": { "title": "", "content": "" } },
+      "components": [
+        {
+          "id": "create-root",
+          "component": "Column",
+          "children": ["create-title", "create-content", "create-submit"]
+        },
+        {
+          "id": "create-title",
+          "component": "TextField",
+          "label": "Title",
+          "placeholder": "Note title",
+          "value": { "path": "/draft/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-content",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Note",
+          "placeholder": "Write in Markdown",
+          "value": { "path": "/draft/content" },
+          "minimumHeight": 220,
+          "maximumLength": 48000,
+          "showsCount": true
+        },
+        {
+          "id": "create-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/title" } }
+              },
+              "message": "Enter a note title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-note",
+                "title": { "path": "/draft/title" },
+                "content": { "path": "/draft/content" },
+                "displayLabel": "Create note"
+              }
+            }
+          }
+        },
+        {
+          "id": "create-submit-label",
+          "component": "Text",
+          "text": "Create note"
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Edit note",
+      "root": "edit-root",
+      "query": {
+        "method": "notes.native.read",
+        "params": { "route": "note", "id": { "$route": "noteId" } }
+      },
+      "components": [
+        {
+          "id": "edit-root",
+          "component": "Column",
+          "children": ["edit-title", "edit-content", "edit-submit"]
+        },
+        {
+          "id": "edit-title",
+          "component": "TextField",
+          "label": "Title",
+          "placeholder": "Note title",
+          "value": { "path": "/data/titleDraft" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-content",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Note",
+          "placeholder": "Write in Markdown",
+          "value": { "path": "/data/contentDraft" },
+          "minimumHeight": 220,
+          "maximumLength": 48000,
+          "showsCount": true
+        },
+        {
+          "id": "edit-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/titleDraft" } }
+              },
+              "message": "Enter a note title."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "save-note",
+                "id": { "path": "/data/id" },
+                "title": { "path": "/data/titleDraft" },
+                "content": { "path": "/data/contentDraft" },
+                "displayLabel": "Save note"
+              }
+            }
+          }
+        },
+        { "id": "edit-submit-label", "component": "Text", "text": "Save" }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "create-note",
+      "method": "notes.create",
+      "params": {
+        "title": { "$context": "title" },
+        "content": { "$context": "content" }
+      },
+      "risk": "important",
+      "refreshRoute": "home",
+      "successMessage": "Note created"
+    },
+    {
+      "id": "save-note",
+      "method": "notes.update",
+      "params": {
+        "id": { "$context": "id" },
+        "title": { "$context": "title" },
+        "content": { "$context": "content" }
+      },
+      "risk": "important",
+      "refreshRoute": "note",
+      "successMessage": "Note saved"
+    },
+    {
+      "id": "trash-note",
+      "method": "notes.delete",
+      "params": { "id": { "$context": "id" } },
+      "risk": "destructive",
+      "refreshRoute": "home",
+      "successMessage": "Note moved to Trash",
+      "confirmation": {
+        "title": "Move this note to Trash?",
+        "message": "The note will leave the active list. You can restore it from Trash on your Mac.",
+        "confirmLabel": "Move to Trash"
+      }
+    }
+  ],
+  "limitations": [
+    "Pinning, archiving, restoring, and browsing Trash remain desktop-only; moving an active note to Trash ships with explicit native confirmation.",
+    "Attachments are not exposed by the current typed Notes API."
+  ]
+}

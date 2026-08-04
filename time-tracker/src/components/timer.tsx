@@ -135,7 +135,7 @@ export function Timer({ onNewProject, onManageProjects }: TimerProps) {
   }
 
   return (
-    <div className="flex flex-1 items-center gap-3">
+    <div className="flex min-w-0 flex-1 items-center gap-3">
       {/* Project selector */}
       <Popover open={projectOpen} onOpenChange={setProjectOpen}>
         <PopoverTrigger asChild>
@@ -231,7 +231,7 @@ export function Timer({ onNewProject, onManageProjects }: TimerProps) {
           onClick={handleStop}
           variant="destructive"
           size="icon"
-          className="size-10 rounded-full"
+          className="rounded-full"
           disabled={stopMutation.isPending}
         >
           <Square className="size-4" />
@@ -240,7 +240,7 @@ export function Timer({ onNewProject, onManageProjects }: TimerProps) {
         <Button
           onClick={handleStart}
           size="icon"
-          className="size-10 rounded-full"
+          className="rounded-full"
           disabled={!selectedProjectId || startMutation.isPending}
         >
           <Play className="size-4" />

@@ -1,4 +1,5 @@
 {
+  "nativeUI": "native-ui.json",
   "name": "Calendar",
   "version": "0.1.13",
   "aliases": ["schedule", "events"],
@@ -13,7 +14,7 @@
   "category": "productivity",
   "tags": ["calendar", "schedule", "events", "google"],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -25,7 +26,46 @@
         "description": "Allow approved apps to read calendar events in this workspace.",
         "scopes": [
           {
-            "id": "events.today",
+            "id": "calendar.native.events",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Read a mobile calendar view",
+            "description": "Return a bounded mobile calendar list with connection and empty-state information.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["view"],
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["today", "upcoming", "range", "search"]
+                },
+                "query": {
+                  "type": "string"
+                },
+                "days": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 90
+                },
+                "timeMin": {
+                  "type": "string"
+                },
+                "timeMax": {
+                  "type": "string"
+                },
+                "maxResults": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.events.today",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Today's calendar events",
             "description": "See event titles, times, attendees, organizers, conferencing links, and availability for today's schedule in this workspace.",
             "inputSchema": {
@@ -49,7 +89,9 @@
             }
           },
           {
-            "id": "events.upcoming",
+            "id": "calendar.events.upcoming",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Upcoming calendar events",
             "description": "See upcoming event titles, times, attendees, organizers, conferencing links, and availability over the next N days.",
             "inputSchema": {
@@ -72,7 +114,9 @@
             }
           },
           {
-            "id": "events.list",
+            "id": "calendar.events.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Calendar events in a date range",
             "description": "See event titles, start and end times, attendees, organizers, conferencing links, and availability for a requested date range so the app can show schedule context.",
             "inputSchema": {
@@ -101,7 +145,9 @@
             }
           },
           {
-            "id": "events.search",
+            "id": "calendar.events.search",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Search calendar events",
             "description": "Search calendar event title, location, attendees, organizer, conferencing links, and status within an optional date range.",
             "inputSchema": {
@@ -125,7 +171,9 @@
             }
           },
           {
-            "id": "events.get",
+            "id": "calendar.events.get",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Get calendar event",
             "description": "Get one calendar event by ID from the default event window.",
             "inputSchema": {
@@ -139,7 +187,9 @@
             }
           },
           {
-            "id": "events.findByICalUid",
+            "id": "calendar.events.findByICalUid",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Find event by iCalendar UID",
             "description": "Find a Google Calendar event by its iCalendar UID and return the current attendee response status.",
             "inputSchema": {
@@ -153,7 +203,9 @@
             }
           },
           {
-            "id": "events.rsvp",
+            "id": "calendar.events.rsvp",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Respond to calendar invite",
             "description": "Update the current user's RSVP status for an existing Google Calendar event.",
             "inputSchema": {
@@ -179,13 +231,112 @@
           },
           {
             "id": "calendar.status",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Calendar connection status",
             "description": "Check whether Calendar is connected in this workspace."
           },
           {
-            "id": "calendars.list",
+            "id": "calendar.calendars.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List calendars",
             "description": "List Google calendars available to the connected account."
+          }
+        ]
+      },
+      {
+        "id": "calendar.drive",
+        "name": "Drive Calendar",
+        "description": "Inspect and visibly navigate Calendar day agendas and month grids in the active workspace.",
+        "scopes": [
+          {
+            "id": "calendar.ui.describe",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Describe Calendar UI",
+            "description": "List Calendar's day and month views with model-readable date formats and navigation guidance.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "id": "calendar.ui.navigate",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Navigate Calendar UI",
+            "description": "Navigate the visible Calendar app to a day or month. For day, entityId is YYYY-MM-DD; for month, entityId is YYYY-MM. The client applies a last-wins workspace UI intent.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["view", "entityId"],
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["day", "month"]
+                },
+                "entityId": {
+                  "type": "string"
+                },
+                "params": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.ui.showDay",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Show calendar day",
+            "description": "Show one local calendar day in the agenda and month grid. date must be a real YYYY-MM-DD calendar date. This changes only the visible UI.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["date"],
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "description": "Calendar date in YYYY-MM-DD format."
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.ui.showMonth",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Show calendar month",
+            "description": "Show one calendar month grid. month must be a real YYYY-MM value. This changes only the visible UI.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["month"],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "description": "Calendar month in YYYY-MM format."
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.ui.read",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Read calendar view",
+            "description": "Read structured events for a target day or complete month range. Returns the exact time bounds, connection state, and event objects; disconnected calendars return connected false with an empty event list.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["day", "month"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "YYYY-MM-DD for day or YYYY-MM for month."
+                }
+              }
+            }
           }
         ]
       }

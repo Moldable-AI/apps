@@ -1,7 +1,4 @@
-import {
-  GUITAR_PRESETS as ALL_GUITAR_PRESETS,
-  guitarPresetById,
-} from '../shared/audio'
+import { GUITAR_PRESETS as ALL_GUITAR_PRESETS } from '../shared/audio'
 
 export { DEFAULT_GUITAR_PRESET_ID, guitarPresetById } from '../shared/audio'
 export type { GuitarPreset, GuitarPresetParameters } from '../shared/audio'

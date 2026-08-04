@@ -20,6 +20,7 @@ import {
 import { publishArtifact } from './lib/publish'
 import { DeckGrid } from './components/deck-grid'
 import type { Deck, DeckSummary } from '../shared/types'
+import type { SlidesUiIntent } from '../shared/ui-intent'
 
 const DeckEditor = lazy(() =>
   import('./components/deck-editor').then((module) => ({
@@ -64,6 +65,10 @@ export function App() {
   const [publishStates, setPublishStates] = useState<
     Record<string, PublishState>
   >({})
+  const [pendingUiIntent, setPendingUiIntent] = useState<SlidesUiIntent | null>(
+    null,
+  )
+  const seenUiIntentIds = useRef(new Set<string>())
   const inFlight = useRef<Set<string>>(new Set())
 
   const decksQuery = useQuery({
@@ -83,6 +88,34 @@ export function App() {
     void queryClient.invalidateQueries({ queryKey: ['decks', workspaceId] })
     void queryClient.invalidateQueries({ queryKey: ['deck', workspaceId] })
   }, [queryClient, workspaceId])
+
+  const refreshUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as SlidesUiIntent | null
+    if (!intent || seenUiIntentIds.current.has(intent.id)) return
+    setPendingUiIntent(intent)
+  }, [fetchWithWorkspace])
+
+  const acknowledgeUiIntent = useCallback(
+    (intentId: string) => {
+      seenUiIntentIds.current.add(intentId)
+      setPendingUiIntent((current) =>
+        current?.id === intentId ? null : current,
+      )
+      void fetchWithWorkspace(
+        `/api/moldable/ui-intent?id=${encodeURIComponent(intentId)}`,
+        { method: 'DELETE' },
+      )
+    },
+    [fetchWithWorkspace],
+  )
+
+  useEffect(() => {
+    seenUiIntentIds.current.clear()
+    setPendingUiIntent(null)
+    void refreshUiIntent()
+  }, [refreshUiIntent, workspaceId])
 
   const updateCachedDeck = useCallback(
     (deck: Deck) => {
@@ -109,18 +142,17 @@ export function App() {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (event.data?.type !== 'moldable:app-api-changed') return
-      const { targetAppId, method } = event.data as {
+      const { targetAppId, workspaceId: changedWorkspaceId } = event.data as {
         targetAppId?: string
-        method?: string
+        workspaceId?: string
       }
-      if (targetAppId && targetAppId !== 'slides') return
-      if (typeof method === 'string' && method && !method.startsWith('slides.'))
-        return
+      if (targetAppId !== 'slides' || changedWorkspaceId !== workspaceId) return
       invalidate()
+      void refreshUiIntent()
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [invalidate])
+  }, [invalidate, refreshUiIntent, workspaceId])
 
   const setPub = useCallback((id: string, state: PublishState) => {
     setPublishStates((prev) => ({ ...prev, [id]: state }))
@@ -201,8 +233,9 @@ export function App() {
     [api, invalidate, setPub],
   )
 
-  // Use the host navigation stack (its back affordance) rather than an in-app
-  // back button. Opening a deck pushes; the host back gesture pops.
+  // Keep the host navigation stack and the in-app toolbar in sync. A host back
+  // request has already popped its own entry, so its handler only updates the
+  // local view; the toolbar back button explicitly pops before doing the same.
   useEffect(() => {
     resetMoldableNavigation()
   }, [])
@@ -212,6 +245,20 @@ export function App() {
     pushMoldableNavigation({ id: `deck:${id}`, title: title || 'Deck' })
     setOpenId(id)
   }, [])
+
+  useEffect(() => {
+    const intent = pendingUiIntent
+    if (!intent) return
+    if (intent.view === 'decks') {
+      resetMoldableNavigation()
+      setOpenId(null)
+      acknowledgeUiIntent(intent.id)
+      return
+    }
+    if (!intent.entityId || openId === intent.entityId) return
+    const summary = decksQuery.data?.find((deck) => deck.id === intent.entityId)
+    openDeck(intent.entityId, summary?.title ?? 'Deck')
+  }, [acknowledgeUiIntent, decksQuery.data, openDeck, openId, pendingUiIntent])
 
   const closeDeck = useCallback(() => {
     popMoldableNavigation()
@@ -304,10 +351,13 @@ export function App() {
           publishState={
             publishStates[openId] ?? { publishing: currentDeck.publishPending }
           }
+          onBack={closeDeck}
           onChanged={invalidate}
           onDeckUpdated={updateCachedDeck}
           onPublish={publishDeck}
           onUnpublish={unpublishDeck}
+          uiIntent={pendingUiIntent}
+          onUiIntentApplied={acknowledgeUiIntent}
         />
       </Suspense>
     )

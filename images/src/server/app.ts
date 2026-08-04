@@ -166,10 +166,97 @@ type RpcErrorBody = {
   detail?: unknown
 }
 
+type ImagesUiView = 'gallery' | 'image'
+
+type ImagesUiIntent = {
+  id: string
+  view: ImagesUiView
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+const IMAGES_UI_VIEWS = [
+  {
+    id: 'gallery',
+    name: 'Image gallery',
+    description:
+      'The workspace gallery of image threads, showing each thread cover, title, generation status, and image count. Takes no entityId and no params.',
+  },
+  {
+    id: 'image',
+    name: 'Image detail',
+    description:
+      'The focused image viewer for one image thread, with its iteration history, prompt, editing actions, and selected image. Requires entityId set to a thread id from images.list. Optional params.iterationId selects a specific iteration and params.fullscreen presents it in a full-window overlay.',
+    params: {
+      iterationId:
+        'Optional image iteration id from the selected thread returned by images.get.',
+      fullscreen:
+        'Optional boolean. When true, present the selected image in a full-window overlay.',
+    },
+  },
+] as const
+
 const rpcRequestSchema = z.object({
   method: z.string(),
   params: z.unknown().optional(),
 })
+
+const uiViewSchema = z.enum(['gallery', 'image'])
+const uiNavigateParamsSchema = z
+  .object({
+    view: uiViewSchema,
+    entityId: z.string().trim().min(1).optional(),
+    params: z
+      .object({
+        iterationId: z.string().trim().min(1).optional(),
+        fullscreen: z.boolean().optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+
+const uiReadParamsSchema = z
+  .object({
+    view: uiViewSchema.optional(),
+    entityId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+  .optional()
+
+const nativeReadParamsSchema = z
+  .object({
+    route: z.enum(['gallery', 'thread', 'iteration']),
+    id: z.string().trim().min(1).optional(),
+    iterationId: z.string().trim().min(1).optional(),
+    limit: z.number().int().min(1).max(16).optional(),
+  })
+  .superRefine((value, context) => {
+    if (value.route !== 'gallery' && !value.id) {
+      context.addIssue({
+        code: 'custom',
+        path: ['id'],
+        message: 'id is required for the thread route.',
+      })
+    }
+    if (value.route === 'iteration' && !value.iterationId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['iterationId'],
+        message: 'iterationId is required for the iteration route.',
+      })
+    }
+  })
+
+const showImageParamsSchema = z
+  .object({
+    imageId: z.string().trim().min(1),
+    fullscreen: z.boolean().optional(),
+  })
+  .strict()
+
+const emptyParamsSchema = z.object({}).strict().optional()
 
 const listParamsSchema = z
   .object({
@@ -677,6 +764,38 @@ function storePath(workspaceId?: string): string {
   return safePath(dataDir(workspaceId), STORE_FILE)
 }
 
+function uiIntentPath(workspaceId?: string): string {
+  return safePath(dataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<ImagesUiIntent | null> {
+  await ensureDir(dataDir(workspaceId))
+  return readJson<ImagesUiIntent | null>(uiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  intent: ImagesUiIntent | null,
+): Promise<void> {
+  await ensureDir(dataDir(workspaceId))
+  await writeJson(uiIntentPath(workspaceId), intent)
+}
+
+async function queueUiIntent(
+  workspaceId: string | undefined,
+  input: Omit<ImagesUiIntent, 'id' | 'createdAt'>,
+): Promise<ImagesUiIntent> {
+  const intent: ImagesUiIntent = {
+    id: randomUUID(),
+    ...input,
+    createdAt: new Date().toISOString(),
+  }
+  await writeUiIntent(workspaceId, intent)
+  return intent
+}
+
 function assetPath(
   workspaceId: string | undefined,
   threadId: string,
@@ -876,6 +995,160 @@ function serializeThread(thread: ImageThread, workspaceId?: string) {
   }
 }
 
+function nativeAssetPath(
+  thread: ImageThread,
+  iteration: ImageIteration,
+): string {
+  return `assets/${thread.id}/${iteration.fileName}`
+}
+
+function nativeImageCard(thread: ImageThread) {
+  const displayed = displayIteration(thread)
+  const status = threadStatus(thread)
+  return {
+    id: thread.id,
+    title: thread.title.slice(0, 72),
+    subtitle:
+      status === 'ready'
+        ? `${thread.iterations.length} ${thread.iterations.length === 1 ? 'image' : 'images'} · ${ASPECT_RATIOS[thread.aspectRatio].label}`
+        : status === 'generating'
+          ? 'Generating…'
+          : 'Needs attention',
+    badge:
+      status === 'ready' ? '' : status === 'generating' ? 'Working' : 'Failed',
+    imageURL: displayed ? nativeAssetPath(thread, displayed) : '',
+  }
+}
+
+function projectNativeImages(
+  threads: ImageThread[],
+  params: z.infer<typeof nativeReadParamsSchema>,
+) {
+  if (params.route === 'gallery') {
+    const limit = params.limit ?? 16
+    const visible = threads.slice(0, limit)
+    const imageCount = threads.reduce(
+      (count, thread) => count + thread.iterations.length,
+      0,
+    )
+    return {
+      summary: `${threads.length} ${threads.length === 1 ? 'thread' : 'threads'} · ${imageCount} ${imageCount === 1 ? 'image' : 'images'}`,
+      images: visible.map(nativeImageCard),
+      emptyStates:
+        threads.length === 0
+          ? [
+              {
+                title: 'No images yet',
+                description:
+                  'Ask Moldable to generate an image and it will appear here.',
+              },
+            ]
+          : [],
+      truncationNotice:
+        threads.length > visible.length
+          ? `Showing the ${visible.length} most recently updated threads.`
+          : '',
+    }
+  }
+
+  const thread = threads.find((candidate) => candidate.id === params.id)
+  if (!thread) return null
+  if (params.route === 'iteration') {
+    const iteration = thread.iterations.find(
+      (candidate) => candidate.id === params.iterationId,
+    )
+    if (!iteration) return null
+    return {
+      id: iteration.id,
+      threadId: thread.id,
+      threadTitle: thread.title,
+      title: iteration.prompt.slice(0, 72) || thread.title,
+      prompt: iteration.prompt,
+      kindLabel: iteration.kind.replace('-', ' '),
+      aspectRatio: iteration.aspectRatio,
+      aspectRatioLabel: ASPECT_RATIOS[iteration.aspectRatio].label,
+      quality: iteration.quality,
+      size: iteration.size,
+      imageURL: nativeAssetPath(thread, iteration),
+    }
+  }
+  const status = threadStatus(thread)
+  const limit = params.limit ?? 16
+  const iterations = [...thread.iterations].reverse().slice(0, limit)
+  return {
+    threadId: thread.id,
+    title: thread.title,
+    prompt: thread.prompt,
+    statusLabel:
+      status === 'ready'
+        ? 'Ready'
+        : status === 'generating'
+          ? 'Generating'
+          : 'Generation failed',
+    statusTone:
+      status === 'ready'
+        ? 'success'
+        : status === 'generating'
+          ? 'pending'
+          : 'error',
+    detail: `${ASPECT_RATIOS[thread.aspectRatio].label} · ${thread.quality ?? 'auto'} quality · ${thread.iterations.length} ${thread.iterations.length === 1 ? 'image' : 'images'}`,
+    errorNotices:
+      status === 'failed'
+        ? [
+            {
+              title: 'Couldn’t finish this image',
+              message:
+                thread.errorMessage ??
+                'Try again from chat or the desktop app.',
+            },
+          ]
+        : [],
+    progressNotices:
+      status === 'generating'
+        ? [
+            {
+              title: 'Generation in progress',
+              message: 'This thread will update when the image is ready.',
+            },
+          ]
+        : [],
+    cancelActions:
+      status === 'generating'
+        ? [{ id: thread.id, label: 'Cancel generation' }]
+        : [],
+    retryActions:
+      status === 'failed' ? [{ id: thread.id, label: 'Retry generation' }] : [],
+    iterations: iterations.map((iteration, index) => ({
+      id: iteration.id,
+      threadId: thread.id,
+      imageURL: nativeAssetPath(thread, iteration),
+      title:
+        index === 0 ? 'Latest' : `Version ${thread.iterations.length - index}`,
+      subtitle: `${iteration.kind.replace('-', ' ')} · ${iteration.size}`,
+      prompt: iteration.prompt,
+    })),
+    iterationEmptyStates:
+      thread.iterations.length === 0
+        ? [
+            {
+              title:
+                status === 'generating'
+                  ? 'First image in progress'
+                  : 'No image available',
+              description:
+                status === 'generating'
+                  ? 'This thread will fill in when generation finishes.'
+                  : 'Return to the conversation to retry or revise the prompt.',
+            },
+          ]
+        : [],
+    truncationNotice:
+      thread.iterations.length > iterations.length
+        ? `Showing the ${iterations.length} newest versions.`
+        : '',
+  }
+}
+
 function titleFromPrompt(prompt: string): string {
   const words = prompt
     .replace(/\s+/g, ' ')
@@ -892,28 +1165,6 @@ function titleFromFileName(name: string): string {
     .replace(/\s+/g, ' ')
     .trim()
   return baseName || 'Imported image'
-}
-
-function fileExtensionForMime(mimeType: string): string | null {
-  switch (mimeType.toLowerCase()) {
-    case 'image/png':
-      return 'png'
-    case 'image/jpeg':
-    case 'image/jpg':
-      return 'jpg'
-    case 'image/webp':
-      return 'webp'
-    case 'image/gif':
-      return 'gif'
-    case 'image/svg+xml':
-      return 'svg'
-    case 'image/heic':
-      return 'heic'
-    case 'image/heif':
-      return 'heif'
-    default:
-      return null
-  }
 }
 
 function fileExtensionForName(name: string): string | null {
@@ -2740,6 +2991,29 @@ app.get('/api/images', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    return c.json(await readUiIntent(getWorkspaceId(c.req.raw)))
+  } catch (error) {
+    return c.json(errorResponse(error, 'Failed to read UI intent'), 500)
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const workspaceId = getWorkspaceId(c.req.raw)
+    const expectedId = c.req.query('id')
+    const intent = await readUiIntent(workspaceId)
+    if (!intent || (expectedId && expectedId !== intent.id)) {
+      return c.json({ ok: true, deleted: false })
+    }
+    await writeUiIntent(workspaceId, null)
+    return c.json({ ok: true, deleted: true })
+  } catch (error) {
+    return c.json(errorResponse(error, 'Failed to acknowledge UI intent'), 500)
+  }
+})
+
 app.post('/api/images/import', async (c) => {
   try {
     const workspaceId = getWorkspaceId(c.req.raw)
@@ -2926,6 +3200,190 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result,
+      })
+    }
+
+    if (body.method === 'images.ui.describe') {
+      emptyParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: {
+          views: IMAGES_UI_VIEWS,
+          entities:
+            'Use an image thread id from images.list as entityId. Individual iteration ids are available from images.get and may be passed as params.iterationId.',
+        },
+      })
+    }
+
+    if (body.method === 'images.ui.navigate') {
+      const params = uiNavigateParamsSchema.parse(body.params)
+      if (params.view === 'gallery') {
+        if (params.entityId || params.params) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['params'],
+              message: 'The gallery view takes no entityId or params.',
+            },
+          ])
+        }
+      } else {
+        if (!params.entityId) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['entityId'],
+              message: 'The image view requires an image thread entityId.',
+            },
+          ])
+        }
+        const thread = (await loadThreads(workspaceId)).find(
+          (candidate) => candidate.id === params.entityId,
+        )
+        if (!thread) {
+          return c.json({
+            ok: false,
+            error: {
+              code: 'image_not_found',
+              message: `Image thread ${params.entityId} was not found.`,
+            },
+          })
+        }
+        const iterationId = params.params?.iterationId
+        if (
+          iterationId &&
+          !thread.iterations.some((iteration) => iteration.id === iterationId)
+        ) {
+          return c.json({
+            ok: false,
+            error: {
+              code: 'image_iteration_not_found',
+              message: `Image iteration ${iterationId} was not found in thread ${thread.id}.`,
+            },
+          })
+        }
+      }
+      const intent = await queueUiIntent(workspaceId, params)
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'images.ui.showImage') {
+      const params = showImageParamsSchema.parse(body.params)
+      const threads = await loadThreads(workspaceId)
+      const directThread = threads.find(
+        (thread) => thread.id === params.imageId,
+      )
+      const containingThread = directThread
+        ? undefined
+        : threads.find((thread) =>
+            thread.iterations.some(
+              (iteration) => iteration.id === params.imageId,
+            ),
+          )
+      const thread = directThread ?? containingThread
+      if (!thread) {
+        return c.json({
+          ok: false,
+          error: {
+            code: 'image_not_found',
+            message: `Image or image thread ${params.imageId} was not found.`,
+          },
+        })
+      }
+      const iterationId = directThread ? undefined : params.imageId
+      const intent = await queueUiIntent(workspaceId, {
+        view: 'image',
+        entityId: thread.id,
+        params: {
+          ...(iterationId ? { iterationId } : {}),
+          ...(params.fullscreen !== undefined
+            ? { fullscreen: params.fullscreen }
+            : {}),
+        },
+      })
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'images.ui.showGallery') {
+      emptyParamsSchema.parse(body.params)
+      const intent = await queueUiIntent(workspaceId, { view: 'gallery' })
+      return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+    }
+
+    if (body.method === 'images.native.read') {
+      const params = nativeReadParamsSchema.parse(body.params)
+      const result = projectNativeImages(await loadThreads(workspaceId), params)
+      if (!result) {
+        return c.json({
+          ok: false,
+          error: {
+            code: 'image_not_found',
+            message: `Image thread ${params.id} was not found.`,
+          },
+        })
+      }
+      return c.json({ ok: true, result })
+    }
+
+    if (body.method === 'images.ui.read') {
+      const params = uiReadParamsSchema.parse(body.params)
+      const threads = await loadThreads(workspaceId)
+      if (params?.entityId) {
+        const thread = threads.find(
+          (candidate) => candidate.id === params.entityId,
+        )
+        if (!thread) {
+          return c.json({
+            ok: false,
+            error: {
+              code: 'image_not_found',
+              message: `Image thread ${params.entityId} was not found.`,
+            },
+          })
+        }
+        return c.json({
+          ok: true,
+          result: {
+            view: 'image',
+            image: serializeThread(thread, workspaceId),
+            collection: {
+              threadCount: threads.length,
+              imageCount: threads.reduce(
+                (count, candidate) => count + candidate.iterations.length,
+                0,
+              ),
+            },
+          },
+        })
+      }
+      if (params?.view === 'image') {
+        throw new z.ZodError([
+          {
+            code: 'custom',
+            path: ['entityId'],
+            message: 'Reading the image view requires an entityId.',
+          },
+        ])
+      }
+      return c.json({
+        ok: true,
+        result: {
+          view: 'gallery',
+          collection: {
+            threadCount: threads.length,
+            imageCount: threads.reduce(
+              (count, thread) => count + thread.iterations.length,
+              0,
+            ),
+            generatingCount: threads.filter(
+              (thread) => threadStatus(thread) === 'generating',
+            ).length,
+            failedCount: threads.filter(
+              (thread) => threadStatus(thread) === 'failed',
+            ).length,
+          },
+          images: threads.map((thread) => serializeThread(thread, workspaceId)),
+        },
       })
     }
 

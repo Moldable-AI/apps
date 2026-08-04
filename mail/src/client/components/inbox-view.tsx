@@ -518,9 +518,7 @@ function MessageRow({
               ? formatSnoozedUntilTime(message)
               : formatMessageTime(message)}
           </span>
-          {message.starred ? (
-            <span className="text-amber-500 dark:text-amber-400">★</span>
-          ) : null}
+          {message.starred ? <span className="text-warning">★</span> : null}
         </div>
       </button>
       {showActions && !selectionActive ? (

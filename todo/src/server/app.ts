@@ -7,8 +7,11 @@ import {
   writeJson,
 } from '@moldable-ai/storage'
 import type { AppCommand, CommandsResponse } from '@moldable-ai/ui'
+import { TODO_UI_VIEWS } from '@/lib/types'
+import type { TodoUiIntent, TodoUiView } from '@/lib/types'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
+import { unlink } from 'node:fs/promises'
 import { z } from 'zod'
 
 interface Todo {
@@ -90,8 +93,54 @@ const todoUpdateParamsSchema = z.object({
   dueDate: z.string().nullable().optional(),
 })
 
+const todoUiViewSchema = z.enum(TODO_UI_VIEWS)
+const uiDescribeParamsSchema = z.object({}).optional()
+const uiNavigateParamsSchema = z.object({
+  view: todoUiViewSchema,
+  entityId: z.string().trim().min(1).max(160).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const uiShowParamsSchema = z.object({}).optional()
+const uiReadParamsSchema = z
+  .object({
+    view: todoUiViewSchema.optional(),
+    entityId: z.string().trim().min(1).max(160).optional(),
+  })
+  .optional()
+const nativeReadParamsSchema = z
+  .object({
+    view: todoUiViewSchema,
+    limit: z.number().int().min(1).max(100).optional(),
+  })
+  .strict()
+
+const TODO_UI_VIEW_DESCRIPTIONS = [
+  {
+    id: 'all',
+    name: 'All todos',
+    description:
+      'The main Todo list with active items first and completed items below. entityId may identify a todo to focus.',
+  },
+  {
+    id: 'active',
+    name: 'Active todos',
+    description:
+      'The Todo list filtered to unfinished items. entityId may identify an active todo to focus.',
+  },
+  {
+    id: 'completed',
+    name: 'Completed todos',
+    description:
+      'The Todo list filtered to finished items. entityId may identify a completed todo to focus.',
+  },
+] satisfies Array<{ id: TodoUiView; name: string; description: string }>
+
 function getTodosPath(workspaceId?: string): string {
   return safePath(getAppDataDir(workspaceId), 'todos.json')
+}
+
+function getUiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
 }
 
 async function loadTodos(workspaceId?: string): Promise<Todo[]> {
@@ -102,6 +151,134 @@ async function loadTodos(workspaceId?: string): Promise<Todo[]> {
 async function saveTodos(todos: Todo[], workspaceId?: string): Promise<void> {
   await ensureDir(getAppDataDir(workspaceId))
   await writeJson(getTodosPath(workspaceId), todos)
+}
+
+async function readUiIntent(
+  workspaceId?: string,
+): Promise<TodoUiIntent | null> {
+  return readJson<TodoUiIntent | null>(getUiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  workspaceId: string | undefined,
+  input: {
+    view: TodoUiView
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+) {
+  await ensureDir(getAppDataDir(workspaceId))
+  const intent: TodoUiIntent = {
+    id: crypto.randomUUID(),
+    ...input,
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(getUiIntentPath(workspaceId), intent)
+  return intent
+}
+
+function resolveUiNavigation(
+  todos: Todo[],
+  input: z.infer<typeof uiNavigateParamsSchema>,
+) {
+  if (input.entityId) {
+    const todo = todos.find((item) => item.id === input.entityId)
+    if (!todo) throw new Error('todo_not_found')
+    if (input.view === 'active' && todo.completed) {
+      throw new Error('todo_not_in_view')
+    }
+    if (input.view === 'completed' && !todo.completed) {
+      throw new Error('todo_not_in_view')
+    }
+  }
+  return input
+}
+
+function formatTodoDate(value: string | null) {
+  if (!value) return 'No due date'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Date unavailable'
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(date)
+}
+
+function nativeTodo(todo: Todo) {
+  return {
+    ...todo,
+    dueDateLabel: formatTodoDate(todo.dueDate),
+    priorityLabel:
+      todo.priority.charAt(0).toUpperCase() + todo.priority.slice(1),
+    completionLabel: todo.completed ? 'Completed' : 'Active',
+    completedLabel: todo.completed ? 'Yes' : 'No',
+    createdAtLabel: formatTodoDate(todo.createdAt),
+    updatedAtLabel: formatTodoDate(todo.updatedAt),
+    leadingIcon: todo.completed
+      ? 'checkmark.circle.fill'
+      : todo.priority === 'high'
+        ? 'exclamationmark.circle.fill'
+        : todo.dueDate
+          ? 'calendar.badge.clock'
+          : 'circle',
+    statusActions: [
+      {
+        label: todo.completed ? 'Reopen' : 'Mark complete',
+        id: todo.id,
+        completed: !todo.completed,
+      },
+    ],
+  }
+}
+
+function readTodoView(
+  todos: Todo[],
+  params: z.infer<typeof uiReadParamsSchema>,
+) {
+  if (params?.entityId) {
+    const todo = todos.find((item) => item.id === params.entityId)
+    if (!todo) throw new Error('todo_not_found')
+    return { view: params.view ?? 'all', todo }
+  }
+
+  const view = params?.view ?? 'all'
+  const visibleTodos = todos.filter((todo) => {
+    if (view === 'active') return !todo.completed
+    if (view === 'completed') return todo.completed
+    return true
+  })
+  return {
+    view,
+    summary: {
+      total: todos.length,
+      totalLabel: String(todos.length),
+      active: todos.filter((todo) => !todo.completed).length,
+      activeLabel: String(todos.filter((todo) => !todo.completed).length),
+      completed: todos.filter((todo) => todo.completed).length,
+      completedLabel: String(todos.filter((todo) => todo.completed).length),
+    },
+    todos: visibleTodos.map(nativeTodo),
+    emptyStates:
+      visibleTodos.length === 0
+        ? [
+            {
+              title:
+                view === 'completed'
+                  ? 'Nothing completed yet'
+                  : view === 'active'
+                    ? 'Nothing left to do'
+                    : 'No todos yet',
+              description:
+                view === 'completed'
+                  ? 'Completed todos will collect here.'
+                  : view === 'active'
+                    ? 'You are caught up in this workspace.'
+                    : 'Add your first todo from the desktop app.',
+            },
+          ]
+        : [],
+  }
 }
 
 function getRpcWorkspaceId(request: Request): string | undefined {
@@ -225,7 +402,7 @@ app.get('/api/moldable/today', async (c) => {
         {
           type: 'rpc',
           label: 'Mark done',
-          method: 'todos.complete',
+          method: 'todo.complete',
           params: { id: top.id, completed: true },
         },
         { type: 'open-app', label: 'Open' },
@@ -260,7 +437,7 @@ app.get('/api/moldable/today', async (c) => {
         {
           type: 'rpc',
           label: 'Mark done',
-          method: 'todos.complete',
+          method: 'todo.complete',
           params: { id: top.id, completed: true },
         },
         { type: 'open-app', label: 'Open' },
@@ -339,6 +516,54 @@ app.get('/api/todos', async (c) => {
   }
 })
 
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    return c.json(await readUiIntent(getWorkspaceFromRequest(c.req.raw)))
+  } catch (error) {
+    return c.json(
+      {
+        error:
+          error instanceof Error ? error.message : 'Failed to read UI intent',
+      },
+      500,
+    )
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id) return c.json({ error: 'An intent id is required.' }, 400)
+    const workspaceId = getWorkspaceFromRequest(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    const deleted = intent?.id === id
+    if (deleted) {
+      await unlink(getUiIntentPath(workspaceId)).catch((error: unknown) => {
+        if (
+          !(
+            error instanceof Error &&
+            'code' in error &&
+            error.code === 'ENOENT'
+          )
+        ) {
+          throw error
+        }
+      })
+    }
+    return c.json({ ok: true, deleted })
+  } catch (error) {
+    return c.json(
+      {
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Failed to acknowledge UI intent',
+      },
+      500,
+    )
+  }
+})
+
 app.post('/api/todos', async (c) => {
   try {
     const workspaceId = getWorkspaceFromRequest(c.req.raw)
@@ -358,12 +583,67 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = rpcRequestSchema.parse(await c.req.json())
     const todos = await loadTodos(workspaceId)
 
-    if (body.method === 'todos.list' || body.method === 'todos.search') {
+    if (body.method === 'todo.ui.describe') {
+      uiDescribeParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: {
+          views: TODO_UI_VIEW_DESCRIPTIONS,
+          entities: 'Use todo ids returned by todo.list.',
+        },
+      })
+    }
+
+    if (body.method === 'todo.ui.navigate') {
+      const params = resolveUiNavigation(
+        todos,
+        uiNavigateParamsSchema.parse(body.params),
+      )
+      const intent = await writeUiIntent(workspaceId, params)
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (body.method === 'todo.ui.show') {
+      uiShowParamsSchema.parse(body.params)
+      const intent = await writeUiIntent(workspaceId, { view: 'all' })
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: intent.id },
+      })
+    }
+
+    if (body.method === 'todo.ui.read') {
+      const params = uiReadParamsSchema.parse(body.params)
+      return c.json({ ok: true, result: readTodoView(todos, params) })
+    }
+
+    if (body.method === 'todo.native.read') {
+      const params = nativeReadParamsSchema.parse(body.params)
+      const result = readTodoView(todos, { view: params.view })
+      const limit = params.limit ?? 50
+      const visibleTodos = result.todos ?? []
+      return c.json({
+        ok: true,
+        result: {
+          ...result,
+          todos: visibleTodos.slice(0, limit),
+          truncationNotice:
+            visibleTodos.length > limit
+              ? `Showing the first ${limit} of ${visibleTodos.length} todos.`
+              : '',
+        },
+      })
+    }
+
+    if (body.method === 'todo.list' || body.method === 'todo.search') {
       const params = todoListParamsSchema.parse(body.params)
       return c.json({ ok: true, result: filterTodos(todos, params) })
     }
 
-    if (body.method === 'todos.get') {
+    if (body.method === 'todo.get') {
       const params = todoGetParamsSchema.parse(body.params)
       const todo = todos.find((item) => item.id === params.id)
 
@@ -380,10 +660,10 @@ app.post('/api/moldable/rpc', async (c) => {
         )
       }
 
-      return c.json({ ok: true, result: todo })
+      return c.json({ ok: true, result: nativeTodo(todo) })
     }
 
-    if (body.method === 'todos.create') {
+    if (body.method === 'todo.create') {
       const params = todoCreateParamsSchema.parse(body.params)
       const now = new Date().toISOString()
       const todo: Todo = {
@@ -400,7 +680,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: todo })
     }
 
-    if (body.method === 'todos.update' || body.method === 'todos.complete') {
+    if (body.method === 'todo.update' || body.method === 'todo.complete') {
       const params = todoUpdateParamsSchema.parse(body.params)
       const index = todos.findIndex((item) => item.id === params.id)
 
@@ -430,7 +710,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: todos[index] })
     }
 
-    if (body.method === 'todos.delete') {
+    if (body.method === 'todo.delete') {
       const params = todoGetParamsSchema.parse(body.params)
       const filtered = todos.filter((item) => item.id !== params.id)
 
@@ -477,6 +757,27 @@ app.post('/api/moldable/rpc', async (c) => {
     }
 
     console.error('Todo RPC failed:', error)
+    if (error instanceof Error && error.message === 'todo_not_found') {
+      return c.json(
+        {
+          ok: false,
+          error: { code: 'todo_not_found', message: 'Todo was not found.' },
+        },
+        404,
+      )
+    }
+    if (error instanceof Error && error.message === 'todo_not_in_view') {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'todo_not_in_view',
+            message: 'Todo does not belong to the requested filtered view.',
+          },
+        },
+        400,
+      )
+    }
     return c.json(
       {
         ok: false,

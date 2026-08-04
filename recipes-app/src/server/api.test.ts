@@ -110,7 +110,7 @@ describe('folder routes', () => {
 describe('recipe routes', () => {
   it('rejects whitespace-only RPC recipe titles', async () => {
     const res = await jsonReq('/api/moldable/rpc', 'POST', {
-      method: 'recipes.create',
+      method: 'recipes-app.create',
       params: { title: '   ' },
     })
 

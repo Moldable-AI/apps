@@ -335,6 +335,11 @@ export async function generateCareProfile(
       schemaName: 'PlantCare',
       schemaDescription:
         'Structured care profile for a single house plant, including a watering interval in days and a concise Markdown care guide.',
+      // Plant creation is an interactive action. Keep the optional AI enrichment
+      // bounded so a slow model cannot make the caller think the save failed and
+      // retry, which previously produced duplicate plants.
+      maxOutputTokens: 900,
+      timeoutMs: 12_000,
     })
 
     if (!care || typeof care !== 'object') return undefined

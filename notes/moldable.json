@@ -1,4 +1,5 @@
 {
+  "nativeUI": "native-ui.json",
   "name": "Notes",
   "version": "0.1.12",
   "aliases": ["notepad", "writing"],
@@ -13,8 +14,8 @@
   "category": "productivity",
   "tags": ["notes", "markdown", "writing", "keep"],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
-    "@moldable-ai/editor": "^0.1.18",
+    "@moldable-ai/ui": "^0.2.41",
+    "@moldable-ai/editor": "^0.1.39",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -26,7 +27,38 @@
         "description": "Read and manage notes in the active workspace.",
         "scopes": [
           {
+            "id": "notes.native.read",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Read the mobile Notes experience",
+            "description": "Return a bounded route-specific projection for the active notes list, search results, or one note.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "route": {
+                  "type": "string",
+                  "enum": ["home", "search", "note"]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "query": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 50
+                }
+              },
+              "required": ["route"],
+              "additionalProperties": false
+            }
+          },
+          {
             "id": "notes.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List notes",
             "description": "List notes with optional archive, deleted, label, and text filters.",
             "inputSchema": {
@@ -57,6 +89,8 @@
           },
           {
             "id": "notes.search",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Search notes",
             "description": "Search note titles, content, and labels.",
             "inputSchema": {
@@ -84,8 +118,10 @@
           },
           {
             "id": "notes.get",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Get note",
-            "description": "Get one note by ID, including full content.",
+            "description": "Read one note by ID, including its full content. For voice requests without an ID, use notes.search first.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -98,6 +134,8 @@
           },
           {
             "id": "notes.create",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create note",
             "description": "Create a new note.",
             "inputSchema": {
@@ -129,8 +167,10 @@
           },
           {
             "id": "notes.update",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update note",
-            "description": "Update note content, title, labels, pin/archive/deleted state, or color.",
+            "description": "Update one note's content, title, labels, pin/archive/deleted state, or color. For voice requests without an ID, use notes.search first.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -167,8 +207,10 @@
           },
           {
             "id": "notes.delete",
-            "name": "Delete note",
-            "description": "Move one note to deleted state.",
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Move note to Trash",
+            "description": "Move one note to Trash. This is recoverable with notes.restore. For voice requests without an ID, use notes.search first.",
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -177,6 +219,181 @@
                 }
               },
               "required": ["id"]
+            }
+          },
+          {
+            "id": "notes.restore",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "name": "Restore note from Trash",
+            "description": "Restore one trashed note by ID. For voice requests without an ID, use notes.search with includeDeleted true first.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"]
+            }
+          },
+          {
+            "id": "notes.deletePermanently",
+            "risk": "destructive",
+            "surfaces": ["voice"],
+            "name": "Permanently delete note",
+            "description": "Permanently delete one note by ID. This is destructive and cannot be undone. For voice requests without an ID, use notes.search first.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"]
+            }
+          },
+          {
+            "id": "notes.emptyTrash",
+            "risk": "destructive",
+            "surfaces": ["voice"],
+            "name": "Permanently empty Notes Trash",
+            "description": "Permanently delete every note currently in Trash. This is destructive and cannot be undone.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "notes.drive",
+        "name": "Notes drive controls",
+        "description": "Allow voice, chat, and approved apps to create, navigate, open, and read Notes views.",
+        "scopes": [
+          {
+            "id": "notes.ui.describe",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Describe Notes UI",
+            "description": "List Notes views and entity requirements in language suitable for a model.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "outputSchema": {
+              "type": "object"
+            }
+          },
+          {
+            "id": "notes.ui.navigate",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Navigate Notes UI",
+            "description": "Navigate to the note library or open one existing note by entityId.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["view"],
+              "additionalProperties": false,
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["notes", "note"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object"
+            }
+          },
+          {
+            "id": "notes.ui.openNote",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Open note",
+            "description": "Open one existing note in the markdown editor. This does not change the note.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["noteId"],
+              "additionalProperties": false,
+              "properties": {
+                "noteId": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object"
+            }
+          },
+          {
+            "id": "notes.ui.createNote",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "name": "Create and open note",
+            "description": "Create one note and queue its markdown editor before the Notes window opens. Use this single outcome for requests such as “open Notes and create a note that says I love you.”",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "labels": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "isPinned": {
+                  "type": "boolean"
+                },
+                "isArchived": {
+                  "type": "boolean"
+                },
+                "color": {
+                  "type": "string"
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object"
+            }
+          },
+          {
+            "id": "notes.ui.read",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Read Notes UI data",
+            "description": "Read a clean JSON representation of the note library or one note, including complete markdown content.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["notes", "note"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object"
             }
           }
         ]

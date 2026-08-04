@@ -7,7 +7,7 @@ import {
   Search,
 } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Input, ScrollArea, Spinner, cn } from '@moldable-ai/ui'
+import { Button, Input, ScrollArea, Spinner } from '@moldable-ai/ui'
 import { coverColorFromSeed } from '../../shared/book'
 import { type StoreBook, useInstallFromStore, useStoreList } from '../use-store'
 

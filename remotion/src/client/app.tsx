@@ -1,30 +1,103 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Film, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Button,
+  Toolbar,
   popMoldableNavigation,
   pushMoldableNavigation,
   resetMoldableNavigation,
   useMoldableNavigationPop,
+  useWorkspace,
 } from '@moldable-ai/ui'
+import type { RemotionUiIntent } from '@/lib/ui-intent'
 import { ProjectEditor } from '@/components/project-editor'
 import { ProjectList } from '@/components/project-list'
 
+type AppApiChangedMessage = {
+  type: 'moldable:app-api-changed'
+  workspaceId?: string
+  targetAppId?: string
+  method?: string
+}
+
 export default function App() {
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const queryClient = useQueryClient()
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
     null,
   )
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  const seenUiIntentIdsRef = useRef(new Set<string>())
 
-  const selectProject = (projectId: string) => {
-    if (selectedProjectId) popMoldableNavigation()
-    pushMoldableNavigation({ id: `project:${projectId}`, title: 'Project' })
-    setSelectedProjectId(projectId)
-  }
+  const selectProject = useCallback(
+    (projectId: string, title?: string) => {
+      if (selectedProjectId) popMoldableNavigation()
+      if (!projectId) {
+        setSelectedProjectId(null)
+        return
+      }
+      pushMoldableNavigation({
+        id: `project:${projectId}`,
+        title: title || 'Project',
+      })
+      setSelectedProjectId(projectId)
+    },
+    [selectedProjectId],
+  )
+
+  const refreshUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as RemotionUiIntent | null
+    if (!intent || seenUiIntentIdsRef.current.has(intent.id)) return
+
+    if (intent.view === 'projects') {
+      resetMoldableNavigation()
+      setSelectedProjectId(null)
+    } else if (intent.entityId) {
+      resetMoldableNavigation()
+      pushMoldableNavigation({
+        id: `project:${intent.entityId}`,
+        title: 'Project',
+      })
+      setSelectedProjectId(intent.entityId)
+    }
+
+    seenUiIntentIdsRef.current.add(intent.id)
+    await fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [fetchWithWorkspace])
 
   useEffect(() => {
     resetMoldableNavigation()
-  }, [])
+    seenUiIntentIdsRef.current.clear()
+    void refreshUiIntent()
+  }, [refreshUiIntent, workspaceId])
+
+  useEffect(() => {
+    const handleMessage = (event: MessageEvent<AppApiChangedMessage>) => {
+      const message = event.data
+      if (
+        message?.type !== 'moldable:app-api-changed' ||
+        message.targetAppId !== 'remotion' ||
+        message.workspaceId !== workspaceId
+      ) {
+        return
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ['projects', workspaceId],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: ['project', workspaceId],
+      })
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', handleMessage)
+    return () => window.removeEventListener('message', handleMessage)
+  }, [queryClient, refreshUiIntent, workspaceId])
 
   useMoldableNavigationPop(() => {
     setSelectedProjectId(null)
@@ -48,36 +121,53 @@ export default function App() {
       </div>
 
       <div className="relative flex-1 overflow-hidden">
-        <div className="absolute left-4 top-[17px] z-50">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground hover:text-foreground h-8 w-8 cursor-pointer"
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            title={isSidebarOpen ? 'Hide projects list' : 'Show projects list'}
-          >
-            {isSidebarOpen ? (
-              <PanelLeftClose className="h-5 w-5" />
-            ) : (
-              <PanelLeftOpen className="h-5 w-5" />
-            )}
-          </Button>
-        </div>
-
         {selectedProjectId ? (
-          <ProjectEditor projectId={selectedProjectId} />
+          <ProjectEditor
+            projectId={selectedProjectId}
+            sidebarOpen={isSidebarOpen}
+            onToggleSidebar={() => setIsSidebarOpen((open) => !open)}
+            onBack={() => {
+              popMoldableNavigation()
+              setSelectedProjectId(null)
+            }}
+          />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center">
-            <div className="bg-muted/50 rounded-full p-6">
-              <Film className="text-muted-foreground h-12 w-12" />
+          <div className="flex h-full flex-col">
+            <Toolbar
+              position="top"
+              variant="plain"
+              material="none"
+              inset={isSidebarOpen ? 'none' : 'auto'}
+              className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
+            >
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
+                onClick={() => setIsSidebarOpen((open) => !open)}
+                title={
+                  isSidebarOpen ? 'Hide projects list' : 'Show projects list'
+                }
+              >
+                {isSidebarOpen ? (
+                  <PanelLeftClose className="size-5" />
+                ) : (
+                  <PanelLeftOpen className="size-5" />
+                )}
+              </Button>
+            </Toolbar>
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
+              <div className="bg-muted/50 rounded-full p-6">
+                <Film className="text-muted-foreground h-12 w-12" />
+              </div>
+              <h2 className="text-foreground mt-4 text-xl font-semibold">
+                Select a Project
+              </h2>
+              <p className="text-muted-foreground mt-2 max-w-md text-center">
+                Choose a project from the sidebar or create a new one to start
+                editing your Remotion compositions.
+              </p>
             </div>
-            <h2 className="text-foreground mt-4 text-xl font-semibold">
-              Select a Project
-            </h2>
-            <p className="text-muted-foreground mt-2 max-w-md text-center">
-              Choose a project from the sidebar or create a new one to start
-              editing your Remotion compositions.
-            </p>
           </div>
         )}
       </div>

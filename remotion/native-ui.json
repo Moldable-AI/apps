@@ -1,0 +1,496 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Browse Remotion projects and inspect composition readiness and render settings",
+  "entryRoute": "library",
+  "routes": [
+    {
+      "id": "library",
+      "title": "Remotion",
+      "root": "library-root",
+      "query": {
+        "method": "remotion.native.read",
+        "params": { "route": "library", "limit": 24 }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "New video project",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create",
+                "displayLabel": "Create video project"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "library-root",
+          "component": "Column",
+          "children": [
+            "library-header",
+            "library-list",
+            "library-empty",
+            "library-truncation"
+          ]
+        },
+        {
+          "id": "library-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Video projects",
+          "subtitle": { "path": "/data/summary" }
+        },
+        {
+          "id": "library-list",
+          "component": "List",
+          "children": {
+            "path": "/data/projects",
+            "componentId": "library-project-button"
+          }
+        },
+        {
+          "id": "library-project-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "library-project-row",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "project",
+                "projectId": { "path": "id" },
+                "displayLabel": "Open video project"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-project-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "detail" }
+        },
+        {
+          "id": "library-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "library-empty-item"
+          }
+        },
+        {
+          "id": "library-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "film",
+          "compact": true
+        },
+        {
+          "id": "library-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "New video project",
+      "root": "create-root",
+      "initialData": { "name": "Untitled Project", "description": "" },
+      "components": [
+        {
+          "id": "create-root",
+          "component": "Column",
+          "children": [
+            "create-name",
+            "create-description",
+            "create-format",
+            "create-submit"
+          ]
+        },
+        {
+          "id": "create-name",
+          "component": "TextField",
+          "label": "Name",
+          "value": { "path": "/name" },
+          "variant": "shortText"
+        },
+        {
+          "id": "create-description",
+          "component": "TextField",
+          "label": "Description",
+          "value": { "path": "/description" },
+          "variant": "longText"
+        },
+        {
+          "id": "create-format",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Default format",
+          "message": "1920 × 1080 · 30 fps · 15 seconds. Fine-tune render settings on the project detail after creation.",
+          "icon": "rectangle.landscape",
+          "tone": "neutral"
+        },
+        {
+          "id": "create-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/name" } }
+              },
+              "message": "Enter a project name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-project",
+                "name": { "path": "/name" },
+                "description": { "path": "/description" }
+              }
+            }
+          }
+        },
+        {
+          "id": "create-submit-label",
+          "component": "Text",
+          "text": "Create project"
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "title": "Video project",
+      "root": "project-root",
+      "query": {
+        "method": "remotion.native.read",
+        "params": { "route": "project", "id": { "$route": "projectId" } }
+      },
+      "components": [
+        {
+          "id": "project-root",
+          "component": "Column",
+          "children": [
+            "project-title",
+            "project-description",
+            "project-status",
+            "project-updated",
+            "edit-header",
+            "edit-name",
+            "edit-description",
+            "save-metadata",
+            "project-header",
+            "project-metrics",
+            "project-components-header",
+            "project-components",
+            "project-empty-components",
+            "project-notice",
+            "delete-project-open"
+          ]
+        },
+        {
+          "id": "project-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "project-description",
+          "component": "Text",
+          "text": { "path": "/data/description" },
+          "variant": "body"
+        },
+        {
+          "id": "project-status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/statusLabel" },
+          "tone": "neutral",
+          "icon": "film.stack"
+        },
+        {
+          "id": "project-updated",
+          "component": "Text",
+          "text": { "path": "/data/updatedLabel" },
+          "variant": "caption"
+        },
+        {
+          "id": "edit-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Project details",
+          "subtitle": "Edit metadata without changing composition code"
+        },
+        {
+          "id": "edit-name",
+          "component": "TextField",
+          "label": "Name",
+          "value": { "path": "/data/title" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-description",
+          "component": "TextField",
+          "label": "Description",
+          "value": { "path": "/data/description" },
+          "variant": "longText"
+        },
+        {
+          "id": "save-metadata",
+          "component": "Button",
+          "variant": "primary",
+          "child": "save-metadata-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "save-project-metadata",
+                "projectId": { "path": "/data/id" },
+                "name": { "path": "/data/title" },
+                "description": { "path": "/data/description" }
+              }
+            }
+          }
+        },
+        {
+          "id": "save-metadata-label",
+          "component": "Text",
+          "text": "Save project details"
+        },
+        {
+          "id": "project-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Composition",
+          "subtitle": "Current render contract"
+        },
+        {
+          "id": "project-metrics",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/metrics",
+            "componentId": "project-metric"
+          },
+          "columns": 2,
+          "spacing": 12
+        },
+        {
+          "id": "project-metric",
+          "component": "Metric",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": { "path": "label" },
+          "value": { "path": "value" },
+          "detail": { "path": "detail" }
+        },
+        {
+          "id": "project-components-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Exports",
+          "subtitle": "Detected components"
+        },
+        {
+          "id": "project-components",
+          "component": "List",
+          "children": {
+            "path": "/data/components",
+            "componentId": "project-component-row"
+          }
+        },
+        {
+          "id": "project-component-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "subtitle": "Exported component",
+          "leadingIcon": "curlybraces"
+        },
+        {
+          "id": "project-empty-components",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyComponents",
+            "componentId": "project-empty-item"
+          }
+        },
+        {
+          "id": "project-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "curlybraces",
+          "compact": true
+        },
+        {
+          "id": "project-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Desktop renderer",
+          "message": "Playback, source editing, and video export use the Remotion runtime on your Mac. The iPhone app reports authoritative project state without simulating a render.",
+          "icon": "display",
+          "tone": "neutral"
+        },
+        {
+          "id": "delete-project-open",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-project-open-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "delete-project",
+                "projectId": { "path": "/data/id" },
+                "displayLabel": "Delete video project"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-project-open-label",
+          "component": "Text",
+          "text": "Delete project"
+        }
+      ]
+    },
+    {
+      "id": "delete-project",
+      "title": "Delete Project",
+      "root": "delete-project-root",
+      "query": {
+        "method": "remotion.native.read",
+        "params": { "route": "project", "id": { "$route": "projectId" } }
+      },
+      "components": [
+        {
+          "id": "delete-project-root",
+          "component": "Column",
+          "children": [
+            "delete-project-name",
+            "delete-project-warning",
+            "delete-project-field",
+            "delete-project-submit"
+          ]
+        },
+        {
+          "id": "delete-project-name",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/title" }
+        },
+        {
+          "id": "delete-project-warning",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Permanent deletion",
+          "message": "Type the exact project name below. This deletes project metadata, composition source, and workspace assets and cannot be undone.",
+          "icon": "exclamationmark.triangle",
+          "tone": "warning"
+        },
+        {
+          "id": "delete-project-field",
+          "component": "TextField",
+          "label": "Project name",
+          "placeholder": { "path": "/data/title" },
+          "value": { "path": "/data/deleteConfirmationName" },
+          "variant": "shortText"
+        },
+        {
+          "id": "delete-project-submit",
+          "component": "Button",
+          "variant": "default",
+          "child": "delete-project-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/deleteConfirmationName" } }
+              },
+              "message": "Type the exact project name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-project",
+                "projectId": { "path": "/data/id" },
+                "projectName": { "path": "/data/title" },
+                "confirmationName": { "path": "/data/deleteConfirmationName" },
+                "displayLabel": "Delete video project"
+              }
+            }
+          }
+        },
+        {
+          "id": "delete-project-submit-label",
+          "component": "Text",
+          "text": "Delete project permanently"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "create-project",
+      "method": "remotion.projects.create",
+      "params": {
+        "name": { "$context": "name" },
+        "description": { "$context": "description" }
+      },
+      "risk": "important",
+      "successMessage": "Video project created.",
+      "refreshRoute": "library"
+    },
+    {
+      "id": "save-project-metadata",
+      "method": "remotion.projects.update",
+      "params": {
+        "id": { "$context": "projectId" },
+        "name": { "$context": "name" },
+        "description": { "$context": "description" }
+      },
+      "risk": "important",
+      "successMessage": "Project details saved.",
+      "refreshRoute": "project"
+    },
+    {
+      "id": "delete-project",
+      "method": "remotion.projects.delete",
+      "params": {
+        "id": { "$context": "projectId" },
+        "confirmationName": { "$context": "confirmationName" }
+      },
+      "risk": "destructive",
+      "successMessage": "Video project deleted.",
+      "refreshRoute": "library",
+      "confirmation": {
+        "title": ["Delete ", { "$context": "projectName" }, "?"],
+        "message": "This permanently deletes the project, composition source, and workspace assets. The typed name will be verified again by Remotion.",
+        "confirmLabel": "Delete project"
+      }
+    }
+  ],
+  "limitations": [
+    "NativeUI can create projects, edit project metadata, and delete with typed-name plus destructive confirmation, but does not edit composition code, execute Remotion, render/export video, or present an unverified preview."
+  ]
+}

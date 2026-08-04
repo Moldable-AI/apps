@@ -1,6 +1,14 @@
 'use client'
 
-import { ArrowLeftRight, Loader2, Trash2, Volume2, VolumeX } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  Loader2,
+  Trash2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MarkdownEditor } from '@moldable-ai/editor'
 import {
@@ -16,7 +24,10 @@ import {
   Button,
   Input,
   ScrollArea,
+  Toolbar,
+  ToolbarActions,
   cn,
+  popMoldableNavigation,
   pushMoldableNavigation,
   resetMoldableNavigation,
   useMoldableNavigationPop,
@@ -25,6 +36,7 @@ import {
 import { LANGUAGES, Language, isRTL } from '@/lib/languages'
 import { TranslationError, translateText } from '@/lib/translate'
 import type { JournalEntry } from '@/lib/types'
+import type { ScriboUiIntent } from '@/lib/ui-intent'
 import { useDebouncedCallback } from '@/hooks/use-debounce'
 import { useElevenLabsTTS } from '@/hooks/use-elevenlabs-tts'
 import {
@@ -43,7 +55,8 @@ interface ErrorState {
 }
 
 export default function Home() {
-  const { fetchWithWorkspace } = useWorkspace()
+  const queryClient = useQueryClient()
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const { data: entries = [], isLoading } = useEntries()
   const { mutate: saveEntries } = useSaveEntries()
   const updateCache = useUpdateEntriesCache()
@@ -55,20 +68,13 @@ export default function Home() {
   const [translationError, setTranslationError] = useState<ErrorState | null>(
     null,
   )
-  const [entryBackStack, setEntryBackStack] = useState<string[]>([])
+  const [pendingUiIntent, setPendingUiIntent] = useState<ScriboUiIntent | null>(
+    null,
+  )
+  const seenUiIntentIds = useRef(new Set<string>())
 
   // Derive current entry from entries list
   const currentEntry = entries.find((e) => e.id === currentEntryId) ?? null
-
-  // Auto-select first entry when entries load
-  const hasAutoSelected = useRef(false)
-  if (!hasAutoSelected.current && entries.length > 0 && !currentEntryId) {
-    hasAutoSelected.current = true
-    const first = entries[0]!
-    setCurrentEntryId(first.id)
-    setSourceLanguage(first.sourceLanguage)
-    setTargetLanguage(first.targetLanguage)
-  }
 
   // AbortController for cancelling in-flight requests
   const abortControllerRef = useRef<AbortController | null>(null)
@@ -84,6 +90,38 @@ export default function Home() {
   useEffect(() => {
     resetMoldableNavigation()
   }, [])
+
+  const refreshUiIntent = useCallback(async () => {
+    const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+    if (!response.ok) return
+    const intent = (await response.json()) as ScriboUiIntent | null
+    if (!intent || seenUiIntentIds.current.has(intent.id)) return
+    setPendingUiIntent(intent)
+  }, [fetchWithWorkspace])
+
+  useEffect(() => {
+    seenUiIntentIds.current.clear()
+    setPendingUiIntent(null)
+    void refreshUiIntent()
+  }, [refreshUiIntent, workspaceId])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (
+        event.data?.type !== 'moldable:app-api-changed' ||
+        event.data.targetAppId !== 'scribo' ||
+        event.data.workspaceId !== workspaceId
+      ) {
+        return
+      }
+      void queryClient.invalidateQueries({
+        queryKey: ['entries', workspaceId],
+      })
+      void refreshUiIntent()
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [queryClient, refreshUiIntent, workspaceId])
 
   const applyEntrySelection = useCallback(
     (entry: JournalEntry) => {
@@ -101,13 +139,47 @@ export default function Home() {
     [stopTTS],
   )
 
-  useMoldableNavigationPop(() => {
-    const previousEntryId = entryBackStack[entryBackStack.length - 1]
-    const previousEntry = entries.find((entry) => entry.id === previousEntryId)
-    if (!previousEntry) return
+  useEffect(() => {
+    if (!pendingUiIntent || isLoading) return
 
-    setEntryBackStack((stack) => stack.slice(0, -1))
-    applyEntrySelection(previousEntry)
+    if (pendingUiIntent.view === 'documents') {
+      if (currentEntryId) popMoldableNavigation()
+      setCurrentEntryId(null)
+    } else {
+      const entry = entries.find(
+        (candidate) => candidate.id === pendingUiIntent.entityId,
+      )
+      if (!entry) return
+      if (entry.id !== currentEntryId) {
+        if (currentEntryId) popMoldableNavigation()
+        pushMoldableNavigation({
+          id: `entry:${entry.id}`,
+          title: entry.title || 'Entry',
+        })
+        applyEntrySelection(entry)
+      }
+    }
+
+    const intent = pendingUiIntent
+    seenUiIntentIds.current.add(intent.id)
+    setPendingUiIntent(null)
+    void fetchWithWorkspace(
+      `/api/moldable/ui-intent?id=${encodeURIComponent(intent.id)}`,
+      { method: 'DELETE' },
+    )
+  }, [
+    applyEntrySelection,
+    currentEntryId,
+    entries,
+    fetchWithWorkspace,
+    isLoading,
+    pendingUiIntent,
+  ])
+
+  useMoldableNavigationPop(() => {
+    setCurrentEntryId(null)
+    setTranslationError(null)
+    setIsTranslating(false)
   })
 
   const doTranslate = useCallback(
@@ -340,13 +412,11 @@ export default function Home() {
       return newEntries
     })
 
-    if (currentEntryId) {
-      setEntryBackStack((stack) => [...stack, currentEntryId].slice(-50))
-      pushMoldableNavigation({
-        id: `entry:${newEntry.id}`,
-        title: newEntry.title,
-      })
-    }
+    if (currentEntryId) popMoldableNavigation()
+    pushMoldableNavigation({
+      id: `entry:${newEntry.id}`,
+      title: newEntry.title,
+    })
     setCurrentEntryId(newEntry.id)
     setTranslationError(null)
   }, [currentEntryId, sourceLanguage, targetLanguage, updateCache, saveEntries])
@@ -382,14 +452,8 @@ export default function Home() {
 
         // If we deleted the current entry, select the first remaining entry
         if (entryId === currentEntryId) {
-          const nextEntry = newEntries[0]
-          if (nextEntry) {
-            setCurrentEntryId(nextEntry.id)
-            setSourceLanguage(nextEntry.sourceLanguage)
-            setTargetLanguage(nextEntry.targetLanguage)
-          } else {
-            setCurrentEntryId(null)
-          }
+          popMoldableNavigation()
+          setCurrentEntryId(null)
           setTranslationError(null)
           setIsTranslating(false)
         }
@@ -404,18 +468,23 @@ export default function Home() {
     (entry: JournalEntry) => {
       if (entry.id === currentEntryId) return
 
-      if (currentEntryId) {
-        setEntryBackStack((stack) => [...stack, currentEntryId].slice(-50))
-        pushMoldableNavigation({
-          id: `entry:${entry.id}`,
-          title: entry.title || 'Entry',
-        })
-      }
+      if (currentEntryId) popMoldableNavigation()
+      pushMoldableNavigation({
+        id: `entry:${entry.id}`,
+        title: entry.title || 'Entry',
+      })
 
       applyEntrySelection(entry)
     },
     [applyEntrySelection, currentEntryId],
   )
+
+  const closeEntry = useCallback(() => {
+    popMoldableNavigation()
+    setCurrentEntryId(null)
+    setTranslationError(null)
+    setIsTranslating(false)
+  }, [])
 
   const handleSwapLanguages = useCallback(() => {
     if (!currentEntry || !currentEntryId) return
@@ -455,8 +524,16 @@ export default function Home() {
   // Show loading state
   if (isLoading) {
     return (
-      <div className="bg-background flex h-screen items-center justify-center">
-        <Loader2 className="text-muted-foreground size-8 animate-spin" />
+      <div className="bg-background flex h-screen flex-col">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="border-0"
+        />
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <Loader2 className="text-muted-foreground size-8 animate-spin" />
+        </div>
       </div>
     )
   }
@@ -464,261 +541,284 @@ export default function Home() {
   // Show full-width empty state when no entries
   if (entries.length === 0) {
     return (
-      <div className="bg-background flex h-screen w-full overflow-x-hidden">
-        <EmptyState onCreateEntry={createNewEntry} className="flex-1" />
+      <div className="bg-background flex h-screen w-full flex-col overflow-x-hidden">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="border-0"
+        >
+          <ToolbarActions>
+            <Button
+              size="sm"
+              onClick={createNewEntry}
+              className="cursor-pointer"
+            >
+              New Entry
+            </Button>
+          </ToolbarActions>
+        </Toolbar>
+        <EmptyState onCreateEntry={createNewEntry} className="min-h-0 flex-1" />
       </div>
     )
   }
 
   return (
-    <div className="bg-background flex h-screen w-full overflow-x-hidden">
-      {/* Sidebar - Entry list */}
-      <aside className="border-border bg-sidebar flex min-h-0 w-72 shrink-0 flex-col border-r">
-        <header className="border-border flex h-12 items-center border-b px-2">
-          <Button size="sm" onClick={createNewEntry} className="w-full">
-            New Entry
-          </Button>
-        </header>
-
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="p-2">
-            {entries.map((entry) => (
-              <div
-                key={entry.id}
-                className={cn(
-                  'group relative mb-1 rounded-lg transition',
-                  currentEntryId === entry.id
-                    ? 'bg-sidebar-accent'
-                    : 'hover:bg-sidebar-accent/50',
-                )}
-              >
-                <button
-                  onClick={() => selectEntry(entry)}
-                  className="w-full cursor-pointer p-3 text-left"
-                >
-                  <div className="mb-1 line-clamp-1 pr-6 text-sm font-medium">
-                    {entry.title || 'Untitled'}
-                  </div>
-                  <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                    <span>
-                      {LANGUAGES[entry.sourceLanguage].flag} →{' '}
-                      {LANGUAGES[entry.targetLanguage].flag}
-                    </span>
-                    <span>·</span>
-                    <span>{entry.createdAt.toLocaleDateString()}</span>
-                  </div>
-                </button>
-
-                {/* Delete button - appears on hover */}
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <button
-                      onClick={(e) => e.stopPropagation()}
-                      className="hover:bg-destructive/10 hover:text-destructive absolute right-2 top-2 flex size-6 cursor-pointer items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-100"
-                      title="Delete entry"
-                    >
-                      <Trash2 className="size-3.5" />
-                    </button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete entry?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This will permanently delete &quot;
-                        {entry.title || 'Untitled'}&quot;. This action cannot be
-                        undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={() => deleteEntry(entry.id)}
-                        className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
-                      >
-                        Delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </div>
-            ))}
-          </div>
-        </ScrollArea>
-      </aside>
-
-      {/* Main editor area */}
-      <main className="flex min-w-0 flex-1 flex-col">
-        {/* Split editor */}
+    <div className="bg-background flex h-screen w-full flex-col overflow-x-hidden">
+      <Toolbar position="top" variant="plain" material="none">
         {currentEntry ? (
           <>
-            {/* Header row: title, language selector/flipper, speak button */}
-            <header className="border-border flex h-12 items-center border-b px-4">
-              <div className="mx-auto flex w-full min-w-0 max-w-6xl items-center gap-2">
-                <Input
-                  value={currentEntry.title ?? ''}
-                  onChange={(e) => handleTitleChange(e.target.value)}
-                  className="h-8 flex-1 border-none !bg-transparent px-0 text-lg font-medium shadow-none ring-0 focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
-                  placeholder="Entry title"
-                />
-
-                {/* Right side: language selector + separator + speak button */}
-                <div className="flex items-center gap-2">
-                  {/* Language selector with flipper */}
-                  <div className="flex items-center gap-1">
-                    <LanguagePicker
-                      value={sourceLanguage}
-                      onChange={handleSourceLanguageChange}
-                      excludeLanguage={targetLanguage}
-                    />
-                    <button
-                      onClick={handleSwapLanguages}
-                      className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors"
-                      title="Swap languages"
-                    >
-                      <ArrowLeftRight className="size-4" />
-                    </button>
-                    <LanguagePicker
-                      value={targetLanguage}
-                      onChange={handleTargetLanguageChange}
-                      excludeLanguage={sourceLanguage}
-                    />
-                    {isTranslating && (
-                      <Loader2 className="text-primary ml-1 size-4 animate-spin" />
-                    )}
-                  </div>
-
-                  {/* Vertical separator */}
-                  <div className="bg-border h-5 w-px" />
-
-                  {/* Speak button */}
-                  <button
-                    onClick={() => {
-                      if (isSpeaking) {
-                        stopTTS()
-                      } else if (currentEntry.translation) {
-                        speakTTS(currentEntry.translation, targetLanguage)
-                      }
-                    }}
-                    disabled={
-                      isTTSLoading ||
-                      isTranslating ||
-                      !currentEntry?.translation ||
-                      !!translationError
-                    }
-                    className={cn(
-                      'flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors',
-                      isSpeaking
-                        ? 'bg-primary text-primary-foreground'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                      (isTTSLoading ||
-                        isTranslating ||
-                        !currentEntry?.translation ||
-                        !!translationError) &&
-                        'cursor-not-allowed opacity-50',
-                    )}
-                    title={
-                      isSpeaking ? 'Stop speaking' : 'Listen to translation'
-                    }
-                  >
-                    {isTTSLoading ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : isSpeaking ? (
-                      <VolumeX className="size-4" />
-                    ) : (
-                      <Volume2 className="size-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-            </header>
-
-            <div className="relative mx-auto flex w-full max-w-6xl flex-1 overflow-hidden">
-              {/* Source text */}
-              <div className="border-border flex min-w-0 flex-1 flex-col border-r">
-                <div
-                  dir={isRTL(sourceLanguage) ? 'rtl' : 'ltr'}
-                  className="min-w-0 flex-1 overflow-auto p-6 pb-[var(--chat-safe-padding)]"
-                >
-                  <MarkdownEditor
-                    value={currentEntry.content}
-                    onChange={handleTextChange}
-                    placeholder={`Write in ${LANGUAGES[sourceLanguage].name}...`}
-                    autoFocus
-                    minHeight="100%"
-                    maxHeight="none"
-                    hideMarkdownHint
-                    contentClassName="prose-base! break-words [overflow-wrap:anywhere]"
-                  />
-                </div>
-              </div>
-
-              {/* Translation */}
-              <div className="bg-primary/5 flex min-w-0 flex-1 flex-col">
-                {translationError ? (
-                  <div className="min-w-0 flex-1 overflow-auto p-6 pb-[var(--chat-safe-padding)]">
-                    <div className="border-warning bg-warning/10 rounded-lg border p-4">
-                      <div className="text-warning-foreground mb-2 font-medium">
-                        {translationError.code === 'MISSING_API_KEY'
-                          ? '⚠️ API Key Required'
-                          : '⚠️ Translation Error'}
-                      </div>
-                      <div className="text-warning-foreground/80 mb-3 text-sm">
-                        {translationError.message}
-                      </div>
-                      {translationError.code === 'MISSING_API_KEY' && (
-                        <div className="text-warning-foreground/60 text-xs">
-                          <div className="mb-1 font-medium">Quick setup:</div>
-                          <ol className="list-inside list-decimal space-y-1">
-                            <li>
-                              Get a free key at{' '}
-                              <a
-                                href="https://www.deepl.com/pro-api"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="underline"
-                              >
-                                deepl.com/pro-api
-                              </a>
-                            </li>
-                            <li>
-                              Add{' '}
-                              <code className="bg-warning/20 rounded px-1">
-                                DEEPL_API_KEY
-                              </code>{' '}
-                              in Moldable Settings &gt; Vault
-                            </li>
-                            <li>Restart the app</li>
-                          </ol>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    dir={isRTL(targetLanguage) ? 'rtl' : 'ltr'}
-                    className={cn(
-                      'min-w-0 flex-1 overflow-auto break-words p-6 pb-[var(--chat-safe-padding)] [overflow-wrap:anywhere]',
-                      isTranslating && 'opacity-50',
-                    )}
-                  >
-                    <TranslationView
-                      translation={currentEntry.translation}
-                      targetLanguage={targetLanguage}
-                      sourceLanguage={sourceLanguage}
-                      isTranslating={isTranslating}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={closeEntry}
+              title="Back to entries"
+              aria-label="Back to entries"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors"
+            >
+              <ArrowLeft className="size-4" />
+            </button>
+            <Input
+              value={currentEntry.title ?? ''}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              className="h-8 w-full min-w-0 max-w-md border-none !bg-transparent px-0 text-base font-medium shadow-none ring-0 focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
+              placeholder="Entry title"
+            />
+            <div className="min-w-6 flex-1" />
           </>
         ) : (
-          // Entry exists but not selected - auto-select first entry
-          <div className="text-muted-foreground flex flex-1 items-center justify-center">
-            Select an entry from the sidebar
-          </div>
+          <div className="min-w-0 flex-1" />
         )}
-      </main>
+
+        <ToolbarActions className="gap-2">
+          {currentEntry ? (
+            <>
+              <div className="flex items-center gap-1">
+                <LanguagePicker
+                  value={sourceLanguage}
+                  onChange={handleSourceLanguageChange}
+                  excludeLanguage={targetLanguage}
+                />
+                <button
+                  onClick={handleSwapLanguages}
+                  className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors"
+                  title="Swap languages"
+                >
+                  <ArrowLeftRight className="size-4" />
+                </button>
+                <LanguagePicker
+                  value={targetLanguage}
+                  onChange={handleTargetLanguageChange}
+                  excludeLanguage={sourceLanguage}
+                />
+                {isTranslating && (
+                  <Loader2 className="text-primary ml-1 size-4 animate-spin" />
+                )}
+              </div>
+              <div className="bg-border h-5 w-px" />
+              <button
+                onClick={() => {
+                  if (isSpeaking) {
+                    stopTTS()
+                  } else if (currentEntry.translation) {
+                    speakTTS(currentEntry.translation, targetLanguage)
+                  }
+                }}
+                disabled={
+                  isTTSLoading ||
+                  isTranslating ||
+                  !currentEntry.translation ||
+                  !!translationError
+                }
+                className={cn(
+                  'flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors',
+                  isSpeaking
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  (isTTSLoading ||
+                    isTranslating ||
+                    !currentEntry.translation ||
+                    !!translationError) &&
+                    'cursor-not-allowed opacity-50',
+                )}
+                title={isSpeaking ? 'Stop speaking' : 'Listen to translation'}
+              >
+                {isTTSLoading ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : isSpeaking ? (
+                  <VolumeX className="size-4" />
+                ) : (
+                  <Volume2 className="size-4" />
+                )}
+              </button>
+            </>
+          ) : null}
+          <Button size="sm" onClick={createNewEntry} className="cursor-pointer">
+            New Entry
+          </Button>
+        </ToolbarActions>
+      </Toolbar>
+      <div className="flex min-h-0 flex-1 overflow-x-hidden">
+        {/* Sidebar - Entry list */}
+        <aside className="border-border bg-sidebar flex min-h-0 w-72 shrink-0 flex-col border-r">
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="p-2">
+              {entries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className={cn(
+                    'group relative mb-1 rounded-lg transition',
+                    currentEntryId === entry.id
+                      ? 'bg-sidebar-accent'
+                      : 'hover:bg-sidebar-accent/50',
+                  )}
+                >
+                  <button
+                    onClick={() => selectEntry(entry)}
+                    className="w-full cursor-pointer p-3 text-left"
+                  >
+                    <div className="mb-1 line-clamp-1 pr-6 text-sm font-medium">
+                      {entry.title || 'Untitled'}
+                    </div>
+                    <div className="text-muted-foreground flex items-center gap-2 text-xs">
+                      <span>
+                        {LANGUAGES[entry.sourceLanguage].flag} →{' '}
+                        {LANGUAGES[entry.targetLanguage].flag}
+                      </span>
+                      <span>·</span>
+                      <span>{entry.createdAt.toLocaleDateString()}</span>
+                    </div>
+                  </button>
+
+                  {/* Delete button - appears on hover */}
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <button
+                        onClick={(e) => e.stopPropagation()}
+                        className="hover:bg-destructive/10 hover:text-destructive absolute right-2 top-2 flex size-6 cursor-pointer items-center justify-center rounded opacity-0 transition-opacity group-hover:opacity-100"
+                        title="Delete entry"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete entry?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          This will permanently delete &quot;
+                          {entry.title || 'Untitled'}&quot;. This action cannot
+                          be undone.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => deleteEntry(entry.id)}
+                          className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
+                        >
+                          Delete
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+        </aside>
+
+        {/* Main editor area */}
+        <main className="flex min-w-0 flex-1 flex-col">
+          {/* Split editor */}
+          {currentEntry ? (
+            <>
+              <div className="relative mx-auto flex w-full max-w-6xl flex-1 overflow-hidden">
+                {/* Source text */}
+                <div className="border-border flex min-w-0 flex-1 flex-col border-r">
+                  <div
+                    dir={isRTL(sourceLanguage) ? 'rtl' : 'ltr'}
+                    className="min-w-0 flex-1 overflow-auto p-6 pb-[var(--chat-safe-padding)]"
+                  >
+                    <MarkdownEditor
+                      value={currentEntry.content}
+                      onChange={handleTextChange}
+                      placeholder={`Write in ${LANGUAGES[sourceLanguage].name}...`}
+                      autoFocus
+                      minHeight="100%"
+                      maxHeight="none"
+                      hideMarkdownHint
+                      contentClassName="prose-base! break-words [overflow-wrap:anywhere]"
+                    />
+                  </div>
+                </div>
+
+                {/* Translation */}
+                <div className="bg-primary/5 flex min-w-0 flex-1 flex-col">
+                  {translationError ? (
+                    <div className="min-w-0 flex-1 overflow-auto p-6 pb-[var(--chat-safe-padding)]">
+                      <div className="border-warning bg-warning/10 rounded-lg border p-4">
+                        <div className="text-warning-foreground mb-2 font-medium">
+                          {translationError.code === 'MISSING_API_KEY'
+                            ? '⚠️ API Key Required'
+                            : '⚠️ Translation Error'}
+                        </div>
+                        <div className="text-warning-foreground/80 mb-3 text-sm">
+                          {translationError.message}
+                        </div>
+                        {translationError.code === 'MISSING_API_KEY' && (
+                          <div className="text-warning-foreground/60 text-xs">
+                            <div className="mb-1 font-medium">Quick setup:</div>
+                            <ol className="list-inside list-decimal space-y-1">
+                              <li>
+                                Get a free key at{' '}
+                                <a
+                                  href="https://www.deepl.com/pro-api"
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline"
+                                >
+                                  deepl.com/pro-api
+                                </a>
+                              </li>
+                              <li>
+                                Add{' '}
+                                <code className="bg-warning/20 rounded px-1">
+                                  DEEPL_API_KEY
+                                </code>{' '}
+                                in Moldable Settings &gt; Vault
+                              </li>
+                              <li>Restart the app</li>
+                            </ol>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      dir={isRTL(targetLanguage) ? 'rtl' : 'ltr'}
+                      className={cn(
+                        'min-w-0 flex-1 overflow-auto break-words p-6 pb-[var(--chat-safe-padding)] [overflow-wrap:anywhere]',
+                        isTranslating && 'opacity-50',
+                      )}
+                    >
+                      <TranslationView
+                        translation={currentEntry.translation}
+                        targetLanguage={targetLanguage}
+                        sourceLanguage={sourceLanguage}
+                        isTranslating={isTranslating}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : (
+            // Entry exists but not selected - auto-select first entry
+            <div className="text-muted-foreground flex flex-1 items-center justify-center">
+              Select an entry from the sidebar
+            </div>
+          )}
+        </main>
+      </div>
     </div>
   )
 }

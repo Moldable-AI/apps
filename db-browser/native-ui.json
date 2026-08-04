@@ -1,0 +1,660 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Inspect saved PostgreSQL connections, schemas, tables, and column definitions safely",
+  "entryRoute": "connections",
+  "routes": [
+    {
+      "id": "connections",
+      "title": "Database",
+      "root": "root",
+      "query": {
+        "method": "db-browser.connections.list"
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": ["section", "connection-list", "connection-empty-states"]
+        },
+        {
+          "id": "section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Connections",
+          "subtitle": "Credentials stay on your Mac"
+        },
+        {
+          "id": "connection-list",
+          "component": "List",
+          "children": {
+            "path": "/data/connections",
+            "componentId": "connection-item"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "connection-item",
+          "component": "Column",
+          "children": ["connection-button", "connection-divider"]
+        },
+        {
+          "id": "connection-button",
+          "component": "Button",
+          "child": "connection-row",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "schema",
+                "connectionId": {
+                  "path": "id"
+                },
+                "displayLabel": {
+                  "path": "name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "connection-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "name"
+          },
+          "subtitle": {
+            "path": "database"
+          },
+          "metadata": {
+            "path": "environment"
+          },
+          "trailingText": {
+            "path": "policyMode"
+          },
+          "disclosureIndicator": true
+        },
+        {
+          "id": "connection-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "connection-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "connection-empty-state"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "connection-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "cylinder",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "schema",
+      "title": "Schema",
+      "root": "root",
+      "query": {
+        "method": "db-browser.schema.list",
+        "params": {
+          "connectionId": {
+            "$route": "connectionId"
+          },
+          "nativeProjection": true,
+          "maxTables": 80
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "section",
+            "workspace-actions",
+            "schema-list",
+            "schema-empty-states",
+            "schema-truncation"
+          ]
+        },
+        {
+          "id": "workspace-actions",
+          "component": "Row",
+          "children": ["queries-button", "dashboards-button"],
+          "align": "center"
+        },
+        {
+          "id": "queries-button",
+          "component": "Button",
+          "child": "queries-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "queries",
+                "connectionId": { "path": "/data/connectionId" },
+                "displayLabel": "Open saved queries"
+              }
+            }
+          }
+        },
+        { "id": "queries-label", "component": "Text", "text": "Saved queries" },
+        {
+          "id": "dashboards-button",
+          "component": "Button",
+          "child": "dashboards-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "dashboards",
+                "connectionId": { "path": "/data/connectionId" },
+                "displayLabel": "Open dashboards"
+              }
+            }
+          }
+        },
+        { "id": "dashboards-label", "component": "Text", "text": "Dashboards" },
+        {
+          "id": "section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Schemas and tables",
+          "subtitle": { "path": "/data/summary" }
+        },
+        {
+          "id": "schema-list",
+          "component": "List",
+          "children": {
+            "path": "/data/schemas",
+            "componentId": "schema-section"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "schema-section",
+          "component": "Column",
+          "children": ["schema-heading", "table-list"]
+        },
+        {
+          "id": "schema-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "name"
+          }
+        },
+        {
+          "id": "table-list",
+          "component": "List",
+          "children": {
+            "path": "tables",
+            "componentId": "table-item"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "table-item",
+          "component": "Column",
+          "children": ["table-button", "table-divider"]
+        },
+        {
+          "id": "table-button",
+          "component": "Button",
+          "child": "table-row",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "table",
+                "connectionId": {
+                  "path": "/data/connectionId"
+                },
+                "schema": {
+                  "path": "schema"
+                },
+                "table": {
+                  "path": "name"
+                },
+                "displayLabel": {
+                  "path": "name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "table-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "name"
+          },
+          "metadata": {
+            "path": "type"
+          },
+          "disclosureIndicator": true
+        },
+        {
+          "id": "table-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "schema-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "schema-empty-state"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "schema-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "tablecells",
+          "compact": true
+        },
+        {
+          "id": "schema-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNote" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "title": "Table",
+      "root": "root",
+      "query": {
+        "method": "db-browser.schema.describe",
+        "params": {
+          "connectionId": {
+            "$route": "connectionId"
+          },
+          "schema": {
+            "$route": "schema"
+          },
+          "table": {
+            "$route": "table"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "root",
+          "component": "Column",
+          "children": [
+            "title",
+            "schema-name",
+            "columns-heading",
+            "column-list",
+            "column-empty-states",
+            "preview-button",
+            "records-note"
+          ]
+        },
+        {
+          "id": "preview-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "preview-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "preview",
+                "connectionId": { "path": "/data/connectionId" },
+                "schema": { "path": "/data/schema" },
+                "table": { "path": "/data/table" },
+                "displayLabel": "Preview table rows"
+              }
+            }
+          }
+        },
+        { "id": "preview-label", "component": "Text", "text": "Preview rows" },
+        {
+          "id": "title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/table"
+          },
+          "level": 1
+        },
+        {
+          "id": "schema-name",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/schema"
+          },
+          "tone": "info",
+          "icon": "square.stack.3d.up"
+        },
+        {
+          "id": "columns-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Columns",
+          "subtitle": "Name, type, and nullability"
+        },
+        {
+          "id": "column-list",
+          "component": "List",
+          "children": {
+            "path": "/data/columns",
+            "componentId": "column-item"
+          },
+          "direction": "vertical"
+        },
+        {
+          "id": "column-item",
+          "component": "Column",
+          "children": ["column-row", "column-divider"]
+        },
+        {
+          "id": "column-row",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": {
+            "path": "name"
+          },
+          "value": {
+            "path": "dataType"
+          },
+          "detail": {
+            "path": "nullableLabel"
+          }
+        },
+        {
+          "id": "column-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "column-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/columnEmptyStates",
+            "componentId": "column-empty-state"
+          }
+        },
+        {
+          "id": "column-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "tablecells",
+          "compact": true
+        },
+        {
+          "id": "records-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Bounded and read-only",
+          "message": "Preview runs only after you ask and is limited to 25 rows and 12 columns.",
+          "tone": "neutral",
+          "icon": "shield.lefthalf.filled"
+        }
+      ]
+    },
+    {
+      "id": "preview",
+      "title": "Row preview",
+      "root": "preview-root",
+      "query": {
+        "method": "db-browser.native.tablePreview",
+        "params": {
+          "connectionId": { "$route": "connectionId" },
+          "schema": { "$route": "schema" },
+          "table": { "$route": "table" }
+        }
+      },
+      "components": [
+        {
+          "id": "preview-root",
+          "component": "Column",
+          "children": [
+            "preview-heading",
+            "preview-caption",
+            "preview-table-list",
+            "preview-empty",
+            "preview-truncation"
+          ]
+        },
+        {
+          "id": "preview-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/table" },
+          "level": 1
+        },
+        {
+          "id": "preview-caption",
+          "component": "Text",
+          "text": { "path": "/data/caption" },
+          "variant": "caption"
+        },
+        {
+          "id": "preview-table-list",
+          "component": "List",
+          "children": {
+            "path": "/data/tableSections",
+            "componentId": "preview-table"
+          }
+        },
+        {
+          "id": "preview-table",
+          "component": "DataTable",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "columns": { "path": "/data/columns" },
+          "rows": { "path": "/data/rows" },
+          "caption": { "path": "/data/caption" },
+          "compact": true
+        },
+        {
+          "id": "preview-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "preview-empty-state"
+          }
+        },
+        {
+          "id": "preview-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "tablecells",
+          "compact": true
+        },
+        {
+          "id": "preview-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNote" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "queries",
+      "title": "Saved queries",
+      "root": "queries-root",
+      "query": {
+        "method": "db-browser.native.queries",
+        "params": { "connectionId": { "$route": "connectionId" } }
+      },
+      "components": [
+        {
+          "id": "queries-root",
+          "component": "Column",
+          "children": [
+            "queries-count",
+            "queries-list",
+            "queries-empty",
+            "queries-note"
+          ]
+        },
+        {
+          "id": "queries-count",
+          "component": "Text",
+          "text": { "path": "/data/countLabel" },
+          "variant": "caption"
+        },
+        {
+          "id": "queries-list",
+          "component": "List",
+          "children": { "path": "/data/tabs", "componentId": "query-item" }
+        },
+        {
+          "id": "query-item",
+          "component": "Column",
+          "children": ["query-row", "query-divider"]
+        },
+        {
+          "id": "query-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "sqlPreview" },
+          "trailingText": { "path": "stateLabel" }
+        },
+        { "id": "query-divider", "component": "Divider", "axis": "horizontal" },
+        {
+          "id": "queries-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "queries-empty-state"
+          }
+        },
+        {
+          "id": "queries-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "chevron.left.forwardslash.chevron.right",
+          "compact": true
+        },
+        {
+          "id": "queries-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "SQL editing and execution stay on Mac or in an explicit read-only agent workflow.",
+          "tone": "neutral",
+          "icon": "lock"
+        }
+      ]
+    },
+    {
+      "id": "dashboards",
+      "title": "Dashboards",
+      "root": "dashboards-root",
+      "query": {
+        "method": "db-browser.native.dashboards",
+        "params": { "connectionId": { "$route": "connectionId" } }
+      },
+      "components": [
+        {
+          "id": "dashboards-root",
+          "component": "Column",
+          "children": [
+            "dashboards-count",
+            "dashboards-list",
+            "dashboards-empty",
+            "dashboards-note"
+          ]
+        },
+        {
+          "id": "dashboards-count",
+          "component": "Text",
+          "text": { "path": "/data/countLabel" },
+          "variant": "caption"
+        },
+        {
+          "id": "dashboards-list",
+          "component": "List",
+          "children": {
+            "path": "/data/dashboards",
+            "componentId": "dashboard-item"
+          }
+        },
+        {
+          "id": "dashboard-item",
+          "component": "Column",
+          "children": ["dashboard-row", "dashboard-divider"]
+        },
+        {
+          "id": "dashboard-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "trailingText": { "path": "stateLabel" }
+        },
+        {
+          "id": "dashboard-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "dashboards-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "dashboards-empty-state"
+          }
+        },
+        {
+          "id": "dashboards-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "chart.xyaxis.line",
+          "compact": true
+        },
+        {
+          "id": "dashboards-note",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Dashboard and chart editing remain on Mac.",
+          "tone": "neutral",
+          "icon": "lock"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "NativeUI exposes connection metadata, schemas, and column definitions but never credentials.",
+    "Saved SQL and dashboard metadata are readable; SQL, dashboard, and chart editing, imports, exports, and database mutations remain on Mac or in explicit agent workflows.",
+    "Table records load only after an explicit tap and are bounded to 25 rows and 12 columns."
+  ]
+}

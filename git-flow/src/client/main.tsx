@@ -2,13 +2,14 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
+  AppFrame,
+  AppFrameContent,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
 import GitFlowPage from './app'
 import './globals.css'
-import './moldable-chat-safe-area'
 import { QueryProvider } from './query-provider'
 
 installMoldableFrameLifecycle()
@@ -19,7 +20,11 @@ createRoot(document.getElementById('root')!).render(
       <ThemeProvider>
         <WorkspaceProvider>
           <QueryProvider>
-            <GitFlowPage />
+            <AppFrame>
+              <AppFrameContent scrollable={false} chatSafe={false}>
+                <GitFlowPage />
+              </AppFrameContent>
+            </AppFrame>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

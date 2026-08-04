@@ -1,0 +1,1555 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "A calm iPhone mail client for familiar mailboxes, dense readable rows, safe message actions, search, and draft-first compose and reply.",
+  "entryRoute": "inbox",
+  "routes": [
+    {
+      "id": "mailboxes",
+      "title": "Mail",
+      "root": "mailboxes-root",
+      "query": { "method": "mail.native.mailboxes", "params": {} },
+      "headerActions": [
+        {
+          "id": "compose",
+          "label": "Compose",
+          "icon": "edit",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "compose" }
+            }
+          }
+        },
+        {
+          "id": "search",
+          "label": "Search",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "search" }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "mailboxes-root",
+          "component": "Column",
+          "children": [
+            "mailboxes-section",
+            "triage-mailboxes-list",
+            "draft-mailboxes-list",
+            "other-mailboxes-list"
+          ]
+        },
+        {
+          "id": "mailboxes-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Mailboxes",
+          "subtitle": "Gmail on your Mac"
+        },
+        {
+          "id": "triage-mailboxes-list",
+          "component": "List",
+          "children": {
+            "path": "/data/triageMailboxes",
+            "componentId": "triage-mailbox-item"
+          }
+        },
+        {
+          "id": "triage-mailbox-item",
+          "component": "Column",
+          "children": ["triage-mailbox-row", "triage-mailbox-divider"]
+        },
+        {
+          "id": "triage-mailbox-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "leadingIcon": { "path": "icon" },
+          "trailingText": { "path": "countLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "inbox-mailbox",
+                "view": { "path": "id" },
+                "query": "",
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "triage-mailbox-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "draft-mailboxes-list",
+          "component": "List",
+          "children": {
+            "path": "/data/draftMailboxes",
+            "componentId": "draft-mailbox-item"
+          }
+        },
+        {
+          "id": "draft-mailbox-item",
+          "component": "Column",
+          "children": ["draft-mailbox-row", "draft-mailbox-divider"]
+        },
+        {
+          "id": "draft-mailbox-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "leadingIcon": { "path": "icon" },
+          "trailingText": { "path": "countLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "drafts",
+                "displayLabel": "Drafts"
+              }
+            }
+          }
+        },
+        {
+          "id": "draft-mailbox-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "other-mailboxes-list",
+          "component": "List",
+          "children": {
+            "path": "/data/otherMailboxes",
+            "componentId": "other-mailbox-item"
+          }
+        },
+        {
+          "id": "other-mailbox-item",
+          "component": "Column",
+          "children": ["other-mailbox-row", "other-mailbox-divider"]
+        },
+        {
+          "id": "other-mailbox-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "leadingIcon": { "path": "icon" },
+          "trailingText": { "path": "countLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "mailbox",
+                "view": { "path": "id" },
+                "query": "",
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "other-mailbox-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        }
+      ]
+    },
+    {
+      "id": "inbox",
+      "title": "Mail",
+      "root": "inbox-root",
+      "query": {
+        "method": "mail.native.messages",
+        "params": { "view": "inbox", "query": "", "maxResults": 30 }
+      },
+      "headerActions": [
+        {
+          "id": "mailboxes",
+          "label": "Mailboxes",
+          "icon": "folder",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "mailboxes" }
+            }
+          }
+        },
+        {
+          "id": "compose",
+          "label": "Compose",
+          "icon": "edit",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": { "moldableAppRouteId": "compose" }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "inbox-root",
+          "component": "Column",
+          "children": [
+            "inbox-heading",
+            "inbox-subtitle",
+            "inbox-list",
+            "inbox-empty"
+          ]
+        },
+        {
+          "id": "inbox-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "inbox-subtitle",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "inbox-list",
+          "component": "List",
+          "children": { "path": "/data/messages", "componentId": "inbox-item" }
+        },
+        {
+          "id": "inbox-item",
+          "component": "Column",
+          "children": ["inbox-row", "inbox-divider"]
+        },
+        {
+          "id": "inbox-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "sender" },
+          "subtitle": { "path": "subjectDisplay" },
+          "metadata": { "path": "snippet" },
+          "trailingText": { "path": "stateLabel" },
+          "unread": { "path": "unread" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "message",
+                "messageId": { "path": "id" },
+                "displayLabel": "Open message"
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Archive",
+              "icon": "archivebox",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "archive-inbox-row",
+                    "messageId": { "path": "id" },
+                    "displayLabel": "Archive message"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Trash",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "trash-inbox-row",
+                    "messageId": { "path": "id" },
+                    "displayLabel": "Move message to Trash"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        { "id": "inbox-divider", "component": "Divider", "axis": "horizontal" },
+        {
+          "id": "inbox-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "inbox-empty-state"
+          }
+        },
+        {
+          "id": "inbox-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "tray",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "inbox-mailbox",
+      "title": "Mail",
+      "root": "inbox-mailbox-root",
+      "query": {
+        "method": "mail.native.messages",
+        "params": {
+          "view": { "$route": "view" },
+          "query": { "$route": "query" },
+          "maxResults": 30
+        }
+      },
+      "components": [
+        {
+          "id": "inbox-mailbox-root",
+          "component": "Column",
+          "children": [
+            "inbox-mailbox-heading",
+            "inbox-mailbox-subtitle",
+            "inbox-message-list",
+            "inbox-mailbox-empty"
+          ]
+        },
+        {
+          "id": "inbox-mailbox-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "inbox-mailbox-subtitle",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "inbox-message-list",
+          "component": "List",
+          "children": {
+            "path": "/data/messages",
+            "componentId": "inbox-message-item"
+          }
+        },
+        {
+          "id": "inbox-message-item",
+          "component": "Column",
+          "children": ["inbox-message-row", "inbox-message-divider"]
+        },
+        {
+          "id": "inbox-message-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "sender" },
+          "subtitle": { "path": "subjectDisplay" },
+          "metadata": { "path": "snippet" },
+          "trailingText": { "path": "stateLabel" },
+          "unread": { "path": "unread" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "message",
+                "messageId": { "path": "id" },
+                "displayLabel": "Open message"
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Archive",
+              "icon": "archivebox",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "archive-message-row",
+                    "messageId": { "path": "id" },
+                    "displayLabel": "Archive message"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Trash",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "trash-message-row",
+                    "messageId": { "path": "id" },
+                    "displayLabel": "Move message to Trash"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "inbox-message-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "inbox-mailbox-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "inbox-mailbox-empty-state"
+          }
+        },
+        {
+          "id": "inbox-mailbox-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "tray",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "mailbox",
+      "title": "Mailbox",
+      "root": "mailbox-root",
+      "query": {
+        "method": "mail.native.messages",
+        "params": {
+          "view": { "$route": "view" },
+          "query": { "$route": "query" },
+          "maxResults": 30
+        }
+      },
+      "components": [
+        {
+          "id": "mailbox-root",
+          "component": "Column",
+          "children": [
+            "mailbox-heading",
+            "mailbox-subtitle",
+            "message-list",
+            "mailbox-empty"
+          ]
+        },
+        {
+          "id": "mailbox-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "mailbox-subtitle",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "message-list",
+          "component": "List",
+          "children": {
+            "path": "/data/messages",
+            "componentId": "message-item"
+          }
+        },
+        {
+          "id": "message-item",
+          "component": "Column",
+          "children": ["message-row", "message-divider"]
+        },
+        {
+          "id": "message-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "sender" },
+          "subtitle": { "path": "subjectDisplay" },
+          "metadata": { "path": "snippet" },
+          "trailingText": { "path": "stateLabel" },
+          "unread": { "path": "unread" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "message",
+                "messageId": { "path": "id" },
+                "displayLabel": "Open message"
+              }
+            }
+          }
+        },
+        {
+          "id": "message-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "mailbox-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "mailbox-empty-state"
+          }
+        },
+        {
+          "id": "mailbox-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "tray",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search",
+      "root": "search-root",
+      "initialData": { "draft": { "query": "" } },
+      "components": [
+        {
+          "id": "search-root",
+          "component": "Column",
+          "children": [
+            "search-heading",
+            "search-field",
+            "search-submit",
+            "search-help"
+          ]
+        },
+        {
+          "id": "search-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Search mail",
+          "level": 1
+        },
+        {
+          "id": "search-field",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Search mail",
+          "placeholder": "Sender, subject, or Gmail query",
+          "value": { "path": "/draft/query" }
+        },
+        {
+          "id": "search-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "search-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/query" } }
+              },
+              "message": "Enter a mail search."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "mailbox",
+                "view": "search",
+                "query": { "path": "/draft/query" },
+                "displayLabel": "Search mailbox"
+              }
+            }
+          }
+        },
+        { "id": "search-submit-label", "component": "Text", "text": "Search" },
+        {
+          "id": "search-help",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": "Typing stays local until you submit. Gmail search operators are supported.",
+          "icon": "magnifyingglass",
+          "tone": "info"
+        }
+      ]
+    },
+    {
+      "id": "message",
+      "title": "Message",
+      "root": "message-root",
+      "query": {
+        "method": "mail.messages.get",
+        "params": { "id": { "$route": "messageId" } }
+      },
+      "components": [
+        {
+          "id": "message-root",
+          "component": "Column",
+          "children": [
+            "message-heading",
+            "message-sender-row",
+            "message-status",
+            "message-toolbar",
+            "message-divider",
+            "message-body",
+            "attachments",
+            "attachment-empty"
+          ]
+        },
+        {
+          "id": "message-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/subjectDisplay" },
+          "level": 2
+        },
+        {
+          "id": "message-sender-row",
+          "component": "Row",
+          "children": ["message-avatar", "message-header"],
+          "align": "center"
+        },
+        {
+          "id": "message-avatar",
+          "component": "Avatar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "name": { "path": "/data/sender" },
+          "initials": { "path": "/data/senderInitials" },
+          "size": "medium",
+          "tone": "info"
+        },
+        {
+          "id": "message-header",
+          "component": "DisclosureGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "/data/sender" },
+          "subtitle": { "path": "/data/recipientCompact" },
+          "trailingText": { "path": "/data/dateLabel" },
+          "children": [
+            "message-from-detail",
+            "message-to-detail",
+            "message-date-detail"
+          ],
+          "initiallyExpanded": false
+        },
+        {
+          "id": "message-from-detail",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "From",
+          "value": { "path": "/data/from" }
+        },
+        {
+          "id": "message-to-detail",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "To",
+          "value": { "path": "/data/toDetail" }
+        },
+        {
+          "id": "message-date-detail",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Date",
+          "value": { "path": "/data/dateDetail" }
+        },
+        {
+          "id": "message-status",
+          "component": "List",
+          "children": {
+            "path": "/data/statusBadges",
+            "componentId": "message-status-badge"
+          }
+        },
+        {
+          "id": "message-status-badge",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "text" },
+          "tone": { "path": "tone" },
+          "icon": { "path": "icon" }
+        },
+        {
+          "id": "message-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Reply",
+              "icon": "arrowshape.turn.up.left",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "reply",
+                    "messageId": { "path": "/data/id" },
+                    "displayLabel": "Reply"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Archive",
+              "icon": "archivebox",
+              "visible": { "path": "/data/canArchive" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "archive-message",
+                    "messageId": { "path": "/data/id" },
+                    "displayLabel": "Archive message"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Star",
+              "icon": "star",
+              "visible": { "path": "/data/canStar" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "star-message",
+                    "messageId": { "path": "/data/id" },
+                    "displayLabel": "Star message"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Unstar",
+              "icon": "star.fill",
+              "visible": { "path": "/data/canUnstar" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "unstar-message",
+                    "messageId": { "path": "/data/id" },
+                    "displayLabel": "Remove star"
+                  }
+                }
+              }
+            }
+          ],
+          "menuActions": [
+            {
+              "label": "Mark read",
+              "icon": "envelope.open",
+              "visible": { "path": "/data/canMarkRead" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "mark-read",
+                    "messageId": { "path": "/data/id" },
+                    "displayLabel": "Mark message read"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Mark unread",
+              "icon": "envelope.badge",
+              "visible": { "path": "/data/canMarkUnread" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "mark-unread",
+                    "messageId": { "path": "/data/id" },
+                    "displayLabel": "Mark message unread"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Plain text view",
+              "icon": "text.alignleft",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "message-text",
+                    "messageId": { "path": "/data/id" },
+                    "displayLabel": "View plain text"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Move to Trash",
+              "icon": "trash",
+              "role": "destructive",
+              "visible": { "path": "/data/canTrash" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "trash-message",
+                    "messageId": { "path": "/data/id" },
+                    "displayLabel": "Move message to Trash"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "message-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "message-body",
+          "component": "WebDocument",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "html": { "path": "/data/bodyHtml" },
+          "css": "body { box-sizing: border-box; padding: 10px 8px 14px; }",
+          "fallbackText": { "path": "/data/bodyDisplay" },
+          "contentPolicy": "email",
+          "minimumHeight": 180,
+          "maximumHeight": 8000
+        },
+        {
+          "id": "attachments",
+          "component": "List",
+          "children": {
+            "path": "/data/attachments",
+            "componentId": "attachment-row"
+          }
+        },
+        {
+          "id": "attachment-row",
+          "component": "FileAttachment",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "name": { "path": "filename" },
+          "detail": { "path": "mimeType" },
+          "size": { "path": "sizeLabel" },
+          "symbol": "paperclip"
+        },
+        {
+          "id": "attachment-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/attachmentEmptyStates",
+            "componentId": "attachment-empty-state"
+          }
+        },
+        {
+          "id": "attachment-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "paperclip",
+          "compact": true
+        }
+      ]
+    },
+    {
+      "id": "message-text",
+      "title": "Plain Text",
+      "root": "message-text-root",
+      "query": {
+        "method": "mail.messages.get",
+        "params": { "id": { "$route": "messageId" } }
+      },
+      "components": [
+        {
+          "id": "message-text-root",
+          "component": "Column",
+          "children": [
+            "message-text-heading",
+            "message-text-sender",
+            "message-text-divider",
+            "message-text-body"
+          ]
+        },
+        {
+          "id": "message-text-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/subjectDisplay" },
+          "level": 1
+        },
+        {
+          "id": "message-text-sender",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "/data/sender" },
+          "subtitle": { "path": "/data/recipientSummary" },
+          "metadata": { "path": "/data/from" },
+          "trailingText": { "path": "/data/dateLabel" }
+        },
+        {
+          "id": "message-text-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "message-text-body",
+          "component": "Text",
+          "text": { "path": "/data/bodyDisplay" }
+        }
+      ]
+    },
+    {
+      "id": "drafts",
+      "title": "Drafts",
+      "root": "drafts-root",
+      "query": { "method": "mail.native.drafts", "params": {} },
+      "components": [
+        {
+          "id": "drafts-root",
+          "component": "Column",
+          "children": [
+            "drafts-heading",
+            "drafts-subtitle",
+            "drafts-list",
+            "drafts-empty"
+          ]
+        },
+        {
+          "id": "drafts-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "drafts-subtitle",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/subtitle" }
+        },
+        {
+          "id": "drafts-list",
+          "component": "List",
+          "children": { "path": "/data/drafts", "componentId": "draft-row" }
+        },
+        {
+          "id": "draft-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "recipient" },
+          "subtitle": { "path": "subjectDisplay" },
+          "metadata": { "path": "snippet" },
+          "trailingText": { "path": "dateLabel" },
+          "leadingIcon": "doc",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-draft",
+                "draftId": { "path": "id" },
+                "displayLabel": "Edit draft"
+              }
+            }
+          }
+        },
+        {
+          "id": "drafts-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "drafts-empty-state"
+          }
+        },
+        {
+          "id": "drafts-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "doc",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "compose",
+      "title": "New Message",
+      "root": "compose-root",
+      "query": { "method": "mail.native.compose", "params": {} },
+      "components": [
+        {
+          "id": "compose-root",
+          "component": "Column",
+          "children": [
+            "compose-to",
+            "compose-cc",
+            "compose-bcc",
+            "compose-subject",
+            "compose-divider",
+            "compose-body",
+            "compose-actions"
+          ]
+        },
+        {
+          "id": "compose-to",
+          "component": "TextField",
+          "label": "To",
+          "placeholder": "name@example.com",
+          "value": { "path": "/data/draft/to" },
+          "variant": "shortText"
+        },
+        {
+          "id": "compose-cc",
+          "component": "TextField",
+          "label": "Cc",
+          "placeholder": "Optional",
+          "value": { "path": "/data/draft/cc" },
+          "variant": "shortText"
+        },
+        {
+          "id": "compose-bcc",
+          "component": "TextField",
+          "label": "Bcc",
+          "placeholder": "Optional",
+          "value": { "path": "/data/draft/bcc" },
+          "variant": "shortText"
+        },
+        {
+          "id": "compose-subject",
+          "component": "TextField",
+          "label": "Subject",
+          "placeholder": "Subject",
+          "value": { "path": "/data/draft/subject" },
+          "variant": "shortText"
+        },
+        {
+          "id": "compose-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "compose-body",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Message",
+          "placeholder": "Write a message",
+          "value": { "path": "/data/draft/body" },
+          "minimumHeight": 280,
+          "maximumLength": 50000,
+          "showsCount": false
+        },
+        {
+          "id": "compose-actions",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "alignment": "trailing",
+          "actions": [
+            {
+              "label": "Save to Gmail Drafts",
+              "icon": "tray.and.arrow.down",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "create-draft",
+                    "to": { "path": "/data/draft/to" },
+                    "cc": { "path": "/data/draft/cc" },
+                    "bcc": { "path": "/data/draft/bcc" },
+                    "subject": { "path": "/data/draft/subject" },
+                    "body": { "path": "/data/draft/body" },
+                    "displayLabel": "Save email draft"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Send",
+              "icon": "paperplane.fill",
+              "emphasis": "prominent",
+              "enabled": {
+                "call": "required",
+                "args": { "value": { "path": "/data/draft/to" } }
+              },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "send-message",
+                    "to": { "path": "/data/draft/to" },
+                    "cc": { "path": "/data/draft/cc" },
+                    "bcc": { "path": "/data/draft/bcc" },
+                    "subject": { "path": "/data/draft/subject" },
+                    "body": { "path": "/data/draft/body" },
+                    "displayLabel": "Send email"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "edit-draft",
+      "title": "Edit Draft",
+      "root": "edit-draft-root",
+      "query": {
+        "method": "mail.native.compose",
+        "params": { "draftId": { "$route": "draftId" } }
+      },
+      "components": [
+        {
+          "id": "edit-draft-root",
+          "component": "Column",
+          "children": [
+            "edit-draft-to",
+            "edit-draft-cc",
+            "edit-draft-bcc",
+            "edit-draft-subject",
+            "edit-draft-divider",
+            "edit-draft-body",
+            "edit-draft-actions"
+          ]
+        },
+        {
+          "id": "edit-draft-to",
+          "component": "TextField",
+          "label": "To",
+          "placeholder": "name@example.com",
+          "value": { "path": "/data/draft/to" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-draft-cc",
+          "component": "TextField",
+          "label": "Cc",
+          "placeholder": "Optional",
+          "value": { "path": "/data/draft/cc" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-draft-bcc",
+          "component": "TextField",
+          "label": "Bcc",
+          "placeholder": "Optional",
+          "value": { "path": "/data/draft/bcc" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-draft-subject",
+          "component": "TextField",
+          "label": "Subject",
+          "placeholder": "Subject",
+          "value": { "path": "/data/draft/subject" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-draft-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "edit-draft-body",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Message",
+          "placeholder": "Write a draft",
+          "value": { "path": "/data/draft/body" },
+          "minimumHeight": 240,
+          "maximumLength": 50000,
+          "showsCount": false
+        },
+        {
+          "id": "edit-draft-actions",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "alignment": "trailing",
+          "actions": [
+            {
+              "label": "Save changes",
+              "icon": "tray.and.arrow.down",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "update-draft",
+                    "draftId": { "path": "/data/draft/draftId" },
+                    "to": { "path": "/data/draft/to" },
+                    "cc": { "path": "/data/draft/cc" },
+                    "bcc": { "path": "/data/draft/bcc" },
+                    "subject": { "path": "/data/draft/subject" },
+                    "body": { "path": "/data/draft/body" },
+                    "threadId": { "path": "/data/draft/threadId" },
+                    "displayLabel": "Update Gmail draft"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Send",
+              "icon": "paperplane.fill",
+              "emphasis": "prominent",
+              "enabled": {
+                "call": "required",
+                "args": { "value": { "path": "/data/draft/to" } }
+              },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "send-draft",
+                    "draftId": { "path": "/data/draft/draftId" },
+                    "to": { "path": "/data/draft/to" },
+                    "cc": { "path": "/data/draft/cc" },
+                    "bcc": { "path": "/data/draft/bcc" },
+                    "subject": { "path": "/data/draft/subject" },
+                    "body": { "path": "/data/draft/body" },
+                    "threadId": { "path": "/data/draft/threadId" },
+                    "displayLabel": "Send Gmail draft"
+                  }
+                }
+              }
+            }
+          ],
+          "menuActions": [
+            {
+              "label": "Delete draft",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-draft",
+                    "draftId": { "path": "/data/draft/draftId" },
+                    "draftName": { "path": "/data/draft/subject" },
+                    "displayLabel": "Delete draft"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reply",
+      "title": "Reply",
+      "root": "reply-root",
+      "query": {
+        "method": "mail.native.compose",
+        "params": { "replyTo": { "$route": "messageId" } }
+      },
+      "components": [
+        {
+          "id": "reply-root",
+          "component": "Column",
+          "children": [
+            "reply-to",
+            "reply-subject",
+            "reply-divider",
+            "reply-body",
+            "reply-actions"
+          ]
+        },
+        {
+          "id": "reply-to",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "To",
+          "value": { "path": "/data/draft/to" }
+        },
+        {
+          "id": "reply-subject",
+          "component": "TextField",
+          "label": "Subject",
+          "value": { "path": "/data/draft/subject" },
+          "variant": "shortText"
+        },
+        { "id": "reply-divider", "component": "Divider", "axis": "horizontal" },
+        {
+          "id": "reply-body",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Reply",
+          "placeholder": "Write your reply",
+          "value": { "path": "/data/draft/body" },
+          "minimumHeight": 240,
+          "maximumLength": 50000,
+          "showsCount": false
+        },
+        {
+          "id": "reply-actions",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "alignment": "trailing",
+          "actions": [
+            {
+              "label": "Save reply to Gmail Drafts",
+              "icon": "tray.and.arrow.down",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "create-reply-draft",
+                    "to": { "path": "/data/draft/to" },
+                    "subject": { "path": "/data/draft/subject" },
+                    "body": { "path": "/data/draft/body" },
+                    "threadId": { "path": "/data/draft/threadId" },
+                    "displayLabel": "Save reply draft"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Send reply",
+              "icon": "paperplane.fill",
+              "emphasis": "prominent",
+              "enabled": {
+                "call": "required",
+                "args": { "value": { "path": "/data/draft/to" } }
+              },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "send-reply",
+                    "to": { "path": "/data/draft/to" },
+                    "subject": { "path": "/data/draft/subject" },
+                    "body": { "path": "/data/draft/body" },
+                    "threadId": { "path": "/data/draft/threadId" },
+                    "displayLabel": "Send reply"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "archive-inbox-row",
+      "method": "mail.messages.archive",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "important",
+      "refreshRoute": "inbox",
+      "successMessage": "Message archived."
+    },
+    {
+      "id": "trash-inbox-row",
+      "method": "mail.messages.trash",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "destructive",
+      "refreshRoute": "inbox",
+      "confirmation": {
+        "title": "Move message to Trash?",
+        "message": "The message will leave the Inbox and move to Gmail Trash. You can restore it later from Trash.",
+        "confirmLabel": "Move to Trash"
+      },
+      "successMessage": "Message moved to Trash."
+    },
+    {
+      "id": "archive-message-row",
+      "method": "mail.messages.archive",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "important",
+      "refreshRoute": "inbox-mailbox",
+      "successMessage": "Message archived."
+    },
+    {
+      "id": "archive-message",
+      "method": "mail.messages.archive",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "important",
+      "refreshRoute": "mailboxes",
+      "successMessage": "Message archived."
+    },
+    {
+      "id": "mark-read",
+      "method": "mail.messages.markRead",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "important",
+      "refreshRoute": "message",
+      "successMessage": "Message marked read."
+    },
+    {
+      "id": "mark-unread",
+      "method": "mail.messages.markUnread",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "important",
+      "refreshRoute": "message",
+      "successMessage": "Message marked unread."
+    },
+    {
+      "id": "star-message",
+      "method": "mail.messages.star",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "important",
+      "refreshRoute": "message",
+      "successMessage": "Message starred."
+    },
+    {
+      "id": "unstar-message",
+      "method": "mail.messages.unstar",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "important",
+      "refreshRoute": "message",
+      "successMessage": "Star removed."
+    },
+    {
+      "id": "trash-message",
+      "method": "mail.messages.trash",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "destructive",
+      "refreshRoute": "mailboxes",
+      "confirmation": {
+        "title": "Move message to Trash?",
+        "message": "The message will leave its current mailbox and move to Gmail Trash. You can restore it later from Trash.",
+        "confirmLabel": "Move to Trash"
+      },
+      "successMessage": "Message moved to Trash."
+    },
+    {
+      "id": "trash-message-row",
+      "method": "mail.messages.trash",
+      "params": { "messageId": { "$context": "messageId" } },
+      "risk": "destructive",
+      "refreshRoute": "inbox-mailbox",
+      "confirmation": {
+        "title": "Move message to Trash?",
+        "message": "The message will leave the Inbox and move to Gmail Trash. You can restore it later from Trash.",
+        "confirmLabel": "Move to Trash"
+      },
+      "successMessage": "Message moved to Trash."
+    },
+    {
+      "id": "create-draft",
+      "method": "mail.drafts.create",
+      "params": {
+        "to": { "$context": "to" },
+        "cc": { "$context": "cc" },
+        "bcc": { "$context": "bcc" },
+        "subject": { "$context": "subject" },
+        "body": { "$context": "body" }
+      },
+      "risk": "important",
+      "refreshRoute": "drafts",
+      "successMessage": "Saved to Gmail Drafts."
+    },
+    {
+      "id": "update-draft",
+      "method": "mail.drafts.create",
+      "params": {
+        "draftId": { "$context": "draftId" },
+        "to": { "$context": "to" },
+        "cc": { "$context": "cc" },
+        "bcc": { "$context": "bcc" },
+        "subject": { "$context": "subject" },
+        "body": { "$context": "body" },
+        "threadId": { "$context": "threadId" }
+      },
+      "risk": "important",
+      "refreshRoute": "drafts",
+      "successMessage": "Gmail draft updated."
+    },
+    {
+      "id": "delete-draft",
+      "method": "mail.drafts.delete",
+      "params": { "draftId": { "$context": "draftId" } },
+      "risk": "destructive",
+      "refreshRoute": "drafts",
+      "confirmation": {
+        "title": ["Delete draft “", { "$context": "draftName" }, "”?"],
+        "message": [
+          "This permanently removes the Gmail draft “",
+          { "$context": "draftName" },
+          "”. It does not affect any sent message."
+        ],
+        "confirmLabel": "Delete Draft"
+      },
+      "successMessage": "Draft deleted."
+    },
+    {
+      "id": "create-reply-draft",
+      "method": "mail.drafts.create",
+      "params": {
+        "to": { "$context": "to" },
+        "subject": { "$context": "subject" },
+        "body": { "$context": "body" },
+        "threadId": { "$context": "threadId" }
+      },
+      "risk": "important",
+      "refreshRoute": "drafts",
+      "successMessage": "Reply saved to Gmail Drafts."
+    },
+    {
+      "id": "send-message",
+      "method": "mail.messages.send",
+      "params": {
+        "to": { "$context": "to" },
+        "cc": { "$context": "cc" },
+        "bcc": { "$context": "bcc" },
+        "subject": { "$context": "subject" },
+        "body": { "$context": "body" }
+      },
+      "risk": "important",
+      "refreshRoute": "inbox",
+      "successMessage": "Message sent."
+    },
+    {
+      "id": "send-draft",
+      "method": "mail.messages.send",
+      "params": {
+        "draftId": { "$context": "draftId" },
+        "to": { "$context": "to" },
+        "cc": { "$context": "cc" },
+        "bcc": { "$context": "bcc" },
+        "subject": { "$context": "subject" },
+        "body": { "$context": "body" },
+        "threadId": { "$context": "threadId" }
+      },
+      "risk": "important",
+      "refreshRoute": "inbox",
+      "successMessage": "Message sent."
+    },
+    {
+      "id": "send-reply",
+      "method": "mail.messages.send",
+      "params": {
+        "to": { "$context": "to" },
+        "subject": { "$context": "subject" },
+        "body": { "$context": "body" },
+        "threadId": { "$context": "threadId" }
+      },
+      "risk": "important",
+      "refreshRoute": "inbox",
+      "successMessage": "Reply sent."
+    }
+  ],
+  "limitations": [
+    "Human-authored compose and reply can save to Gmail Drafts or send explicitly; agent-authored mail remains draft-first by policy.",
+    "The iPhone reader renders sanitized HTML in an ephemeral WebDocument with scripts and native bridges disabled; plain text remains available from the overflow menu.",
+    "Mailbox connection and OAuth management remain on the Mac. Permanent Gmail deletion, forwarding, spam, snooze, unsubscribe, bulk triage, attachment downloads, and pagination remain desktop-only."
+  ]
+}

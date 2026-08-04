@@ -300,4 +300,102 @@ describe('affirmations RPC', () => {
     expect(body.result.length).toBeGreaterThan(0)
     expect(body.result.every((item) => /peace/i.test(item.text))).toBe(true)
   })
+
+  it('serves bounded native routes from the authoritative workspace state', async () => {
+    const favorite = 'My mind is calm and my heart is light.'
+    await seedFavorites('personal', [favorite])
+    await seedStreak('personal', { count: 4, lastVisit: '2026-08-01' })
+
+    const response = await requestJson('/api/moldable/rpc', {
+      method: 'POST',
+      workspaceId: 'personal',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        method: 'affirmations.native.read',
+        params: { route: 'home' },
+      }),
+    })
+    const body = (await response.json()) as {
+      ok: boolean
+      result: { favoritesValue: string; streakValue: string }
+    }
+
+    expect(response.status).toBe(200)
+    expect(body).toMatchObject({
+      ok: true,
+      result: { favoritesValue: '1', streakValue: '4' },
+    })
+  })
+
+  it('returns bounded receipts for native favorite changes', async () => {
+    const text = 'My mind is calm and my heart is light.'
+    const addResponse = await requestJson('/api/moldable/rpc', {
+      method: 'POST',
+      workspaceId: 'personal',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        method: 'affirmations.native.mutate',
+        params: { action: 'favorite', text, favorite: true },
+      }),
+    })
+
+    await expect(addResponse.json()).resolves.toEqual({
+      ok: true,
+      result: {
+        ok: true,
+        action: 'favorite',
+        text,
+        favorite: true,
+        notices: [
+          {
+            title: 'Saved to favorites',
+            message: 'This affirmation is ready whenever you need it.',
+          },
+        ],
+      },
+    })
+    await expect(readSeededFavorites('personal')).resolves.toEqual([text])
+
+    const shuffleResponse = await requestJson('/api/moldable/rpc', {
+      method: 'POST',
+      workspaceId: 'personal',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        method: 'affirmations.native.mutate',
+        params: { action: 'shuffle' },
+      }),
+    })
+    await expect(shuffleResponse.json()).resolves.toEqual({
+      ok: true,
+      result: { ok: true, action: 'shuffle' },
+    })
+  })
+
+  it('rejects unknown favorite content and malformed native route params', async () => {
+    const unknownResponse = await requestJson('/api/moldable/rpc', {
+      method: 'POST',
+      workspaceId: 'personal',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        method: 'affirmations.native.mutate',
+        params: {
+          action: 'favorite',
+          text: 'Invented by an untrusted caller',
+          favorite: true,
+        },
+      }),
+    })
+    expect(unknownResponse.status).toBe(404)
+
+    const malformedResponse = await requestJson('/api/moldable/rpc', {
+      method: 'POST',
+      workspaceId: 'personal',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        method: 'affirmations.native.read',
+        params: { route: 'theme' },
+      }),
+    })
+    expect(malformedResponse.status).toBe(400)
+  })
 })

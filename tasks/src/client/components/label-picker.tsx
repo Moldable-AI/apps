@@ -180,7 +180,7 @@ export function LabelPicker({
                   <button
                     type="button"
                     onClick={() => setNewLabelColor(generateRandomLabelColor())}
-                    className="border-border hover:bg-muted flex size-9 cursor-pointer items-center justify-center rounded-md border transition-colors"
+                    className="border-border hover:bg-muted flex size-8 cursor-pointer items-center justify-center rounded-md border transition-colors"
                     title="Generate random color"
                     style={{ backgroundColor: `${newLabelColor}30` }}
                   >

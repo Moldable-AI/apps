@@ -10,7 +10,9 @@ import { getImageMimeType, isImageFile } from '../lib/file-utils'
 import fg from 'fast-glob'
 import { Hono } from 'hono'
 import ignore, { type Ignore } from 'ignore'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 
 interface ProjectTabs {
@@ -41,6 +43,37 @@ type RpcRequest = {
 
 type RpcParams = Record<string, unknown>
 type RpcStatus = 400 | 403 | 404 | 500
+
+type ZodParser<T> = {
+  parse(value: unknown): T
+  optional(): ZodParser<T | undefined>
+}
+type ZodStringParser = ZodParser<string> & {
+  trim(): ZodStringParser
+  min(value: number): ZodStringParser
+  max(value: number): ZodStringParser
+}
+type ZodShape = Record<string, ZodParser<unknown>>
+type ParsedShape<T extends ZodShape> = {
+  [K in keyof T]: T[K] extends ZodParser<infer V> ? V : never
+}
+type ZodApi = {
+  string(): ZodStringParser
+  unknown(): ZodParser<unknown>
+  enum<const T extends readonly [string, ...string[]]>(
+    values: T,
+  ): ZodParser<T[number]>
+  object<T extends ZodShape>(shape: T): ZodParser<ParsedShape<T>>
+  record<T>(
+    key: ZodParser<string>,
+    value: ZodParser<T>,
+  ): ZodParser<Record<string, T>>
+}
+
+const requireFromMoldableUi = createRequire(
+  import.meta.resolve('@moldable-ai/ui'),
+)
+const { z } = requireFromMoldableUi('zod') as { z: ZodApi }
 
 const DEFAULT_CONFIG: ProjectConfig = {
   rootPath: null,
@@ -148,6 +181,40 @@ function booleanParam(params: RpcParams, key: string): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
 }
 
+function nativeProjectId(projectPath: string): string {
+  return `code-project-${createHash('sha256').update(path.resolve(projectPath)).digest('hex').slice(0, 16)}`
+}
+
+function resolveNativeProjectPath(
+  config: ProjectConfig,
+  projectId: string,
+): string | undefined {
+  return [
+    config.rootPath,
+    ...config.recentProjects.map((project) => project.path),
+  ]
+    .filter((candidate): candidate is string => typeof candidate === 'string')
+    .find((candidate) => nativeProjectId(candidate) === projectId)
+}
+
+function nativeCodeLanguage(filePath: string): string {
+  const extension = path.extname(filePath).slice(1).toLowerCase()
+  const aliases: Record<string, string> = {
+    js: 'javascript',
+    jsx: 'jsx',
+    ts: 'typescript',
+    tsx: 'tsx',
+    md: 'markdown',
+    json: 'json',
+    css: 'css',
+    html: 'html',
+    py: 'python',
+    rs: 'rust',
+    sh: 'shell',
+  }
+  return aliases[extension] ?? (extension || 'text')
+}
+
 function rpcError(code: string, message: string, status: RpcStatus = 400) {
   return {
     body: {
@@ -212,6 +279,224 @@ function isSafeFileName(name: string): boolean {
     !name.includes('/') &&
     !name.includes('\\') &&
     !name.includes('\0')
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Drive contract: UI views + a single per-workspace navigation-intent slot
+// ---------------------------------------------------------------------------
+
+const UI_VIEW_IDS = ['projects', 'editor', 'file'] as const
+
+type UiViewId = (typeof UI_VIEW_IDS)[number]
+
+type UiIntent = {
+  id: string
+  view: UiViewId
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}
+
+const uiDescribeParamsSchema = z.object({})
+const uiNavigateParamsSchema = z.object({
+  view: z.enum(UI_VIEW_IDS),
+  entityId: z.string().trim().min(1).max(4096).optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+})
+const uiOpenFileParamsSchema = z.object({
+  path: z.string().trim().min(1).max(4096),
+})
+const uiReadParamsSchema = z.object({
+  view: z.enum(UI_VIEW_IDS).optional(),
+  entityId: z.string().trim().min(1).max(4096).optional(),
+})
+
+/** Model-readable catalog of every navigable surface in the client UI. */
+const UI_VIEWS: {
+  id: UiViewId
+  name: string
+  description: string
+  params?: Record<string, string>
+}[] = [
+  {
+    id: 'projects',
+    name: 'Project picker',
+    description:
+      'The screen shown when no project is open: a list of recently opened projects plus an Open Folder action. Navigating here closes the current project view (the project files themselves are untouched). Takes no entityId and no params.',
+  },
+  {
+    id: 'editor',
+    name: 'IDE',
+    description:
+      'The main IDE for one project: file-tree sidebar, tabbed code editor, and browser preview panel. With no params it shows the currently open project. Optional params.projectPath (absolute path of an existing folder) switches the IDE to that project and records it in recent projects. No entityId.',
+    params: {
+      projectPath:
+        'Optional absolute path of the project folder to open. Must exist on disk. Defaults to the currently open project.',
+    },
+  },
+  {
+    id: 'file',
+    name: 'File tab',
+    description:
+      'One file opened in an editor tab of the current project. Requires entityId: the absolute path of a file inside the current project root (find paths with code-editor.files.search or code-editor.files.list). The file opens in a tab and becomes the active tab. No params.',
+  },
+]
+
+function getUiIntentPath(workspaceId?: string): string {
+  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+async function readUiIntent(workspaceId?: string): Promise<UiIntent | null> {
+  return readJson<UiIntent | null>(getUiIntentPath(workspaceId), null)
+}
+
+async function writeUiIntent(
+  intent: UiIntent | null,
+  workspaceId?: string,
+): Promise<void> {
+  await writeJson(getUiIntentPath(workspaceId), intent)
+}
+
+/** Queue a navigation intent. Single slot: the newest intent replaces any unacked one. */
+async function setUiIntent(
+  input: {
+    view: UiViewId
+    entityId?: string
+    params?: Record<string, unknown>
+  },
+  workspaceId?: string,
+): Promise<UiIntent> {
+  const intent: UiIntent = {
+    id: crypto.randomUUID(),
+    view: input.view,
+    ...(input.entityId ? { entityId: input.entityId } : {}),
+    ...(input.params && Object.keys(input.params).length > 0
+      ? { params: input.params }
+      : {}),
+    createdAt: new Date().toISOString(),
+  }
+  await writeUiIntent(intent, workspaceId)
+  return intent
+}
+
+/**
+ * Validate a file path for the drive contract (inside the project root, exists,
+ * is a regular file) and queue the intent that opens it in an editor tab.
+ */
+async function resolveOpenFileIntent(
+  filePath: string,
+  config: ProjectConfig,
+  workspaceId?: string,
+): Promise<{ intent: UiIntent } | { error: ReturnType<typeof rpcError> }> {
+  const validation = validatePathWithinRoot(config.rootPath, filePath)
+  if ('error' in validation) {
+    return {
+      error: rpcError(
+        validation.status === 403 ? 'path_outside_project' : 'root_required',
+        validation.error,
+        validation.status,
+      ),
+    }
+  }
+
+  const [realRoot, realTarget] = await Promise.all([
+    fs.realpath(validation.root).catch(() => null),
+    fs.realpath(validation.target).catch(() => null),
+  ])
+  if (!realRoot || !realTarget) {
+    return {
+      error: rpcError(
+        'file_not_found',
+        `${validation.target} does not exist in the current project.`,
+        404,
+      ),
+    }
+  }
+  if (!isPathWithinRoot(realRoot, realTarget)) {
+    return {
+      error: rpcError(
+        'path_outside_project',
+        'Path resolves outside the current project.',
+        403,
+      ),
+    }
+  }
+
+  const stats = await fs.stat(realTarget).catch(() => null)
+  if (!stats) {
+    return {
+      error: rpcError(
+        'file_not_found',
+        `${realTarget} does not exist in the current project.`,
+        404,
+      ),
+    }
+  }
+  if (!stats.isFile()) {
+    return {
+      error: rpcError(
+        'not_a_file',
+        `${realTarget} is a directory, not a file.`,
+      ),
+    }
+  }
+
+  const intent = await setUiIntent(
+    {
+      view: 'file',
+      entityId: realTarget,
+      params: { projectPath: realRoot },
+    },
+    workspaceId,
+  )
+  return { intent }
+}
+
+/** ui.read caps file content at 100KB so responses stay bounded. */
+const UI_READ_MAX_BYTES = 100_000
+
+type UiReadFile = {
+  path: string
+  content: string | null
+  truncated: boolean
+  size: number
+  binary?: boolean
+}
+
+async function readFileForUiRead(target: string): Promise<UiReadFile | null> {
+  const stats = await fs.stat(target).catch(() => null)
+  if (!stats?.isFile()) return null
+
+  if (isImageFile(target)) {
+    // Faithful but text-free: flag binary content instead of dumping bytes.
+    return {
+      path: target,
+      content: null,
+      truncated: false,
+      size: stats.size,
+      binary: true,
+    }
+  }
+
+  const handle = await fs.open(target, 'r')
+  const buffer = Buffer.alloc(UI_READ_MAX_BYTES)
+  const { bytesRead } = await handle.read(buffer, 0, UI_READ_MAX_BYTES, 0)
+  await handle.close()
+  return {
+    path: target,
+    content: buffer.subarray(0, bytesRead).toString('utf-8'),
+    truncated: stats.size > UI_READ_MAX_BYTES,
+    size: stats.size,
+  }
+}
+
+function isZodError(error: unknown): error is { issues: unknown[] } {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'issues' in error &&
+    Array.isArray(error.issues)
   )
 }
 
@@ -345,6 +630,35 @@ app.get('/api/moldable/today', async (c) => {
   }
 
   return c.json({ items, resume, generatedAt: new Date().toISOString() })
+})
+
+// Drive contract: the client polls the single intent slot and acks it.
+app.get('/api/moldable/ui-intent', async (c) => {
+  try {
+    const workspaceId = getRequestWorkspaceId(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    return c.json(intent, 200, { 'Cache-Control': 'no-store' })
+  } catch (error) {
+    console.error('Failed to read UI intent:', error)
+    return c.json({ error: 'Failed to read UI intent' }, 500)
+  }
+})
+
+app.delete('/api/moldable/ui-intent', async (c) => {
+  try {
+    const id = c.req.query('id')
+    if (!id?.trim()) {
+      return c.json({ error: 'Missing id query parameter' }, 400)
+    }
+    const workspaceId = getRequestWorkspaceId(c.req.raw)
+    const intent = await readUiIntent(workspaceId)
+    const cleared = intent?.id === id
+    if (cleared) await writeUiIntent(null, workspaceId)
+    return c.json({ ok: true, cleared })
+  } catch (error) {
+    console.error('Failed to ack UI intent:', error)
+    return c.json({ error: 'Failed to ack UI intent' }, 500)
+  }
 })
 
 app.get('/api/config', async (c) => {
@@ -684,7 +998,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(error.body, error.status)
     }
 
-    if (method === 'code.project.get') {
+    if (method === 'code-editor.project.get') {
       const config = await readJson<ProjectConfig>(
         getConfigPath(workspaceId),
         DEFAULT_CONFIG,
@@ -692,7 +1006,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: config })
     }
 
-    if (method === 'code.project.recent') {
+    if (method === 'code-editor.project.recent') {
       const config = await readJson<ProjectConfig>(
         getConfigPath(workspaceId),
         DEFAULT_CONFIG,
@@ -700,7 +1014,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: config.recentProjects })
     }
 
-    if (method === 'code.project.set') {
+    if (method === 'code-editor.project.set') {
       const rootPath = stringParam(params, 'rootPath') ?? null
       const previewUrl = stringParam(params, 'previewUrl')
       const configPath = getConfigPath(workspaceId)
@@ -717,7 +1031,7 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: updated })
     }
 
-    if (method === 'code.preferences.get') {
+    if (method === 'code-editor.preferences.get') {
       const prefs = await readJson<Preferences>(
         getPreferencesPath(workspaceId),
         {},
@@ -725,12 +1039,25 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: prefs })
     }
 
-    if (method === 'code.files.search') {
+    if (method === 'code-editor.files.search') {
       const config = await readJson<ProjectConfig>(
         getConfigPath(workspaceId),
         DEFAULT_CONFIG,
       )
-      const root = stringParam(params, 'root') ?? config.rootPath
+      const requestedProjectId = stringParam(params, 'projectId')
+      const projectedRoot = requestedProjectId
+        ? resolveNativeProjectPath(config, requestedProjectId)
+        : undefined
+      if (requestedProjectId && !projectedRoot) {
+        const error = rpcError(
+          'project_not_known',
+          'The selected project is no longer available.',
+          403,
+        )
+        return c.json(error.body, error.status)
+      }
+      const root =
+        projectedRoot ?? stringParam(params, 'root') ?? config.rootPath
       if (!root) {
         const error = rpcError(
           'root_required',
@@ -739,7 +1066,24 @@ app.post('/api/moldable/rpc', async (c) => {
         return c.json(error.body, error.status)
       }
 
-      const validation = validatePathWithinRoot(config.rootPath ?? root, root)
+      const normalizedRoot = path.resolve(root)
+      const allowedRoot = [
+        config.rootPath,
+        ...config.recentProjects.map((project) => project.path),
+      ].find(
+        (candidate): candidate is string =>
+          typeof candidate === 'string' &&
+          path.resolve(candidate) === normalizedRoot,
+      )
+      if (!allowedRoot) {
+        const error = rpcError(
+          'project_not_known',
+          'The project must be current or present in recent projects.',
+          403,
+        )
+        return c.json(error.body, error.status)
+      }
+      const validation = validatePathWithinRoot(allowedRoot, root)
       if ('error' in validation) {
         const error = rpcError(
           validation.status === 403 ? 'path_outside_project' : 'root_required',
@@ -766,7 +1110,7 @@ app.post('/api/moldable/rpc', async (c) => {
         1,
         Math.min(numberParam(params, 'limit') ?? 100, 500),
       )
-      const results = files
+      const matches = files
         .map((filePath) => ({
           path: filePath,
           name: path.basename(filePath),
@@ -777,12 +1121,128 @@ app.post('/api/moldable/rpc', async (c) => {
             ? `${item.name}\n${item.relativePath}`.toLowerCase().includes(query)
             : true,
         )
-        .slice(0, limit)
+      const results = matches.slice(0, limit)
+
+      if (params.nativeProjection === true) {
+        return c.json({
+          ok: true,
+          result: {
+            summary: `${matches.length.toLocaleString()} ${matches.length === 1 ? 'file' : 'files'} in this project`,
+            projectId: nativeProjectId(searchRoot),
+            files: results.map(({ name, relativePath }) => ({
+              name,
+              relativePath,
+              directoryLabel:
+                path.dirname(relativePath) === '.'
+                  ? 'Project root'
+                  : path.dirname(relativePath),
+            })),
+            emptyStates:
+              matches.length === 0
+                ? [
+                    {
+                      title: 'No project files found',
+                      description:
+                        'This project is empty or all files are excluded by its ignore rules.',
+                    },
+                  ]
+                : [],
+            truncationNotice:
+              matches.length > results.length
+                ? `Showing the first ${results.length} files. Ask Moldable to find a specific file.`
+                : '',
+          },
+        })
+      }
 
       return c.json({ ok: true, result: results })
     }
 
-    if (method === 'code.files.read') {
+    if (method === 'code-editor.native.file.read') {
+      const config = await readJson<ProjectConfig>(
+        getConfigPath(workspaceId),
+        DEFAULT_CONFIG,
+      )
+      const projectId = stringParam(params, 'projectId')
+      const relativePath = stringParam(params, 'relativePath')
+      if (!projectId || !relativePath || path.isAbsolute(relativePath)) {
+        const error = rpcError(
+          'invalid_params',
+          'A project id and relative file path are required.',
+        )
+        return c.json(error.body, error.status)
+      }
+      const projectRoot = resolveNativeProjectPath(config, projectId)
+      if (!projectRoot) {
+        const error = rpcError(
+          'project_not_known',
+          'The selected project is no longer available.',
+          403,
+        )
+        return c.json(error.body, error.status)
+      }
+      const validation = validatePathWithinRoot(
+        projectRoot,
+        path.resolve(projectRoot, relativePath),
+      )
+      if ('error' in validation) {
+        const error = rpcError(
+          'path_outside_project',
+          'The requested file is outside this project.',
+          403,
+        )
+        return c.json(error.body, error.status)
+      }
+      const [realRoot, realTarget] = await Promise.all([
+        fs.realpath(validation.root).catch(() => null),
+        fs.realpath(validation.target).catch(() => null),
+      ])
+      if (!realRoot || !realTarget || !isPathWithinRoot(realRoot, realTarget)) {
+        const error = rpcError(
+          'path_outside_project',
+          'The requested file is unavailable or resolves outside this project.',
+          403,
+        )
+        return c.json(error.body, error.status)
+      }
+      const file = await readFileForUiRead(realTarget)
+      if (!file) {
+        const error = rpcError(
+          'file_not_found',
+          'The requested file was not found.',
+          404,
+        )
+        return c.json(error.body, error.status)
+      }
+      const maxChars = 20_000
+      const content = file.content?.slice(0, maxChars) ?? ''
+      return c.json({
+        ok: true,
+        result: {
+          title: path.basename(realTarget),
+          relativePath: path.relative(realRoot, realTarget),
+          detail: `${file.size.toLocaleString()} bytes`,
+          codeBlocks: file.binary
+            ? []
+            : [{ code: content, language: nativeCodeLanguage(realTarget) }],
+          binaryEmptyStates: file.binary
+            ? [
+                {
+                  title: 'Binary file',
+                  description:
+                    'This file cannot be represented safely as source text on iPhone.',
+                },
+              ]
+            : [],
+          truncationNotice:
+            file.truncated || (file.content?.length ?? 0) > maxChars
+              ? 'Showing the first 20,000 characters. Open Code on Mac for the complete file.'
+              : '',
+        },
+      })
+    }
+
+    if (method === 'code-editor.files.read') {
       const filePath = stringParam(params, 'path')
       if (!filePath) {
         const error = rpcError('path_required', 'path is required')
@@ -814,7 +1274,7 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
-    if (method === 'code.files.list') {
+    if (method === 'code-editor.files.list') {
       const dirPath = stringParam(params, 'path')
       if (!dirPath) {
         const error = rpcError('path_required', 'path is required')
@@ -879,6 +1339,231 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: files })
     }
 
+    if (method === 'code-editor.ui.describe') {
+      uiDescribeParamsSchema.parse(params)
+      return c.json({ ok: true, result: { views: UI_VIEWS } })
+    }
+
+    if (method === 'code-editor.ui.navigate') {
+      const navigation = uiNavigateParamsSchema.parse(params)
+      const { view } = navigation
+
+      if (view === 'projects') {
+        const intent = await setUiIntent({ view }, workspaceId)
+        return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+      }
+
+      const config = await readJson<ProjectConfig>(
+        getConfigPath(workspaceId),
+        DEFAULT_CONFIG,
+      )
+
+      if (view === 'editor') {
+        const viewParams = navigation.params ?? {}
+        const projectPathRaw = viewParams.projectPath
+        if (
+          projectPathRaw !== undefined &&
+          typeof projectPathRaw !== 'string'
+        ) {
+          const error = rpcError(
+            'invalid_params',
+            'params.projectPath must be a string when provided.',
+          )
+          return c.json(error.body, error.status)
+        }
+        const projectPath = projectPathRaw ?? config.rootPath
+        if (!projectPath) {
+          const error = rpcError(
+            'no_project_open',
+            'No project is open. Pass params.projectPath or open a project first.',
+            404,
+          )
+          return c.json(error.body, error.status)
+        }
+        const stats = await fs.stat(projectPath).catch(() => null)
+        if (!stats?.isDirectory()) {
+          const error = rpcError(
+            'project_not_found',
+            `${projectPath} is not an existing folder.`,
+            404,
+          )
+          return c.json(error.body, error.status)
+        }
+        const intent = await setUiIntent(
+          { view, params: { projectPath } },
+          workspaceId,
+        )
+        return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+      }
+
+      // view === 'file'
+      const entityId = navigation.entityId
+      if (!entityId) {
+        const error = rpcError(
+          'entity_id_required',
+          'entityId (the absolute file path inside the project root) is required for the file view.',
+        )
+        return c.json(error.body, error.status)
+      }
+      const resolved = await resolveOpenFileIntent(
+        entityId,
+        config,
+        workspaceId,
+      )
+      if ('error' in resolved) {
+        return c.json(resolved.error.body, resolved.error.status)
+      }
+      return c.json({
+        ok: true,
+        result: { ok: true, intentId: resolved.intent.id },
+      })
+    }
+
+    if (method === 'code-editor.ui.openFile') {
+      const { path: filePath } = uiOpenFileParamsSchema.parse(params)
+      const config = await readJson<ProjectConfig>(
+        getConfigPath(workspaceId),
+        DEFAULT_CONFIG,
+      )
+      const resolved = await resolveOpenFileIntent(
+        filePath,
+        config,
+        workspaceId,
+      )
+      if ('error' in resolved) {
+        return c.json(resolved.error.body, resolved.error.status)
+      }
+      return c.json({
+        ok: true,
+        result: {
+          ok: true,
+          intentId: resolved.intent.id,
+          path: resolved.intent.entityId,
+        },
+      })
+    }
+
+    if (method === 'code-editor.ui.read') {
+      const { view, entityId } = uiReadParamsSchema.parse(params)
+      const nativeProjection = booleanParam(params, 'nativeProjection') === true
+      const config = await readJson<ProjectConfig>(
+        getConfigPath(workspaceId),
+        DEFAULT_CONFIG,
+      )
+
+      if (view === 'projects' || (!view && !entityId && !config.rootPath)) {
+        const recentProjects = config.recentProjects
+          .slice(0, 24)
+          .map((project) => {
+            const opened = new Date(project.lastOpened)
+            const lastOpened = Number.isNaN(opened.getTime())
+              ? ''
+              : opened.toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                })
+            return nativeProjection
+              ? {
+                  id: nativeProjectId(project.path),
+                  name: project.name,
+                  lastOpened,
+                }
+              : {
+                  ...project,
+                  lastOpened,
+                }
+          })
+        return c.json({
+          ok: true,
+          result: {
+            view: 'projects',
+            ...(nativeProjection ? {} : { rootPath: null }),
+            recentProjects,
+            emptyStates:
+              recentProjects.length === 0
+                ? [
+                    {
+                      title: 'No recent projects',
+                      description:
+                        'Open a project in Code on Mac and it will appear here.',
+                    },
+                  ]
+                : [],
+          },
+        })
+      }
+
+      if (!config.rootPath) {
+        const error = rpcError(
+          'no_project_open',
+          'No project is open, so there is no editor content to read.',
+          404,
+        )
+        return c.json(error.body, error.status)
+      }
+
+      const tabs = config.projectTabs[config.rootPath] ?? {
+        openFiles: [],
+        activeFile: null,
+      }
+      const targetPath = entityId ?? tabs.activeFile
+
+      let file: UiReadFile | null = null
+      if (targetPath) {
+        const validation = validatePathWithinRoot(config.rootPath, targetPath)
+        if ('error' in validation) {
+          const error = rpcError(
+            validation.status === 403
+              ? 'path_outside_project'
+              : 'root_required',
+            validation.error,
+            validation.status,
+          )
+          return c.json(error.body, error.status)
+        }
+        const [realRoot, realTarget] = await Promise.all([
+          fs.realpath(validation.root).catch(() => null),
+          fs.realpath(validation.target).catch(() => null),
+        ])
+        if (
+          !realRoot ||
+          !realTarget ||
+          !isPathWithinRoot(realRoot, realTarget)
+        ) {
+          const error = rpcError(
+            'path_outside_project',
+            'Path does not exist or resolves outside the current project.',
+            403,
+          )
+          return c.json(error.body, error.status)
+        }
+        file = await readFileForUiRead(realTarget)
+        if (!file && entityId) {
+          const error = rpcError(
+            'file_not_found',
+            `${realTarget} does not exist in the current project.`,
+            404,
+          )
+          return c.json(error.body, error.status)
+        }
+      }
+
+      return c.json({
+        ok: true,
+        result: {
+          view: file ? 'file' : 'editor',
+          project: {
+            rootPath: config.rootPath,
+            name: path.basename(config.rootPath),
+            previewUrl: config.previewUrl,
+          },
+          openFiles: tabs.openFiles,
+          activeFile: tabs.activeFile,
+          file,
+        },
+      })
+    }
+
     return c.json(
       {
         ok: false,
@@ -890,6 +1575,19 @@ app.post('/api/moldable/rpc', async (c) => {
       404,
     )
   } catch (error) {
+    if (isZodError(error)) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Code received invalid drive method parameters.',
+            issues: error.issues,
+          },
+        },
+        400,
+      )
+    }
     console.error('Code RPC failed:', error)
     return c.json(
       {

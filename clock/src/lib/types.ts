@@ -57,3 +57,25 @@ export const DEFAULT_STOPWATCH: StopwatchState = {
   accumulatedMs: 0,
   laps: [],
 }
+
+/** Navigable surfaces of the Clock UI (drive contract). */
+export const UI_VIEW_IDS = [
+  'worldclock',
+  'alarms',
+  'timers',
+  'stopwatch',
+] as const
+
+export type UiViewId = (typeof UI_VIEW_IDS)[number]
+
+/**
+ * A queued navigation request for the running client (drive contract).
+ * Single per-workspace slot: the newest intent replaces any unacked one.
+ */
+export interface UiIntent {
+  id: string
+  view: UiViewId
+  entityId?: string
+  params?: Record<string, unknown>
+  createdAt: string
+}

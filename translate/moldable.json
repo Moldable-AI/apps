@@ -1,5 +1,6 @@
 {
   "name": "Translate",
+  "nativeUI": "native-ui.json",
   "version": "0.1.7",
   "aliases": ["translation", "translator"],
   "visibility": "public",
@@ -13,7 +14,7 @@
   "category": "productivity",
   "tags": ["translate", "translation", "languages", "essentials"],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.19",
+    "@moldable-ai/ui": "^0.2.41",
     "@moldable-ai/storage": "^0.1.6"
   },
   "appApi": {
@@ -26,6 +27,8 @@
         "scopes": [
           {
             "id": "translate.text",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
             "name": "Translate text",
             "description": "Translate a piece of text into a target language, optionally auto-detecting the source.",
             "inputSchema": {
@@ -48,6 +51,8 @@
           },
           {
             "id": "translate.detect",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "Detect language",
             "description": "Detect the language of a piece of text.",
             "inputSchema": {
@@ -62,6 +67,8 @@
           },
           {
             "id": "translate.history.list",
+            "risk": "low",
+            "surfaces": ["voice"],
             "name": "List recent translations",
             "description": "List the most recent text translations made in this workspace.",
             "inputSchema": {
@@ -71,6 +78,110 @@
                   "type": "number",
                   "minimum": 1,
                   "maximum": 100
+                }
+              }
+            }
+          },
+          {
+            "id": "translate.history.delete",
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Delete saved translation",
+            "description": "Delete one translation record from this workspace's private history.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "translate.history.clear",
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Clear translation history",
+            "description": "Delete every translation record in this workspace's private history.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "translate.drive",
+        "name": "Translate UI drive",
+        "description": "Describe, navigate, read, and visibly drive the Translate app in the active workspace.",
+        "scopes": [
+          {
+            "id": "translate.ui.describe",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Describe Translate views",
+            "description": "List the translation workspace and history views with model-readable navigation guidance.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "id": "translate.ui.navigate",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Navigate Translate",
+            "description": "Open the translation workspace or history sheet. A translator entityId restores a real record from translate.history.list. Writes a per-workspace last-wins UI intent.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["translator", "history"],
+                  "description": "A view id returned by translate.ui.describe."
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Optional translation record id for the translator view."
+                },
+                "params": {
+                  "type": "object",
+                  "description": "Reserved for view-specific options."
+                }
+              },
+              "required": ["view"]
+            }
+          },
+          {
+            "id": "translate.ui.showHistory",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "Show translation history",
+            "description": "Open the running Translate app's history sheet using a per-workspace UI intent.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          },
+          {
+            "id": "translate.ui.read",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Read translations",
+            "description": "Return faithful structured JSON for recent workspace translations, newest first, or one translation record when entityId is supplied.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["translator", "history"]
+                },
+                "entityId": {
+                  "type": "string",
+                  "description": "Optional record id from translate.history.list."
                 }
               }
             }

@@ -1,0 +1,1717 @@
+{
+  "version": 2,
+  "mode": "native",
+  "description": "Browse your cookbook, check ingredients, and cook one clear step at a time",
+  "entryRoute": "library",
+  "routes": [
+    {
+      "id": "library",
+      "title": "Recipes",
+      "root": "library-root",
+      "query": {
+        "method": "recipes.native.read",
+        "params": {
+          "route": "library",
+          "limit": 16
+        }
+      },
+      "headerActions": [
+        {
+          "id": "create",
+          "label": "New recipe",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "new",
+                "displayLabel": "Create recipe"
+              }
+            }
+          }
+        }
+      ],
+      "components": [
+        {
+          "id": "library-root",
+          "component": "Column",
+          "children": [
+            "library-action-notices",
+            "library-summary",
+            "library-search",
+            "library-search-button",
+            "library-search-notices",
+            "library-search-results",
+            "library-favorites",
+            "library-folder-sections",
+            "library-folder-notice",
+            "library-recipe-sections",
+            "library-empty",
+            "library-folder-create"
+          ]
+        },
+        {
+          "id": "library-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "library-action-notice"
+          }
+        },
+        {
+          "id": "library-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "library-summary",
+          "component": "Text",
+          "text": {
+            "path": "/data/summary"
+          },
+          "variant": "body"
+        },
+        {
+          "id": "library-search",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "value": { "path": "/data/draftQuery" },
+          "placeholder": "Title, ingredient, category, or tag",
+          "label": "Search recipes"
+        },
+        { "id": "library-search-label", "component": "Text", "text": "Search" },
+        {
+          "id": "library-search-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "library-search-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "search-recipes",
+                "query": { "path": "/data/draftQuery" },
+                "displayLabel": "Search recipes"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-search-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "library-search-notice"
+          }
+        },
+        {
+          "id": "library-search-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "magnifyingglass",
+          "tone": "neutral"
+        },
+        {
+          "id": "library-search-results",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/actionResult/results",
+            "componentId": "library-recipe-tile"
+          },
+          "columns": 2,
+          "spacing": 14
+        },
+        {
+          "id": "library-folder-create",
+          "component": "List",
+          "children": {
+            "path": "/data/folderDrafts",
+            "componentId": "library-folder-create-column"
+          }
+        },
+        {
+          "id": "library-folder-create-column",
+          "component": "Column",
+          "children": ["library-folder-name", "library-folder-create-button"]
+        },
+        {
+          "id": "library-folder-name",
+          "component": "TextField",
+          "label": "New collection name",
+          "value": { "path": "name" },
+          "placeholder": "Weeknight dinners"
+        },
+        {
+          "id": "library-folder-create-label",
+          "component": "Text",
+          "text": "Create collection"
+        },
+        {
+          "id": "library-folder-create-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "library-folder-create-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-collection",
+                "name": { "path": "name" },
+                "displayLabel": "Create recipe collection"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-favorites",
+          "component": "List",
+          "children": {
+            "path": "/data/favoritesDestinations",
+            "componentId": "library-favorites-button"
+          }
+        },
+        {
+          "id": "library-favorites-label",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "label"
+          },
+          "subtitle": "Open saved recipes",
+          "leadingIcon": "heart.fill"
+        },
+        {
+          "id": "library-favorites-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "library-favorites-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "collection",
+                "view": "favorites",
+                "folderId": "",
+                "displayLabel": "Open favorite recipes"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-folder-sections",
+          "component": "List",
+          "children": {
+            "path": "/data/folderSections",
+            "componentId": "library-folder-section"
+          }
+        },
+        {
+          "id": "library-folder-section",
+          "component": "Column",
+          "children": ["library-folder-header", "library-folder-carousel"]
+        },
+        {
+          "id": "library-folder-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "subtitle"
+          }
+        },
+        {
+          "id": "library-folder-carousel",
+          "component": "Carousel",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "items",
+            "componentId": "library-folder-tile"
+          },
+          "itemWidth": 238,
+          "spacing": 12
+        },
+        {
+          "id": "library-folder-tile",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "imageURL"
+          },
+          "title": {
+            "path": "name"
+          },
+          "badge": {
+            "path": "countLabel"
+          },
+          "placeholderIcon": "folder",
+          "aspectRatio": 1.3,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "collection",
+                "view": "folder",
+                "folderId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open recipe collection"
+              }
+            }
+          },
+          "description": {
+            "path": "name"
+          }
+        },
+        {
+          "id": "library-folder-notice",
+          "component": "Text",
+          "text": {
+            "path": "/data/folderNotice"
+          },
+          "variant": "caption"
+        },
+        {
+          "id": "library-recipe-sections",
+          "component": "List",
+          "children": {
+            "path": "/data/recipeSections",
+            "componentId": "library-recipe-section"
+          }
+        },
+        {
+          "id": "library-recipe-section",
+          "component": "Column",
+          "children": ["library-recipe-header", "library-recipe-grid"]
+        },
+        {
+          "id": "library-recipe-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "subtitle"
+          }
+        },
+        {
+          "id": "library-recipe-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "items",
+            "componentId": "library-recipe-tile"
+          },
+          "columns": 2,
+          "spacing": 14
+        },
+        {
+          "id": "library-recipe-tile",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "imageURL"
+          },
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "subtitle"
+          },
+          "description": {
+            "path": "title"
+          },
+          "placeholderIcon": "fork.knife",
+          "aspectRatio": 1,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "recipe",
+                "recipeId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open recipe"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "library-empty-state"
+          }
+        },
+        {
+          "id": "library-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "fork.knife",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "collection",
+      "title": "Recipes",
+      "root": "collection-root",
+      "query": {
+        "method": "recipes.native.read",
+        "params": {
+          "route": "collection",
+          "view": {
+            "$route": "view"
+          },
+          "id": {
+            "$route": "folderId"
+          },
+          "limit": 16
+        }
+      },
+      "components": [
+        {
+          "id": "collection-root",
+          "component": "Column",
+          "children": [
+            "collection-title",
+            "collection-action-notices",
+            "collection-folder-edits",
+            "collection-folder-delete",
+            "collection-grid",
+            "collection-empty",
+            "collection-truncation"
+          ]
+        },
+        {
+          "id": "collection-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "collection-action-notice"
+          }
+        },
+        {
+          "id": "collection-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "collection-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/title"
+          },
+          "level": 1
+        },
+        {
+          "id": "collection-folder-edits",
+          "component": "List",
+          "children": {
+            "path": "/data/folderEdits",
+            "componentId": "collection-folder-edit-column"
+          }
+        },
+        {
+          "id": "collection-folder-edit-column",
+          "component": "Column",
+          "children": [
+            "collection-folder-name",
+            "collection-folder-rename-button"
+          ]
+        },
+        {
+          "id": "collection-folder-name",
+          "component": "TextField",
+          "label": "Collection name",
+          "value": { "path": "name" }
+        },
+        {
+          "id": "collection-folder-rename-label",
+          "component": "Text",
+          "text": "Rename collection"
+        },
+        {
+          "id": "collection-folder-rename-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "collection-folder-rename-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "rename-collection",
+                "folderId": { "path": "folderId" },
+                "name": { "path": "name" },
+                "displayLabel": "Rename recipe collection"
+              }
+            }
+          }
+        },
+        {
+          "id": "collection-folder-delete",
+          "component": "List",
+          "children": {
+            "path": "/data/folderDeleteActions",
+            "componentId": "collection-folder-delete-button"
+          }
+        },
+        {
+          "id": "collection-folder-delete-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "collection-folder-delete-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "collection-folder-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-collection",
+                "folderId": { "path": "folderId" },
+                "displayLabel": "Delete recipe collection"
+              }
+            }
+          }
+        },
+        {
+          "id": "collection-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/recipes",
+            "componentId": "collection-media-tile"
+          },
+          "columns": 2,
+          "spacing": 14
+        },
+        {
+          "id": "collection-media-tile",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "imageURL"
+          },
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "subtitle"
+          },
+          "description": {
+            "path": "title"
+          },
+          "placeholderIcon": "fork.knife",
+          "aspectRatio": 1,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "recipe",
+                "recipeId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open recipe"
+              }
+            }
+          }
+        },
+        {
+          "id": "collection-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "collection-empty-state"
+          }
+        },
+        {
+          "id": "collection-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "fork.knife",
+          "compact": false
+        },
+        {
+          "id": "collection-truncation",
+          "component": "Text",
+          "text": {
+            "path": "/data/truncationNotice"
+          },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "recipe",
+      "title": "Recipe",
+      "root": "recipe-root",
+      "query": {
+        "method": "recipes.native.read",
+        "params": {
+          "route": "recipe",
+          "id": {
+            "$route": "recipeId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "recipe-root",
+          "component": "Column",
+          "children": [
+            "recipe-images",
+            "recipe-placeholders",
+            "recipe-title",
+            "recipe-description",
+            "recipe-category",
+            "recipe-favorites",
+            "recipe-favorite-actions",
+            "recipe-edit",
+            "recipe-move-header",
+            "recipe-move-actions",
+            "recipe-delete-actions",
+            "recipe-meta-header",
+            "recipe-meta",
+            "recipe-divider",
+            "recipe-ingredients",
+            "recipe-cook",
+            "recipe-no-steps"
+          ]
+        },
+        {
+          "id": "recipe-images",
+          "component": "List",
+          "children": {
+            "path": "/data/images",
+            "componentId": "recipe-image"
+          }
+        },
+        {
+          "id": "recipe-image",
+          "component": "Image",
+          "url": {
+            "path": "url"
+          },
+          "description": {
+            "path": "title"
+          },
+          "fit": "cover",
+          "variant": "header"
+        },
+        {
+          "id": "recipe-placeholders",
+          "component": "List",
+          "children": {
+            "path": "/data/imagePlaceholders",
+            "componentId": "recipe-placeholder"
+          }
+        },
+        {
+          "id": "recipe-placeholder",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "icon": "fork.knife",
+          "compact": true
+        },
+        {
+          "id": "recipe-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/title"
+          },
+          "level": 1
+        },
+        {
+          "id": "recipe-description",
+          "component": "Text",
+          "text": {
+            "path": "/data/description"
+          },
+          "variant": "body"
+        },
+        {
+          "id": "recipe-category",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "tags": {
+            "path": "/data/categoryTags"
+          },
+          "tone": "neutral"
+        },
+        {
+          "id": "recipe-favorites",
+          "component": "List",
+          "children": {
+            "path": "/data/favoriteBadges",
+            "componentId": "recipe-favorite-badge"
+          }
+        },
+        {
+          "id": "recipe-favorite-badge",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "text"
+          },
+          "icon": "heart.fill",
+          "tone": "success"
+        },
+        {
+          "id": "recipe-favorite-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/favoriteActions",
+            "componentId": "recipe-favorite-button"
+          }
+        },
+        {
+          "id": "recipe-favorite-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "recipe-favorite-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "recipe-favorite-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "favorite-recipe",
+                "recipeId": { "path": "recipeId" },
+                "favorite": { "path": "favorite" },
+                "displayLabel": { "path": "label" }
+              }
+            }
+          }
+        },
+        {
+          "id": "recipe-meta-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "At a glance"
+        },
+        {
+          "id": "recipe-edit",
+          "component": "List",
+          "children": {
+            "path": "/data/editDestinations",
+            "componentId": "recipe-edit-button"
+          }
+        },
+        {
+          "id": "recipe-edit-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "recipe-edit-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "recipe-edit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit",
+                "recipeId": { "path": "/data/id" },
+                "displayLabel": "Edit recipe"
+              }
+            }
+          }
+        },
+        {
+          "id": "recipe-move-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Organize"
+        },
+        {
+          "id": "recipe-move-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/moveActions",
+            "componentId": "recipe-move-button"
+          }
+        },
+        {
+          "id": "recipe-move-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "recipe-move-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "recipe-move-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "move-recipe",
+                "recipeId": { "path": "recipeId" },
+                "folderId": { "path": "folderId" },
+                "displayLabel": { "path": "label" }
+              }
+            }
+          }
+        },
+        {
+          "id": "recipe-delete-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/deleteActions",
+            "componentId": "recipe-delete-button"
+          }
+        },
+        {
+          "id": "recipe-delete-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
+          "id": "recipe-delete-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "recipe-delete-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "delete-recipe",
+                "recipeId": { "path": "recipeId" },
+                "displayLabel": "Delete recipe"
+              }
+            }
+          }
+        },
+        {
+          "id": "recipe-meta",
+          "component": "List",
+          "children": {
+            "path": "/data/meta",
+            "componentId": "recipe-meta-row"
+          }
+        },
+        {
+          "id": "recipe-meta-row",
+          "component": "KeyValueRow",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": {
+            "path": "label"
+          },
+          "value": {
+            "path": "value"
+          }
+        },
+        {
+          "id": "recipe-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "recipe-ingredients",
+          "component": "List",
+          "children": {
+            "path": "/data/ingredientDestinations",
+            "componentId": "recipe-ingredients-button"
+          }
+        },
+        {
+          "id": "recipe-ingredients-label",
+          "component": "Text",
+          "text": {
+            "path": "label"
+          }
+        },
+        {
+          "id": "recipe-ingredients-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "recipe-ingredients-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "ingredients",
+                "recipeId": {
+                  "path": "/data/id"
+                },
+                "displayLabel": "Check ingredients"
+              }
+            }
+          }
+        },
+        {
+          "id": "recipe-cook",
+          "component": "List",
+          "children": {
+            "path": "/data/cookDestinations",
+            "componentId": "recipe-cook-button"
+          }
+        },
+        {
+          "id": "recipe-cook-label",
+          "component": "Text",
+          "text": {
+            "path": "label"
+          }
+        },
+        {
+          "id": "recipe-cook-button",
+          "component": "Button",
+          "child": "recipe-cook-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "cook-step",
+                "recipeId": {
+                  "path": "/data/id"
+                },
+                "stepIndex": {
+                  "path": "stepIndex"
+                },
+                "displayLabel": "Start cook mode"
+              }
+            }
+          }
+        },
+        {
+          "id": "recipe-no-steps",
+          "component": "List",
+          "children": {
+            "path": "/data/noStepsNotices",
+            "componentId": "recipe-no-steps-notice"
+          }
+        },
+        {
+          "id": "recipe-no-steps-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "message": {
+            "path": "message"
+          },
+          "icon": "exclamationmark.circle",
+          "tone": "warning"
+        }
+      ]
+    },
+    {
+      "id": "new",
+      "title": "New recipe",
+      "root": "new-root",
+      "query": {
+        "method": "recipes.native.read",
+        "params": { "route": "new" }
+      },
+      "components": [
+        {
+          "id": "new-root",
+          "component": "Column",
+          "children": ["new-action-notices", "new-notices", "new-drafts"]
+        },
+        {
+          "id": "new-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "new-action-notice"
+          }
+        },
+        {
+          "id": "new-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "new-notices",
+          "component": "List",
+          "children": { "path": "/data/notices", "componentId": "new-notice" }
+        },
+        {
+          "id": "new-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "photo",
+          "tone": "info"
+        },
+        {
+          "id": "new-drafts",
+          "component": "List",
+          "children": { "path": "/data/draft", "componentId": "new-form" }
+        },
+        {
+          "id": "new-form",
+          "component": "Column",
+          "children": [
+            "new-title",
+            "new-description",
+            "new-category",
+            "new-servings",
+            "new-prep",
+            "new-cook",
+            "new-difficulty",
+            "new-ingredients",
+            "new-instructions",
+            "new-tags",
+            "new-source",
+            "new-save"
+          ]
+        },
+        {
+          "id": "new-title",
+          "component": "TextField",
+          "label": "Title",
+          "value": { "path": "title" },
+          "placeholder": "Recipe title"
+        },
+        {
+          "id": "new-description",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Description",
+          "value": { "path": "description" },
+          "minimumHeight": 88,
+          "maximumLength": 2000
+        },
+        {
+          "id": "new-category",
+          "component": "TextField",
+          "label": "Category",
+          "value": { "path": "category" },
+          "placeholder": "Dinner"
+        },
+        {
+          "id": "new-servings",
+          "component": "TextField",
+          "label": "Servings",
+          "value": { "path": "servings" },
+          "placeholder": "Serves 4"
+        },
+        {
+          "id": "new-prep",
+          "component": "TextField",
+          "label": "Prep time",
+          "value": { "path": "prepTime" },
+          "placeholder": "15 min"
+        },
+        {
+          "id": "new-cook",
+          "component": "TextField",
+          "label": "Cook time",
+          "value": { "path": "cookingTime" },
+          "placeholder": "45 min"
+        },
+        {
+          "id": "new-difficulty",
+          "component": "TextField",
+          "label": "Difficulty (Easy, Medium, or Hard)",
+          "value": { "path": "difficulty" }
+        },
+        {
+          "id": "new-ingredients",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Ingredients · one per line",
+          "value": { "path": "ingredientsText" },
+          "minimumHeight": 180,
+          "maximumLength": 10000
+        },
+        {
+          "id": "new-instructions",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Instructions",
+          "value": { "path": "instructions" },
+          "minimumHeight": 240,
+          "maximumLength": 20000
+        },
+        {
+          "id": "new-tags",
+          "component": "TextField",
+          "label": "Tags · comma separated",
+          "value": { "path": "tagsText" }
+        },
+        {
+          "id": "new-source",
+          "component": "TextField",
+          "label": "Source",
+          "value": { "path": "sourceUrl" }
+        },
+        {
+          "id": "new-save-label",
+          "component": "Text",
+          "text": "Create recipe"
+        },
+        {
+          "id": "new-save",
+          "component": "Button",
+          "variant": "primary",
+          "child": "new-save-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-recipe",
+                "title": { "path": "title" },
+                "description": { "path": "description" },
+                "category": { "path": "category" },
+                "servings": { "path": "servings" },
+                "prepTime": { "path": "prepTime" },
+                "cookingTime": { "path": "cookingTime" },
+                "difficulty": { "path": "difficulty" },
+                "ingredientsText": { "path": "ingredientsText" },
+                "instructions": { "path": "instructions" },
+                "tagsText": { "path": "tagsText" },
+                "sourceUrl": { "path": "sourceUrl" },
+                "displayLabel": "Create recipe"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Edit recipe",
+      "root": "edit-root",
+      "query": {
+        "method": "recipes.native.read",
+        "params": { "route": "edit", "id": { "$route": "recipeId" } }
+      },
+      "components": [
+        {
+          "id": "edit-root",
+          "component": "Column",
+          "children": [
+            "edit-action-notices",
+            "edit-preserved-notices",
+            "edit-drafts"
+          ]
+        },
+        {
+          "id": "edit-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "edit-action-notice"
+          }
+        },
+        {
+          "id": "edit-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "edit-preserved-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/notices",
+            "componentId": "edit-preserved-notice"
+          }
+        },
+        {
+          "id": "edit-preserved-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "photo",
+          "tone": "info"
+        },
+        {
+          "id": "edit-drafts",
+          "component": "List",
+          "children": { "path": "/data/draft", "componentId": "edit-form" }
+        },
+        {
+          "id": "edit-form",
+          "component": "Column",
+          "children": [
+            "edit-title",
+            "edit-description",
+            "edit-category",
+            "edit-servings",
+            "edit-prep",
+            "edit-cook",
+            "edit-difficulty",
+            "edit-ingredients",
+            "edit-instructions",
+            "edit-tags",
+            "edit-source",
+            "edit-save"
+          ]
+        },
+        {
+          "id": "edit-title",
+          "component": "TextField",
+          "label": "Title",
+          "value": { "path": "title" },
+          "placeholder": "Recipe title"
+        },
+        {
+          "id": "edit-description",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Description",
+          "value": { "path": "description" },
+          "minimumHeight": 88,
+          "maximumLength": 2000
+        },
+        {
+          "id": "edit-category",
+          "component": "TextField",
+          "label": "Category",
+          "value": { "path": "category" },
+          "placeholder": "Dinner"
+        },
+        {
+          "id": "edit-servings",
+          "component": "TextField",
+          "label": "Servings",
+          "value": { "path": "servings" },
+          "placeholder": "Serves 4"
+        },
+        {
+          "id": "edit-prep",
+          "component": "TextField",
+          "label": "Prep time",
+          "value": { "path": "prepTime" },
+          "placeholder": "15 min"
+        },
+        {
+          "id": "edit-cook",
+          "component": "TextField",
+          "label": "Cook time",
+          "value": { "path": "cookingTime" },
+          "placeholder": "45 min"
+        },
+        {
+          "id": "edit-difficulty",
+          "component": "TextField",
+          "label": "Difficulty (Easy, Medium, or Hard)",
+          "value": { "path": "difficulty" }
+        },
+        {
+          "id": "edit-ingredients",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Ingredients · one per line",
+          "value": { "path": "ingredientsText" },
+          "minimumHeight": 180,
+          "maximumLength": 10000
+        },
+        {
+          "id": "edit-instructions",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Instructions",
+          "value": { "path": "instructions" },
+          "minimumHeight": 240,
+          "maximumLength": 20000
+        },
+        {
+          "id": "edit-tags",
+          "component": "TextField",
+          "label": "Tags · comma separated",
+          "value": { "path": "tagsText" }
+        },
+        {
+          "id": "edit-source",
+          "component": "TextField",
+          "label": "Source",
+          "value": { "path": "sourceUrl" }
+        },
+        { "id": "edit-save-label", "component": "Text", "text": "Save recipe" },
+        {
+          "id": "edit-save",
+          "component": "Button",
+          "variant": "primary",
+          "child": "edit-save-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "update-recipe",
+                "recipeId": { "path": "id" },
+                "title": { "path": "title" },
+                "description": { "path": "description" },
+                "category": { "path": "category" },
+                "servings": { "path": "servings" },
+                "prepTime": { "path": "prepTime" },
+                "cookingTime": { "path": "cookingTime" },
+                "difficulty": { "path": "difficulty" },
+                "ingredientsText": { "path": "ingredientsText" },
+                "instructions": { "path": "instructions" },
+                "tagsText": { "path": "tagsText" },
+                "sourceUrl": { "path": "sourceUrl" },
+                "displayLabel": "Save recipe"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "ingredients",
+      "title": "Ingredients",
+      "root": "ingredients-root",
+      "query": {
+        "method": "recipes.native.read",
+        "params": {
+          "route": "ingredients",
+          "id": {
+            "$route": "recipeId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "ingredients-root",
+          "component": "Column",
+          "children": [
+            "ingredients-header",
+            "ingredients-list",
+            "ingredients-empty",
+            "ingredients-cook"
+          ]
+        },
+        {
+          "id": "ingredients-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "/data/title"
+          },
+          "subtitle": {
+            "path": "/data/ingredientCountLabel"
+          }
+        },
+        {
+          "id": "ingredients-list",
+          "component": "List",
+          "children": {
+            "path": "/data/ingredients",
+            "componentId": "ingredient-row"
+          }
+        },
+        {
+          "id": "ingredient-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "leadingIcon": "circle"
+        },
+        {
+          "id": "ingredients-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "ingredients-empty-state"
+          }
+        },
+        {
+          "id": "ingredients-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "list.bullet",
+          "compact": true
+        },
+        {
+          "id": "ingredients-cook",
+          "component": "List",
+          "children": {
+            "path": "/data/cookDestinations",
+            "componentId": "ingredients-cook-button"
+          }
+        },
+        {
+          "id": "ingredients-cook-label",
+          "component": "Text",
+          "text": {
+            "path": "label"
+          }
+        },
+        {
+          "id": "ingredients-cook-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "ingredients-cook-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "cook-step",
+                "recipeId": {
+                  "path": "/data/id"
+                },
+                "stepIndex": {
+                  "path": "stepIndex"
+                },
+                "displayLabel": "Start cooking"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "cook-step",
+      "title": "Cook mode",
+      "root": "cook-root",
+      "query": {
+        "method": "recipes.native.read",
+        "params": {
+          "route": "cook-step",
+          "id": {
+            "$route": "recipeId"
+          },
+          "stepIndex": {
+            "$route": "stepIndex"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "cook-root",
+          "component": "Column",
+          "children": [
+            "cook-title",
+            "cook-recipe",
+            "cook-progress",
+            "cook-step-cards",
+            "cook-completion",
+            "cook-navigation"
+          ]
+        },
+        {
+          "id": "cook-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/stepLabel"
+          },
+          "level": 1
+        },
+        {
+          "id": "cook-recipe",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "/data/title"
+          },
+          "subtitle": "Cook mode"
+        },
+        {
+          "id": "cook-progress",
+          "component": "Progress",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "value": {
+            "path": "/data/progress"
+          },
+          "style": "linear"
+        },
+        {
+          "id": "cook-step-cards",
+          "component": "List",
+          "children": {
+            "path": "/data/stepCards",
+            "componentId": "cook-step-card"
+          }
+        },
+        {
+          "id": "cook-step-card",
+          "component": "Card",
+          "child": "cook-step-text"
+        },
+        {
+          "id": "cook-step-text",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "text"
+          }
+        },
+        {
+          "id": "cook-completion",
+          "component": "List",
+          "children": {
+            "path": "/data/completionPanels",
+            "componentId": "cook-completion-notice"
+          }
+        },
+        {
+          "id": "cook-completion-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "message": {
+            "path": "message"
+          },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
+        },
+        {
+          "id": "cook-navigation",
+          "component": "Row",
+          "children": ["cook-previous", "cook-next"]
+        },
+        {
+          "id": "cook-previous",
+          "component": "List",
+          "children": {
+            "path": "/data/previousDestinations",
+            "componentId": "cook-previous-button"
+          }
+        },
+        {
+          "id": "cook-previous-label",
+          "component": "Text",
+          "text": {
+            "path": "label"
+          }
+        },
+        {
+          "id": "cook-previous-button",
+          "component": "Button",
+          "variant": "borderless",
+          "child": "cook-previous-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "cook-step",
+                "recipeId": {
+                  "path": "/data/id"
+                },
+                "stepIndex": {
+                  "path": "stepIndex"
+                },
+                "displayLabel": "Previous cooking step"
+              }
+            }
+          }
+        },
+        {
+          "id": "cook-next",
+          "component": "List",
+          "children": {
+            "path": "/data/nextDestinations",
+            "componentId": "cook-next-button"
+          }
+        },
+        {
+          "id": "cook-next-label",
+          "component": "Text",
+          "text": {
+            "path": "label"
+          }
+        },
+        {
+          "id": "cook-next-button",
+          "component": "Button",
+          "variant": "primary",
+          "child": "cook-next-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "cook-step",
+                "recipeId": {
+                  "path": "/data/id"
+                },
+                "stepIndex": {
+                  "path": "stepIndex"
+                },
+                "displayLabel": "Next cooking step"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "favorite-recipe",
+      "method": "recipes.native.mutate",
+      "params": {
+        "action": "favorite",
+        "id": { "$context": "recipeId" },
+        "favorite": { "$context": "favorite" }
+      },
+      "risk": "low",
+      "refreshRoute": "recipe"
+    },
+    {
+      "id": "search-recipes",
+      "method": "recipes.native.search",
+      "params": { "query": { "$context": "query" } },
+      "risk": "low",
+      "refreshRoute": "library"
+    },
+    {
+      "id": "create-collection",
+      "method": "recipes.native.manage",
+      "params": { "action": "create-folder", "name": { "$context": "name" } },
+      "risk": "important",
+      "refreshRoute": "library",
+      "successMessage": "Collection created"
+    },
+    {
+      "id": "rename-collection",
+      "method": "recipes.native.manage",
+      "params": {
+        "action": "rename-folder",
+        "folderId": { "$context": "folderId" },
+        "name": { "$context": "name" }
+      },
+      "risk": "important",
+      "refreshRoute": "collection",
+      "successMessage": "Collection renamed"
+    },
+    {
+      "id": "move-recipe",
+      "method": "recipes.native.manage",
+      "params": {
+        "action": "move-recipe",
+        "id": { "$context": "recipeId" },
+        "folderId": { "$context": "folderId" }
+      },
+      "risk": "important",
+      "refreshRoute": "recipe",
+      "successMessage": "Recipe moved"
+    },
+    {
+      "id": "update-recipe",
+      "method": "recipes.native.update",
+      "params": {
+        "id": { "$context": "recipeId" },
+        "title": { "$context": "title" },
+        "description": { "$context": "description" },
+        "category": { "$context": "category" },
+        "servings": { "$context": "servings" },
+        "prepTime": { "$context": "prepTime" },
+        "cookingTime": { "$context": "cookingTime" },
+        "difficulty": { "$context": "difficulty" },
+        "ingredientsText": { "$context": "ingredientsText" },
+        "instructions": { "$context": "instructions" },
+        "tagsText": { "$context": "tagsText" },
+        "sourceUrl": { "$context": "sourceUrl" }
+      },
+      "risk": "important",
+      "refreshRoute": "edit",
+      "successMessage": "Recipe saved"
+    },
+    {
+      "id": "create-recipe",
+      "method": "recipes.native.create",
+      "params": {
+        "title": { "$context": "title" },
+        "description": { "$context": "description" },
+        "category": { "$context": "category" },
+        "servings": { "$context": "servings" },
+        "prepTime": { "$context": "prepTime" },
+        "cookingTime": { "$context": "cookingTime" },
+        "difficulty": { "$context": "difficulty" },
+        "ingredientsText": { "$context": "ingredientsText" },
+        "instructions": { "$context": "instructions" },
+        "tagsText": { "$context": "tagsText" },
+        "sourceUrl": { "$context": "sourceUrl" }
+      },
+      "risk": "important",
+      "refreshRoute": "library",
+      "successMessage": "Recipe created"
+    },
+    {
+      "id": "delete-collection",
+      "method": "recipes.native.delete",
+      "params": {
+        "action": "delete-folder",
+        "folderId": { "$context": "folderId" }
+      },
+      "risk": "destructive",
+      "refreshRoute": "library",
+      "confirmation": {
+        "title": "Delete this collection?",
+        "message": "The collection is removed. Its recipes return to the main library.",
+        "confirmLabel": "Delete collection"
+      },
+      "successMessage": "Collection deleted"
+    },
+    {
+      "id": "delete-recipe",
+      "method": "recipes.native.delete",
+      "params": { "action": "delete-recipe", "id": { "$context": "recipeId" } },
+      "risk": "destructive",
+      "refreshRoute": "library",
+      "confirmation": {
+        "title": "Delete this recipe?",
+        "message": "This moves the recipe into deleted state and removes it from collections.",
+        "confirmLabel": "Delete recipe"
+      },
+      "successMessage": "Recipe deleted"
+    }
+  ],
+  "limitations": [
+    "Replacing or adding a recipe photo still requires the verified desktop media picker; text recipes can be created and edited on iPhone.",
+    "Library and collection photo grids show at most 16 verified images per snapshot.",
+    "Cook mode follows the saved instruction text and does not create timers automatically."
+  ]
+}
