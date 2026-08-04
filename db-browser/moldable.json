@@ -159,6 +159,26 @@
             }
           },
           {
+            "id": "db-browser.native.queryDetail",
+            "risk": "low",
+            "surfaces": ["nativeUI"],
+            "name": "Read a saved query on mobile",
+            "description": "Return one bounded saved SQL tab and its metadata without executing it.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "connectionId": {
+                  "type": "string"
+                },
+                "queryId": {
+                  "type": "string"
+                }
+              },
+              "required": ["queryId"],
+              "additionalProperties": false
+            }
+          },
+          {
             "id": "db-browser.native.dashboards",
             "risk": "low",
             "surfaces": ["voice", "nativeUI"],
@@ -171,6 +191,26 @@
                   "type": "string"
                 }
               },
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "db-browser.native.dashboardDetail",
+            "risk": "low",
+            "surfaces": ["nativeUI"],
+            "name": "Read a dashboard on mobile",
+            "description": "Render bounded results for supported saved read-only chart families and identify unsupported chart types honestly.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "connectionId": {
+                  "type": "string"
+                },
+                "dashboardId": {
+                  "type": "string"
+                }
+              },
+              "required": ["dashboardId"],
               "additionalProperties": false
             }
           },

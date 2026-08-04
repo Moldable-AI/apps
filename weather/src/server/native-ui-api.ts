@@ -126,8 +126,8 @@ export function projectNativeWeather(
       place,
       sourceLabel,
       temperatureValue: `${data.current.temperature}°`,
-      conditionEmoji: weatherEmoji(data.current.code, data.current.isDay),
-      currentSummary: `${data.current.label} · Feels like ${data.current.apparentTemperature}° · ${unitLabel(data)}`,
+      conditionLabel: `${weatherEmoji(data.current.code, data.current.isDay)} ${data.current.label}`,
+      feelsLikeLabel: `Feels like ${data.current.apparentTemperature}° · ${unitLabel(data)}`,
       humidityValue: `${data.current.humidity}%`,
       windValue: `${data.current.windSpeed} mph`,
       precipitationLabel: today
@@ -223,5 +223,34 @@ export function projectNativeWeather(
       { label: 'Latitude', value: data.location.latitude.toFixed(4) },
       { label: 'Longitude', value: data.location.longitude.toFixed(4) },
     ],
+  }
+}
+
+export function projectNativeLocationSearch(
+  results: Array<{
+    id: string | number
+    name: string
+    subtitle: string
+    latitude: number
+    longitude: number
+    region: string | null
+    country: string | null
+    timezone: string | null
+  }>,
+) {
+  return {
+    results: results.map((result) => ({
+      ...result,
+      displayLabel: `Use ${result.name} for weather`,
+    })),
+    emptyStates:
+      results.length === 0
+        ? [
+            {
+              title: 'No matching locations',
+              description: 'Try a city, region, or nearby place name.',
+            },
+          ]
+        : [],
   }
 }

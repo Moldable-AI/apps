@@ -98,6 +98,88 @@
             "surfaces": ["voice"]
           },
           {
+            "id": "scribo.native.createTranslated",
+            "name": "Create and translate entry",
+            "description": "Save a native journal entry and translate it server-side; provider failure is persisted as retryable entry state.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "languagePair": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "en-fr",
+                      "en-es",
+                      "en-de",
+                      "fr-en",
+                      "fr-es",
+                      "fr-de",
+                      "es-en",
+                      "es-fr",
+                      "es-de",
+                      "de-en",
+                      "de-fr",
+                      "de-es"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                }
+              },
+              "required": ["title", "content", "languagePair"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["nativeUI"]
+          },
+          {
+            "id": "scribo.native.updateTranslated",
+            "name": "Save and retranslate entry",
+            "description": "Save native source edits and retranslate server-side; provider failure leaves the source saved and retryable.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "required": ["id", "title", "content"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["nativeUI"]
+          },
+          {
+            "id": "scribo.native.retryTranslation",
+            "name": "Retry entry translation",
+            "description": "Retry server-side translation for one saved journal entry.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": false
+            },
+            "risk": "important",
+            "surfaces": ["nativeUI"]
+          },
+          {
             "id": "scribo.entries.create",
             "name": "Create entry",
             "description": "Create a language journal entry.",

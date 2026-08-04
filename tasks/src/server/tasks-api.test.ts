@@ -465,11 +465,15 @@ describe('tasks api', () => {
       nameDraft: string
       keyDraft: string
       summaryDraft: string
+      openTasks: Array<{ id: string }>
+      closedTasks: Array<{ id: string }>
     }>('tasks.native.read', { route: 'project', projectId: project.id })
     expect(projectProjection).toMatchObject({
       nameDraft: 'Disposable native project',
       keyDraft: 'DNP',
       summaryDraft: 'Before',
+      openTasks: [expect.objectContaining({ id: task.id })],
+      closedTasks: [],
     })
 
     const taskProjection = await rpc<{
@@ -479,6 +483,12 @@ describe('tasks api', () => {
       descriptionDraft: string
       acceptanceCriteriaDraft: string
       priorityDraft: string
+      statusChoice: string[]
+      labelChoices: string[]
+      projectLabelLabels: string[]
+      canComplete: boolean
+      canReopen: boolean
+      commentDraft: { content: string }
     }>('tasks.native.read', { route: 'task', taskId: task.id })
     expect(taskProjection).toMatchObject({
       id: task.id,
@@ -487,15 +497,29 @@ describe('tasks api', () => {
       descriptionDraft: 'Before description',
       acceptanceCriteriaDraft: 'Before criteria',
       priorityDraft: 'low',
+      statusChoice: ['open'],
+      labelChoices: [],
+      canComplete: true,
+      canReopen: false,
+      commentDraft: { content: '' },
     })
+    expect(taskProjection.projectLabelLabels).toHaveLength(6)
 
     expect(
-      await rpc<Task>('tasks.tasks.update', {
+      await rpc<Task>('tasks.native.update', {
         taskId: task.id,
         title: 'Updated disposable task',
+        description: 'Before description',
+        acceptanceCriteria: 'Before criteria',
         priority: 'high',
+        statusChoice: ['in_progress'],
+        labelChoices: [],
       }),
-    ).toMatchObject({ title: 'Updated disposable task', priority: 'high' })
+    ).toMatchObject({
+      title: 'Updated disposable task',
+      priority: 'high',
+      status: 'in_progress',
+    })
 
     await rpc('tasks.tasks.delete', { taskId: task.id })
     await rpc('tasks.projects.delete', { projectId: project.id })

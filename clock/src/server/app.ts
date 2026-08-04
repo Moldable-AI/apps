@@ -1245,13 +1245,21 @@ app.post('/api/moldable/rpc', async (c) => {
       const timersSnapshot = async () => {
         const views = (await readTimers(workspaceId)).map((timer) => {
           const view = viewTimer(timer, now)
+          const displayLabel = view.label.trim() || 'Timer'
           return {
             ...view,
-            displayLabel: view.label.trim() || 'Timer',
+            displayLabel,
+            timerName: `${displayLabel} (${formatDuration(view.durationMs)})`,
             durationLabel: formatDuration(view.durationMs),
             currentRemainingLabel: formatDuration(view.currentRemainingMs),
+            countdownAnchor:
+              view.state === 'running' && view.endsAt
+                ? view.endsAt
+                : new Date(now + view.currentRemainingMs).toISOString(),
             stateLabel:
               view.state.charAt(0).toUpperCase() + view.state.slice(1),
+            canPause: view.state === 'running',
+            canResume: view.state === 'paused' || view.state === 'idle',
             pauseActions:
               view.state === 'running'
                 ? [{ id: view.id, label: 'Pause timer' }]
@@ -1267,23 +1275,49 @@ app.post('/api/moldable/rpc', async (c) => {
         return views.filter((t) => t.id === input.entityId)
       }
       const alarmsSnapshot = async () => {
-        const alarms = (await readAlarms(workspaceId)).map((alarm) => ({
-          ...alarm,
-          displayLabel: alarm.label.trim() || 'Alarm',
-          repeatLabel: repeatLabel(alarm.repeat),
-          enabledLabel: alarm.enabled ? 'On' : 'Off',
-          createdLabel: new Date(alarm.createdAt).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          }),
-          enableActions: alarm.enabled
-            ? []
-            : [{ id: alarm.id, label: 'Turn on' }],
-          disableActions: alarm.enabled
-            ? [{ id: alarm.id, label: 'Turn off' }]
-            : [],
-        }))
+        const alarms = (await readAlarms(workspaceId)).map((alarm) => {
+          const displayLabel = alarm.label.trim() || 'Alarm'
+          const nextFireAt = alarm.enabled ? nextAlarmFire(alarm, at) : null
+          return {
+            ...alarm,
+            displayLabel,
+            alarmName: `${displayLabel} at ${alarm.time}`,
+            repeatLabel: repeatLabel(alarm.repeat),
+            enabledLabel: alarm.enabled ? 'On' : 'Off',
+            canEnable: !alarm.enabled,
+            canDisable: alarm.enabled,
+            nextFireAt: nextFireAt?.toISOString() ?? null,
+            nextAlarmCountdowns: nextFireAt
+              ? [
+                  {
+                    anchor: nextFireAt.toISOString(),
+                    label: 'Next alarm',
+                    detail: displayLabel,
+                  },
+                ]
+              : [],
+            draft: {
+              id: alarm.id,
+              time: alarm.time,
+              label: alarm.label,
+              repeatLabel: repeatLabel(alarm.repeat),
+            },
+            createdLabel: new Date(alarm.createdAt).toLocaleDateString(
+              'en-US',
+              {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              },
+            ),
+            enableActions: alarm.enabled
+              ? []
+              : [{ id: alarm.id, label: 'Turn on' }],
+            disableActions: alarm.enabled
+              ? [{ id: alarm.id, label: 'Turn off' }]
+              : [],
+          }
+        })
         if (!input.entityId) return alarms
         return alarms.filter((a) => a.id === input.entityId)
       }
@@ -1291,6 +1325,7 @@ app.post('/api/moldable/rpc', async (c) => {
         (await readWorldClocks(workspaceId)).map((clock) => ({
           id: clock.id,
           label: clock.label,
+          worldClockName: `${clock.label} (${clock.timeZone})`,
           timeZone: clock.timeZone,
           localTime: at.toLocaleString('en-US', {
             timeZone: clock.timeZone,
@@ -1305,15 +1340,49 @@ app.post('/api/moldable/rpc', async (c) => {
         const state = await readStopwatch(workspaceId)
         const elapsedMs = elapsedStopwatch(state, now)
         const hasActivity = elapsedMs > 0 || state.laps.length > 0
+        const splits = state.laps.map(
+          (mark, index) => mark - (state.laps[index - 1] ?? 0),
+        )
+        const fastest = splits.length > 1 ? Math.min(...splits) : -1
+        const slowest = splits.length > 1 ? Math.max(...splits) : -1
+        const lapRows = state.laps
+          .map((mark, index) => {
+            const split = splits[index]!
+            const semanticState =
+              split === fastest
+                ? 'Fastest'
+                : split === slowest
+                  ? 'Slowest'
+                  : 'Lap split'
+            return {
+              title: `Lap ${index + 1}`,
+              subtitle: `${semanticState} · Total ${formatStopwatch(mark)}`,
+              timestamp: formatStopwatch(split),
+              tone:
+                split === fastest
+                  ? 'success'
+                  : split === slowest
+                    ? 'warning'
+                    : 'neutral',
+            }
+          })
+          .reverse()
+          .map((lap, index, rows) => ({
+            ...lap,
+            isLast: index === rows.length - 1,
+          }))
         return {
           ...state,
           elapsedMs,
           elapsedLabel: formatStopwatch(elapsedMs),
+          anchor: state.startedAt ?? serverNow,
+          accumulatedSeconds: state.accumulatedMs / 1000,
           runningLabel: state.running ? 'Running' : 'Stopped',
-          lapRows: state.laps.map((lap, index) => ({
-            label: `Lap ${index + 1}`,
-            value: formatStopwatch(lap),
-          })),
+          canStart: !state.running,
+          canStop: state.running,
+          canLap: state.running,
+          canReset: hasActivity,
+          lapRows,
           lapHeaders:
             state.laps.length > 0
               ? [{ title: 'Laps', count: state.laps.length }]
@@ -1336,6 +1405,14 @@ app.post('/api/moldable/rpc', async (c) => {
             serverNow,
             timers,
             timerCount: timers.length,
+            draft:
+              input.entityId && timers[0]
+                ? {
+                    id: timers[0].id,
+                    label: timers[0].label,
+                    durationLabel: timers[0].durationLabel,
+                  }
+                : null,
             emptyStates:
               timers.length === 0
                 ? [
@@ -1382,6 +1459,16 @@ app.post('/api/moldable/rpc', async (c) => {
                   },
                 ]
               : [],
+            nextAlarmCountdowns: next
+              ? [
+                  {
+                    anchor: next.fireAt.toISOString(),
+                    label: 'Next alarm',
+                    detail: next.alarm.label.trim() || 'Alarm',
+                  },
+                ]
+              : [],
+            draft: input.entityId && alarms[0] ? alarms[0].draft : null,
             alarmCount: alarms.length,
             emptyStates:
               alarms.length === 0
@@ -1454,6 +1541,34 @@ app.post('/api/moldable/rpc', async (c) => {
               }
             : null,
           stopwatch,
+          worldClockEmptyStates:
+            worldClocks.length === 0
+              ? [
+                  {
+                    title: 'No world clocks',
+                    description: 'Add a city to compare its local time.',
+                  },
+                ]
+              : [],
+          alarmEmptyStates:
+            alarms.length === 0
+              ? [
+                  {
+                    title: 'No alarms',
+                    description:
+                      'Create an alarm for a time you want to track.',
+                  },
+                ]
+              : [],
+          timerEmptyStates:
+            timers.length === 0
+              ? [
+                  {
+                    title: 'No timers',
+                    description: 'Start a countdown for your next task.',
+                  },
+                ]
+              : [],
         }),
       )
     }

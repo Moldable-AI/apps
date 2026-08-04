@@ -49,23 +49,12 @@
         {
           "id": "library-list",
           "component": "List",
-          "children": { "path": "/data/decks", "componentId": "library-button" }
+          "children": { "path": "/data/decks", "componentId": "library-item" }
         },
         {
-          "id": "library-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "library-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "deck",
-                "deckId": { "path": "id" },
-                "displayLabel": "Open deck"
-              }
-            }
-          }
+          "id": "library-item",
+          "component": "Column",
+          "children": ["library-row", "library-divider"]
         },
         {
           "id": "library-row",
@@ -73,7 +62,23 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "trailingText": { "path": "status" }
+          "trailingText": { "path": "status" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "deck",
+                "deckId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "library-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "library-empty",
@@ -112,6 +117,38 @@
           "limit": 24
         }
       },
+      "headerActions": [
+        {
+          "id": "edit",
+          "label": "Edit",
+          "icon": "pencil",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-deck",
+                "deckId": { "path": "/data/id" },
+                "displayLabel": "Edit deck details"
+              }
+            }
+          }
+        },
+        {
+          "id": "add-slide",
+          "label": "Add Slide",
+          "icon": "plus",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "add-slide",
+                "deckId": { "path": "/data/id" },
+                "displayLabel": "Add slide"
+              }
+            }
+          }
+        }
+      ],
       "components": [
         {
           "id": "deck-root",
@@ -119,17 +156,13 @@
           "children": [
             "deck-title",
             "deck-subtitle",
-            "deck-status",
             "deck-detail",
-            "edit-open",
-            "publish-actions",
-            "unpublish-actions",
+            "deck-pending-statuses",
+            "deck-toolbar",
             "deck-header",
-            "add-slide",
             "deck-slides",
             "deck-empty",
-            "deck-truncation",
-            "delete-deck"
+            "deck-truncation"
           ]
         },
         {
@@ -146,98 +179,82 @@
           "variant": "body"
         },
         {
-          "id": "deck-status",
-          "component": "StatusBadge",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/publishLabel" },
-          "tone": "neutral",
-          "icon": "rectangle.stack"
-        },
-        {
           "id": "deck-detail",
           "component": "Text",
           "text": { "path": "/data/detail" },
           "variant": "caption"
         },
         {
-          "id": "edit-open",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "edit-open-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit-deck",
-                "deckId": { "path": "/data/id" },
-                "displayLabel": "Edit deck details"
-              }
-            }
+          "id": "deck-pending-statuses",
+          "component": "List",
+          "children": {
+            "path": "/data/publishPendingBadges",
+            "componentId": "deck-pending-status"
           }
         },
         {
-          "id": "edit-open-row",
-          "component": "RichListItem",
+          "id": "deck-pending-status",
+          "component": "StatusBadge",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Edit deck details",
-          "subtitle": "Change title or subtitle",
-          "leadingIcon": "square.and.pencil"
+          "text": { "path": "text" },
+          "tone": "pending",
+          "icon": "clock.arrow.circlepath"
         },
         {
-          "id": "publish-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/publishActions",
-            "componentId": "publish-button"
-          }
-        },
-        {
-          "id": "publish-button",
-          "component": "Button",
-          "variant": "primary",
-          "child": "publish-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "publish-deck",
-                "deckId": { "path": "id" }
+          "id": "deck-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Publish",
+              "icon": "arrow.up.circle",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canPublish" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "publish-deck",
+                    "deckId": { "path": "/data/id" },
+                    "displayLabel": "Publish deck"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Unpublish",
+              "icon": "eye.slash",
+              "visible": { "path": "/data/canUnpublish" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "unpublish-deck",
+                    "deckId": { "path": "/data/id" },
+                    "displayLabel": "Unpublish deck"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "publish-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "unpublish-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/unpublishActions",
-            "componentId": "unpublish-button"
-          }
-        },
-        {
-          "id": "unpublish-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "unpublish-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "unpublish-deck",
-                "deckId": { "path": "id" }
+          ],
+          "menuActions": [
+            {
+              "label": "Delete deck",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-deck",
+                    "deckId": { "path": "/data/id" },
+                    "deckName": { "path": "/data/deckName" },
+                    "displayLabel": "Delete deck"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "unpublish-label",
-          "component": "Text",
-          "text": { "path": "label" }
+          ]
         },
         {
           "id": "deck-header",
@@ -247,50 +264,17 @@
           "subtitle": "Tap a slide to read it"
         },
         {
-          "id": "add-slide",
-          "component": "Button",
-          "variant": "default",
-          "child": "add-slide-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "add-slide",
-                "deckId": { "path": "/data/id" },
-                "displayLabel": "Add slide"
-              }
-            }
-          }
-        },
-        {
-          "id": "add-slide-label",
-          "component": "Text",
-          "text": "Add blank slide"
-        },
-        {
           "id": "deck-slides",
           "component": "List",
           "children": {
             "path": "/data/slides",
-            "componentId": "deck-slide-button"
+            "componentId": "deck-slide-item"
           }
         },
         {
-          "id": "deck-slide-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "deck-slide-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "slide",
-                "deckId": { "path": "deckId" },
-                "slideIndex": { "path": "index" },
-                "displayLabel": "Open slide"
-              }
-            }
-          }
+          "id": "deck-slide-item",
+          "component": "Column",
+          "children": ["deck-slide-row", "deck-slide-divider"]
         },
         {
           "id": "deck-slide-row",
@@ -298,7 +282,24 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "summary" },
-          "trailingText": { "path": "number" }
+          "trailingText": { "path": "number" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "slide",
+                "deckId": { "path": "deckId" },
+                "slideIndex": { "path": "index" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "deck-slide-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "deck-empty",
@@ -322,27 +323,6 @@
           "component": "Text",
           "text": { "path": "/data/truncationNotice" },
           "variant": "caption"
-        },
-        {
-          "id": "delete-deck",
-          "component": "Button",
-          "variant": "default",
-          "child": "delete-deck-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-deck",
-                "deckId": { "path": "/data/id" },
-                "displayLabel": "Delete deck"
-              }
-            }
-          }
-        },
-        {
-          "id": "delete-deck-label",
-          "component": "Text",
-          "text": "Delete deck"
         }
       ]
     },
@@ -358,6 +338,24 @@
           "slideIndex": { "$route": "slideIndex" }
         }
       },
+      "headerActions": [
+        {
+          "id": "edit",
+          "label": "Edit",
+          "icon": "pencil",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "edit-slide",
+                "deckId": { "path": "/data/deckId" },
+                "slideIndex": { "path": "/data/slideIndex" },
+                "displayLabel": "Edit slide details"
+              }
+            }
+          }
+        }
+      ],
       "components": [
         {
           "id": "slide-root",
@@ -369,10 +367,8 @@
             "slide-summary-card",
             "slide-notes",
             "slide-notes-empty",
-            "edit-slide-open",
-            "slide-previous",
-            "slide-next",
-            "delete-slide"
+            "slide-navigation",
+            "slide-toolbar"
           ]
         },
         {
@@ -447,26 +443,10 @@
           "compact": true
         },
         {
-          "id": "edit-slide-open",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "edit-slide-open-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit-slide",
-                "deckId": { "path": "/data/deckId" },
-                "slideIndex": { "path": "/data/slideIndex" },
-                "displayLabel": "Edit slide details"
-              }
-            }
-          }
-        },
-        {
-          "id": "edit-slide-open-label",
-          "component": "Text",
-          "text": "Edit slide title and notes"
+          "id": "slide-navigation",
+          "component": "Row",
+          "children": ["slide-previous", "slide-next"],
+          "justify": "spaceBetween"
         },
         {
           "id": "slide-previous",
@@ -479,7 +459,7 @@
         {
           "id": "slide-previous-button",
           "component": "Button",
-          "variant": "default",
+          "variant": "borderless",
           "child": "slide-previous-label",
           "action": {
             "event": {
@@ -509,7 +489,7 @@
         {
           "id": "slide-next-button",
           "component": "Button",
-          "variant": "primary",
+          "variant": "borderless",
           "child": "slide-next-label",
           "action": {
             "event": {
@@ -529,26 +509,44 @@
           "text": { "path": "label" }
         },
         {
-          "id": "delete-slide",
-          "component": "Button",
-          "variant": "default",
-          "child": "delete-slide-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-slide",
-                "deckId": { "path": "/data/deckId" },
-                "slideId": { "path": "/data/slideId" },
-                "displayLabel": "Delete slide"
+          "id": "slide-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Outline",
+              "icon": "list.bullet",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "deck",
+                    "deckId": { "path": "/data/deckId" },
+                    "displayLabel": "Back to deck outline"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "delete-slide-label",
-          "component": "Text",
-          "text": "Delete slide"
+          ],
+          "menuActions": [
+            {
+              "label": "Delete slide",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-slide",
+                    "deckId": { "path": "/data/deckId" },
+                    "slideId": { "path": "/data/slideId" },
+                    "slideName": { "path": "/data/slideName" },
+                    "displayLabel": "Delete slide"
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -812,7 +810,7 @@
       "method": "slides.deck.publish",
       "params": { "id": { "$context": "deckId" } },
       "risk": "important",
-      "successMessage": "Deck publishing started.",
+      "successMessage": "Publish requested — finishes when the deck is open on your Mac.",
       "refreshRoute": "deck"
     },
     {
@@ -832,9 +830,13 @@
       },
       "risk": "destructive",
       "confirmation": {
-        "title": "Delete slide?",
-        "message": "This permanently removes the selected slide from the deck.",
-        "confirmLabel": "Delete slide"
+        "title": ["Delete “", { "$context": "slideName" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "slideName" },
+          "” from the deck."
+        ],
+        "confirmLabel": "Delete Slide"
       },
       "successMessage": "Slide deleted.",
       "refreshRoute": "deck"
@@ -845,15 +847,20 @@
       "params": { "id": { "$context": "deckId" } },
       "risk": "destructive",
       "confirmation": {
-        "title": "Delete deck?",
-        "message": "This permanently deletes the deck, its slides, and workspace assets.",
-        "confirmLabel": "Delete deck"
+        "title": ["Delete “", { "$context": "deckName" }, "”?"],
+        "message": [
+          "This permanently deletes “",
+          { "$context": "deckName" },
+          "”, its slides, and workspace assets."
+        ],
+        "confirmLabel": "Delete Deck"
       },
       "successMessage": "Deck deleted.",
       "refreshRoute": "library"
     }
   ],
   "limitations": [
-    "The iPhone app supports reading, metadata and notes edits, deck/slide creation and deletion, and publishing. Authored HTML/CSS playback, rich visual editing, reordering, and version reverts remain on desktop or in conversation."
+    "Publish on iPhone creates a request. Completion depends on opening the deck in Slides on your Mac.",
+    "The iPhone app supports semantic reading, metadata and notes edits, and deck/slide creation and deletion. Authored HTML/CSS playback, rich visual editing, reordering, version reverts, and generated thumbnails remain on desktop or in conversation."
   ]
 }

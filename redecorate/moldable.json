@@ -284,7 +284,7 @@
               "required": ["prompt"]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.images.import",
@@ -359,7 +359,7 @@
               "required": ["id", "prompt"]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "redecorate.designs.generateFromReference",

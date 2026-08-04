@@ -1,4 +1,4 @@
-import { app } from './app'
+import { app, nativeCalendarEvent } from './app'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -124,6 +124,52 @@ describe('Calendar drive contract', () => {
     assert.equal(
       body.result.emptyStates[0]?.title,
       'Connect Calendar on your Mac',
+    )
+  })
+
+  it('projects a bounded native day picker without requiring a provider connection', async () => {
+    const response = await rpc('calendar.native.events', { view: 'picker' })
+    assert.equal(response.status, 200)
+    const body = (await response.json()) as {
+      result: {
+        selectedDate: string
+        minimumDate: string
+        maximumDate: string
+      }
+    }
+    assert.match(body.result.selectedDate, /^\d{4}-\d{2}-\d{2}$/)
+    assert.ok(body.result.minimumDate < body.result.selectedDate)
+    assert.ok(body.result.maximumDate > body.result.selectedDate)
+  })
+
+  it('projects sanitized descriptions, recurrence labels, and attendee initials', () => {
+    const event = nativeCalendarEvent({
+      id: 'event-1',
+      title: 'Planning',
+      start: '2026-08-04T14:00:00.000Z',
+      end: '2026-08-04T15:00:00.000Z',
+      isAllDay: false,
+      location: null,
+      link: null,
+      status: null,
+      colorId: null,
+      description: '<script>bad()</script>## Agenda\nSafe notes',
+      recurrence: ['RRULE:FREQ=WEEKLY;INTERVAL=2'],
+      attendees: [
+        {
+          displayName: 'Ada Lovelace',
+          email: 'ada@example.com',
+          responseStatus: 'accepted',
+        },
+      ],
+    })
+
+    assert.equal(event.recurrenceLabel, 'Every 2 weeks')
+    assert.equal(event.attendees[0]?.initials, 'AL')
+    assert.match(event.descriptionSections[0]?.text ?? '', /Safe notes/)
+    assert.doesNotMatch(
+      event.descriptionSections[0]?.text ?? '',
+      /bad\(\)|script/i,
     )
   })
 })

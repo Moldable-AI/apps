@@ -48,6 +48,7 @@ vi.mock('../lib/git/server', async (importOriginal) => {
         avatarUrl: 'file:///Users/rob/avatar.png',
       },
     ]),
+    getDiff: vi.fn(async () => 'diff --git a/README.md b/README.md'),
     getDiffForFiles: vi.fn(async () => 'diff --git a/README.md b/README.md'),
     commitAllFiles: vi.fn(async () => ({
       success: true,
@@ -197,11 +198,39 @@ describe('Git drive contract', () => {
     expect(JSON.stringify(historyBody)).not.toContain('/Users/')
     expect(JSON.stringify(historyBody)).not.toContain('avatarUrl')
 
-    const committed = await rpc('git-flow.commit', {
+    const review = await rpc('git-flow.native.commitReview', {
       repoPath: nativeRepoId,
     })
+    const reviewBody = await review.json()
+    expect(reviewBody).toMatchObject({
+      result: {
+        repoId: nativeRepoId,
+        paths: ['README.md'],
+        draft: {
+          message: 'docs: update readme\n\nDocument the new workflow.',
+        },
+        commitLabel: 'Commit 1 change',
+        truncationNotices: [],
+      },
+    })
+    expect(JSON.stringify(reviewBody)).not.toContain(repoPath)
+
+    const diff = await rpc('git-flow.diff', {
+      repoPath: nativeRepoId,
+      filePath: 'README.md',
+      maxChars: 32000,
+    })
+    expect(await diff.json()).toMatchObject({
+      result: { truncationNotices: [] },
+    })
+
+    const committed = await rpc('git-flow.commit', {
+      repoPath: nativeRepoId,
+      paths: ['README.md'],
+      message: 'docs: update readme\n\nDocument the new workflow.',
+    })
     expect(committed.status).toBe(200)
-    expect(commitAllFiles).toHaveBeenCalledWith(
+    expect(commitFiles).toHaveBeenCalledWith(
       ['README.md'],
       'docs: update readme',
       'Document the new workflow.',

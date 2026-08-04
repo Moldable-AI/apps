@@ -8,7 +8,6 @@
       "id": "worlds",
       "title": "Microscope",
       "root": "root",
-      "initialData": { "searchQuery": "" },
       "query": {
         "method": "microscope.ui.read",
         "params": {
@@ -19,14 +18,29 @@
       "headerActions": [
         {
           "id": "create",
-          "label": "New exploration",
-          "icon": "add",
+          "label": "Generate",
+          "icon": "sparkles",
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "generate",
-                "displayLabel": "Create an exploration"
+                "displayLabel": "Generate an exploration"
+              }
+            }
+          }
+        },
+        {
+          "id": "search",
+          "label": "Search",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "query": "",
+                "displayLabel": "Search explorations"
               }
             }
           }
@@ -36,118 +50,30 @@
         {
           "id": "root",
           "component": "Column",
-          "children": [
-            "worlds-summary",
-            "worlds-counts",
-            "search-field",
-            "search-button",
-            "jobs-button",
-            "worlds-heading",
-            "world-list"
-          ]
-        },
-        {
-          "id": "worlds-summary",
-          "component": "Text",
-          "text": "Explore science worlds and inspect the knowledge attached to each specimen."
-        },
-        {
-          "id": "worlds-counts",
-          "component": "Grid",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "children": ["entry-count", "generated-count"],
-          "columns": 2,
-          "spacing": 12
-        },
-        {
-          "id": "entry-count",
-          "component": "Metric",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "label": "Entries",
-          "value": {
-            "path": "/data/summary/entryCount"
-          },
-          "icon": "atom"
-        },
-        {
-          "id": "generated-count",
-          "component": "Metric",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "label": "Generated",
-          "value": {
-            "path": "/data/summary/generatedCount"
-          },
-          "icon": "sparkles"
-        },
-        {
-          "id": "search-field",
-          "component": "TextField",
-          "label": "Search explorations",
-          "value": { "path": "/searchQuery" },
-          "variant": "shortText"
-        },
-        {
-          "id": "search-button",
-          "component": "Button",
-          "child": "search-button-label",
-          "variant": "default",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "search",
-                "query": { "path": "/searchQuery" },
-                "displayLabel": "Search explorations"
-              }
-            }
-          }
-        },
-        {
-          "id": "search-button-label",
-          "component": "Text",
-          "text": "Search"
-        },
-        {
-          "id": "jobs-button",
-          "component": "Button",
-          "child": "jobs-button-label",
-          "variant": "default",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "jobs",
-                "displayLabel": "View generation jobs"
-              }
-            }
-          }
-        },
-        {
-          "id": "jobs-button-label",
-          "component": "Text",
-          "text": "View generation jobs"
-        },
-        {
-          "id": "worlds-heading",
-          "component": "SectionHeader",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Science worlds",
-          "subtitle": "Choose a field to see its entries and prompt ideas"
+          "children": ["world-list", "worlds-empty"]
         },
         {
           "id": "world-list",
           "component": "List",
           "children": {
             "path": "/data/categories",
-            "componentId": "world-button"
+            "componentId": "world-item"
           },
           "direction": "vertical"
         },
         {
-          "id": "world-button",
-          "component": "Button",
-          "child": "world-row",
-          "variant": "borderless",
+          "id": "world-item",
+          "component": "Column",
+          "children": ["world-row", "world-divider"]
+        },
+        {
+          "id": "world-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "name" },
+          "subtitle": { "path": "description" },
+          "trailingText": { "path": "scale" },
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -163,19 +89,23 @@
             }
           }
         },
+        { "id": "world-divider", "component": "Divider", "axis": "horizontal" },
         {
-          "id": "world-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": {
-            "path": "name"
-          },
-          "subtitle": {
-            "path": "description"
-          },
-          "metadata": {
-            "path": "scale"
+          "id": "worlds-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "worlds-empty-state"
           }
+        },
+        {
+          "id": "worlds-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "atom",
+          "compact": false
         }
       ]
     },
@@ -183,6 +113,7 @@
       "id": "search",
       "title": "Search explorations",
       "root": "search-root",
+      "initialData": { "query": "" },
       "query": {
         "method": "microscope.ui.read",
         "params": {
@@ -195,8 +126,39 @@
         {
           "id": "search-root",
           "component": "Column",
-          "children": ["search-header", "search-results", "search-empty"]
+          "children": [
+            "search-field",
+            "search-submit",
+            "search-header",
+            "search-results",
+            "search-empty"
+          ]
         },
+        {
+          "id": "search-field",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Search explorations",
+          "placeholder": "Specimen, structure, material, or machine",
+          "value": { "path": "/query" }
+        },
+        {
+          "id": "search-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "search-submit-label",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "query": { "path": "/query" },
+                "displayLabel": "Search explorations"
+              }
+            }
+          }
+        },
+        { "id": "search-submit-label", "component": "Text", "text": "Search" },
         {
           "id": "search-header",
           "component": "SectionHeader",
@@ -209,14 +171,22 @@
           "component": "List",
           "children": {
             "path": "/data/searchResults",
-            "componentId": "search-result-button"
+            "componentId": "search-result-item"
           }
         },
         {
-          "id": "search-result-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "search-result-row",
+          "id": "search-result-item",
+          "component": "Column",
+          "children": ["search-result-row", "search-result-divider"]
+        },
+        {
+          "id": "search-result-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "trailingText": { "path": "scale" },
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -229,12 +199,9 @@
           }
         },
         {
-          "id": "search-result-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "subtitle": { "path": "subtitle" },
-          "metadata": { "path": "scale" }
+          "id": "search-result-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "search-empty",
@@ -336,7 +303,8 @@
                 "moldableAppActionId": "generate-exploration",
                 "prompt": { "path": "/prompt" },
                 "quality": { "path": "/quality" },
-                "modelProvider": { "path": "/modelProvider" }
+                "modelProvider": { "path": "/modelProvider" },
+                "displayLabel": "Generate exploration"
               }
             }
           }
@@ -415,29 +383,14 @@
           "component": "List",
           "children": {
             "path": "/data/entries",
-            "componentId": "entry-button"
+            "componentId": "entry-item"
           },
           "direction": "vertical"
         },
         {
-          "id": "entry-button",
-          "component": "Button",
-          "child": "entry-row",
-          "variant": "borderless",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "entry",
-                "entryId": {
-                  "path": "id"
-                },
-                "displayLabel": {
-                  "path": "title"
-                }
-              }
-            }
-          }
+          "id": "entry-item",
+          "component": "Column",
+          "children": ["entry-row", "entry-divider"]
         },
         {
           "id": "entry-row",
@@ -449,10 +402,22 @@
           "subtitle": {
             "path": "subtitle"
           },
-          "metadata": {
+          "trailingText": {
             "path": "scale"
+          },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "entry",
+                "entryId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
           }
         },
+        { "id": "entry-divider", "component": "Divider", "axis": "horizontal" },
         {
           "id": "entry-empty-states",
           "component": "List",
@@ -510,11 +475,7 @@
             "entry-subtitle",
             "entry-description",
             "entry-facts",
-            "cancel-actions",
-            "regenerate-actions",
-            "retry-background-actions",
-            "regenerate-model-actions",
-            "management-actions",
+            "entry-toolbar",
             "observations-heading",
             "observation-list",
             "observation-empty-states",
@@ -599,145 +560,108 @@
           "icon": "sparkles"
         },
         {
-          "id": "cancel-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/entry/cancelActions",
-            "componentId": "cancel-button"
-          }
-        },
-        {
-          "id": "cancel-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "cancel-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "cancel-generation",
-                "entryId": { "path": "id" }
+          "id": "entry-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Cancel",
+              "icon": "xmark.circle",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/entry/canCancel" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "cancel-generation",
+                    "entryId": { "path": "/data/entry/id" },
+                    "displayLabel": "Cancel exploration generation"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Regenerate",
+              "icon": "arrow.clockwise",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/entry/canRegenerate" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "regenerate-exploration",
+                    "entryId": { "path": "/data/entry/id" },
+                    "displayLabel": "Regenerate exploration"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Retry image",
+              "icon": "photo.badge.arrow.down",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/entry/canRetryBackground" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "retry-background",
+                    "entryId": { "path": "/data/entry/id" },
+                    "displayLabel": "Retry background processing"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "cancel-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "regenerate-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/entry/regenerateActions",
-            "componentId": "regenerate-button"
-          }
-        },
-        {
-          "id": "regenerate-button",
-          "component": "Button",
-          "variant": "primary",
-          "child": "regenerate-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "regenerate-exploration",
-                "entryId": { "path": "id" }
+          ],
+          "menuActions": [
+            {
+              "label": "Retry 3D provider",
+              "icon": "cube",
+              "visible": { "path": "/data/entry/canRegenerateModel" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "regenerate-model",
+                    "entryId": { "path": "/data/entry/id" },
+                    "displayLabel": "Retry 3D model provider"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Organize",
+              "icon": "folder",
+              "visible": { "path": "/data/entry/canOrganize" },
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "organize",
+                    "entryId": { "path": "/data/entry/id" },
+                    "displayLabel": "Organize exploration"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete exploration",
+              "icon": "trash",
+              "role": "destructive",
+              "visible": { "path": "/data/entry/canDelete" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-exploration",
+                    "entryId": { "path": "/data/entry/id" },
+                    "entryTitle": { "path": "/data/entry/title" },
+                    "displayLabel": "Delete exploration"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "regenerate-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "retry-background-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/entry/retryBackgroundActions",
-            "componentId": "retry-background-button"
-          }
-        },
-        {
-          "id": "retry-background-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "retry-background-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "retry-background",
-                "entryId": { "path": "id" }
-              }
-            }
-          }
-        },
-        {
-          "id": "retry-background-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "regenerate-model-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/entry/regenerateModelActions",
-            "componentId": "regenerate-model-button"
-          }
-        },
-        {
-          "id": "regenerate-model-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "regenerate-model-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "regenerate-model",
-                "entryId": { "path": "id" }
-              }
-            }
-          }
-        },
-        {
-          "id": "regenerate-model-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "management-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/entry/managementActions",
-            "componentId": "management-button"
-          }
-        },
-        {
-          "id": "management-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "management-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "organize",
-                "entryId": { "path": "id" },
-                "displayLabel": "Organize exploration"
-              }
-            }
-          }
-        },
-        {
-          "id": "management-label",
-          "component": "Text",
-          "text": { "path": "label" }
+          ]
         },
         {
           "id": "observations-heading",
@@ -826,9 +750,7 @@
             "organize-title",
             "organize-current",
             "move-heading",
-            "move-list",
-            "delete-heading",
-            "delete-list"
+            "move-list"
           ]
         },
         {
@@ -858,14 +780,22 @@
           "component": "List",
           "children": {
             "path": "/data/entry/moveDestinations",
-            "componentId": "move-button"
+            "componentId": "move-item"
           }
         },
         {
-          "id": "move-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "move-row",
+          "id": "move-item",
+          "component": "Column",
+          "children": ["move-row", "move-divider"]
+        },
+        {
+          "id": "move-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "label" },
+          "subtitle": { "path": "detail" },
+          "leadingIcon": "folder",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppAction",
@@ -878,50 +808,7 @@
             }
           }
         },
-        {
-          "id": "move-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "label" },
-          "subtitle": { "path": "detail" },
-          "leadingIcon": "folder"
-        },
-        {
-          "id": "delete-heading",
-          "component": "SectionHeader",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Delete",
-          "subtitle": "Permanently remove this generated exploration and its assets"
-        },
-        {
-          "id": "delete-list",
-          "component": "List",
-          "children": {
-            "path": "/data/entry/deleteActions",
-            "componentId": "delete-button"
-          }
-        },
-        {
-          "id": "delete-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "delete-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-exploration",
-                "entryId": { "path": "id" },
-                "displayLabel": "Delete exploration"
-              }
-            }
-          }
-        },
-        {
-          "id": "delete-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        }
+        { "id": "move-divider", "component": "Divider", "axis": "horizontal" }
       ]
     },
     {
@@ -1087,9 +974,13 @@
       "successMessage": "Exploration deleted.",
       "refreshRoute": "worlds",
       "confirmation": {
-        "title": "Delete this exploration?",
-        "message": "This permanently removes the generated exploration and all of its workspace image and model assets.",
-        "confirmLabel": "Delete exploration"
+        "title": ["Delete “", { "$context": "entryTitle" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "entryTitle" },
+          "” and all of its workspace image and model assets."
+        ],
+        "confirmLabel": "Delete Exploration"
       }
     }
   ],

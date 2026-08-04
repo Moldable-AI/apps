@@ -1,7 +1,7 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "A focused iPhone Notes app for browsing active notes, bounded search, and comfortable Markdown reading.",
+  "description": "A focused iPhone notebook for capture, search, Markdown reading, and lightweight pin, archive, trash, and restore triage.",
   "entryRoute": "home",
   "routes": [
     {
@@ -10,7 +10,7 @@
       "root": "home-root",
       "query": {
         "method": "notes.native.read",
-        "params": { "route": "home", "limit": 20 }
+        "params": { "route": "home", "view": "active", "limit": 20 }
       },
       "headerActions": [
         {
@@ -46,12 +46,7 @@
         {
           "id": "home-root",
           "component": "Column",
-          "children": [
-            "home-subtitle",
-            "home-section",
-            "home-list",
-            "home-empty"
-          ]
+          "children": ["home-list", "home-empty"]
         },
         {
           "id": "home-subtitle",
@@ -60,7 +55,54 @@
           "variant": "caption"
         },
         {
-          "id": "home-section",
+          "id": "collections-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Collections"
+        },
+        {
+          "id": "archived-destination",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Archived",
+          "leadingIcon": "archivebox",
+          "trailingText": { "path": "/data/archivedCountLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "archived",
+                "displayLabel": "Archived notes"
+              }
+            }
+          }
+        },
+        {
+          "id": "collection-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "trash-destination",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Trash",
+          "leadingIcon": "trash",
+          "trailingText": { "path": "/data/trashCountLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "trash",
+                "displayLabel": "Notes Trash"
+              }
+            }
+          }
+        },
+        {
+          "id": "recent-section",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": "Recently updated"
@@ -68,26 +110,12 @@
         {
           "id": "home-list",
           "component": "List",
-          "children": {
-            "path": "/data/notes",
-            "componentId": "home-note-button"
-          }
+          "children": { "path": "/data/notes", "componentId": "home-note-item" }
         },
         {
-          "id": "home-note-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "home-note-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "note",
-                "noteId": { "path": "id" },
-                "displayLabel": "Open note"
-              }
-            }
-          }
+          "id": "home-note-item",
+          "component": "Column",
+          "children": ["home-note-row", "home-note-divider"]
         },
         {
           "id": "home-note-row",
@@ -95,9 +123,73 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "snippet" },
-          "metadata": { "path": "updatedAtLabel" },
-          "trailingText": { "path": "status" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "metadata": { "path": "metadata" },
+          "trailingText": { "path": "updatedAtLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "noteId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": { "path": "pinActionLabel" },
+              "icon": "pin",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-home-pin",
+                    "id": { "path": "id" },
+                    "isPinned": { "path": "nextPinned" },
+                    "displayLabel": { "path": "pinActionLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Archive",
+              "icon": "archivebox",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "archive-home-note",
+                    "id": { "path": "id" },
+                    "displayLabel": "Archive note"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Move to Trash",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "trash-note",
+                    "id": { "path": "id" },
+                    "noteTitle": { "path": "title" },
+                    "displayLabel": "Move note to Trash"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "home-note-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "home-empty",
@@ -127,18 +219,13 @@
         {
           "id": "search-root",
           "component": "Column",
-          "children": [
-            "search-heading",
-            "search-field",
-            "search-submit",
-            "search-note"
-          ]
+          "children": ["search-heading", "search-field", "search-submit"]
         },
         {
           "id": "search-heading",
           "component": "Heading",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": "Search notes",
+          "text": "Find notes",
           "level": 1
         },
         {
@@ -154,6 +241,15 @@
           "component": "Button",
           "variant": "primary",
           "child": "search-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/query" } }
+              },
+              "message": "Enter a note search."
+            }
+          ],
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -169,14 +265,6 @@
           "id": "search-submit-label",
           "component": "Text",
           "text": "Search notes"
-        },
-        {
-          "id": "search-note",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "message": "Search runs only when you tap Search notes.",
-          "icon": "magnifyingglass",
-          "tone": "info"
         }
       ]
     },
@@ -188,6 +276,7 @@
         "method": "notes.native.read",
         "params": {
           "route": "search",
+          "view": "active",
           "query": { "$route": "query" },
           "limit": 20
         }
@@ -221,24 +310,13 @@
           "component": "List",
           "children": {
             "path": "/data/notes",
-            "componentId": "result-note-button"
+            "componentId": "result-note-item"
           }
         },
         {
-          "id": "result-note-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "result-note-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "note",
-                "noteId": { "path": "id" },
-                "displayLabel": "Open note"
-              }
-            }
-          }
+          "id": "result-note-item",
+          "component": "Column",
+          "children": ["result-note-row", "result-note-divider"]
         },
         {
           "id": "result-note-row",
@@ -246,9 +324,73 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "snippet" },
-          "metadata": { "path": "updatedAtLabel" },
-          "trailingText": { "path": "status" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "metadata": { "path": "metadata" },
+          "trailingText": { "path": "updatedAtLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "noteId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": { "path": "pinActionLabel" },
+              "icon": "pin",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-result-pin",
+                    "id": { "path": "id" },
+                    "isPinned": { "path": "nextPinned" },
+                    "displayLabel": { "path": "pinActionLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Archive",
+              "icon": "archivebox",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "archive-result-note",
+                    "id": { "path": "id" },
+                    "displayLabel": "Archive note"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Move to Trash",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "trash-note",
+                    "id": { "path": "id" },
+                    "noteTitle": { "path": "title" },
+                    "displayLabel": "Move note to Trash"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "result-note-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "results-empty",
@@ -270,6 +412,200 @@
       ]
     },
     {
+      "id": "archived",
+      "title": "Archived",
+      "root": "archived-root",
+      "query": {
+        "method": "notes.native.read",
+        "params": { "route": "home", "view": "archived", "limit": 30 }
+      },
+      "components": [
+        {
+          "id": "archived-root",
+          "component": "Column",
+          "children": ["archived-subtitle", "archived-list", "archived-empty"]
+        },
+        {
+          "id": "archived-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "archived-list",
+          "component": "List",
+          "children": { "path": "/data/notes", "componentId": "archived-item" }
+        },
+        {
+          "id": "archived-item",
+          "component": "Column",
+          "children": ["archived-row", "archived-divider"]
+        },
+        {
+          "id": "archived-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "snippet" },
+          "metadata": { "path": "metadata" },
+          "trailingText": "Archived",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "noteId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Unarchive",
+              "icon": "archivebox",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "unarchive-note",
+                    "id": { "path": "id" },
+                    "displayLabel": "Unarchive note"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Move to Trash",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "trash-note",
+                    "id": { "path": "id" },
+                    "noteTitle": { "path": "title" },
+                    "displayLabel": "Move note to Trash"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "archived-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "archived-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "archived-empty-state"
+          }
+        },
+        {
+          "id": "archived-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "archivebox",
+          "compact": false
+        }
+      ]
+    },
+    {
+      "id": "trash",
+      "title": "Trash",
+      "root": "trash-root",
+      "query": {
+        "method": "notes.native.read",
+        "params": { "route": "home", "view": "trash", "limit": 30 }
+      },
+      "components": [
+        {
+          "id": "trash-root",
+          "component": "Column",
+          "children": ["trash-subtitle", "trash-list", "trash-empty"]
+        },
+        {
+          "id": "trash-subtitle",
+          "component": "Text",
+          "text": { "path": "/data/subtitle" },
+          "variant": "caption"
+        },
+        {
+          "id": "trash-list",
+          "component": "List",
+          "children": { "path": "/data/notes", "componentId": "trash-item" }
+        },
+        {
+          "id": "trash-item",
+          "component": "Column",
+          "children": ["trash-row", "trash-divider"]
+        },
+        {
+          "id": "trash-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "snippet" },
+          "metadata": { "path": "updatedAtLabel" },
+          "trailingText": "Trash",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "noteId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Restore",
+              "icon": "arrow.uturn.backward",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "restore-note",
+                    "id": { "path": "id" },
+                    "displayLabel": "Restore note"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        { "id": "trash-divider", "component": "Divider", "axis": "horizontal" },
+        {
+          "id": "trash-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "trash-empty-state"
+          }
+        },
+        {
+          "id": "trash-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "trash",
+          "compact": false
+        }
+      ]
+    },
+    {
       "id": "note",
       "title": "Note",
       "root": "note-root",
@@ -285,11 +621,10 @@
             "note-heading",
             "note-tags",
             "note-updated",
+            "note-toolbar",
             "note-divider",
             "note-content",
-            "note-truncation",
-            "note-edit",
-            "note-trash"
+            "note-truncation"
           ]
         },
         {
@@ -314,6 +649,109 @@
           "value": { "path": "/data/updatedAtLabel" },
           "icon": "clock"
         },
+        {
+          "id": "note-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Edit",
+              "icon": "pencil",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canEdit" },
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit",
+                    "noteId": { "path": "/data/id" },
+                    "displayLabel": "Edit note"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Labels",
+              "icon": "tag",
+              "visible": { "path": "/data/canEdit" },
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "labels",
+                    "noteId": { "path": "/data/id" },
+                    "displayLabel": "Edit note labels"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Pin",
+              "icon": "pin",
+              "visible": { "path": "/data/canPin" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "pin-note",
+                    "id": { "path": "/data/id" },
+                    "displayLabel": "Pin note"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Unpin",
+              "icon": "pin.slash",
+              "visible": { "path": "/data/canUnpin" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "unpin-note",
+                    "id": { "path": "/data/id" },
+                    "displayLabel": "Unpin note"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Restore",
+              "icon": "arrow.uturn.backward",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canRestore" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "restore-note",
+                    "id": { "path": "/data/id" },
+                    "displayLabel": "Restore note"
+                  }
+                }
+              }
+            }
+          ],
+          "menuActions": [
+            {
+              "label": "Move to Trash",
+              "icon": "trash",
+              "role": "destructive",
+              "visible": { "path": "/data/canTrash" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "trash-note",
+                    "id": { "path": "/data/id" },
+                    "noteTitle": { "path": "/data/title" },
+                    "displayLabel": "Move note to Trash"
+                  }
+                }
+              }
+            }
+          ]
+        },
         { "id": "note-divider", "component": "Divider", "axis": "horizontal" },
         {
           "id": "note-content",
@@ -326,50 +764,118 @@
           "component": "Text",
           "variant": "caption",
           "text": { "path": "/data/truncationNotice" }
+        }
+      ]
+    },
+    {
+      "id": "labels",
+      "title": "Labels",
+      "root": "labels-root",
+      "query": {
+        "method": "notes.native.read",
+        "params": { "route": "note", "id": { "$route": "noteId" } }
+      },
+      "components": [
+        {
+          "id": "labels-root",
+          "component": "Column",
+          "children": [
+            "labels-heading",
+            "labels-current",
+            "labels-picker",
+            "labels-help",
+            "labels-submit"
+          ]
         },
         {
-          "id": "note-edit",
+          "id": "labels-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "labels-current",
+          "component": "TagGroup",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "tags": { "path": "/data/statusTags" },
+          "tone": "neutral"
+        },
+        {
+          "id": "labels-picker",
+          "component": "ChoicePicker",
+          "label": "Labels",
+          "variant": "multipleSelection",
+          "displayStyle": "chips",
+          "options": [
+            {
+              "label": { "path": "/data/labelOptionLabels/0" },
+              "value": "label-1"
+            },
+            {
+              "label": { "path": "/data/labelOptionLabels/1" },
+              "value": "label-2"
+            },
+            {
+              "label": { "path": "/data/labelOptionLabels/2" },
+              "value": "label-3"
+            },
+            {
+              "label": { "path": "/data/labelOptionLabels/3" },
+              "value": "label-4"
+            },
+            {
+              "label": { "path": "/data/labelOptionLabels/4" },
+              "value": "label-5"
+            },
+            {
+              "label": { "path": "/data/labelOptionLabels/5" },
+              "value": "label-6"
+            },
+            {
+              "label": { "path": "/data/labelOptionLabels/6" },
+              "value": "label-7"
+            },
+            {
+              "label": { "path": "/data/labelOptionLabels/7" },
+              "value": "label-8"
+            }
+          ],
+          "value": { "path": "/data/labelChoices" }
+        },
+        {
+          "id": "labels-help",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/labelPickerHelp" }
+        },
+        {
+          "id": "labels-submit",
           "component": "Button",
           "variant": "primary",
-          "child": "note-edit-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit",
-                "noteId": { "path": "/data/id" },
-                "displayLabel": "Edit note"
-              }
-            }
-          }
-        },
-        { "id": "note-edit-label", "component": "Text", "text": "Edit" },
-        {
-          "id": "note-trash",
-          "component": "Button",
-          "variant": "default",
-          "child": "note-trash-label",
+          "child": "labels-submit-label",
           "action": {
             "event": {
               "name": "moldableAppAction",
               "context": {
-                "moldableAppActionId": "trash-note",
+                "moldableAppActionId": "save-note-labels",
                 "id": { "path": "/data/id" },
-                "displayLabel": "Move note to Trash"
+                "labelChoices": { "path": "/data/labelChoices" },
+                "displayLabel": "Save note labels"
               }
             }
           }
         },
         {
-          "id": "note-trash-label",
+          "id": "labels-submit-label",
           "component": "Text",
-          "text": "Move to Trash"
+          "text": "Save labels"
         }
       ]
     },
     {
       "id": "create",
-      "title": "New note",
+      "title": "New Note",
       "root": "create-root",
       "initialData": { "draft": { "title": "", "content": "" } },
       "components": [
@@ -432,7 +938,7 @@
     },
     {
       "id": "edit",
-      "title": "Edit note",
+      "title": "Edit Note",
       "root": "edit-root",
       "query": {
         "method": "notes.native.read",
@@ -504,7 +1010,7 @@
       },
       "risk": "important",
       "refreshRoute": "home",
-      "successMessage": "Note created"
+      "successMessage": "Note created."
     },
     {
       "id": "save-note",
@@ -516,7 +1022,88 @@
       },
       "risk": "important",
       "refreshRoute": "note",
-      "successMessage": "Note saved"
+      "successMessage": "Note saved."
+    },
+    {
+      "id": "save-note-labels",
+      "method": "notes.native.updateLabels",
+      "params": {
+        "id": { "$context": "id" },
+        "labelChoices": { "$context": "labelChoices" }
+      },
+      "risk": "important",
+      "refreshRoute": "note",
+      "successMessage": "Note labels updated."
+    },
+    {
+      "id": "pin-note",
+      "method": "notes.native.setPin",
+      "params": { "id": { "$context": "id" }, "isPinned": true },
+      "risk": "low",
+      "refreshRoute": "note",
+      "successMessage": "Note pinned."
+    },
+    {
+      "id": "unpin-note",
+      "method": "notes.native.setPin",
+      "params": { "id": { "$context": "id" }, "isPinned": false },
+      "risk": "low",
+      "refreshRoute": "note",
+      "successMessage": "Note unpinned."
+    },
+    {
+      "id": "set-home-pin",
+      "method": "notes.native.setPin",
+      "params": {
+        "id": { "$context": "id" },
+        "isPinned": { "$context": "isPinned" }
+      },
+      "risk": "low",
+      "refreshRoute": "home",
+      "successMessage": "Pin state updated."
+    },
+    {
+      "id": "set-result-pin",
+      "method": "notes.native.setPin",
+      "params": {
+        "id": { "$context": "id" },
+        "isPinned": { "$context": "isPinned" }
+      },
+      "risk": "low",
+      "refreshRoute": "results",
+      "successMessage": "Pin state updated."
+    },
+    {
+      "id": "archive-home-note",
+      "method": "notes.update",
+      "params": { "id": { "$context": "id" }, "isArchived": true },
+      "risk": "important",
+      "refreshRoute": "home",
+      "successMessage": "Note archived."
+    },
+    {
+      "id": "archive-result-note",
+      "method": "notes.update",
+      "params": { "id": { "$context": "id" }, "isArchived": true },
+      "risk": "important",
+      "refreshRoute": "results",
+      "successMessage": "Note archived."
+    },
+    {
+      "id": "unarchive-note",
+      "method": "notes.update",
+      "params": { "id": { "$context": "id" }, "isArchived": false },
+      "risk": "important",
+      "refreshRoute": "archived",
+      "successMessage": "Note unarchived."
+    },
+    {
+      "id": "restore-note",
+      "method": "notes.restore",
+      "params": { "id": { "$context": "id" } },
+      "risk": "important",
+      "refreshRoute": "trash",
+      "successMessage": "Note restored."
     },
     {
       "id": "trash-note",
@@ -524,16 +1111,21 @@
       "params": { "id": { "$context": "id" } },
       "risk": "destructive",
       "refreshRoute": "home",
-      "successMessage": "Note moved to Trash",
+      "successMessage": "Note moved to Trash.",
       "confirmation": {
-        "title": "Move this note to Trash?",
-        "message": "The note will leave the active list. You can restore it from Trash on your Mac.",
+        "title": ["Move “", { "$context": "noteTitle" }, "” to Trash?"],
+        "message": [
+          "“",
+          { "$context": "noteTitle" },
+          "” will leave its current collection and can be restored from Trash."
+        ],
         "confirmLabel": "Move to Trash"
       }
     }
   ],
   "limitations": [
-    "Pinning, archiving, restoring, and browsing Trash remain desktop-only; moving an active note to Trash ships with explicit native confirmation.",
+    "Permanent deletion and Empty Trash remain desktop-only.",
+    "Label creation and workspace-wide label administration remain desktop-only; iPhone assignment is bounded to eight server-projected labels.",
     "Attachments are not exposed by the current typed Notes API."
   ]
 }

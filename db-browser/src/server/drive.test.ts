@@ -82,7 +82,20 @@ vi.mock('./db', async (importOriginal) => {
         {
           id: 'dashboard-1',
           title: 'Overview',
-          charts: [{ id: 'chart-1', title: 'People', sql: 'select 1' }],
+          charts: [
+            {
+              id: 'chart-1',
+              title: 'People',
+              description: 'People over time',
+              type: 'line',
+              sql: 'select 1 as id',
+              xAxis: 'id',
+              series: [{ id: 'series-1', name: 'People', column: 'id' }],
+              categoryColumn: '',
+              metricColumn: '',
+              tableColumns: [],
+            },
+          ],
           createdAt: '2026-07-27T00:00:00.000Z',
           updatedAt: '2026-07-27T00:00:00.000Z',
         },
@@ -137,6 +150,34 @@ describe('Database drive contract', () => {
     expect(rejected.status).toBe(400)
     expect(await rejected.json()).toMatchObject({
       error: { code: 'invalid_params' },
+    })
+  })
+
+  it('projects saved query and dashboard details without exposing an execution action', async () => {
+    const queryResponse = await rpc('db-browser.native.queryDetail', {
+      connectionId: 'conn-1',
+      queryId: 'tab-1',
+    })
+    expect(queryResponse.status).toBe(200)
+    expect(await queryResponse.json()).toMatchObject({
+      result: {
+        title: 'People',
+        sql: 'select id from public.people',
+        truncationNotices: [],
+      },
+    })
+
+    const dashboardResponse = await rpc('db-browser.native.dashboardDetail', {
+      connectionId: 'conn-1',
+      dashboardId: 'dashboard-1',
+    })
+    expect(dashboardResponse.status).toBe(200)
+    expect(await dashboardResponse.json()).toMatchObject({
+      result: {
+        title: 'Overview',
+        lineCharts: [{ title: 'People', values: [1], labels: ['1'] }],
+        unsupportedCharts: [],
+      },
     })
   })
 

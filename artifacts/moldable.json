@@ -57,7 +57,7 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": ["library", "artifact"]
+                  "enum": ["library", "artifact", "versions"]
                 },
                 "id": {
                   "type": "string"
@@ -575,7 +575,7 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.revert",
@@ -594,7 +594,7 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.publish",

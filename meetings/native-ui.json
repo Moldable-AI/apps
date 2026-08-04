@@ -1,32 +1,23 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "An iPhone app for browsing saved meetings, searching, reviewing context, reading notes and summaries, and loading transcripts on demand.",
+  "description": "A calm iPhone meeting notebook for finding saved meetings, reviewing people and context, editing or enhancing notes, and reading speaker-attributed transcripts.",
   "entryRoute": "recent",
   "routes": [
     {
       "id": "recent",
       "title": "Meetings",
       "root": "recent-root",
-      "query": { "method": "meetings.native.list", "params": { "limit": 16 } },
+      "query": {
+        "method": "meetings.native.list",
+        "params": {
+          "limit": 16
+        }
+      },
       "headerActions": [
         {
-          "id": "stats",
-          "label": "Meeting overview",
-          "icon": "info",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "stats",
-                "displayLabel": "Meeting overview"
-              }
-            }
-          }
-        },
-        {
           "id": "search",
-          "label": "Search meetings",
+          "label": "Search",
           "icon": "search",
           "action": {
             "event": {
@@ -37,36 +28,78 @@
               }
             }
           }
+        },
+        {
+          "id": "stats",
+          "label": "Stats",
+          "icon": "chart.bar",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "stats",
+                "displayLabel": "Meeting overview"
+              }
+            }
+          }
         }
       ],
       "components": [
         {
           "id": "recent-root",
           "component": "Column",
-          "children": [
-            "recent-subtitle",
-            "recent-section",
-            "recent-list",
-            "recent-empty"
-          ]
-        },
-        {
-          "id": "recent-subtitle",
-          "component": "Text",
-          "variant": "caption",
-          "text": { "path": "/data/subtitle" }
-        },
-        {
-          "id": "recent-section",
-          "component": "SectionHeader",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Recent",
-          "subtitle": "Latest saved recordings"
+          "children": ["recent-list", "recent-empty"]
         },
         {
           "id": "recent-list",
           "component": "List",
-          "children": { "path": "/data/meetings", "componentId": "recent-item" }
+          "children": {
+            "path": "/data/meetings",
+            "componentId": "recent-item"
+          }
+        },
+        {
+          "id": "recent-item",
+          "component": "Column",
+          "children": ["recent-row", "recent-divider"]
+        },
+        {
+          "id": "recent-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "transcriptPreviewDisplay"
+          },
+          "metadata": {
+            "path": "createdAtLabel"
+          },
+          "trailingText": {
+            "path": "durationLabel"
+          },
+          "leadingIcon": {
+            "path": "leadingIcon"
+          },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "detail",
+                "meetingId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open meeting"
+              }
+            }
+          }
+        },
+        {
+          "id": "recent-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "recent-empty",
@@ -80,34 +113,14 @@
           "id": "recent-empty-state",
           "component": "EmptyState",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "description": { "path": "description" },
-          "icon": "person.2.slash"
-        },
-        {
-          "id": "recent-item",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "recent-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "detail",
-                "meetingId": { "path": "id" }
-              }
-            }
-          }
-        },
-        {
-          "id": "recent-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "subtitle": { "path": "transcriptPreviewDisplay" },
-          "metadata": { "path": "createdAtLabel" },
-          "trailingText": { "path": "durationLabel" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "person.2.slash",
+          "compact": false
         }
       ]
     },
@@ -115,7 +128,11 @@
       "id": "search",
       "title": "Search",
       "root": "search-root",
-      "initialData": { "draft": { "query": "" } },
+      "initialData": {
+        "draft": {
+          "query": ""
+        }
+      },
       "components": [
         {
           "id": "search-root",
@@ -140,7 +157,9 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Saved meetings",
           "placeholder": "Title, notes, or transcript",
-          "value": { "path": "/draft/query" }
+          "value": {
+            "path": "/draft/query"
+          }
         },
         {
           "id": "search-submit",
@@ -152,10 +171,26 @@
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "search-results",
-                "query": { "path": "/draft/query" }
+                "query": {
+                  "path": "/draft/query"
+                },
+                "displayLabel": "Search meetings"
               }
             }
-          }
+          },
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": {
+                  "value": {
+                    "path": "/draft/query"
+                  }
+                }
+              },
+              "message": "Enter a meeting title, note, or transcript phrase."
+            }
+          ]
         },
         {
           "id": "search-submit-label",
@@ -178,36 +213,77 @@
       "root": "results-root",
       "query": {
         "method": "meetings.native.list",
-        "params": { "query": { "$route": "query" }, "limit": 20 }
+        "params": {
+          "query": {
+            "$route": "query"
+          },
+          "limit": 20
+        }
       },
       "components": [
         {
           "id": "results-root",
           "component": "Column",
-          "children": [
-            "results-heading",
-            "results-subtitle",
-            "results-list",
-            "results-empty"
-          ]
-        },
-        {
-          "id": "results-heading",
-          "component": "Heading",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": "Search results",
-          "level": 1
+          "children": ["results-subtitle", "results-list", "results-empty"]
         },
         {
           "id": "results-subtitle",
           "component": "Text",
           "variant": "caption",
-          "text": { "path": "/data/subtitle" }
+          "text": {
+            "path": "/data/subtitle"
+          }
         },
         {
           "id": "results-list",
           "component": "List",
-          "children": { "path": "/data/meetings", "componentId": "result-item" }
+          "children": {
+            "path": "/data/meetings",
+            "componentId": "results-item"
+          }
+        },
+        {
+          "id": "results-item",
+          "component": "Column",
+          "children": ["results-row", "results-divider"]
+        },
+        {
+          "id": "results-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "transcriptPreviewDisplay"
+          },
+          "metadata": {
+            "path": "createdAtLabel"
+          },
+          "trailingText": {
+            "path": "durationLabel"
+          },
+          "leadingIcon": {
+            "path": "leadingIcon"
+          },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "detail",
+                "meetingId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open meeting"
+              }
+            }
+          }
+        },
+        {
+          "id": "results-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "results-empty",
@@ -221,34 +297,14 @@
           "id": "results-empty-state",
           "component": "EmptyState",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "description": { "path": "description" },
-          "icon": "magnifyingglass"
-        },
-        {
-          "id": "result-item",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "result-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "detail",
-                "meetingId": { "path": "id" }
-              }
-            }
-          }
-        },
-        {
-          "id": "result-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "subtitle": { "path": "transcriptPreviewDisplay" },
-          "metadata": { "path": "createdAtLabel" },
-          "trailingText": { "path": "durationLabel" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "magnifyingglass",
+          "compact": false
         }
       ]
     },
@@ -258,13 +314,19 @@
       "root": "detail-root",
       "query": {
         "method": "meetings.native.detail",
-        "params": { "id": { "$route": "meetingId" }, "section": "overview" }
+        "params": {
+          "id": {
+            "$route": "meetingId"
+          },
+          "section": "overview"
+        }
       },
       "components": [
         {
           "id": "detail-root",
           "component": "Column",
           "children": [
+            "detail-action-notices",
             "detail-heading",
             "detail-date",
             "detail-duration",
@@ -272,15 +334,42 @@
             "context-heading",
             "calendar-title",
             "calendar-time",
-            "detail-preview",
-            "detail-actions"
+            "detail-toolbar",
+            "attendees-heading",
+            "attendees",
+            "attendees-empty",
+            "content-heading",
+            "content-destinations"
           ]
+        },
+        {
+          "id": "detail-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "detail-action-notice"
+          }
+        },
+        {
+          "id": "detail-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "message": {
+            "path": "message"
+          },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
         },
         {
           "id": "detail-heading",
           "component": "Heading",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/title" },
+          "text": {
+            "path": "/data/title"
+          },
           "level": 1
         },
         {
@@ -288,7 +377,9 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Recorded",
-          "value": { "path": "/data/createdAtLabel" },
+          "value": {
+            "path": "/data/createdAtLabel"
+          },
           "icon": "calendar"
         },
         {
@@ -296,7 +387,9 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Duration",
-          "value": { "path": "/data/durationLabel" },
+          "value": {
+            "path": "/data/durationLabel"
+          },
           "icon": "timer"
         },
         {
@@ -318,7 +411,9 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Event",
-          "value": { "path": "/data/calendarTitle" },
+          "value": {
+            "path": "/data/calendarTitle"
+          },
           "icon": "calendar.badge.clock"
         },
         {
@@ -326,142 +421,252 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Started",
-          "value": { "path": "/data/calendarStartLabel" },
+          "value": {
+            "path": "/data/calendarStartLabel"
+          },
           "icon": "clock"
         },
         {
-          "id": "detail-preview",
-          "component": "Notice",
+          "id": "detail-toolbar",
+          "component": "ActionToolbar",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Transcript preview",
-          "message": { "path": "/data/transcriptPreviewDisplay" },
-          "icon": "quote.bubble",
-          "tone": "info"
-        },
-        {
-          "id": "detail-actions",
-          "component": "Column",
-          "children": [
-            "edit-open",
-            "notes-open",
-            "enhanced-open",
-            "transcript-open",
-            "delete-meeting"
+          "actions": [
+            {
+              "label": "Edit",
+              "icon": "square.and.pencil",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit",
+                    "meetingId": {
+                      "path": "/data/id"
+                    },
+                    "displayLabel": "Edit meeting"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Enhance Notes",
+              "icon": "sparkles",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "enhance-meeting",
+                    "id": {
+                      "path": "/data/id"
+                    },
+                    "displayLabel": "Enhance meeting notes"
+                  }
+                }
+              }
+            }
+          ],
+          "menuActions": [
+            {
+              "label": "Delete Meeting",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-meeting",
+                    "id": {
+                      "path": "/data/id"
+                    },
+                    "meetingTitle": {
+                      "path": "/data/title"
+                    },
+                    "displayLabel": "Delete meeting"
+                  }
+                }
+              }
+            }
           ]
         },
         {
-          "id": "edit-open",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "edit-open-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit",
-                "meetingId": { "path": "/data/id" },
-                "displayLabel": "Edit meeting"
-              }
-            }
+          "id": "attendees-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Attendees",
+          "subtitle": {
+            "path": "/data/attendeeSummary"
           }
         },
         {
-          "id": "edit-open-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Edit meeting",
-          "subtitle": "Update the title or manual notes",
-          "leadingIcon": "square.and.pencil"
+          "id": "attendees",
+          "component": "List",
+          "children": {
+            "path": "/data/attendees",
+            "componentId": "attendee-item"
+          }
         },
         {
-          "id": "notes-open",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "notes-open-row",
+          "id": "attendee-item",
+          "component": "Column",
+          "children": ["attendee-row", "attendee-divider"]
+        },
+        {
+          "id": "attendee-row",
+          "component": "Row",
+          "children": ["attendee-avatar", "attendee-info"],
+          "align": "center"
+        },
+        {
+          "id": "attendee-avatar",
+          "component": "Avatar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "name": {
+            "path": "name"
+          },
+          "initials": {
+            "path": "initials"
+          },
+          "size": "small",
+          "tone": "info"
+        },
+        {
+          "id": "attendee-info",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "name"
+          },
+          "subtitle": {
+            "path": "email"
+          },
+          "metadata": {
+            "path": "roleLabel"
+          },
+          "trailingText": {
+            "path": "responseLabel"
+          }
+        },
+        {
+          "id": "attendee-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "attendees-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/attendeeEmptyStates",
+            "componentId": "attendees-empty-state"
+          }
+        },
+        {
+          "id": "attendees-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "person.2.slash",
+          "compact": true
+        },
+        {
+          "id": "content-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Meeting content"
+        },
+        {
+          "id": "content-destinations",
+          "component": "Column",
+          "children": [
+            "notes-row",
+            "notes-divider",
+            "enhanced-row",
+            "enhanced-divider",
+            "transcript-row",
+            "transcript-divider"
+          ]
+        },
+        {
+          "id": "notes-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Notes",
+          "subtitle": "Manual notes",
+          "leadingIcon": "text.document",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "notes",
-                "meetingId": { "path": "/data/id" }
+                "meetingId": {
+                  "path": "/data/id"
+                },
+                "displayLabel": "Open meeting notes"
               }
             }
           }
         },
         {
-          "id": "notes-open-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Manual notes",
-          "subtitle": "Notes saved during or after the meeting",
-          "leadingIcon": "note.text"
+          "id": "notes-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
-          "id": "enhanced-open",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "enhanced-open-row",
+          "id": "enhanced-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Enhanced",
+          "subtitle": "Structured summary",
+          "leadingIcon": "sparkles",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "enhanced",
-                "meetingId": { "path": "/data/id" }
+                "meetingId": {
+                  "path": "/data/id"
+                },
+                "displayLabel": "Open enhanced notes"
               }
             }
           }
         },
         {
-          "id": "enhanced-open-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Enhanced summary",
-          "subtitle": "Structured notes generated on your Mac",
-          "leadingIcon": "sparkles"
+          "id": "enhanced-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
-          "id": "transcript-open",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "transcript-open-row",
+          "id": "transcript-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Transcript",
+          "subtitle": "Speaker-attributed reading copy",
+          "leadingIcon": "text.bubble",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "transcript",
-                "meetingId": { "path": "/data/id" }
+                "meetingId": {
+                  "path": "/data/id"
+                },
+                "displayLabel": "Open transcript"
               }
             }
           }
         },
         {
-          "id": "transcript-open-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Transcript",
-          "subtitle": "Load a bounded reading copy",
-          "leadingIcon": "text.bubble"
-        },
-        {
-          "id": "delete-meeting",
-          "component": "Button",
-          "variant": "default",
-          "child": "delete-meeting-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-meeting",
-                "id": { "path": "/data/id" },
-                "displayLabel": "Delete meeting"
-              }
-            }
-          }
-        },
-        {
-          "id": "delete-meeting-label",
-          "component": "Text",
-          "text": "Delete meeting"
+          "id": "transcript-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         }
       ]
     },
@@ -471,7 +676,12 @@
       "root": "notes-root",
       "query": {
         "method": "meetings.native.detail",
-        "params": { "id": { "$route": "meetingId" }, "section": "notes" }
+        "params": {
+          "id": {
+            "$route": "meetingId"
+          },
+          "section": "notes"
+        }
       },
       "components": [
         {
@@ -479,8 +689,8 @@
           "component": "Column",
           "children": [
             "notes-heading",
-            "notes-subtitle",
             "notes-content",
+            "notes-empty",
             "notes-truncation"
           ]
         },
@@ -488,26 +698,55 @@
           "id": "notes-heading",
           "component": "Heading",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/title" },
+          "text": {
+            "path": "/data/title"
+          },
           "level": 1
         },
         {
-          "id": "notes-subtitle",
-          "component": "Text",
-          "variant": "caption",
-          "text": "Manual meeting notes"
+          "id": "notes-content",
+          "component": "List",
+          "children": {
+            "path": "/data/contentSections",
+            "componentId": "notes-markdown"
+          }
         },
         {
-          "id": "notes-content",
+          "id": "notes-markdown",
           "component": "MarkdownText",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/contentDisplay" }
+          "text": {
+            "path": "text"
+          }
+        },
+        {
+          "id": "notes-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "notes-empty-state"
+          }
+        },
+        {
+          "id": "notes-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "text.document",
+          "compact": false
         },
         {
           "id": "notes-truncation",
           "component": "Text",
           "variant": "caption",
-          "text": { "path": "/data/truncationNotice" }
+          "text": {
+            "path": "/data/truncationNotice"
+          }
         }
       ]
     },
@@ -517,7 +756,12 @@
       "root": "enhanced-root",
       "query": {
         "method": "meetings.native.detail",
-        "params": { "id": { "$route": "meetingId" }, "section": "enhanced" }
+        "params": {
+          "id": {
+            "$route": "meetingId"
+          },
+          "section": "enhanced"
+        }
       },
       "components": [
         {
@@ -527,57 +771,99 @@
             "enhanced-meeting",
             "enhanced-meta",
             "enhanced-content",
+            "enhanced-empty",
             "enhanced-truncation",
-            "edit-enhanced-open"
+            "enhanced-toolbar"
           ]
         },
         {
           "id": "enhanced-meeting",
           "component": "Text",
           "variant": "caption",
-          "text": { "path": "/data/title" }
+          "text": {
+            "path": "/data/title"
+          }
         },
         {
           "id": "enhanced-meta",
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Generated",
-          "value": { "path": "/data/enhancedAtLabel" },
-          "detail": { "path": "/data/enhancedTemplateLabel" },
+          "value": {
+            "path": "/data/enhancedAtLabel"
+          },
+          "detail": {
+            "path": "/data/enhancedTemplateLabel"
+          },
           "icon": "sparkles"
         },
         {
           "id": "enhanced-content",
+          "component": "List",
+          "children": {
+            "path": "/data/contentSections",
+            "componentId": "enhanced-markdown"
+          }
+        },
+        {
+          "id": "enhanced-markdown",
           "component": "MarkdownText",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/contentDisplay" }
+          "text": {
+            "path": "text"
+          }
+        },
+        {
+          "id": "enhanced-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "enhanced-empty-state"
+          }
+        },
+        {
+          "id": "enhanced-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "sparkles",
+          "compact": false
         },
         {
           "id": "enhanced-truncation",
           "component": "Text",
           "variant": "caption",
-          "text": { "path": "/data/truncationNotice" }
-        },
-        {
-          "id": "edit-enhanced-open",
-          "component": "Button",
-          "variant": "default",
-          "child": "edit-enhanced-open-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit-enhanced",
-                "meetingId": { "path": "/data/id" },
-                "displayLabel": "Edit enhanced notes"
-              }
-            }
+          "text": {
+            "path": "/data/truncationNotice"
           }
         },
         {
-          "id": "edit-enhanced-open-label",
-          "component": "Text",
-          "text": "Edit enhanced notes"
+          "id": "enhanced-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Edit",
+              "icon": "square.and.pencil",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit-enhanced",
+                    "meetingId": {
+                      "path": "/data/id"
+                    },
+                    "displayLabel": "Edit enhanced notes"
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -587,7 +873,12 @@
       "root": "edit-enhanced-root",
       "query": {
         "method": "meetings.native.detail",
-        "params": { "id": { "$route": "meetingId" }, "section": "editEnhanced" }
+        "params": {
+          "id": {
+            "$route": "meetingId"
+          },
+          "section": "editEnhanced"
+        }
       },
       "components": [
         {
@@ -604,7 +895,9 @@
           "id": "edit-enhanced-meeting",
           "component": "Text",
           "variant": "caption",
-          "text": { "path": "/data/title" }
+          "text": {
+            "path": "/data/title"
+          }
         },
         {
           "id": "edit-enhanced-notes",
@@ -612,7 +905,9 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Enhanced notes",
           "placeholder": "Add or revise the enhanced summary",
-          "value": { "path": "/data/enhancedNotesDraft" },
+          "value": {
+            "path": "/data/enhancedNotesDraft"
+          },
           "minimumHeight": 260,
           "maximumLength": 24000,
           "showsCount": true
@@ -627,8 +922,12 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "save-enhanced-notes",
-                "id": { "path": "/data/id" },
-                "enhancedNotes": { "path": "/data/enhancedNotesDraft" },
+                "id": {
+                  "path": "/data/id"
+                },
+                "enhancedNotes": {
+                  "path": "/data/enhancedNotesDraft"
+                },
                 "displayLabel": "Save enhanced notes"
               }
             }
@@ -655,7 +954,12 @@
       "root": "transcript-root",
       "query": {
         "method": "meetings.native.detail",
-        "params": { "id": { "$route": "meetingId" }, "section": "transcript" }
+        "params": {
+          "id": {
+            "$route": "meetingId"
+          },
+          "section": "transcript"
+        }
       },
       "components": [
         {
@@ -664,7 +968,8 @@
           "children": [
             "transcript-heading",
             "transcript-count",
-            "transcript-text",
+            "transcript-segments",
+            "transcript-empty",
             "transcript-truncation"
           ]
         },
@@ -672,7 +977,9 @@
           "id": "transcript-heading",
           "component": "Heading",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/title" },
+          "text": {
+            "path": "/data/title"
+          },
           "level": 1
         },
         {
@@ -680,20 +987,95 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Segments",
-          "value": { "path": "/data/segmentCountLabel" },
+          "value": {
+            "path": "/data/segmentCountLabel"
+          },
           "icon": "text.bubble"
         },
         {
-          "id": "transcript-text",
-          "component": "MarkdownText",
+          "id": "transcript-segments",
+          "component": "List",
+          "children": {
+            "path": "/data/segments",
+            "componentId": "transcript-item"
+          }
+        },
+        {
+          "id": "transcript-item",
+          "component": "Column",
+          "children": ["transcript-speaker-row", "transcript-divider"]
+        },
+        {
+          "id": "transcript-speaker-row",
+          "component": "Row",
+          "children": ["transcript-avatar", "transcript-timeline"],
+          "align": "start"
+        },
+        {
+          "id": "transcript-avatar",
+          "component": "Avatar",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/contentDisplay" }
+          "name": {
+            "path": "speakerName"
+          },
+          "initials": {
+            "path": "speakerInitials"
+          },
+          "size": "small",
+          "tone": "neutral"
+        },
+        {
+          "id": "transcript-timeline",
+          "component": "TimelineItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "text"
+          },
+          "subtitle": {
+            "path": "speakerName"
+          },
+          "timestamp": {
+            "path": "timestamp"
+          },
+          "icon": "quote.bubble",
+          "tone": "neutral",
+          "isLast": {
+            "path": "isLast"
+          }
+        },
+        {
+          "id": "transcript-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "transcript-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "transcript-empty-state"
+          }
+        },
+        {
+          "id": "transcript-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "text.bubble",
+          "compact": false
         },
         {
           "id": "transcript-truncation",
           "component": "Text",
           "variant": "caption",
-          "text": { "path": "/data/truncationNotice" }
+          "text": {
+            "path": "/data/truncationNotice"
+          }
         }
       ]
     },
@@ -703,7 +1085,12 @@
       "root": "edit-root",
       "query": {
         "method": "meetings.native.detail",
-        "params": { "id": { "$route": "meetingId" }, "section": "edit" }
+        "params": {
+          "id": {
+            "$route": "meetingId"
+          },
+          "section": "edit"
+        }
       },
       "components": [
         {
@@ -716,7 +1103,9 @@
           "component": "TextField",
           "label": "Title",
           "placeholder": "Meeting title",
-          "value": { "path": "/data/titleDraft" },
+          "value": {
+            "path": "/data/titleDraft"
+          },
           "variant": "shortText"
         },
         {
@@ -725,7 +1114,9 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Manual notes",
           "placeholder": "Add notes",
-          "value": { "path": "/data/notesDraft" },
+          "value": {
+            "path": "/data/notesDraft"
+          },
           "minimumHeight": 180,
           "maximumLength": 24000,
           "showsCount": true
@@ -739,7 +1130,11 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/data/titleDraft" } }
+                "args": {
+                  "value": {
+                    "path": "/data/titleDraft"
+                  }
+                }
               },
               "message": "Enter a meeting title."
             }
@@ -749,15 +1144,25 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "save-meeting",
-                "id": { "path": "/data/id" },
-                "title": { "path": "/data/titleDraft" },
-                "notes": { "path": "/data/notesDraft" },
+                "id": {
+                  "path": "/data/id"
+                },
+                "title": {
+                  "path": "/data/titleDraft"
+                },
+                "notes": {
+                  "path": "/data/notesDraft"
+                },
                 "displayLabel": "Save meeting"
               }
             }
           }
         },
-        { "id": "edit-save-label", "component": "Text", "text": "Save" },
+        {
+          "id": "edit-save-label",
+          "component": "Text",
+          "text": "Save"
+        },
         {
           "id": "edit-help",
           "component": "Notice",
@@ -772,7 +1177,9 @@
       "id": "stats",
       "title": "Overview",
       "root": "stats-root",
-      "query": { "method": "meetings.stats" },
+      "query": {
+        "method": "meetings.stats"
+      },
       "components": [
         {
           "id": "stats-root",
@@ -803,7 +1210,9 @@
           "component": "Metric",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Meetings",
-          "value": { "path": "/data/totalMeetingsLabel" },
+          "value": {
+            "path": "/data/totalMeetingsLabel"
+          },
           "icon": "person.2"
         },
         {
@@ -811,7 +1220,9 @@
           "component": "Metric",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Recorded",
-          "value": { "path": "/data/totalDurationLabel" },
+          "value": {
+            "path": "/data/totalDurationLabel"
+          },
           "icon": "timer"
         },
         {
@@ -819,7 +1230,9 @@
           "component": "Metric",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Transcripts",
-          "value": { "path": "/data/withTranscriptLabel" },
+          "value": {
+            "path": "/data/withTranscriptLabel"
+          },
           "icon": "text.bubble"
         },
         {
@@ -827,7 +1240,9 @@
           "component": "Metric",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Enhanced notes",
-          "value": { "path": "/data/withEnhancedNotesLabel" },
+          "value": {
+            "path": "/data/withEnhancedNotesLabel"
+          },
           "icon": "sparkles"
         },
         {
@@ -835,8 +1250,10 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Latest meeting",
-          "value": { "path": "/data/latestMeetingLabel" },
-          "icon": "clock.arrow.circlepath"
+          "value": {
+            "path": "/data/latestMeetingLabel"
+          },
+          "icon": "clock"
         }
       ]
     }
@@ -846,9 +1263,15 @@
       "id": "save-meeting",
       "method": "meetings.update",
       "params": {
-        "id": { "$context": "id" },
-        "title": { "$context": "title" },
-        "notes": { "$context": "notes" }
+        "id": {
+          "$context": "id"
+        },
+        "title": {
+          "$context": "title"
+        },
+        "notes": {
+          "$context": "notes"
+        }
       },
       "risk": "important",
       "refreshRoute": "detail",
@@ -858,31 +1281,64 @@
       "id": "save-enhanced-notes",
       "method": "meetings.update",
       "params": {
-        "id": { "$context": "id" },
-        "enhancedNotes": { "$context": "enhancedNotes" }
+        "id": {
+          "$context": "id"
+        },
+        "enhancedNotes": {
+          "$context": "enhancedNotes"
+        }
       },
       "risk": "important",
       "refreshRoute": "enhanced",
       "successMessage": "Enhanced notes saved"
     },
     {
+      "id": "enhance-meeting",
+      "method": "meetings.enhanceNotes",
+      "params": {
+        "id": {
+          "$context": "id"
+        },
+        "save": true
+      },
+      "risk": "important",
+      "refreshRoute": "detail",
+      "successMessage": "Enhanced notes saved"
+    },
+    {
       "id": "delete-meeting",
       "method": "meetings.delete",
-      "params": { "id": { "$context": "id" } },
+      "params": {
+        "id": {
+          "$context": "id"
+        }
+      },
       "risk": "destructive",
       "refreshRoute": "recent",
       "confirmation": {
-        "title": "Delete meeting?",
-        "message": "This permanently removes the meeting record, its transcript, and saved audio from this workspace.",
-        "confirmLabel": "Delete meeting"
+        "title": [
+          "Delete “",
+          {
+            "$context": "meetingTitle"
+          },
+          "”?"
+        ],
+        "message": [
+          "This permanently removes “",
+          {
+            "$context": "meetingTitle"
+          },
+          "”, its transcript, and saved audio from this workspace."
+        ],
+        "confirmLabel": "Delete Meeting"
       },
       "successMessage": "Meeting deleted"
     }
   ],
   "limitations": [
-    "Recording controls, microphone selection, and system-audio configuration remain Mac-owned and are never exposed from iPhone.",
-    "Audio playback is omitted until meeting audio can be delivered through verified, asset-addressed transport rather than local file paths.",
-    "Generating enhanced notes and managing templates or settings remain on desktop until NativeUI has reliable long-running action progress.",
-    "Transcript text is fetched only when its route is opened and is capped to a bounded iPhone reading copy; the complete transcript remains available on desktop."
+    "Recording controls, microphone selection, system-audio configuration, and recording resume remain Mac-owned.",
+    "Audio playback is omitted until meeting audio can be delivered through verified, asset-addressed transport with native lifecycle controls.",
+    "Template and settings administration remain on desktop; iPhone enhancement uses the authoritative default template.",
+    "Transcript detail shows at most 80 bounded speaker segments; a truncation receipt points to the complete Mac transcript when clipped."
   ]
 }

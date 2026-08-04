@@ -50,7 +50,10 @@ describe('Clock NativeUI projections', () => {
         label: 'Tea',
         durationLabel: '5:00',
         currentRemainingLabel: expect.stringMatching(/^(4:59|5:00)$/),
+        countdownAnchor: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
         stateLabel: 'Running',
+        canPause: true,
+        canResume: false,
         pauseActions: [expect.objectContaining({ label: 'Pause timer' })],
         resumeActions: [],
       }),
@@ -83,6 +86,13 @@ describe('Clock NativeUI projections', () => {
         label: 'Wake up',
         repeatLabel: 'Once',
         enabledLabel: 'On',
+        alarmName: 'Wake up at 07:00',
+        nextAlarmCountdowns: [
+          expect.objectContaining({
+            anchor: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+          }),
+        ],
+        draft: expect.objectContaining({ id: alarmId, time: '07:00' }),
         enableActions: [],
         disableActions: [expect.objectContaining({ label: 'Turn off' })],
       }),
@@ -99,6 +109,16 @@ describe('Clock NativeUI projections', () => {
         id: alarmId,
         time: '07:30',
         label: 'Weekday alarm',
+      }),
+    )
+
+    const home = await rpc('clock.ui.read')
+    expect(home.body.result).toEqual(
+      expect.objectContaining({
+        serverNow: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        timers: [expect.objectContaining({ id: timerId })],
+        alarms: [expect.objectContaining({ id: alarmId })],
+        stopwatch: expect.objectContaining({ accumulatedSeconds: 0 }),
       }),
     )
 
@@ -143,9 +163,19 @@ describe('Clock NativeUI projections', () => {
     const runningStopwatch = await rpc('clock.ui.read', { view: 'stopwatch' })
     expect(runningStopwatch.body.result.stopwatch).toEqual(
       expect.objectContaining({
+        anchor: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+        accumulatedSeconds: 0,
         runningLabel: 'Running',
+        canStop: true,
         stopActions: [{ label: 'Stop' }],
         lapActions: [{ label: 'Lap' }],
+        lapRows: [
+          expect.objectContaining({
+            title: 'Lap 1',
+            subtitle: expect.stringContaining('Total'),
+            tone: 'neutral',
+          }),
+        ],
       }),
     )
     expect((await rpc('clock.stopwatch.stop')).response.status).toBe(200)

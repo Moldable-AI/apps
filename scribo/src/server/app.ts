@@ -145,6 +145,41 @@ const entryUpdateParamsSchema = entryCreateParamsSchema.partial().extend({
   id: z.string().min(1),
 })
 
+const nativeLanguagePairSchema = z.enum([
+  'en-fr',
+  'en-es',
+  'en-de',
+  'fr-en',
+  'fr-es',
+  'fr-de',
+  'es-en',
+  'es-fr',
+  'es-de',
+  'de-en',
+  'de-fr',
+  'de-es',
+])
+
+const nativeTranslatedCreateSchema = z
+  .object({
+    title: z.string().max(200),
+    content: z.string().trim().min(1).max(12_000),
+    languagePair: z.array(nativeLanguagePairSchema).length(1),
+  })
+  .strict()
+
+const nativeTranslatedUpdateSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string().max(200),
+    content: z.string().trim().min(1).max(12_000),
+  })
+  .strict()
+
+type NativeJournalEntry = JournalEntry & {
+  translationError?: string
+}
+
 const uiDescribeParamsSchema = z.object({}).strict().optional()
 const uiNavigateParamsSchema = z
   .object({
@@ -701,6 +736,43 @@ app.post('/api/translate', async (c) => {
   }
 })
 
+async function translateAndPersistNativeEntry(
+  entry: NativeJournalEntry,
+  workspaceId: string | undefined,
+): Promise<{ entry: NativeJournalEntry; translated: boolean }> {
+  const response = await app.request('/api/translate', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      markdown: entry.content,
+      from: entry.sourceLanguage,
+      to: entry.targetLanguage,
+      cache: entry.translationCache ?? null,
+    }),
+  })
+  const result = (await response.json()) as {
+    translatedText?: string
+    cache?: TranslationCache
+    error?: string
+  }
+  const updated: NativeJournalEntry = {
+    ...entry,
+    updatedAt: new Date(),
+  }
+  if (response.ok && typeof result.translatedText === 'string') {
+    updated.translation = result.translatedText
+    updated.translationCache = result.cache
+    delete updated.translationError
+    await saveEntry(updated, workspaceId)
+    return { entry: updated, translated: true }
+  }
+  updated.translationError = (
+    result.error ?? 'Translation provider failed.'
+  ).slice(0, 240)
+  await saveEntry(updated, workspaceId)
+  return { entry: updated, translated: false }
+}
+
 app.post('/api/tts', async (c) => {
   try {
     const body = await c.req.json()
@@ -831,6 +903,7 @@ app.post('/api/moldable/rpc', async (c) => {
           ])
         }
         const entry = findEntryOrThrow(entries, params.entityId)
+        const nativeEntry = entry as NativeJournalEntry
         const nativeSummary = nativeEntrySummary(entry)
         return c.json({
           ok: true,
@@ -870,9 +943,20 @@ app.post('/api/moldable/rpc', async (c) => {
                   {
                     title: 'Translation not ready',
                     description:
-                      'Open this entry on desktop to translate and continue editing.',
+                      'Retry translation from this entry when the provider is available.',
                   },
                 ],
+            translationFailureNotices: nativeEntry.translationError
+              ? [
+                  {
+                    title: 'Translation needs attention',
+                    message: nativeEntry.translationError.slice(0, 240),
+                  },
+                ]
+              : [],
+            translationRetryActions: nativeEntry.translationError
+              ? [{ id: entry.id, label: 'Retry translation' }]
+              : [],
           },
         })
       }
@@ -948,6 +1032,66 @@ app.post('/api/moldable/rpc', async (c) => {
       }
       await saveEntry(entry, workspaceId)
       return c.json({ ok: true, result: entry })
+    }
+
+    if (body.method === 'scribo.native.createTranslated') {
+      const params = nativeTranslatedCreateSchema.parse(body.params)
+      const [sourceLanguage, targetLanguage] = params.languagePair[0].split(
+        '-',
+      ) as [Language, Language]
+      const now = new Date()
+      const entry: NativeJournalEntry = {
+        id: crypto.randomUUID(),
+        title: params.title || 'Untitled',
+        content: params.content,
+        translation: '',
+        sourceLanguage,
+        targetLanguage,
+        createdAt: now,
+        updatedAt: now,
+      }
+      await saveEntry(entry, workspaceId)
+      const outcome = await translateAndPersistNativeEntry(entry, workspaceId)
+      return c.json({
+        ok: true,
+        result: {
+          ...outcome.entry,
+          translationSucceeded: outcome.translated,
+        },
+      })
+    }
+
+    if (body.method === 'scribo.native.updateTranslated') {
+      const params = nativeTranslatedUpdateSchema.parse(body.params)
+      const entry = findEntryOrThrow(entries, params.id) as NativeJournalEntry
+      const saved: NativeJournalEntry = {
+        ...entry,
+        title: params.title,
+        content: params.content,
+        updatedAt: new Date(),
+      }
+      await saveEntry(saved, workspaceId)
+      const outcome = await translateAndPersistNativeEntry(saved, workspaceId)
+      return c.json({
+        ok: true,
+        result: {
+          ...outcome.entry,
+          translationSucceeded: outcome.translated,
+        },
+      })
+    }
+
+    if (body.method === 'scribo.native.retryTranslation') {
+      const params = entryGetParamsSchema.parse(body.params)
+      const entry = findEntryOrThrow(entries, params.id) as NativeJournalEntry
+      const outcome = await translateAndPersistNativeEntry(entry, workspaceId)
+      return c.json({
+        ok: true,
+        result: {
+          ...outcome.entry,
+          translationSucceeded: outcome.translated,
+        },
+      })
     }
 
     if (body.method === 'scribo.entries.update') {

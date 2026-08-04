@@ -70,13 +70,6 @@ function dateLabel(date: Date): string {
   })
 }
 
-function greeting(date: Date): string {
-  const hour = date.getHours()
-  if (hour < 12) return 'Good morning'
-  if (hour < 18) return 'Good afternoon'
-  return 'Good evening'
-}
-
 function categoryForText(text: string) {
   return categories.find((category) =>
     getAffirmations(category.id).includes(text),
@@ -85,6 +78,14 @@ function categoryForText(text: string) {
 
 function knownAffirmation(text: string): boolean {
   return categoryForText(text) !== undefined
+}
+
+function boundedQuoteExcerpt(text: string, maximumLength = 88): string {
+  const compact = text.replace(/\s+/g, ' ').trim()
+  if (!compact) return 'Saved affirmation'
+  return compact.length <= maximumLength
+    ? compact
+    : `${compact.slice(0, maximumLength - 1).trimEnd()}…`
 }
 
 function favoriteAction(text: string, favorites: Set<string>) {
@@ -144,20 +145,17 @@ function projectAffirmation(
   return {
     text,
     title: category?.name ?? fallbackTitle,
-    favoriteActions: [favoriteAction(text, favorites)],
+    canSaveFavorite: !favorites.has(text),
+    canRemoveFavorite: favorites.has(text),
     favoriteStates: favoriteState(text, favorites),
-    themeActions: category
-      ? [{ categoryId: category.id, label: `Browse ${category.name}` }]
-      : [],
-    anotherActions:
-      category && alternatives.length > 0
-        ? [
-            {
-              text: alternatives[anotherIndex],
-              label: `Another from ${category.name}`,
-            },
-          ]
-        : [],
+    categoryId: category?.id ?? '',
+    canBrowseTheme: category !== undefined,
+    browseThemeDisplayLabel: category
+      ? `Browse ${category.name} affirmations`
+      : 'Browse affirmation theme',
+    canShowAnother: category !== undefined && alternatives.length > 0,
+    anotherText:
+      category && alternatives.length > 0 ? alternatives[anotherIndex] : text,
   }
 }
 
@@ -176,18 +174,16 @@ export function projectNativeAffirmations(
   if (params.route === 'home') {
     const dailyText = getDailyAffirmation(now)
     return {
-      greeting: greeting(now),
-      dateLabel: dateLabel(now),
       dailyText,
       dailyFavoriteActions: [favoriteAction(dailyText, favorites)],
       dailyFavoriteStates: favoriteState(dailyText, favorites),
-      streakValue: String(context.streakCount),
-      favoritesValue: String(favorites.size),
-      categoryCountLabel: `${categories.length} themes`,
+      streakCaptions:
+        context.streakCount > 0 ? [{ text: `Day ${context.streakCount}` }] : [],
       categories: categories.map((category) => ({
         id: category.id,
         name: category.name,
         blurb: category.blurb,
+        displayLabel: `Open ${category.name} affirmations`,
       })),
     }
   }
@@ -256,8 +252,10 @@ export function projectNativeAffirmations(
         const category = categoryForText(text)
         return {
           text,
+          quoteExcerpt: boundedQuoteExcerpt(text),
           categoryName: category?.name ?? 'Affirmation',
-          removeActions: [{ text, favorite: false, label: 'Remove' }],
+          displayLabel: `Open saved affirmation: ${boundedQuoteExcerpt(text, 48)}`,
+          removeDisplayLabel: `Remove favorite: ${boundedQuoteExcerpt(text, 48)}`,
         }
       }),
       emptyStates:

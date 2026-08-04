@@ -3106,6 +3106,14 @@ app.post('/api/moldable/rpc', async (c) => {
           courseId: course.id,
           lessonId: params.lessonId,
           completed: progress.completedLessonIds.includes(params.lessonId),
+          notices: [
+            {
+              title: params.completed ? 'Lesson completed' : 'Lesson reopened',
+              message: params.completed
+                ? 'Course progress is up to date.'
+                : 'This lesson is ready to revisit.',
+            },
+          ],
         },
       })
     }

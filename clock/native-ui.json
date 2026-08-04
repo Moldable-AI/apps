@@ -1,9 +1,441 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "Check world times, manage alarms and countdown timers, and monitor the desktop stopwatch",
-  "entryRoute": "world-clocks",
+  "description": "A live iPhone companion for workspace world clocks, alarms, countdown timers, and stopwatch sessions.",
+  "entryRoute": "home",
   "routes": [
+    {
+      "id": "home",
+      "title": "Clock",
+      "root": "home-tabs",
+      "query": { "method": "clock.ui.read", "params": {} },
+      "components": [
+        {
+          "id": "home-tabs",
+          "component": "Tabs",
+          "tabs": [
+            { "title": "World Clock", "child": "home-world" },
+            { "title": "Alarms", "child": "home-alarms" },
+            { "title": "Timers", "child": "home-timers" },
+            { "title": "Stopwatch", "child": "home-stopwatch" }
+          ]
+        },
+        {
+          "id": "home-world",
+          "component": "Column",
+          "children": ["home-world-list", "home-world-empty", "home-add-city"]
+        },
+        {
+          "id": "home-world-list",
+          "component": "List",
+          "children": {
+            "path": "/data/worldClocks",
+            "componentId": "home-world-item"
+          }
+        },
+        {
+          "id": "home-world-item",
+          "component": "Column",
+          "children": [
+            "home-world-row",
+            "home-world-time",
+            "home-world-divider"
+          ]
+        },
+        {
+          "id": "home-world-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "label" },
+          "subtitle": { "path": "delta" },
+          "metadata": { "path": "timeZone" },
+          "swipeActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-world-clock-home",
+                    "worldClockId": { "path": "id" },
+                    "worldClockName": { "path": "worldClockName" },
+                    "displayLabel": "Delete world clock"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "home-world-time",
+          "component": "LiveTime",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "mode": "clock",
+          "serverNow": { "path": "/data/serverNow" },
+          "timeZone": { "path": "timeZone" },
+          "style": "inline",
+          "showsSeconds": false
+        },
+        {
+          "id": "home-world-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "home-world-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/worldClockEmptyStates",
+            "componentId": "home-world-empty-state"
+          }
+        },
+        {
+          "id": "home-world-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "globe",
+          "compact": true
+        },
+        {
+          "id": "home-add-city",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Add City",
+          "leadingIcon": "plus.circle",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "new-world-clock",
+                "displayLabel": "Add city"
+              }
+            }
+          }
+        },
+
+        {
+          "id": "home-alarms",
+          "component": "Column",
+          "children": ["home-alarm-list", "home-alarm-empty", "home-add-alarm"]
+        },
+        {
+          "id": "home-alarm-list",
+          "component": "List",
+          "children": {
+            "path": "/data/alarms",
+            "componentId": "home-alarm-item"
+          }
+        },
+        {
+          "id": "home-alarm-item",
+          "component": "Column",
+          "children": ["home-alarm-row", "home-alarm-divider"]
+        },
+        {
+          "id": "home-alarm-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "time" },
+          "subtitle": { "path": "displayLabel" },
+          "metadata": { "path": "repeatLabel" },
+          "trailingText": { "path": "enabledLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "alarm",
+                "alarmId": { "path": "id" },
+                "displayLabel": { "path": "alarmName" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-alarm-home",
+                    "alarmId": { "path": "id" },
+                    "alarmName": { "path": "alarmName" },
+                    "displayLabel": "Delete alarm"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "home-alarm-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "home-alarm-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/alarmEmptyStates",
+            "componentId": "home-alarm-empty-state"
+          }
+        },
+        {
+          "id": "home-alarm-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "alarm",
+          "compact": true
+        },
+        {
+          "id": "home-add-alarm",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "New Alarm",
+          "leadingIcon": "plus.circle",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "new-alarm",
+                "displayLabel": "New alarm"
+              }
+            }
+          }
+        },
+
+        {
+          "id": "home-timers",
+          "component": "Column",
+          "children": ["home-timer-list", "home-timer-empty", "home-add-timer"]
+        },
+        {
+          "id": "home-timer-list",
+          "component": "List",
+          "children": {
+            "path": "/data/timers",
+            "componentId": "home-timer-item"
+          }
+        },
+        {
+          "id": "home-timer-item",
+          "component": "Column",
+          "children": [
+            "home-timer-row",
+            "home-timer-live",
+            "home-timer-divider"
+          ]
+        },
+        {
+          "id": "home-timer-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "displayLabel" },
+          "subtitle": { "path": "stateLabel" },
+          "metadata": { "path": "durationLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "timer",
+                "timerId": { "path": "id" },
+                "displayLabel": { "path": "timerName" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-timer-home",
+                    "timerId": { "path": "id" },
+                    "timerName": { "path": "timerName" },
+                    "displayLabel": "Delete timer"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "home-timer-live",
+          "component": "LiveTime",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "mode": "countdown",
+          "anchor": { "path": "countdownAnchor" },
+          "serverNow": { "path": "/data/serverNow" },
+          "running": { "path": "running" },
+          "label": "Remaining",
+          "detail": { "path": "stateLabel" },
+          "style": "inline",
+          "completedLabel": "Done"
+        },
+        {
+          "id": "home-timer-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "home-timer-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/timerEmptyStates",
+            "componentId": "home-timer-empty-state"
+          }
+        },
+        {
+          "id": "home-timer-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "timer",
+          "compact": true
+        },
+        {
+          "id": "home-add-timer",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "New Timer",
+          "leadingIcon": "plus.circle",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "new-timer",
+                "displayLabel": "New timer"
+              }
+            }
+          }
+        },
+
+        {
+          "id": "home-stopwatch",
+          "component": "Column",
+          "children": [
+            "home-stopwatch-time",
+            "home-stopwatch-toolbar",
+            "home-stopwatch-laps"
+          ]
+        },
+        {
+          "id": "home-stopwatch-time",
+          "component": "LiveTime",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "mode": "elapsed",
+          "anchor": { "path": "/data/stopwatch/anchor" },
+          "serverNow": { "path": "/data/serverNow" },
+          "running": { "path": "/data/stopwatch/running" },
+          "accumulatedSeconds": {
+            "path": "/data/stopwatch/accumulatedSeconds"
+          },
+          "label": "Elapsed",
+          "detail": { "path": "/data/stopwatch/runningLabel" },
+          "style": "metric"
+        },
+        {
+          "id": "home-stopwatch-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Start",
+              "icon": "play.fill",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/stopwatch/canStart" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "start-stopwatch-home",
+                    "displayLabel": "Start stopwatch"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Stop",
+              "icon": "stop.fill",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/stopwatch/canStop" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "stop-stopwatch-home",
+                    "displayLabel": "Stop stopwatch"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Lap",
+              "icon": "flag",
+              "visible": { "path": "/data/stopwatch/canLap" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "lap-stopwatch-home",
+                    "displayLabel": "Record stopwatch lap"
+                  }
+                }
+              }
+            }
+          ],
+          "menuActions": [
+            {
+              "label": "Reset",
+              "icon": "arrow.counterclockwise",
+              "role": "destructive",
+              "visible": { "path": "/data/stopwatch/canReset" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "reset-stopwatch-home",
+                    "displayLabel": "Reset stopwatch"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "home-stopwatch-laps",
+          "component": "List",
+          "children": {
+            "path": "/data/stopwatch/lapRows",
+            "componentId": "home-stopwatch-lap"
+          }
+        },
+        {
+          "id": "home-stopwatch-lap",
+          "component": "TimelineItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "timestamp": { "path": "timestamp" },
+          "icon": "flag",
+          "tone": { "path": "tone" },
+          "isLast": { "path": "isLast" }
+        }
+      ]
+    },
     {
       "id": "world-clocks",
       "title": "World Clock",
@@ -16,13 +448,13 @@
         {
           "id": "add",
           "label": "Add city",
-          "icon": "add",
+          "icon": "plus",
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "new-world-clock",
-                "displayLabel": "Add world clock"
+                "displayLabel": "Add city"
               }
             }
           }
@@ -32,30 +464,32 @@
         {
           "id": "world-root",
           "component": "Column",
-          "children": ["world-list", "world-empty", "clock-tabs"]
-        },
-        {
-          "id": "world-updated",
-          "component": "Text",
-          "text": { "path": "/data/updatedLabel" },
-          "variant": "caption"
+          "children": ["world-list", "world-empty"]
         },
         {
           "id": "world-list",
           "component": "List",
           "children": {
             "path": "/data/worldClocks",
-            "componentId": "world-clock-row"
+            "componentId": "world-clock-item"
           }
+        },
+        {
+          "id": "world-clock-item",
+          "component": "Column",
+          "children": [
+            "world-clock-row",
+            "world-clock-time",
+            "world-clock-divider"
+          ]
         },
         {
           "id": "world-clock-row",
           "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "label" },
-          "subtitle": { "path": "timeZone" },
-          "metadata": { "path": "delta" },
-          "trailingText": { "path": "localTime" },
+          "subtitle": { "path": "delta" },
+          "metadata": { "path": "timeZone" },
           "swipeActions": [
             {
               "label": "Delete",
@@ -67,12 +501,28 @@
                   "context": {
                     "moldableAppActionId": "delete-world-clock",
                     "worldClockId": { "path": "id" },
+                    "worldClockName": { "path": "worldClockName" },
                     "displayLabel": "Delete world clock"
                   }
                 }
               }
             }
           ]
+        },
+        {
+          "id": "world-clock-time",
+          "component": "LiveTime",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "mode": "clock",
+          "serverNow": { "path": "/data/serverNow" },
+          "timeZone": { "path": "timeZone" },
+          "style": "inline",
+          "showsSeconds": false
+        },
+        {
+          "id": "world-clock-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "world-empty",
@@ -90,60 +540,7 @@
           "description": { "path": "description" },
           "icon": "globe",
           "compact": false
-        },
-        {
-          "id": "clock-tabs",
-          "component": "Grid",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "columns": 3,
-          "spacing": 10,
-          "children": ["alarms-open", "timers-open", "stopwatch-open"]
-        },
-        {
-          "id": "alarms-open",
-          "component": "Button",
-          "child": "alarms-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "alarms",
-                "displayLabel": "Open alarms"
-              }
-            }
-          }
-        },
-        { "id": "alarms-label", "component": "Text", "text": "Alarms" },
-        {
-          "id": "timers-open",
-          "component": "Button",
-          "child": "timers-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "timers",
-                "displayLabel": "Open timers"
-              }
-            }
-          }
-        },
-        { "id": "timers-label", "component": "Text", "text": "Timers" },
-        {
-          "id": "stopwatch-open",
-          "component": "Button",
-          "child": "stopwatch-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "stopwatch",
-                "displayLabel": "Open stopwatch"
-              }
-            }
-          }
-        },
-        { "id": "stopwatch-label", "component": "Text", "text": "Stopwatch" }
+        }
       ]
     },
     {
@@ -216,8 +613,13 @@
           "component": "List",
           "children": {
             "path": "/data/zones",
-            "componentId": "suggested-zone-row"
+            "componentId": "suggested-zone-item"
           }
+        },
+        {
+          "id": "suggested-zone-item",
+          "component": "Column",
+          "children": ["suggested-zone-row", "suggested-zone-divider"]
         },
         {
           "id": "suggested-zone-row",
@@ -226,7 +628,6 @@
           "title": { "path": "label" },
           "subtitle": { "path": "timeZone" },
           "trailingText": { "path": "offset" },
-          "leadingIcon": "globe",
           "action": {
             "event": {
               "name": "moldableAppAction",
@@ -238,6 +639,11 @@
               }
             }
           }
+        },
+        {
+          "id": "suggested-zone-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "suggested-zones-empty",
@@ -287,8 +693,13 @@
           "component": "List",
           "children": {
             "path": "/data/zones",
-            "componentId": "world-clock-result-row"
+            "componentId": "world-clock-result-item"
           }
+        },
+        {
+          "id": "world-clock-result-item",
+          "component": "Column",
+          "children": ["world-clock-result-row", "world-clock-result-divider"]
         },
         {
           "id": "world-clock-result-row",
@@ -297,7 +708,6 @@
           "title": { "path": "label" },
           "subtitle": { "path": "timeZone" },
           "trailingText": { "path": "offset" },
-          "leadingIcon": "globe",
           "action": {
             "event": {
               "name": "moldableAppAction",
@@ -309,6 +719,11 @@
               }
             }
           }
+        },
+        {
+          "id": "world-clock-result-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "world-clock-results-empty",
@@ -334,54 +749,57 @@
       "title": "Alarms",
       "root": "alarms-root",
       "query": { "method": "clock.ui.read", "params": { "view": "alarms" } },
-      "components": [
+      "headerActions": [
         {
-          "id": "alarms-root",
-          "component": "Column",
-          "children": [
-            "next-alarms",
-            "new-alarm-open",
-            "alarms-list",
-            "alarms-empty"
-          ]
-        },
-        {
-          "id": "next-alarms",
-          "component": "List",
-          "children": {
-            "path": "/data/nextAlarmMetrics",
-            "componentId": "next-alarm"
-          }
-        },
-        {
-          "id": "next-alarm",
-          "component": "Metric",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "label": { "path": "label" },
-          "value": { "path": "value" },
-          "detail": { "path": "detail" },
-          "icon": "alarm.fill"
-        },
-        {
-          "id": "new-alarm-open",
-          "component": "Button",
-          "variant": "primary",
-          "child": "new-alarm-label",
+          "id": "add",
+          "label": "New alarm",
+          "icon": "plus",
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "new-alarm",
-                "displayLabel": "Create alarm"
+                "displayLabel": "New alarm"
               }
             }
           }
+        }
+      ],
+      "components": [
+        {
+          "id": "alarms-root",
+          "component": "Column",
+          "children": ["next-alarms", "alarms-list", "alarms-empty"]
         },
-        { "id": "new-alarm-label", "component": "Text", "text": "New alarm" },
+        {
+          "id": "next-alarms",
+          "component": "List",
+          "children": {
+            "path": "/data/nextAlarmCountdowns",
+            "componentId": "next-alarm"
+          }
+        },
+        {
+          "id": "next-alarm",
+          "component": "LiveTime",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "mode": "countdown",
+          "anchor": { "path": "anchor" },
+          "serverNow": { "path": "/data/serverNow" },
+          "running": true,
+          "label": { "path": "label" },
+          "detail": { "path": "detail" },
+          "style": "compact"
+        },
         {
           "id": "alarms-list",
           "component": "List",
-          "children": { "path": "/data/alarms", "componentId": "alarm-row" }
+          "children": { "path": "/data/alarms", "componentId": "alarm-item" }
+        },
+        {
+          "id": "alarm-item",
+          "component": "Column",
+          "children": ["alarm-row", "alarm-divider"]
         },
         {
           "id": "alarm-row",
@@ -391,7 +809,6 @@
           "subtitle": { "path": "displayLabel" },
           "metadata": { "path": "repeatLabel" },
           "trailingText": { "path": "enabledLabel" },
-          "leadingIcon": "alarm",
           "disclosureIndicator": true,
           "action": {
             "event": {
@@ -399,7 +816,7 @@
               "context": {
                 "moldableAppRouteId": "alarm",
                 "alarmId": { "path": "id" },
-                "displayLabel": "Open alarm"
+                "displayLabel": { "path": "alarmName" }
               }
             }
           },
@@ -414,6 +831,7 @@
                   "context": {
                     "moldableAppActionId": "delete-alarm",
                     "alarmId": { "path": "id" },
+                    "alarmName": { "path": "alarmName" },
                     "displayLabel": "Delete alarm"
                   }
                 }
@@ -421,6 +839,7 @@
             }
           ]
         },
+        { "id": "alarm-divider", "component": "Divider", "axis": "horizontal" },
         {
           "id": "alarms-empty",
           "component": "List",
@@ -455,12 +874,9 @@
           "children": [
             "alarm-time",
             "alarm-label",
+            "alarm-countdown",
             "alarm-details",
-            "alarm-enable-actions",
-            "alarm-disable-actions",
-            "edit-alarm-open",
-            "delete-alarm-note",
-            "delete-alarm"
+            "alarm-toolbar"
           ]
         },
         {
@@ -476,12 +892,27 @@
           "text": { "path": "/data/alarms/0/displayLabel" }
         },
         {
-          "id": "alarm-details",
-          "component": "Card",
-          "child": "alarm-detail-stack"
+          "id": "alarm-countdown",
+          "component": "List",
+          "children": {
+            "path": "/data/alarms/0/nextAlarmCountdowns",
+            "componentId": "alarm-next-time"
+          }
         },
         {
-          "id": "alarm-detail-stack",
+          "id": "alarm-next-time",
+          "component": "LiveTime",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "mode": "countdown",
+          "anchor": { "path": "anchor" },
+          "serverNow": { "path": "/data/serverNow" },
+          "running": true,
+          "label": { "path": "label" },
+          "detail": { "path": "detail" },
+          "style": "compact"
+        },
+        {
+          "id": "alarm-details",
           "component": "Column",
           "children": ["alarm-enabled", "alarm-repeat", "alarm-created"]
         },
@@ -498,120 +929,87 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Repeat",
-          "value": { "path": "/data/alarms/0/repeatLabel" }
+          "value": { "path": "/data/alarms/0/repeatLabel" },
+          "icon": "repeat"
         },
         {
           "id": "alarm-created",
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Created",
-          "value": { "path": "/data/alarms/0/createdLabel" }
+          "value": { "path": "/data/alarms/0/createdLabel" },
+          "icon": "calendar"
         },
         {
-          "id": "alarm-enable-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/alarms/0/enableActions",
-            "componentId": "alarm-enable"
-          }
-        },
-        {
-          "id": "alarm-enable",
-          "component": "Button",
-          "variant": "primary",
-          "child": "alarm-enable-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "enable-alarm",
-                "alarmId": { "path": "id" },
-                "displayLabel": "Enable alarm"
-              }
-            }
-          }
-        },
-        {
-          "id": "alarm-enable-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "alarm-disable-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/alarms/0/disableActions",
-            "componentId": "alarm-disable"
-          }
-        },
-        {
-          "id": "alarm-disable",
-          "component": "Button",
-          "child": "alarm-disable-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "disable-alarm",
-                "alarmId": { "path": "id" },
-                "displayLabel": "Disable alarm"
-              }
-            }
-          }
-        },
-        {
-          "id": "alarm-disable-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "edit-alarm-open",
-          "component": "Button",
-          "child": "edit-alarm-open-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit-alarm",
-                "alarmId": { "path": "/data/alarms/0/id" },
-                "displayLabel": "Edit alarm"
-              }
-            }
-          }
-        },
-        {
-          "id": "edit-alarm-open-label",
-          "component": "Text",
-          "text": "Edit alarm"
-        },
-        {
-          "id": "delete-alarm-note",
-          "component": "Notice",
+          "id": "alarm-toolbar",
+          "component": "ActionToolbar",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Delete alarm",
-          "message": "Deletion requires confirmation and cannot be undone.",
-          "tone": "warning",
-          "icon": "exclamationmark.triangle"
-        },
-        {
-          "id": "delete-alarm",
-          "component": "Button",
-          "child": "delete-alarm-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-alarm",
-                "alarmId": { "path": "/data/alarms/0/id" },
-                "displayLabel": "Delete alarm"
+          "actions": [
+            {
+              "label": "Enable",
+              "icon": "alarm.fill",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/alarms/0/canEnable" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "enable-alarm",
+                    "alarmId": { "path": "/data/alarms/0/id" },
+                    "displayLabel": "Enable alarm"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Disable",
+              "icon": "alarm",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/alarms/0/canDisable" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "disable-alarm",
+                    "alarmId": { "path": "/data/alarms/0/id" },
+                    "displayLabel": "Disable alarm"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Edit",
+              "icon": "pencil",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit-alarm",
+                    "alarmId": { "path": "/data/alarms/0/id" },
+                    "displayLabel": "Edit alarm"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "delete-alarm-label",
-          "component": "Text",
-          "text": "Delete alarm"
+          ],
+          "menuActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-alarm",
+                    "alarmId": { "path": "/data/alarms/0/id" },
+                    "alarmName": { "path": "/data/alarms/0/alarmName" },
+                    "displayLabel": "Delete alarm"
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -640,7 +1038,7 @@
           "component": "TextField",
           "label": "Time",
           "placeholder": "07:00",
-          "value": { "path": "/data/alarms/0/time" },
+          "value": { "path": "/data/draft/time" },
           "variant": "shortText"
         },
         {
@@ -648,7 +1046,7 @@
           "component": "TextField",
           "label": "Label",
           "placeholder": "Wake up",
-          "value": { "path": "/data/alarms/0/label" },
+          "value": { "path": "/data/draft/label" },
           "variant": "shortText"
         },
         {
@@ -656,13 +1054,13 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Repeat",
-          "value": { "path": "/data/alarms/0/repeatLabel" },
+          "value": { "path": "/data/draft/repeatLabel" },
           "icon": "repeat"
         },
         {
           "id": "edit-alarm-note",
           "component": "Text",
-          "text": "Use 24-hour HH:mm time. Repeat-day editing remains on desktop.",
+          "text": "Use 24-hour HH:mm time. Repeat-day editing remains on the Mac.",
           "variant": "caption"
         },
         {
@@ -674,7 +1072,7 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/data/alarms/0/time" } }
+                "args": { "value": { "path": "/data/draft/time" } }
               },
               "message": "Enter a time."
             },
@@ -682,7 +1080,7 @@
               "condition": {
                 "call": "regex",
                 "args": {
-                  "value": { "path": "/data/alarms/0/time" },
+                  "value": { "path": "/data/draft/time" },
                   "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
                 }
               },
@@ -694,9 +1092,9 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "update-alarm",
-                "alarmId": { "path": "/data/alarms/0/id" },
-                "time": { "path": "/data/alarms/0/time" },
-                "label": { "path": "/data/alarms/0/label" },
+                "alarmId": { "path": "/data/draft/id" },
+                "time": { "path": "/data/draft/time" },
+                "label": { "path": "/data/draft/label" },
                 "displayLabel": "Save alarm"
               }
             }
@@ -705,7 +1103,7 @@
         {
           "id": "save-alarm-label",
           "component": "Text",
-          "text": "Save changes"
+          "text": "Save Changes"
         }
       ]
     },
@@ -763,7 +1161,7 @@
         {
           "id": "alarm-note",
           "component": "Text",
-          "text": "Use 24-hour HH:mm time. New mobile alarms are one-time alarms.",
+          "text": "New mobile alarms are one-time alarms. They ring on the Mac, not this iPhone.",
           "variant": "caption"
         },
         {
@@ -805,7 +1203,7 @@
         {
           "id": "create-alarm-label",
           "component": "Text",
-          "text": "Create alarm"
+          "text": "Create Alarm"
         }
       ]
     },
@@ -814,32 +1212,37 @@
       "title": "Timers",
       "root": "timers-root",
       "query": { "method": "clock.ui.read", "params": { "view": "timers" } },
-      "components": [
+      "headerActions": [
         {
-          "id": "timers-root",
-          "component": "Column",
-          "children": ["new-timer-open", "timers-list", "timers-empty"]
-        },
-        {
-          "id": "new-timer-open",
-          "component": "Button",
-          "variant": "primary",
-          "child": "new-timer-label",
+          "id": "add",
+          "label": "New timer",
+          "icon": "plus",
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "new-timer",
-                "displayLabel": "Start timer"
+                "displayLabel": "New timer"
               }
             }
           }
+        }
+      ],
+      "components": [
+        {
+          "id": "timers-root",
+          "component": "Column",
+          "children": ["timers-list", "timers-empty"]
         },
-        { "id": "new-timer-label", "component": "Text", "text": "Start timer" },
         {
           "id": "timers-list",
           "component": "List",
-          "children": { "path": "/data/timers", "componentId": "timer-row" }
+          "children": { "path": "/data/timers", "componentId": "timer-item" }
+        },
+        {
+          "id": "timer-item",
+          "component": "Column",
+          "children": ["timer-row", "timer-live", "timer-divider"]
         },
         {
           "id": "timer-row",
@@ -848,8 +1251,6 @@
           "title": { "path": "displayLabel" },
           "subtitle": { "path": "stateLabel" },
           "metadata": { "path": "durationLabel" },
-          "trailingText": { "path": "currentRemainingLabel" },
-          "leadingIcon": "timer",
           "disclosureIndicator": true,
           "action": {
             "event": {
@@ -857,7 +1258,7 @@
               "context": {
                 "moldableAppRouteId": "timer",
                 "timerId": { "path": "id" },
-                "displayLabel": "Open timer"
+                "displayLabel": { "path": "timerName" }
               }
             }
           },
@@ -872,6 +1273,7 @@
                   "context": {
                     "moldableAppActionId": "delete-timer",
                     "timerId": { "path": "id" },
+                    "timerName": { "path": "timerName" },
                     "displayLabel": "Delete timer"
                   }
                 }
@@ -879,6 +1281,20 @@
             }
           ]
         },
+        {
+          "id": "timer-live",
+          "component": "LiveTime",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "mode": "countdown",
+          "anchor": { "path": "countdownAnchor" },
+          "serverNow": { "path": "/data/serverNow" },
+          "running": { "path": "running" },
+          "label": "Remaining",
+          "detail": { "path": "stateLabel" },
+          "style": "inline",
+          "completedLabel": "Done"
+        },
+        { "id": "timer-divider", "component": "Divider", "axis": "horizontal" },
         {
           "id": "timers-empty",
           "component": "List",
@@ -914,12 +1330,8 @@
             "timer-title",
             "timer-remaining",
             "timer-state",
-            "pause-actions",
-            "resume-actions",
-            "reset-actions",
-            "edit-timer-open",
-            "delete-timer-note",
-            "delete-timer"
+            "timer-duration",
+            "timer-toolbar"
           ]
         },
         {
@@ -931,11 +1343,16 @@
         },
         {
           "id": "timer-remaining",
-          "component": "Metric",
+          "component": "LiveTime",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "label": "Time remaining",
-          "value": { "path": "/data/timers/0/currentRemainingLabel" },
-          "icon": "timer"
+          "mode": "countdown",
+          "anchor": { "path": "/data/timers/0/countdownAnchor" },
+          "serverNow": { "path": "/data/serverNow" },
+          "running": { "path": "/data/timers/0/running" },
+          "label": "Time Remaining",
+          "detail": { "path": "/data/timers/0/stateLabel" },
+          "style": "metric",
+          "completedLabel": "Done"
         },
         {
           "id": "timer-state",
@@ -945,139 +1362,97 @@
           "tone": "info"
         },
         {
-          "id": "pause-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/timers/0/pauseActions",
-            "componentId": "pause-button"
-          }
-        },
-        {
-          "id": "pause-button",
-          "component": "Button",
-          "variant": "primary",
-          "child": "pause-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "pause-timer",
-                "timerId": { "path": "id" },
-                "displayLabel": "Pause timer"
-              }
-            }
-          }
-        },
-        {
-          "id": "pause-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "resume-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/timers/0/resumeActions",
-            "componentId": "resume-button"
-          }
-        },
-        {
-          "id": "resume-button",
-          "component": "Button",
-          "variant": "primary",
-          "child": "resume-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "resume-timer",
-                "timerId": { "path": "id" },
-                "displayLabel": "Resume timer"
-              }
-            }
-          }
-        },
-        {
-          "id": "resume-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "reset-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/timers/0/resetActions",
-            "componentId": "reset-button"
-          }
-        },
-        {
-          "id": "reset-button",
-          "component": "Button",
-          "child": "reset-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "reset-timer",
-                "timerId": { "path": "id" },
-                "displayLabel": "Reset timer"
-              }
-            }
-          }
-        },
-        {
-          "id": "reset-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "edit-timer-open",
-          "component": "Button",
-          "child": "edit-timer-open-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit-timer",
-                "timerId": { "path": "/data/timers/0/id" },
-                "displayLabel": "Edit timer"
-              }
-            }
-          }
-        },
-        {
-          "id": "edit-timer-open-label",
-          "component": "Text",
-          "text": "Rename timer"
-        },
-        {
-          "id": "delete-timer-note",
-          "component": "Notice",
+          "id": "timer-duration",
+          "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Delete timer",
-          "message": "Deletion requires confirmation and cannot be undone.",
-          "tone": "warning",
-          "icon": "exclamationmark.triangle"
+          "label": "Duration",
+          "value": { "path": "/data/timers/0/durationLabel" },
+          "icon": "timer"
         },
         {
-          "id": "delete-timer",
-          "component": "Button",
-          "child": "delete-timer-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-timer",
-                "timerId": { "path": "/data/timers/0/id" },
-                "displayLabel": "Delete timer"
+          "id": "timer-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Pause",
+              "icon": "pause.fill",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/timers/0/canPause" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "pause-timer",
+                    "timerId": { "path": "/data/timers/0/id" },
+                    "displayLabel": "Pause timer"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Resume",
+              "icon": "play.fill",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/timers/0/canResume" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "resume-timer",
+                    "timerId": { "path": "/data/timers/0/id" },
+                    "displayLabel": "Resume timer"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Reset",
+              "icon": "arrow.counterclockwise",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "reset-timer",
+                    "timerId": { "path": "/data/timers/0/id" },
+                    "displayLabel": "Reset timer"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Edit",
+              "icon": "pencil",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit-timer",
+                    "timerId": { "path": "/data/timers/0/id" },
+                    "displayLabel": "Edit timer"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "delete-timer-label",
-          "component": "Text",
-          "text": "Delete timer"
+          ],
+          "menuActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-timer",
+                    "timerId": { "path": "/data/timers/0/id" },
+                    "timerName": { "path": "/data/timers/0/timerName" },
+                    "displayLabel": "Delete timer"
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -1105,7 +1480,7 @@
           "component": "TextField",
           "label": "Label",
           "placeholder": "Timer",
-          "value": { "path": "/data/timers/0/label" },
+          "value": { "path": "/data/draft/label" },
           "variant": "shortText"
         },
         {
@@ -1113,13 +1488,13 @@
           "component": "KeyValueRow",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Duration",
-          "value": { "path": "/data/timers/0/durationLabel" },
+          "value": { "path": "/data/draft/durationLabel" },
           "icon": "timer"
         },
         {
           "id": "edit-timer-note",
           "component": "Text",
-          "text": "Renaming keeps the current duration, remaining time, and run state unchanged.",
+          "text": "Renaming keeps the duration, remaining time, and run state unchanged.",
           "variant": "caption"
         },
         {
@@ -1132,14 +1507,14 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "update-timer",
-                "timerId": { "path": "/data/timers/0/id" },
-                "label": { "path": "/data/timers/0/label" },
+                "timerId": { "path": "/data/draft/id" },
+                "label": { "path": "/data/draft/label" },
                 "displayLabel": "Rename timer"
               }
             }
           }
         },
-        { "id": "save-timer-label", "component": "Text", "text": "Save name" }
+        { "id": "save-timer-label", "component": "Text", "text": "Save Name" }
       ]
     },
     {
@@ -1192,7 +1567,7 @@
         {
           "id": "create-timer-label",
           "component": "Text",
-          "text": "Start timer"
+          "text": "Start Timer"
         }
       ]
     },
@@ -1207,144 +1582,93 @@
           "component": "Column",
           "children": [
             "stopwatch-time",
-            "stopwatch-status",
-            "stopwatch-primary-actions",
-            "stopwatch-secondary-actions",
-            "stopwatch-reset-actions",
+            "stopwatch-toolbar",
             "stopwatch-laps-header",
-            "stopwatch-laps",
-            "stopwatch-notices"
+            "stopwatch-laps"
           ]
         },
         {
           "id": "stopwatch-time",
-          "component": "Metric",
+          "component": "LiveTime",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "mode": "elapsed",
+          "anchor": { "path": "/data/stopwatch/anchor" },
+          "serverNow": { "path": "/data/serverNow" },
+          "running": { "path": "/data/stopwatch/running" },
+          "accumulatedSeconds": {
+            "path": "/data/stopwatch/accumulatedSeconds"
+          },
           "label": "Elapsed",
-          "value": { "path": "/data/stopwatch/elapsedLabel" },
-          "icon": "stopwatch.fill"
+          "detail": { "path": "/data/stopwatch/runningLabel" },
+          "style": "metric"
         },
         {
-          "id": "stopwatch-status",
-          "component": "KeyValueRow",
+          "id": "stopwatch-toolbar",
+          "component": "ActionToolbar",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "label": "Status",
-          "value": { "path": "/data/stopwatch/runningLabel" }
-        },
-        {
-          "id": "stopwatch-primary-actions",
-          "component": "Row",
-          "children": ["stopwatch-start-actions", "stopwatch-stop-actions"]
-        },
-        {
-          "id": "stopwatch-start-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/stopwatch/startActions",
-            "componentId": "stopwatch-start"
-          }
-        },
-        {
-          "id": "stopwatch-start",
-          "component": "Button",
-          "variant": "primary",
-          "child": "stopwatch-start-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "start-stopwatch",
-                "displayLabel": "Start stopwatch"
+          "actions": [
+            {
+              "label": "Start",
+              "icon": "play.fill",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/stopwatch/canStart" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "start-stopwatch",
+                    "displayLabel": "Start stopwatch"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Stop",
+              "icon": "stop.fill",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/stopwatch/canStop" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "stop-stopwatch",
+                    "displayLabel": "Stop stopwatch"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Lap",
+              "icon": "flag",
+              "visible": { "path": "/data/stopwatch/canLap" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "lap-stopwatch",
+                    "displayLabel": "Record stopwatch lap"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "stopwatch-start-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "stopwatch-stop-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/stopwatch/stopActions",
-            "componentId": "stopwatch-stop"
-          }
-        },
-        {
-          "id": "stopwatch-stop",
-          "component": "Button",
-          "variant": "primary",
-          "child": "stopwatch-stop-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "stop-stopwatch",
-                "displayLabel": "Stop stopwatch"
+          ],
+          "menuActions": [
+            {
+              "label": "Reset",
+              "icon": "arrow.counterclockwise",
+              "role": "destructive",
+              "visible": { "path": "/data/stopwatch/canReset" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "reset-stopwatch",
+                    "displayLabel": "Reset stopwatch"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "stopwatch-stop-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "stopwatch-secondary-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/stopwatch/lapActions",
-            "componentId": "stopwatch-lap-action"
-          }
-        },
-        {
-          "id": "stopwatch-lap-action",
-          "component": "Button",
-          "child": "stopwatch-lap-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "lap-stopwatch",
-                "displayLabel": "Record stopwatch lap"
-              }
-            }
-          }
-        },
-        {
-          "id": "stopwatch-lap-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "stopwatch-reset-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/stopwatch/resetActions",
-            "componentId": "stopwatch-reset"
-          }
-        },
-        {
-          "id": "stopwatch-reset",
-          "component": "Button",
-          "child": "stopwatch-reset-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "reset-stopwatch",
-                "displayLabel": "Reset stopwatch"
-              }
-            }
-          }
-        },
-        {
-          "id": "stopwatch-reset-label",
-          "component": "Text",
-          "text": { "path": "label" }
+          ]
         },
         {
           "id": "stopwatch-laps-header",
@@ -1371,27 +1695,14 @@
         },
         {
           "id": "stopwatch-lap",
-          "component": "Metric",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "label": { "path": "label" },
-          "value": { "path": "value" }
-        },
-        {
-          "id": "stopwatch-notices",
-          "component": "List",
-          "children": {
-            "path": "/data/notices",
-            "componentId": "stopwatch-notice"
-          }
-        },
-        {
-          "id": "stopwatch-notice",
-          "component": "Notice",
+          "component": "TimelineItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
-          "message": { "path": "message" },
-          "tone": "info",
-          "icon": "macbook"
+          "subtitle": { "path": "subtitle" },
+          "timestamp": { "path": "timestamp" },
+          "icon": "flag",
+          "tone": { "path": "tone" },
+          "isLast": { "path": "isLast" }
         }
       ]
     }
@@ -1407,7 +1718,7 @@
       },
       "risk": "important",
       "refreshRoute": "alarms",
-      "successMessage": "Alarm created"
+      "successMessage": "Alarm created."
     },
     {
       "id": "update-alarm",
@@ -1419,7 +1730,7 @@
       },
       "risk": "important",
       "refreshRoute": "alarm",
-      "successMessage": "Alarm updated"
+      "successMessage": "Alarm updated."
     },
     {
       "id": "enable-alarm",
@@ -1427,7 +1738,7 @@
       "params": { "id": { "$context": "alarmId" }, "enabled": true },
       "risk": "important",
       "refreshRoute": "alarm",
-      "successMessage": "Alarm turned on"
+      "successMessage": "Alarm enabled."
     },
     {
       "id": "disable-alarm",
@@ -1435,7 +1746,7 @@
       "params": { "id": { "$context": "alarmId" }, "enabled": false },
       "risk": "important",
       "refreshRoute": "alarm",
-      "successMessage": "Alarm turned off"
+      "successMessage": "Alarm disabled."
     },
     {
       "id": "delete-alarm",
@@ -1444,11 +1755,32 @@
       "risk": "destructive",
       "refreshRoute": "alarms",
       "confirmation": {
-        "title": "Delete this alarm?",
-        "message": "The alarm will be permanently removed from this workspace.",
-        "confirmLabel": "Delete alarm"
+        "title": ["Delete “", { "$context": "alarmName" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "alarmName" },
+          "” from the workspace."
+        ],
+        "confirmLabel": "Delete Alarm"
       },
-      "successMessage": "Alarm deleted"
+      "successMessage": "Alarm deleted."
+    },
+    {
+      "id": "delete-alarm-home",
+      "method": "clock.alarms.delete",
+      "params": { "id": { "$context": "alarmId" } },
+      "risk": "destructive",
+      "refreshRoute": "home",
+      "confirmation": {
+        "title": ["Delete “", { "$context": "alarmName" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "alarmName" },
+          "” from the workspace."
+        ],
+        "confirmLabel": "Delete Alarm"
+      },
+      "successMessage": "Alarm deleted."
     },
     {
       "id": "start-timer",
@@ -1459,7 +1791,7 @@
       },
       "risk": "important",
       "refreshRoute": "timers",
-      "successMessage": "Timer started"
+      "successMessage": "Timer started."
     },
     {
       "id": "update-timer",
@@ -1470,7 +1802,7 @@
       },
       "risk": "important",
       "refreshRoute": "timer",
-      "successMessage": "Timer renamed"
+      "successMessage": "Timer renamed."
     },
     {
       "id": "pause-timer",
@@ -1478,7 +1810,7 @@
       "params": { "id": { "$context": "timerId" } },
       "risk": "important",
       "refreshRoute": "timer",
-      "successMessage": "Timer paused"
+      "successMessage": "Timer paused."
     },
     {
       "id": "resume-timer",
@@ -1486,7 +1818,7 @@
       "params": { "id": { "$context": "timerId" } },
       "risk": "important",
       "refreshRoute": "timer",
-      "successMessage": "Timer resumed"
+      "successMessage": "Timer resumed."
     },
     {
       "id": "reset-timer",
@@ -1494,7 +1826,7 @@
       "params": { "id": { "$context": "timerId" } },
       "risk": "important",
       "refreshRoute": "timer",
-      "successMessage": "Timer reset"
+      "successMessage": "Timer reset."
     },
     {
       "id": "delete-timer",
@@ -1503,11 +1835,32 @@
       "risk": "destructive",
       "refreshRoute": "timers",
       "confirmation": {
-        "title": "Delete this timer?",
-        "message": "The timer and its current progress will be permanently removed.",
-        "confirmLabel": "Delete timer"
+        "title": ["Delete “", { "$context": "timerName" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "timerName" },
+          "” and its current progress."
+        ],
+        "confirmLabel": "Delete Timer"
       },
-      "successMessage": "Timer deleted"
+      "successMessage": "Timer deleted."
+    },
+    {
+      "id": "delete-timer-home",
+      "method": "clock.timers.delete",
+      "params": { "id": { "$context": "timerId" } },
+      "risk": "destructive",
+      "refreshRoute": "home",
+      "confirmation": {
+        "title": ["Delete “", { "$context": "timerName" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "timerName" },
+          "” and its current progress."
+        ],
+        "confirmLabel": "Delete Timer"
+      },
+      "successMessage": "Timer deleted."
     },
     {
       "id": "create-world-clock",
@@ -1518,7 +1871,7 @@
       },
       "risk": "important",
       "refreshRoute": "world-clocks",
-      "successMessage": "World clock added"
+      "successMessage": "World clock added."
     },
     {
       "id": "delete-world-clock",
@@ -1527,11 +1880,32 @@
       "risk": "destructive",
       "refreshRoute": "world-clocks",
       "confirmation": {
-        "title": "Delete this world clock?",
-        "message": "The saved city will be removed from this workspace.",
-        "confirmLabel": "Delete world clock"
+        "title": ["Delete “", { "$context": "worldClockName" }, "”?"],
+        "message": [
+          "This removes “",
+          { "$context": "worldClockName" },
+          "” from saved world clocks."
+        ],
+        "confirmLabel": "Delete Clock"
       },
-      "successMessage": "World clock deleted"
+      "successMessage": "World clock deleted."
+    },
+    {
+      "id": "delete-world-clock-home",
+      "method": "clock.worldclocks.delete",
+      "params": { "id": { "$context": "worldClockId" } },
+      "risk": "destructive",
+      "refreshRoute": "home",
+      "confirmation": {
+        "title": ["Delete “", { "$context": "worldClockName" }, "”?"],
+        "message": [
+          "This removes “",
+          { "$context": "worldClockName" },
+          "” from saved world clocks."
+        ],
+        "confirmLabel": "Delete Clock"
+      },
+      "successMessage": "World clock deleted."
     },
     {
       "id": "start-stopwatch",
@@ -1539,7 +1913,7 @@
       "params": {},
       "risk": "important",
       "refreshRoute": "stopwatch",
-      "successMessage": "Stopwatch started"
+      "successMessage": "Stopwatch started."
     },
     {
       "id": "stop-stopwatch",
@@ -1547,7 +1921,7 @@
       "params": {},
       "risk": "important",
       "refreshRoute": "stopwatch",
-      "successMessage": "Stopwatch stopped"
+      "successMessage": "Stopwatch stopped."
     },
     {
       "id": "lap-stopwatch",
@@ -1555,7 +1929,7 @@
       "params": {},
       "risk": "important",
       "refreshRoute": "stopwatch",
-      "successMessage": "Lap recorded"
+      "successMessage": "Lap recorded."
     },
     {
       "id": "reset-stopwatch",
@@ -1565,14 +1939,52 @@
       "refreshRoute": "stopwatch",
       "confirmation": {
         "title": "Reset the stopwatch?",
-        "message": "Elapsed time and all recorded laps will be permanently cleared.",
-        "confirmLabel": "Reset stopwatch"
+        "message": "Elapsed time and every recorded lap will be permanently cleared.",
+        "confirmLabel": "Reset Stopwatch"
       },
-      "successMessage": "Stopwatch reset"
+      "successMessage": "Stopwatch reset."
+    },
+    {
+      "id": "start-stopwatch-home",
+      "method": "clock.stopwatch.start",
+      "params": {},
+      "risk": "important",
+      "refreshRoute": "home",
+      "successMessage": "Stopwatch started."
+    },
+    {
+      "id": "stop-stopwatch-home",
+      "method": "clock.stopwatch.stop",
+      "params": {},
+      "risk": "important",
+      "refreshRoute": "home",
+      "successMessage": "Stopwatch stopped."
+    },
+    {
+      "id": "lap-stopwatch-home",
+      "method": "clock.stopwatch.lap",
+      "params": {},
+      "risk": "important",
+      "refreshRoute": "home",
+      "successMessage": "Lap recorded."
+    },
+    {
+      "id": "reset-stopwatch-home",
+      "method": "clock.stopwatch.reset",
+      "params": {},
+      "risk": "destructive",
+      "refreshRoute": "home",
+      "confirmation": {
+        "title": "Reset the stopwatch?",
+        "message": "Elapsed time and every recorded lap will be permanently cleared.",
+        "confirmLabel": "Reset Stopwatch"
+      },
+      "successMessage": "Stopwatch reset."
     }
   ],
   "limitations": [
-    "Running clocks, timers, and the stopwatch refresh after actions and route entry; live ticking requires a declarative NativeUI interval or subscription contract.",
-    "Alarm repeat-day editing requires ChoicePicker to preserve typed numeric array option values."
+    "Workspace alarms do not ring or send notifications on iPhone; alarm firing, sounds, and notification ownership remain on the Mac.",
+    "Timer sounds and presets remain on the Mac; iPhone can create a custom minute duration and control existing timers.",
+    "Alarm repeat-day editing and timer duration editing remain on the Mac; iPhone can edit alarm time and label or rename a timer."
   ]
 }

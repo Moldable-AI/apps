@@ -61,7 +61,7 @@
           "imageURL": { "path": "imageURL" },
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "description": { "path": "title" },
+          "description": { "path": "visualDescription" },
           "badge": { "path": "badge" },
           "placeholderIcon": "photo",
           "aspectRatio": 1,
@@ -207,7 +207,8 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "cancel-generation",
-                "threadId": { "path": "id" }
+                "threadId": { "path": "id" },
+                "displayLabel": "Cancel image generation"
               }
             }
           }
@@ -235,7 +236,8 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "retry-generation",
-                "threadId": { "path": "id" }
+                "threadId": { "path": "id" },
+                "displayLabel": "Retry image generation"
               }
             }
           }
@@ -342,6 +344,7 @@
               "context": {
                 "moldableAppActionId": "delete-thread",
                 "threadId": { "path": "/data/threadId" },
+                "threadName": { "path": "/data/title" },
                 "displayLabel": "Delete image thread"
               }
             }
@@ -461,11 +464,9 @@
             "iteration-facts",
             "iteration-prompt",
             "iteration-ratio",
-            "iteration-save-ratio",
             "remix-header",
             "remix-prompt",
-            "remix-submit",
-            "delete-iteration"
+            "iteration-toolbar"
           ]
         },
         {
@@ -488,7 +489,7 @@
           "imageURL": { "path": "/data/imageURL" },
           "title": { "path": "/data/title" },
           "subtitle": { "path": "/data/aspectRatioLabel" },
-          "description": { "path": "/data/prompt" },
+          "description": { "path": "/data/visualDescription" },
           "placeholderIcon": "photo",
           "aspectRatio": 1
         },
@@ -521,29 +522,6 @@
           ]
         },
         {
-          "id": "iteration-save-ratio",
-          "component": "Button",
-          "variant": "default",
-          "child": "iteration-save-ratio-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "set-aspect-ratio",
-                "threadId": { "path": "/data/threadId" },
-                "iterationId": { "path": "/data/id" },
-                "aspectRatio": { "path": "/data/aspectRatio" },
-                "displayLabel": "Generate aspect ratio"
-              }
-            }
-          }
-        },
-        {
-          "id": "iteration-save-ratio-label",
-          "component": "Text",
-          "text": "Generate selected ratio"
-        },
-        {
           "id": "remix-header",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
@@ -562,59 +540,100 @@
           "showsCount": true
         },
         {
-          "id": "remix-submit",
-          "component": "Button",
-          "variant": "primary",
-          "child": "remix-submit-label",
-          "checks": [
+          "id": "iteration-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
             {
-              "condition": {
+              "label": "Remix",
+              "icon": "wand.and.stars",
+              "emphasis": "prominent",
+              "enabled": {
                 "call": "required",
                 "args": { "value": { "path": "/draft/remixPrompt" } }
               },
-              "message": "Describe the edit."
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "remix-image",
+                    "threadId": { "path": "/data/threadId" },
+                    "iterationId": { "path": "/data/id" },
+                    "prompt": { "path": "/draft/remixPrompt" },
+                    "aspectRatio": { "path": "/data/aspectRatio" },
+                    "displayLabel": "Remix image"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Generate ratio",
+              "icon": "aspectratio",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-aspect-ratio",
+                    "threadId": { "path": "/data/threadId" },
+                    "iterationId": { "path": "/data/id" },
+                    "aspectRatio": { "path": "/data/aspectRatio" },
+                    "displayLabel": "Generate selected aspect ratio"
+                  }
+                }
+              }
             }
           ],
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "remix-image",
-                "threadId": { "path": "/data/threadId" },
-                "iterationId": { "path": "/data/id" },
-                "prompt": { "path": "/draft/remixPrompt" },
-                "aspectRatio": { "path": "/data/aspectRatio" },
-                "displayLabel": "Remix image"
+          "menuActions": [
+            {
+              "label": "Remove background",
+              "icon": "eraser",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "remove-background",
+                    "threadId": { "path": "/data/threadId" },
+                    "iterationId": { "path": "/data/id" },
+                    "displayLabel": "Remove image background"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Branch from reference",
+              "icon": "arrow.triangle.branch",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "branch-reference",
+                    "threadId": { "path": "/data/threadId" },
+                    "iterationId": { "path": "/data/id" },
+                    "prompt": { "path": "/data/prompt" },
+                    "aspectRatio": { "path": "/data/aspectRatio" },
+                    "displayLabel": "Branch from image reference"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete version",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-iteration",
+                    "threadId": { "path": "/data/threadId" },
+                    "iterationId": { "path": "/data/id" },
+                    "versionName": { "path": "/data/versionName" },
+                    "displayLabel": "Delete image version"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "remix-submit-label",
-          "component": "Text",
-          "text": "Remix image"
-        },
-        {
-          "id": "delete-iteration",
-          "component": "Button",
-          "variant": "default",
-          "child": "delete-iteration-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-iteration",
-                "threadId": { "path": "/data/threadId" },
-                "iterationId": { "path": "/data/id" },
-                "displayLabel": "Delete image version"
-              }
-            }
-          }
-        },
-        {
-          "id": "delete-iteration-label",
-          "component": "Text",
-          "text": "Delete this version"
+          ]
         }
       ]
     }
@@ -677,6 +696,30 @@
       "refreshRoute": "thread"
     },
     {
+      "id": "remove-background",
+      "method": "images.removeBackground",
+      "params": {
+        "id": { "$context": "threadId" },
+        "iterationId": { "$context": "iterationId" }
+      },
+      "risk": "important",
+      "successMessage": "Background removal started.",
+      "refreshRoute": "thread"
+    },
+    {
+      "id": "branch-reference",
+      "method": "images.generateFromReference",
+      "params": {
+        "id": { "$context": "threadId" },
+        "baseIterationId": { "$context": "iterationId" },
+        "prompt": { "$context": "prompt" },
+        "aspectRatio": { "$context": "aspectRatio" }
+      },
+      "risk": "important",
+      "successMessage": "Reference branch started.",
+      "refreshRoute": "thread"
+    },
+    {
       "id": "delete-iteration",
       "method": "images.deleteIteration",
       "params": {
@@ -685,9 +728,13 @@
       },
       "risk": "destructive",
       "confirmation": {
-        "title": "Delete image version?",
-        "message": "This permanently removes the selected image version from the workspace thread.",
-        "confirmLabel": "Delete version"
+        "title": ["Delete “", { "$context": "versionName" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "versionName" },
+          "” from the workspace thread."
+        ],
+        "confirmLabel": "Delete Version"
       },
       "successMessage": "Image version deleted.",
       "refreshRoute": "thread"
@@ -698,15 +745,19 @@
       "params": { "id": { "$context": "threadId" } },
       "risk": "destructive",
       "confirmation": {
-        "title": "Delete image thread?",
-        "message": "This permanently removes every version and workspace asset in this image thread.",
-        "confirmLabel": "Delete thread"
+        "title": ["Delete “", { "$context": "threadName" }, "”?"],
+        "message": [
+          "This permanently removes every version and workspace asset in “",
+          { "$context": "threadName" },
+          "”."
+        ],
+        "confirmLabel": "Delete Thread"
       },
       "successMessage": "Image thread deleted.",
       "refreshRoute": "gallery"
     }
   ],
   "limitations": [
-    "NativeUI can start prompt-based generation, remix, cancel, retry, and confirm thread/version deletion. Reference-image import, background removal, branching, download, and sharing remain conversational or desktop-based."
+    "NativeUI can start prompt-based generation, remix, aspect changes, background removal, reference branching, cancel, retry, and confirmed thread/version deletion. New-file reference import, download, and sharing remain desktop-based until verified picker and share contracts exist."
   ]
 }

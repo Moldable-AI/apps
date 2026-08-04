@@ -12,9 +12,9 @@ Microscope on iPhone is a science-world browser and generated-exploration monito
 
 ## Native routes and visual model
 
-- `worlds`: counts and compact science categories.
+- `worlds`: one clean divided list of science worlds, with Generate and Search in the header.
 - `category`: bounded entries plus prompt ideas.
-- `entry`: verified 2D hero when available, semantic description/facts/observations/details, and conditional job controls.
+- `entry`: verified 2D hero when available, semantic description/facts/observations/details, and one state-bound action toolbar.
 - `jobs`: at most 12 generated items and verified assets.
 
 ## Actions
@@ -38,28 +38,28 @@ Microscope on iPhone is a science-world browser and generated-exploration monito
 
 ## Desktop → iPhone parity matrix
 
-| Capability               | Desktop React                                              | iPhone NativeUI                                                 | Status / dependency                                                           |
-| ------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Information architecture | Worlds/search/recent → specimen → generation/settings      | Worlds/search/jobs → entry/generate                             | Core parity                                                                   |
-| Primary objects          | Categories, curated specimens, generated explorations/jobs | Same authoritative objects                                      | Parity                                                                        |
-| Detail views             | 2D/3D specimen, observations/details and controls          | Verified 2D image, observations/details and generation controls | 3D remains unavailable                                                        |
-| Search/filter/sort       | Search, recent and category browse                         | Search, jobs and category browse                                | Core parity; recent-specific route not required because jobs are newest-first |
-| Create                   | Prompt suggestions/settings/materialize                    | Prompt plus quality/provider                                    | Built-in one-tap materialize not yet projected                                |
-| Edit                     | Camera, lighting and model selection                       | Generation settings before create                               | 3D controls require native renderer/catalog components                        |
-| State/archive/delete     | Regen/retry/cancel, move category, delete                  | Same for generated entries; curated entries remain immutable    | Complete through workspace-scoped move and destructive delete scopes          |
-| Menus/toolbars           | Generation, view and world menus                           | Task-specific create/retry/navigation controls                  | 3D-only tools omitted                                                         |
-| Media                    | Generated 2D plus interactive 3D                           | Verified 2D MediaTile and stable placeholders                   | Native 3D viewer/security contract required                                   |
-| Async/error/empty        | Multi-stage image/background/model progress                | Jobs, state-valid cancel/retry, empty/truncation                | Core generation lifecycle covered through refresh/replay                      |
-| Accessibility            | Canvas plus textual specimen content                       | Native semantic text, labels, status and Dynamic Type           | Interactive 3D accessibility is an unresolved platform dependency             |
+| Capability               | Desktop React                                              | iPhone NativeUI                                                                                      | Status / dependency                                                           |
+| ------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Information architecture | Worlds/search/recent → specimen → generation/settings      | Worlds/search/jobs → entry/generate                                                                  | Core parity                                                                   |
+| Primary objects          | Categories, curated specimens, generated explorations/jobs | Same authoritative objects                                                                           | Parity                                                                        |
+| Detail views             | 2D/3D specimen, observations/details and controls          | Verified 2D image, observations/details and generation controls                                      | 3D remains unavailable                                                        |
+| Search/filter/sort       | Search, recent and category browse                         | Search, jobs and category browse                                                                     | Core parity; recent-specific route not required because jobs are newest-first |
+| Create                   | Prompt suggestions/settings/materialize                    | Prompt plus quality/provider                                                                         | Built-in one-tap materialize not yet projected                                |
+| Edit                     | Camera, lighting and model selection                       | Generation settings before create                                                                    | 3D controls require native renderer/catalog components                        |
+| State/archive/delete     | Regen/retry/cancel, move category, delete                  | Same for generated entries; curated entries remain immutable                                         | Complete through workspace-scoped move and destructive delete scopes          |
+| Menus/toolbars           | Generation, view and world menus                           | Header Generate/Search plus one state-bound entry toolbar with retry, organize, and confirmed delete | 3D-only tools omitted                                                         |
+| Media                    | Generated 2D plus interactive 3D                           | Verified 2D MediaTile and stable placeholders                                                        | Native 3D viewer/security contract required                                   |
+| Async/error/empty        | Multi-stage image/background/model progress                | Jobs, state-valid cancel/retry, empty/truncation                                                     | Core generation lifecycle covered through refresh/replay                      |
+| Accessibility            | Canvas plus textual specimen content                       | Native semantic text, labels, status and Dynamic Type                                                | Interactive 3D accessibility is an unresolved platform dependency             |
 
 ## Native implementation checklist
 
 - [x] The entry route loads bounded exploration, job, search, and category projections.
 - [x] Browse, exploration detail, generation, job, and category navigation is declared.
 - [x] Generate, cancel, retry, and regeneration actions are implemented with state-valid controls.
-- [x] Destructive confirmation is not applicable because move/delete actions are not exposed.
+- [x] Move and target-named destructive delete actions are exposed for generated explorations.
 - [x] Generated 2D media remains verified and asset-addressed with stable placeholders.
 - [x] Empty, multi-stage generation, failed, truncation, loading-frame, and terminal error expectations are specified.
 - [ ] Accessibility needs live VoiceOver, Dynamic Type, generated-media descriptions, and touch-target verification.
 - [ ] Live simulator QA of generation lifecycle, hydration, and reconnect has not been exercised in this audit.
-- [ ] Move/delete, one-tap materialization, and interactive 3D remain deferred on scoped APIs and native 3D/security contracts.
+- [ ] One-tap materialization and interactive 3D remain deferred on scoped APIs and native 3D/security contracts.

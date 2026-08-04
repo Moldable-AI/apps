@@ -38,6 +38,9 @@
                   "type": "string",
                   "enum": [
                     "library",
+                    "folders",
+                    "library-search",
+                    "move-book",
                     "chapters",
                     "read",
                     "speed",
@@ -46,6 +49,12 @@
                   ]
                 },
                 "bookId": {
+                  "type": "string"
+                },
+                "folderId": {
+                  "type": "string"
+                },
+                "query": {
                   "type": "string"
                 },
                 "chapterIndex": {
@@ -100,6 +109,26 @@
                 }
               },
               "required": ["action", "bookId", "chapterIndex", "wordIndex"],
+              "additionalProperties": false
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "reader.native.moveBook",
+            "name": "Move a book",
+            "description": "Move one installed book into a bounded existing folder or back to the main library.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "bookId": {
+                  "type": "string"
+                },
+                "folderId": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["bookId", "folderId"],
               "additionalProperties": false
             },
             "risk": "low",

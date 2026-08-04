@@ -1,62 +1,52 @@
 # Database NativeUI product brief
 
-## Product promise
+## Product role
 
-Database on iPhone is a safe inspection app for saved Mac connections. Credentials never enter NativeUI or Relay. Mobile defaults to schema exploration and bounded read-only results; it is never an opportunistic SQL admin console.
+Database on iPhone is a safe, credential-free inspection companion: choose a saved PostgreSQL connection, inspect schemas and columns, request a bounded table preview, read saved SQL, and inspect bounded results for supported saved dashboard charts. It is never a SQL editor or database administration console.
 
-## Desktop to iPhone parity matrix
+## Desktop → iPhone parity matrix
 
-| Product area             | Mac experience inspected                                                                                      | iPhone NativeUI direction                                                                                                                   | Status / exact dependency                                                                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Information architecture | Connection manager, schema tree, multi-tab SQL workspace, result grids, saved queries, and dashboards/charts. | Connections → schema → table → explicit preview, plus read-only Saved queries and Dashboards.                                               | Safe inspection spine implemented; authoring branches intentionally remain desktop-owned.                                                                               |
-| Objects and details      | Connection metadata, schemas/tables/views/columns, SQL tabs/results, dashboards/charts.                       | Secret-free connection summaries, grouped schema, column metadata, 25-row/12-column preview, saved SQL summaries, dashboard/chart metadata. | Implemented with hard payload caps.                                                                                                                                     |
-| Search, filter, sort     | Schema/table navigation and SQL-authored filtering/sorting.                                                   | No client-side pseudo-query controls; server order is preserved and truncation is explicit.                                                 | Search/filter/sort require bounded schema-search and structured read-query contracts before exposure.                                                                   |
-| Create                   | New connections, SQL tabs, dashboards, and charts.                                                            | None on iPhone.                                                                                                                             | Connection creation needs secure credential entry through aivault; SQL/dashboard authoring needs native editors and validation.                                         |
-| Edit and state           | Connection editing, SQL text/tabs, chart configuration, dashboard layout.                                     | Read-only mobile representations.                                                                                                           | Exact dependency: SQLCodeEditor, chart editor/catalog, and important-action mutation review.                                                                            |
-| Archive/delete           | Connection/tab/dashboard/chart management.                                                                    | No destructive controls.                                                                                                                    | Connection deletion needs secret-safe identity/impact projection; dashboard/chart deletion needs target-name confirmation and was not necessary for the inspection MVP. |
-| Menus/toolbars           | Run/query/tab/dashboard controls and contextual schema actions.                                               | Explicit Preview rows only; navigation never executes arbitrary SQL.                                                                        | Implemented safety model. A compact table overflow menu can follow when more safe actions exist.                                                                        |
-| Media                    | Data grids and charts.                                                                                        | DataTable preview; chart metadata rather than invented visuals.                                                                             | DataTable implemented; rich charts need a native chart catalog and bounded series payloads.                                                                             |
-| Async, error, empty      | Connection/auth/query loading, timeouts, policy errors, and empty results.                                    | Skeleton-compatible routes, disconnected/auth/policy notices, empty schema/table/query/dashboard states, truncation captions.               | Projection behavior implemented/tested without touching real databases.                                                                                                 |
-| Accessibility            | Desktop grid/editor keyboard semantics.                                                                       | Accessible table headers/cells, full-value inspection path, Dynamic Type for metadata, no color-only environment/risk state.                | DataTable host still needs frozen headers, horizontal/vertical gesture arbitration, and accessible untruncated cell inspection.                                         |
+| Capability  | Desktop React                                                   | iPhone NativeUI                                                                                    | Decision                                                                    |
+| ----------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| IA          | Connection sidebar with Objects, SQL, and Dashboards workspaces | Connection list → Schema → Table → Preview; Saved Queries and Dashboards are Schema header actions | Desktop grouping preserved as focused native routes                         |
+| Connections | Credential CRUD, policies, test and selection                   | Secret-free metadata and policy mode only                                                          | Credentials and connection mutation remain on Mac                           |
+| Schema      | Schema/table browser and column definitions                     | Bounded grouped tables and column facts                                                            | Read parity with explicit truncation                                        |
+| Rows        | Interactive preview, row detail, import/export/edit             | Explicit 25×12 read-only `DataTable` preview                                                       | Mutations, imports, exports and row detail remain desktop-first             |
+| Saved SQL   | Multi-tab editor and execution                                  | Divided saved-query list → full bounded SQL `CodeBlock` plus metadata                              | Reading ships; editing and execution do not                                 |
+| Dashboards  | Editable number/table/line/area/bar and other chart families    | Divided dashboard list → bounded `Metric`, `DataTable`, and `Chart` projections                    | Number/table/line/area/bar ship; unsupported types are honest metadata rows |
+| Async/empty | Desktop pending/error states                                    | Server-projected empty, truncation, and per-chart failure records                                  | Authoritative read states only                                              |
 
-## Routes and visual model
+## Routes
 
-- **Connections** — compact saved-connection rows with database, environment, and policy metadata. Credentials and host secrets are absent.
-- **Schema** — grouped schema sections with dense table/view rows and bounded truncation.
-- **Table** — table identity, column definitions, and an explicit bounded Preview rows affordance.
-- **Preview** — at most 25 rows and a bounded column set in a horizontally scrollable data table, with row count/execution metadata and no edit affordances.
-- **Queries** — saved SQL tab titles and read-only SQL previews. Selecting a tab is navigation only.
-- **Dashboards** — saved dashboards and chart metadata/read-only chart results where already available.
+- `connections`: one clean divided list of saved connections.
+- `schema`: grouped schemas/tables; Saved Queries and Dashboards are the two header actions.
+- `table`: column definitions; Preview Rows is the header action.
+- `preview`: bounded 25-row, 12-column read-only table.
+- `queries` → `query-detail`: divided navigation to saved SQL, metadata, and a copyable bounded SQL block.
+- `dashboards` → `dashboard-detail`: divided navigation to supported bounded results and unsupported chart metadata.
 
-## Mutations and confirmation
+## Read boundary
 
-- Schema reads, previews, and saved-query/dashboard navigation are `low` risk.
-- Read-only SQL execution must still require an explicit user action and the existing SQL read-only policy; merely opening a table must not run an unbounded query.
-- Creating/editing SQL tabs or dashboards is feasible in the API but intentionally deferred: those are `important` mutations and need richer editors.
-- Dashboard/chart deletion is `destructive` and requires a host confirmation naming the target. Database write/admin statements, imports, and connection deletion stay unsupported on mobile.
+- All package methods are low-risk reads.
+- Saved SQL tabs are never executed from their query detail route.
+- Dashboard detail evaluates only already-saved read-only chart SQL through the app-owned connection policy, wrapped in a 64-row server bound; there is no phone-authored SQL or execution action.
+- Result tables are capped at 8 columns and 64 rows; charts are capped at 64 points and 12 charts per dashboard.
+- Raw credentials, connection URLs, local paths, and unrestricted provider responses never cross NativeUI.
 
-## Shared NativeUI contract needed
+## Deferred honestly
 
-`DataTable` needs frozen first-column/header behavior, horizontal scrolling that does not fight vertical surface scrolling, bounded cell truncation with accessible full-value inspection, and explicit row/column caps. A future `SQLCodeEditor` needs monospace syntax highlighting, safe keyboard handling, and read-only mode before mobile editing is enabled.
-
-## Safe QA
-
-- Unit tests use disposable connection/workspace fixtures or mocked aivault responses only.
-- Never execute against a real saved database during automated QA.
-- Cover no connections, auth/credential failure, empty schema/table, wide tables, null values, long identifiers, timeout, policy rejection, and result truncation.
-
-## Unsupported for this release
-
-Credential entry, connection create/edit/delete, arbitrary SQL editing, write/admin SQL, row editing, imports/exports, dashboard/chart editing or deletion, and unbounded result sets.
+- Connection credential CRUD/testing, arbitrary SQL execution, write/admin SQL, imports, exports, row editing, dashboard/chart authoring, and reordering remain on Mac.
+- Pie, donut, scatter, bubble, composed, stacked-bar, and horizontal-bar charts are listed as metadata until the native chart catalog supports faithful rendering.
+- Per-row detail needs a bounded record-detail projection.
+- Desktop session-storage cleanup is outside the allowed files for this pass.
 
 ## Native implementation checklist
 
-- [x] The entry route loads bounded connection and schema projections without exposing credentials.
-- [x] Connection, schema, table, row/result, query-history, and dashboard navigation is declared for safe reads.
-- [x] Read-only table inspection and bounded approved-query execution are represented without hidden write paths.
-- [x] Destructive confirmation is not applicable because no destructive database action is exposed.
-- [x] Native database icons and text/table projections require no unverified media assets.
-- [x] Empty, auth failure, timeout, truncation, null-value, loading-frame, and terminal error expectations are specified.
-- [ ] Accessibility needs live VoiceOver, Dynamic Type, wide-table, and focus-order verification.
-- [ ] Live simulator QA against disposable fixtures has not been exercised in this audit.
-- [ ] Connection CRUD, arbitrary/write SQL, row mutation, imports/exports, and dashboard authoring remain deferred on scoped APIs and richer editors.
+- [x] Entry route is one divided saved-connection list.
+- [x] Schema Saved Queries/Dashboards and Table Preview Rows use header actions.
+- [x] Saved query and dashboard rows navigate directly with disclosure and display labels.
+- [x] Query detail returns full SQL up to a declared 50,000-character bound plus metadata and conditional truncation.
+- [x] Dashboard detail projects bounded number/table/line/area/bar results and labels unsupported chart types honestly.
+- [x] Preview title is “Preview”; every repeated row uses a divider template.
+- [x] Hono CORS middleware supports the desktop shell health check.
+- [ ] Live VoiceOver, Dynamic Type, large-schema, connection-failure, and disposable database QA remain to be exercised.

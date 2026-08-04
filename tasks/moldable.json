@@ -52,6 +52,74 @@
             }
           },
           {
+            "id": "tasks.native.update",
+            "risk": "important",
+            "surfaces": ["nativeUI"],
+            "name": "Update a task from NativeUI",
+            "description": "Update one task and resolve bounded server-projected label choices.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "taskId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "acceptanceCriteria": {
+                  "type": "string"
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": ["none", "low", "medium", "high"]
+                },
+                "statusChoice": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "backlog",
+                      "open",
+                      "in_progress",
+                      "completed",
+                      "closed"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                },
+                "labelChoices": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "label-1",
+                      "label-2",
+                      "label-3",
+                      "label-4",
+                      "label-5",
+                      "label-6"
+                    ]
+                  },
+                  "maxItems": 6
+                }
+              },
+              "required": [
+                "taskId",
+                "title",
+                "description",
+                "acceptanceCriteria",
+                "priority",
+                "statusChoice",
+                "labelChoices"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
             "id": "tasks.projects.list",
             "risk": "low",
             "surfaces": ["voice", "nativeUI"],
@@ -764,7 +832,7 @@
           {
             "id": "tasks.comments.create",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create comment",
             "description": "Add a markdown comment to a task.",
             "inputSchema": {

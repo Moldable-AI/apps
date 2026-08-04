@@ -67,7 +67,10 @@ describe('Todo drive contract', () => {
           id: string
           completedLabel: string
           dueDateLabel: string
-          leadingIcon: string
+          canComplete: boolean
+          stateActionLabel: string
+          stateActionIcon: string
+          titleExcerpt: string
         }>
       }
     }
@@ -76,7 +79,10 @@ describe('Todo drive contract', () => {
     expect(read.result.todos[0]).toMatchObject({
       completedLabel: 'No',
       dueDateLabel: 'No due date',
-      leadingIcon: 'circle',
+      canComplete: true,
+      stateActionLabel: 'Complete',
+      stateActionIcon: 'checkmark.circle',
+      titleExcerpt: 'Prove Todo drive',
     })
 
     const nativeRead = (await (
@@ -87,6 +93,29 @@ describe('Todo drive contract', () => {
     expect(nativeRead.result.todos).toHaveLength(1)
     expect(nativeRead.result.todos[0]?.id).toBe(todo.result.id)
     expect(nativeRead.result.truncationNotice).toBe('')
+
+    const createDraft = (await (
+      await rpc('todo.native.draft', { mode: 'create' })
+    ).json()) as {
+      result: { draft: { title: string; priority: string; dueDate: string } }
+    }
+    expect(createDraft.result.draft).toEqual({
+      title: '',
+      priority: 'medium',
+      dueDate: '',
+    })
+
+    const dueDate = '2026-08-04T18:30:00.000Z'
+    await rpc('todo.update', { id: todo.result.id, dueDate })
+    const editDraft = (await (
+      await rpc('todo.native.draft', { mode: 'edit', id: todo.result.id })
+    ).json()) as {
+      result: { id: string; draft: { dueDate: string } }
+    }
+    expect(editDraft.result).toMatchObject({
+      id: todo.result.id,
+      draft: { dueDate },
+    })
 
     const before = (await (
       await rpc('todo.get', { id: todo.result.id })

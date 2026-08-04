@@ -52,7 +52,10 @@ describe('Reader NativeUI API', () => {
     })
     const library = (await libraryResponse.json()) as {
       ok: boolean
-      result: { books: Array<{ id: string; title: string }> }
+      result: {
+        books: Array<{ id: string; title: string }>
+        continueBooks: Array<{ id: string }>
+      }
     }
     expect(libraryResponse.status).toBe(200)
     expect(library.ok).toBe(true)
@@ -64,6 +67,7 @@ describe('Reader NativeUI API', () => {
         }),
       ]),
     )
+    expect(Array.isArray(library.result.continueBooks)).toBe(true)
 
     const chaptersResponse = await rpc('reader.native.read', {
       route: 'chapters',
@@ -329,6 +333,52 @@ describe('Reader NativeUI API', () => {
     expect(missingResponse.status).toBe(404)
   })
 
+  it('projects bounded folders and moves a book through the native organization scope', async () => {
+    const dataDir = path.join(
+      moldableHome,
+      'workspaces',
+      WORKSPACE,
+      'apps',
+      'reader',
+      'data',
+    )
+    const store = await import('./book-store')
+    const folder = await store.addFolder(dataDir, 'Phone reading')
+
+    const moveResponse = await rpc('reader.native.moveBook', {
+      bookId: 'aesops-fables',
+      folderId: folder.id,
+    })
+    expect(moveResponse.status).toBe(200)
+
+    const folderResponse = await rpc('reader.native.read', {
+      route: 'library',
+      folderId: folder.id,
+      limit: 16,
+    })
+    const folderLibrary = (await folderResponse.json()) as {
+      result: { title: string; books: Array<{ id: string }> }
+    }
+    expect(folderLibrary.result.title).toBe('Phone reading')
+    expect(folderLibrary.result.books).toContainEqual(
+      expect.objectContaining({ id: 'aesops-fables' }),
+    )
+
+    const moveFormResponse = await rpc('reader.native.read', {
+      route: 'move-book',
+      bookId: 'aesops-fables',
+    })
+    const moveForm = (await moveFormResponse.json()) as {
+      result: { destinations: Array<{ folderId: string | null }> }
+    }
+    expect(moveForm.result.destinations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ folderId: null }),
+        expect.objectContaining({ folderId: folder.id }),
+      ]),
+    )
+  })
+
   it('projects stored covers through the verified assets boundary', async () => {
     const dataDir = path.join(
       moldableHome,
@@ -515,11 +565,11 @@ describe('Reader NativeUI API', () => {
   it('persists NativeUI reading appearance through an explicit mutation', async () => {
     const mutationResponse = await rpc('reader.native.mutate', {
       action: 'saveSettings',
-      font: 'sans',
+      font: ['sans'],
       fontSize: 24,
       lineHeight: 1.85,
       horizontalMargin: 32,
-      theme: 'sepia',
+      theme: ['sepia'],
     })
     expect(mutationResponse.status).toBe(200)
 
@@ -532,18 +582,22 @@ describe('Reader NativeUI API', () => {
     const read = (await readResponse.json()) as {
       result: {
         readerFont: string
+        readerFontSelection: string[]
         readerFontSize: number
         readerLineHeight: number
         readerHorizontalMargin: number
         readerTheme: string
+        readerThemeSelection: string[]
       }
     }
     expect(read.result).toMatchObject({
       readerFont: 'sans',
+      readerFontSelection: ['sans'],
       readerFontSize: 24,
       readerLineHeight: 1.85,
       readerHorizontalMargin: 32,
       readerTheme: 'sepia',
+      readerThemeSelection: ['sepia'],
     })
   })
 
@@ -673,6 +727,37 @@ describe('Reader NativeUI package boundary', () => {
     expect(packageValue.routes.map((route) => route.id)).toEqual(
       expect.arrayContaining(['search', 'search-results']),
     )
+    const libraryRoute = packageValue.routes.find(
+      (route) => route.id === 'library',
+    )
+    const libraryBook = libraryRoute?.components.find(
+      (component) => component.id === 'library-book',
+    ) as Record<string, unknown>
+    const continueBook = libraryRoute?.components.find(
+      (component) => component.id === 'continue-book',
+    ) as Record<string, unknown>
+    expect(libraryBook).not.toHaveProperty('subtitle')
+    expect(libraryBook).not.toHaveProperty('metadata')
+    expect(libraryBook).not.toHaveProperty('badge')
+    expect(libraryBook).not.toHaveProperty('menuActions')
+    expect(continueBook).toHaveProperty('subtitle')
+    expect(continueBook).toHaveProperty('metadata')
+
+    const readRoute = packageValue.routes.find((route) => route.id === 'read')
+    expect(readRoute?.components).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'read-appearance-modal',
+          component: 'Modal',
+        }),
+        expect.objectContaining({ id: 'read-speed-label', component: 'Text' }),
+      ]),
+    )
+    expect(
+      readRoute?.components.some(
+        (component) => component.id === 'read-save-note',
+      ),
+    ).toBe(false)
     expect(raw).not.toMatch(/(?:^|["'])assets\//)
     expect(raw).not.toContain('/Users/')
     expect(raw).not.toMatch(
@@ -681,14 +766,18 @@ describe('Reader NativeUI package boundary', () => {
     expect(
       packageValue.routes.every(
         (route) =>
-          route.initialData === undefined &&
-          route.query?.method === 'reader.native.read' &&
+          (route.query?.method === 'reader.native.read' ||
+            route.initialData !== undefined) &&
           route.components.some((component) => component.id === route.root),
       ),
     ).toBe(true)
     expect(
       packageValue.actions.every((action) =>
-        ['reader.native.mutate', 'reader.books.delete'].includes(action.method),
+        [
+          'reader.native.mutate',
+          'reader.native.moveBook',
+          'reader.books.delete',
+        ].includes(action.method),
       ),
     ).toBe(true)
     expect(packageValue.actions.some((action) => action.risk === 'low')).toBe(

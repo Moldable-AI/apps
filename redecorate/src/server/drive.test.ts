@@ -218,7 +218,12 @@ describe('redecorate drive contract', () => {
     })
     expect((await response.json()) as unknown).toEqual({
       ok: true,
-      result: { ok: true, id: designId, favorite: true },
+      result: {
+        ok: true,
+        id: designId,
+        favorite: true,
+        notices: [{ title: 'Added to favorites', message: 'Warm living room' }],
+      },
     })
 
     const detail = await rpc('redecorate.native.read', {
@@ -264,11 +269,17 @@ describe('Redecorate NativeUI package boundary', () => {
     expect(raw).not.toMatch(/(?:^|["'])assets\//)
     expect(raw).not.toContain('/Users/')
     expect(
-      packageValue.routes.every((route) => route.initialData == null),
+      packageValue.routes.every((route) => {
+        if (route.initialData == null) return true
+        const value = route.initialData as Record<string, unknown>
+        return Object.keys(value).length === 1 && value.draft != null
+      }),
     ).toBe(true)
     expect(
       packageValue.routes.every(
-        (route) => route.query?.method === 'redecorate.native.read',
+        (route) =>
+          route.query?.method === 'redecorate.native.read' ||
+          route.initialData != null,
       ),
     ).toBe(true)
     expect(packageValue.actions).toEqual(
@@ -287,13 +298,25 @@ describe('Redecorate NativeUI package boundary', () => {
         }),
       ]),
     )
-    for (const routeId of ['home', 'collection', 'design']) {
-      const route = packageValue.routes.find((item) => item.id === routeId)
-      expect(
-        route?.components.some(
-          (component) => component.component === 'MediaTile',
-        ),
-      ).toBe(true)
-    }
+    const home = packageValue.routes.find((item) => item.id === 'home')
+    expect(
+      home?.components.some(
+        (component) => component.component === 'RichListItem',
+      ),
+    ).toBe(true)
+    const collection = packageValue.routes.find(
+      (item) => item.id === 'collection',
+    )
+    expect(
+      collection?.components.some(
+        (component) => component.component === 'MediaTile',
+      ),
+    ).toBe(true)
+    const design = packageValue.routes.find((item) => item.id === 'design')
+    expect(
+      design?.components.some(
+        (component) => component.component === 'MediaTile',
+      ),
+    ).toBe(true)
   })
 })

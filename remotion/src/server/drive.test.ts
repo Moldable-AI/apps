@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -39,6 +39,30 @@ test('remotion drive contract', async (t) => {
   const created = (await create.json()) as { result: { id: string } }
   const projectId = created.result.id
 
+  await writeFile(
+    path.join(dataDir, 'render-jobs.json'),
+    JSON.stringify([
+      {
+        id: 'render-failed',
+        projectId,
+        projectName: 'Sales launch',
+        status: 'failed',
+        startedAt: '2026-08-03T12:00:00.000Z',
+        completedAt: '2026-08-03T12:01:00.000Z',
+        error: 'Composition failed to bundle',
+      },
+      {
+        id: 'render-completed',
+        projectId,
+        projectName: 'Sales launch',
+        status: 'completed',
+        startedAt: '2026-08-02T12:00:00.000Z',
+        completedAt: '2026-08-02T12:02:00.000Z',
+        outputFileName: 'sales-launch.mp4',
+      },
+    ]),
+  )
+
   await t.test(
     'projects bounded native library and composition metadata',
     async () => {
@@ -47,11 +71,16 @@ test('remotion drive contract', async (t) => {
         limit: 24,
       })
       const library = (await libraryResponse.json()) as {
-        result: { projects: Array<{ id: string }> }
+        result: {
+          projects: Array<{ id: string }>
+          recentRenders: Array<{ tone: string; subtitle: string }>
+        }
       }
       assert.ok(
         library.result.projects.some((project) => project.id === projectId),
       )
+      assert.equal(library.result.recentRenders[0]?.tone, 'error')
+      assert.match(library.result.recentRenders[0]?.subtitle ?? '', /bundle/)
 
       const projectResponse = await rpc('remotion.native.read', {
         route: 'project',
@@ -62,19 +91,82 @@ test('remotion drive contract', async (t) => {
           id: string
           statusLabel: string
           metrics: unknown[]
-          components: Array<{ name: string }>
-          deleteConfirmationName: string
+          components: Array<{ name: string; detail: string }>
+          draft: {
+            name: string
+            width: number
+            height: number
+            fps: number
+            durationInFrames: number
+            deleteConfirmationName: string
+          }
+          renderStatusBadges: Array<{ tone: string }>
         }
       }
       assert.equal(projected.result.id, projectId)
       assert.equal(projected.result.statusLabel, 'Composition ready')
       assert.equal(projected.result.metrics.length, 4)
       assert.deepEqual(projected.result.components, [
-        { name: 'SalesComposition' },
+        { name: 'SalesComposition', detail: 'Exported component' },
       ])
-      assert.equal(projected.result.deleteConfirmationName, '')
+      assert.deepEqual(projected.result.draft, {
+        name: 'Sales launch',
+        description: 'A concise launch composition',
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        durationInFrames: 300,
+        deleteConfirmationName: '',
+      })
+      assert.equal(projected.result.renderStatusBadges[0]?.tone, 'error')
     },
   )
+
+  await t.test('validates and persists native render settings', async () => {
+    const invalid = await rpc('remotion.projects.update', {
+      id: projectId,
+      width: 8,
+    })
+    assert.equal(invalid.status, 400)
+
+    const updated = await rpc('remotion.projects.update', {
+      id: projectId,
+      name: 'Sales launch revised',
+      description: 'Updated from the focused native draft',
+      width: 1280,
+      height: 720,
+      fps: 24,
+      durationInFrames: 240,
+    })
+    assert.equal(updated.status, 200)
+
+    const projected = await rpc('remotion.native.read', {
+      route: 'project',
+      id: projectId,
+    })
+    const body = (await projected.json()) as {
+      result: {
+        draft: {
+          name: string
+          description: string
+          width: number
+          height: number
+          fps: number
+          durationInFrames: number
+          deleteConfirmationName: string
+        }
+      }
+    }
+    assert.deepEqual(body.result.draft, {
+      name: 'Sales launch revised',
+      description: 'Updated from the focused native draft',
+      width: 1280,
+      height: 720,
+      fps: 24,
+      durationInFrames: 240,
+      deleteConfirmationName: '',
+    })
+  })
 
   await t.test('describes both model-readable views', async () => {
     const response = await rpc('remotion.ui.describe', {})
@@ -146,7 +238,7 @@ test('remotion drive contract', async (t) => {
       }
     }
     assert.equal(response.status, 200)
-    assert.equal(body.result.project.name, 'Sales launch')
+    assert.equal(body.result.project.name, 'Sales launch revised')
     assert.equal(body.result.project.durationSeconds, 10)
     assert.deepEqual(body.result.composition.exportedComponents, [
       'SalesComposition',
@@ -185,7 +277,7 @@ test('remotion drive contract', async (t) => {
 
       const deleted = await rpc('remotion.projects.delete', {
         id: projectId,
-        confirmationName: 'Sales launch',
+        confirmationName: 'Sales launch revised',
       })
       assert.equal(deleted.status, 200)
       assert.deepEqual(await deleted.json(), {

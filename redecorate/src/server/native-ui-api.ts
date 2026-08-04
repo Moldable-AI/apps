@@ -117,6 +117,10 @@ function designCard(design: NativeDesign) {
     title: design.title || 'Untitled design',
     subtitle: statusLabel,
     imageURL: path ?? '',
+    favoriteLabel: design.favorite ? 'Remove favorite' : 'Add to favorites',
+    favoriteValue: !design.favorite,
+    archiveLabel: 'Archive design',
+    designName: design.title || 'Untitled design',
   }
 }
 
@@ -146,6 +150,7 @@ export function projectNativeHome(
       title: 'All designs',
       subtitle: `${live.length} ${live.length === 1 ? 'design' : 'designs'}`,
       imageURL: allCover?.path ?? '',
+      icon: 'square.grid.2x2',
     },
     ...(favorites.length > 0
       ? [
@@ -155,6 +160,7 @@ export function projectNativeHome(
             title: 'Favorites',
             subtitle: `${favorites.length} saved`,
             imageURL: favoriteCover?.path ?? '',
+            icon: 'heart.fill',
           },
         ]
       : []),
@@ -168,23 +174,23 @@ export function projectNativeHome(
       title: folder.name,
       subtitle: `${inFolder.length} ${inFolder.length === 1 ? 'design' : 'designs'}`,
       imageURL: cover?.path ?? '',
+      icon: 'folder',
     }
   })
   return {
     summary: `${live.length} ${live.length === 1 ? 'design' : 'designs'} across ${folders.length} spaces`,
-    folderDrafts: [{ name: '' }],
     collections: [...builtIn, ...visibleFolders],
     folderNotice:
       folders.length > visibleFolders.length
         ? `Showing ${visibleFolders.length} of ${folders.length} spaces.`
         : '',
-    emptyNotices:
+    emptyStates:
       live.length === 0
         ? [
             {
-              title: 'Start with a room photo',
-              message:
-                'Import a room, exterior, backyard, or floorplan from the desktop app to begin.',
+              title: 'No designs yet',
+              description:
+                'Generate from a prompt on iPhone, or import a room photo from Redecorate on your Mac.',
             },
           ]
         : [],
@@ -225,7 +231,13 @@ export function projectNativeCollection(
       ? [{ folderId: selectedFolder.id, name: selectedFolder.name }]
       : [],
     folderDeleteActions: selectedFolder
-      ? [{ folderId: selectedFolder.id, label: 'Delete space' }]
+      ? [
+          {
+            folderId: selectedFolder.id,
+            folderName: selectedFolder.name,
+            label: 'Delete space',
+          },
+        ]
       : [],
     truncationNotice:
       selected.length > visible.length
@@ -276,6 +288,14 @@ export function projectNativeDesign(
     id: design.id,
     title: design.title || 'Untitled design',
     imageURL: heroPath ?? '',
+    displayedIterationId: displayed?.id ?? '',
+    canCancel: status === 'generating',
+    canRetry: status === 'failed',
+    canFavorite: status === 'ready',
+    canRemix: status === 'ready' && Boolean(displayed),
+    canManage: true,
+    favoriteLabel: design.favorite ? 'Remove favorite' : 'Favorite',
+    favoriteValue: !design.favorite,
     stateTags: [
       status === 'generating'
         ? 'Rendering'

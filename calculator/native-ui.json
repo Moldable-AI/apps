@@ -10,6 +10,36 @@
       "root": "calculate-root",
       "query": { "method": "calculator.ui.read", "params": { "view": "calc" } },
       "initialData": { "draft": { "expression": "", "angleMode": "deg" } },
+      "headerActions": [
+        {
+          "id": "convert",
+          "label": "Convert",
+          "icon": "arrow.left.arrow.right",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "convert",
+                "displayLabel": "Open unit converter"
+              }
+            }
+          }
+        },
+        {
+          "id": "history",
+          "label": "History",
+          "icon": "clock.arrow.circlepath",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "history",
+                "displayLabel": "Open calculator history"
+              }
+            }
+          }
+        }
+      ],
       "components": [
         {
           "id": "calculate-root",
@@ -22,8 +52,7 @@
             "success-notices",
             "empty-states",
             "recent-header",
-            "recent-list",
-            "destinations"
+            "recent-list"
           ]
         },
         {
@@ -143,17 +172,22 @@
           "component": "List",
           "children": {
             "path": "/data/recentEntries",
-            "componentId": "recent-row"
+            "componentId": "recent-item"
           }
+        },
+        {
+          "id": "recent-item",
+          "component": "Column",
+          "children": ["recent-row", "recent-divider"]
         },
         {
           "id": "recent-row",
           "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "expression" },
+          "title": { "path": "expressionExcerpt" },
           "subtitle": { "path": "result" },
           "metadata": { "path": "createdLabel" },
-          "leadingIcon": "function",
+          "trailingText": { "path": "kindLabel" },
           "disclosureIndicator": true,
           "action": {
             "event": {
@@ -161,46 +195,12 @@
               "context": {
                 "moldableAppRouteId": "history-entry",
                 "entryId": { "path": "id" },
-                "displayLabel": "Open recent calculation"
+                "displayLabel": { "path": "displayLabel" }
               }
             }
           }
         },
-        {
-          "id": "destinations",
-          "component": "Row",
-          "children": ["convert-button", "history-button"]
-        },
-        {
-          "id": "convert-button",
-          "component": "Button",
-          "child": "convert-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "convert",
-                "displayLabel": "Open unit converter"
-              }
-            }
-          }
-        },
-        { "id": "convert-label", "component": "Text", "text": "Convert units" },
-        {
-          "id": "history-button",
-          "component": "Button",
-          "child": "history-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "history",
-                "displayLabel": "Open calculator history"
-              }
-            }
-          }
-        },
-        { "id": "history-label", "component": "Text", "text": "History" }
+        { "id": "recent-divider", "component": "Divider", "axis": "horizontal" }
       ]
     },
     {
@@ -211,76 +211,19 @@
         "method": "calculator.ui.read",
         "params": { "view": "convert" }
       },
-      "initialData": {
-        "draft": { "value": 1 },
-        "conversionOptions": [
-          {
-            "label": "Kilometres → miles",
-            "from": "km",
-            "to": "mi",
-            "category": "length"
-          },
-          {
-            "label": "Miles → kilometres",
-            "from": "mi",
-            "to": "km",
-            "category": "length"
-          },
-          {
-            "label": "Kilograms → pounds",
-            "from": "kg",
-            "to": "lb",
-            "category": "mass"
-          },
-          {
-            "label": "Pounds → kilograms",
-            "from": "lb",
-            "to": "kg",
-            "category": "mass"
-          },
-          {
-            "label": "Celsius → Fahrenheit",
-            "from": "C",
-            "to": "F",
-            "category": "temperature"
-          },
-          {
-            "label": "Fahrenheit → Celsius",
-            "from": "F",
-            "to": "C",
-            "category": "temperature"
-          }
-        ]
-      },
       "components": [
         {
           "id": "convert-root",
           "component": "Column",
           "children": [
-            "convert-value",
-            "convert-help",
             "conversion-header",
-            "conversion-options",
+            "conversion-pair",
+            "convert-value",
+            "convert-toolbar",
             "conversion-results",
             "conversion-success",
             "conversion-empty"
           ]
-        },
-        {
-          "id": "convert-value",
-          "component": "Stepper",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "label": "Value",
-          "value": { "path": "/draft/value" },
-          "minimum": -10000,
-          "maximum": 10000,
-          "step": 1
-        },
-        {
-          "id": "convert-help",
-          "component": "Text",
-          "text": "Set a value, then choose a direction.",
-          "variant": "caption"
         },
         {
           "id": "conversion-header",
@@ -290,35 +233,71 @@
           "subtitle": "Length, mass, and temperature"
         },
         {
-          "id": "conversion-options",
-          "component": "List",
-          "children": {
-            "path": "/conversionOptions",
-            "componentId": "conversion-button"
-          }
+          "id": "conversion-pair",
+          "component": "ChoicePicker",
+          "label": "Category and pair",
+          "value": { "path": "/data/draft/conversionPair" },
+          "variant": "mutuallyExclusive",
+          "displayStyle": "chips",
+          "options": [
+            {
+              "label": { "path": "/data/conversionOptions/0/label" },
+              "value": "length-km-mi"
+            },
+            {
+              "label": { "path": "/data/conversionOptions/1/label" },
+              "value": "length-mi-km"
+            },
+            {
+              "label": { "path": "/data/conversionOptions/2/label" },
+              "value": "mass-kg-lb"
+            },
+            {
+              "label": { "path": "/data/conversionOptions/3/label" },
+              "value": "mass-lb-kg"
+            },
+            {
+              "label": { "path": "/data/conversionOptions/4/label" },
+              "value": "temperature-c-f"
+            },
+            {
+              "label": { "path": "/data/conversionOptions/5/label" },
+              "value": "temperature-f-c"
+            }
+          ]
         },
         {
-          "id": "conversion-button",
-          "component": "Button",
-          "child": "conversion-button-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "convert-units",
-                "value": { "path": "/draft/value" },
-                "from": { "path": "from" },
-                "to": { "path": "to" },
-                "category": { "path": "category" },
-                "displayLabel": { "path": "label" }
+          "id": "convert-value",
+          "component": "Stepper",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Value",
+          "value": { "path": "/data/draft/value" },
+          "minimum": -10000,
+          "maximum": 10000,
+          "step": 1
+        },
+        {
+          "id": "convert-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Convert",
+              "icon": "arrow.left.arrow.right",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "convert-units",
+                    "value": { "path": "/data/draft/value" },
+                    "pair": { "path": "/data/draft/conversionPair/0" },
+                    "displayLabel": "Convert selected units"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "conversion-button-label",
-          "component": "Text",
-          "text": { "path": "label" }
+          ]
         },
         {
           "id": "conversion-results",
@@ -434,17 +413,21 @@
         {
           "id": "history-list",
           "component": "List",
-          "children": { "path": "/data/entries", "componentId": "history-row" }
+          "children": { "path": "/data/entries", "componentId": "history-item" }
+        },
+        {
+          "id": "history-item",
+          "component": "Column",
+          "children": ["history-row", "history-divider"]
         },
         {
           "id": "history-row",
           "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "expression" },
+          "title": { "path": "expressionExcerpt" },
           "subtitle": { "path": "result" },
           "metadata": { "path": "createdLabel" },
           "trailingText": { "path": "kindLabel" },
-          "leadingIcon": "function",
           "disclosureIndicator": true,
           "action": {
             "event": {
@@ -452,7 +435,7 @@
               "context": {
                 "moldableAppRouteId": "history-entry",
                 "entryId": { "path": "id" },
-                "displayLabel": "Open calculation"
+                "displayLabel": { "path": "displayLabel" }
               }
             }
           },
@@ -467,12 +450,18 @@
                   "context": {
                     "moldableAppActionId": "delete-entry",
                     "entryId": { "path": "id" },
-                    "displayLabel": "Delete calculation"
+                    "expressionExcerpt": { "path": "expressionExcerpt" },
+                    "displayLabel": { "path": "deleteDisplayLabel" }
                   }
                 }
               }
             }
           ]
+        },
+        {
+          "id": "history-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "history-empty",
@@ -508,6 +497,7 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "clear-history",
+                "count": { "path": "count" },
                 "displayLabel": "Clear calculation history"
               }
             }
@@ -522,7 +512,7 @@
     },
     {
       "id": "history-results",
-      "title": "Search Results",
+      "title": "Results",
       "root": "history-results-root",
       "query": {
         "method": "calculator.ui.read",
@@ -549,18 +539,22 @@
           "component": "List",
           "children": {
             "path": "/data/entries",
-            "componentId": "history-result-row"
+            "componentId": "history-result-item"
           }
+        },
+        {
+          "id": "history-result-item",
+          "component": "Column",
+          "children": ["history-result-row", "history-result-divider"]
         },
         {
           "id": "history-result-row",
           "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "expression" },
+          "title": { "path": "expressionExcerpt" },
           "subtitle": { "path": "result" },
           "metadata": { "path": "createdLabel" },
           "trailingText": { "path": "kindLabel" },
-          "leadingIcon": "function",
           "disclosureIndicator": true,
           "action": {
             "event": {
@@ -568,7 +562,7 @@
               "context": {
                 "moldableAppRouteId": "history-entry",
                 "entryId": { "path": "id" },
-                "displayLabel": "Open calculation"
+                "displayLabel": { "path": "displayLabel" }
               }
             }
           },
@@ -583,12 +577,18 @@
                   "context": {
                     "moldableAppActionId": "delete-entry",
                     "entryId": { "path": "id" },
-                    "displayLabel": "Delete calculation"
+                    "expressionExcerpt": { "path": "expressionExcerpt" },
+                    "displayLabel": { "path": "deleteDisplayLabel" }
                   }
                 }
               }
             }
           ]
+        },
+        {
+          "id": "history-result-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "history-results-empty",
@@ -676,7 +676,10 @@
               "context": {
                 "moldableAppActionId": "delete-entry",
                 "entryId": { "path": "/data/entry/id" },
-                "displayLabel": "Delete calculation"
+                "expressionExcerpt": {
+                  "path": "/data/entry/expressionExcerpt"
+                },
+                "displayLabel": { "path": "/data/entry/deleteDisplayLabel" }
               }
             }
           }
@@ -698,19 +701,21 @@
         "angleMode": { "$context": "angleMode" },
         "record": true
       },
-      "risk": "low"
+      "risk": "low",
+      "refreshRoute": "calculate",
+      "successMessage": "Calculation complete"
     },
     {
       "id": "convert-units",
       "method": "calculator.convert.units",
       "params": {
         "value": { "$context": "value" },
-        "from": { "$context": "from" },
-        "to": { "$context": "to" },
-        "category": { "$context": "category" },
+        "pair": { "$context": "pair" },
         "record": true
       },
-      "risk": "low"
+      "risk": "low",
+      "refreshRoute": "convert",
+      "successMessage": "Conversion complete"
     },
     {
       "id": "delete-entry",
@@ -719,8 +724,12 @@
       "risk": "destructive",
       "refreshRoute": "history",
       "confirmation": {
-        "title": "Delete this calculation?",
-        "message": "This saved calculation or conversion will be permanently removed from this workspace.",
+        "title": ["Delete “", { "$context": "expressionExcerpt" }, "”?"],
+        "message": [
+          "The saved result for “",
+          { "$context": "expressionExcerpt" },
+          "” will be permanently removed from this workspace."
+        ],
         "confirmLabel": "Delete calculation"
       },
       "successMessage": "Calculation deleted"
@@ -732,14 +741,21 @@
       "risk": "destructive",
       "refreshRoute": "history",
       "confirmation": {
-        "title": "Clear calculation history?",
-        "message": "This permanently deletes every saved calculation and conversion in this workspace.",
+        "title": ["Delete ", { "$context": "count" }, " saved results?"],
+        "message": [
+          "This permanently deletes all ",
+          { "$context": "count" },
+          " saved calculations and conversions in this workspace."
+        ],
         "confirmLabel": "Clear history"
       },
       "successMessage": "Calculation history cleared"
     }
   ],
   "limitations": [
-    "The mobile converter focuses on common length, mass, and temperature pairs; currency and the complete unit catalog remain on desktop."
+    "The iPhone converter offers six common length, mass, and temperature pairs; the desktop app retains all unit categories, unit swapping, and live currency rates.",
+    "The desktop scientific and everyday keypads remain Mac-only until NativeUI has a local expression-editing keypad contract.",
+    "Opening a saved result is read-only on iPhone; reusing it as an editable calculation remains on desktop until routes can seed writable drafts.",
+    "Dedicated Copy and Share controls require native pasteboard and share-sheet intents; result text remains selectable."
   ]
 }

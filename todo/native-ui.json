@@ -3,7 +3,7 @@
   "mode": "native",
   "description": "A fast mobile Todo client with clear active and completed views, task details, and reversible completion controls.",
   "limitations": [
-    "Due-date editing remains on desktop until the native date/timezone contract is validated; permanent deletion is available only through the package-authored destructive confirmation."
+    "Bulk Clear completed and desktop keyboard/command-palette shortcuts remain Mac-only; permanent single-todo deletion is available through package-authored record-specific confirmation."
   ],
   "entryRoute": "all",
   "routes": [
@@ -35,14 +35,18 @@
         {
           "id": "all-root",
           "component": "Column",
-          "children": [
-            "overview-label",
-            "active-open",
-            "completed-open",
-            "all-label",
-            "todos",
-            "empty-note",
-            "all-truncation"
+          "children": ["all-filter", "todos", "empty-note", "all-truncation"]
+        },
+        {
+          "id": "all-filter",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Todos",
+          "value": { "path": "/data/view" },
+          "options": [
+            { "label": "All", "value": "all" },
+            { "label": "Active", "value": "active" },
+            { "label": "Completed", "value": "completed" }
           ]
         },
         {
@@ -60,7 +64,10 @@
           "action": {
             "event": {
               "name": "moldableAppNavigate",
-              "context": { "moldableAppRouteId": "active" }
+              "context": {
+                "moldableAppRouteId": "active",
+                "displayLabel": "Open active todos"
+              }
             }
           }
         },
@@ -81,7 +88,10 @@
           "action": {
             "event": {
               "name": "moldableAppNavigate",
-              "context": { "moldableAppRouteId": "completed" }
+              "context": {
+                "moldableAppRouteId": "completed",
+                "displayLabel": "Open completed todos"
+              }
             }
           }
         },
@@ -104,33 +114,68 @@
         {
           "id": "todos",
           "component": "List",
-          "children": { "path": "/data/todos", "componentId": "todo-button" }
+          "children": { "path": "/data/todos", "componentId": "todo-item" }
         },
         {
-          "id": "todo-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "todo-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "detail",
-                "todoId": { "path": "id" }
-              }
-            }
-          }
+          "id": "todo-item",
+          "component": "Column",
+          "children": ["todo-row", "todo-divider"]
         },
         {
           "id": "todo-row",
           "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
-          "subtitle": { "path": "dueDateLabel" },
+          "subtitle": { "path": "completionLabel" },
           "metadata": { "path": "priorityLabel" },
-          "trailingText": { "path": "completionLabel" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "trailingText": { "path": "dueDateLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "detail",
+                "todoId": { "path": "id" },
+                "displayLabel": { "path": "openDisplayLabel" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": { "path": "stateActionLabel" },
+              "icon": { "path": "stateActionIcon" },
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-completed-all",
+                    "id": { "path": "id" },
+                    "completed": { "path": "nextCompleted" },
+                    "displayLabel": { "path": "stateActionDisplayLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-todo-all",
+                    "id": { "path": "id" },
+                    "titleExcerpt": { "path": "titleExcerpt" },
+                    "displayLabel": { "path": "deleteDisplayLabel" }
+                  }
+                }
+              }
+            }
+          ]
         },
+        { "id": "todo-divider", "component": "Divider", "axis": "horizontal" },
         {
           "id": "empty-note",
           "component": "List",
@@ -186,31 +231,71 @@
         {
           "id": "active-list",
           "component": "List",
-          "children": { "path": "/data/todos", "componentId": "active-button" }
+          "children": { "path": "/data/todos", "componentId": "active-item" }
         },
         {
-          "id": "active-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "active-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "detail",
-                "todoId": { "path": "id" }
-              }
-            }
-          }
+          "id": "active-item",
+          "component": "Column",
+          "children": ["active-row", "active-divider"]
         },
         {
           "id": "active-row",
           "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
-          "subtitle": { "path": "dueDateLabel" },
+          "subtitle": "Active",
           "metadata": { "path": "priorityLabel" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "trailingText": { "path": "dueDateLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "detail",
+                "todoId": { "path": "id" },
+                "displayLabel": { "path": "openDisplayLabel" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Complete",
+              "icon": "checkmark.circle",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-completed-active",
+                    "id": { "path": "id" },
+                    "completed": true,
+                    "displayLabel": { "path": "completeDisplayLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-todo-active",
+                    "id": { "path": "id" },
+                    "titleExcerpt": { "path": "titleExcerpt" },
+                    "displayLabel": { "path": "deleteDisplayLabel" }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "active-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "active-empty",
@@ -267,25 +352,12 @@
         {
           "id": "completed-list",
           "component": "List",
-          "children": {
-            "path": "/data/todos",
-            "componentId": "completed-button"
-          }
+          "children": { "path": "/data/todos", "componentId": "completed-item" }
         },
         {
-          "id": "completed-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "completed-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "detail",
-                "todoId": { "path": "id" }
-              }
-            }
-          }
+          "id": "completed-item",
+          "component": "Column",
+          "children": ["completed-row", "completed-divider"]
         },
         {
           "id": "completed-row",
@@ -293,9 +365,58 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": "Completed",
-          "metadata": { "path": "updatedAtLabel" },
-          "trailingText": { "path": "priorityLabel" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "metadata": { "path": "priorityLabel" },
+          "trailingText": { "path": "dueDateLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "detail",
+                "todoId": { "path": "id" },
+                "displayLabel": { "path": "openDisplayLabel" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Reopen",
+              "icon": "arrow.uturn.backward.circle",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-completed-completed",
+                    "id": { "path": "id" },
+                    "completed": false,
+                    "displayLabel": { "path": "reopenDisplayLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-todo-completed",
+                    "id": { "path": "id" },
+                    "titleExcerpt": { "path": "titleExcerpt" },
+                    "displayLabel": { "path": "deleteDisplayLabel" }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "completed-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "completed-empty",
@@ -334,15 +455,7 @@
         {
           "id": "detail-root",
           "component": "Column",
-          "children": [
-            "detail-title",
-            "detail-card",
-            "edit-open",
-            "state-actions-label",
-            "state-actions",
-            "delete-todo",
-            "state-note"
-          ]
+          "children": ["detail-title", "detail-card", "detail-toolbar"]
         },
         {
           "id": "detail-title",
@@ -391,93 +504,77 @@
           "value": { "path": "/data/createdAtLabel" }
         },
         {
-          "id": "edit-open",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "edit-open-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit",
-                "todoId": { "path": "/data/id" },
-                "displayLabel": "Edit todo"
+          "id": "detail-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Complete",
+              "icon": "checkmark.circle",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canComplete" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-completed",
+                    "id": { "path": "/data/id" },
+                    "completed": true,
+                    "displayLabel": { "path": "/data/completeDisplayLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Reopen",
+              "icon": "arrow.uturn.backward.circle",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canReopen" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-completed",
+                    "id": { "path": "/data/id" },
+                    "completed": false,
+                    "displayLabel": { "path": "/data/reopenDisplayLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Edit",
+              "icon": "square.and.pencil",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit",
+                    "todoId": { "path": "/data/id" },
+                    "displayLabel": { "path": "/data/editDisplayLabel" }
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "edit-open-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Edit todo",
-          "subtitle": "Change title or priority",
-          "leadingIcon": "square.and.pencil"
-        },
-        {
-          "id": "state-actions-label",
-          "component": "SectionHeader",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Status"
-        },
-        {
-          "id": "state-actions",
-          "component": "List",
-          "direction": "horizontal",
-          "children": {
-            "path": "/data/statusActions",
-            "componentId": "status-action"
-          }
-        },
-        {
-          "id": "status-action",
-          "component": "Button",
-          "variant": "primary",
-          "child": "status-action-text",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "set-completed",
-                "id": { "path": "id" },
-                "completed": { "path": "completed" }
+          ],
+          "menuActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-todo",
+                    "id": { "path": "/data/id" },
+                    "titleExcerpt": { "path": "/data/titleExcerpt" },
+                    "displayLabel": { "path": "/data/deleteDisplayLabel" }
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "status-action-text",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "delete-todo",
-          "component": "Button",
-          "variant": "default",
-          "child": "delete-todo-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-todo",
-                "id": { "path": "/data/id" },
-                "displayLabel": "Delete todo"
-              }
-            }
-          }
-        },
-        {
-          "id": "delete-todo-label",
-          "component": "Text",
-          "text": "Delete todo"
-        },
-        {
-          "id": "state-note",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "message": "The status above is reloaded from Todo after every completion change.",
-          "icon": "checkmark.circle",
-          "tone": "success"
+          ]
         }
       ]
     },
@@ -485,19 +582,27 @@
       "id": "create",
       "title": "New todo",
       "root": "create-root",
-      "initialData": { "draft": { "title": "", "priority": "medium" } },
+      "query": {
+        "method": "todo.native.draft",
+        "params": { "mode": "create" }
+      },
       "components": [
         {
           "id": "create-root",
           "component": "Column",
-          "children": ["create-title", "create-priority", "create-submit"]
+          "children": [
+            "create-title",
+            "create-priority",
+            "create-due",
+            "create-submit"
+          ]
         },
         {
           "id": "create-title",
           "component": "TextField",
           "label": "Title",
           "placeholder": "What needs doing?",
-          "value": { "path": "/draft/title" },
+          "value": { "path": "/data/draft/title" },
           "variant": "shortText"
         },
         {
@@ -505,12 +610,20 @@
           "component": "SegmentedControl",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Priority",
-          "value": { "path": "/draft/priority" },
+          "value": { "path": "/data/draft/priority" },
           "options": [
             { "label": "Low", "value": "low" },
             { "label": "Medium", "value": "medium" },
             { "label": "High", "value": "high" }
           ]
+        },
+        {
+          "id": "create-due",
+          "component": "DateTimeInput",
+          "label": "Due date",
+          "value": { "path": "/data/draft/dueDate" },
+          "enableDate": true,
+          "enableTime": true
         },
         {
           "id": "create-submit",
@@ -521,7 +634,7 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/draft/title" } }
+                "args": { "value": { "path": "/data/draft/title" } }
               },
               "message": "Enter a todo title."
             }
@@ -531,8 +644,9 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "create-todo",
-                "title": { "path": "/draft/title" },
-                "priority": { "path": "/draft/priority" },
+                "title": { "path": "/data/draft/title" },
+                "priority": { "path": "/data/draft/priority" },
+                "dueDate": { "path": "/data/draft/dueDate" },
                 "displayLabel": "Create todo"
               }
             }
@@ -550,20 +664,20 @@
       "title": "Edit todo",
       "root": "edit-root",
       "query": {
-        "method": "todo.get",
-        "params": { "id": { "$route": "todoId" } }
+        "method": "todo.native.draft",
+        "params": { "mode": "edit", "id": { "$route": "todoId" } }
       },
       "components": [
         {
           "id": "edit-root",
           "component": "Column",
-          "children": ["edit-title", "edit-priority", "edit-submit"]
+          "children": ["edit-title", "edit-priority", "edit-due", "edit-submit"]
         },
         {
           "id": "edit-title",
           "component": "TextField",
           "label": "Title",
-          "value": { "path": "/data/title" },
+          "value": { "path": "/data/draft/title" },
           "variant": "shortText"
         },
         {
@@ -571,12 +685,20 @@
           "component": "SegmentedControl",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Priority",
-          "value": { "path": "/data/priority" },
+          "value": { "path": "/data/draft/priority" },
           "options": [
             { "label": "Low", "value": "low" },
             { "label": "Medium", "value": "medium" },
             { "label": "High", "value": "high" }
           ]
+        },
+        {
+          "id": "edit-due",
+          "component": "DateTimeInput",
+          "label": "Due date",
+          "value": { "path": "/data/draft/dueDate" },
+          "enableDate": true,
+          "enableTime": true
         },
         {
           "id": "edit-submit",
@@ -587,7 +709,7 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/data/title" } }
+                "args": { "value": { "path": "/data/draft/title" } }
               },
               "message": "Enter a todo title."
             }
@@ -598,8 +720,9 @@
               "context": {
                 "moldableAppActionId": "save-todo",
                 "id": { "path": "/data/id" },
-                "title": { "path": "/data/title" },
-                "priority": { "path": "/data/priority" },
+                "title": { "path": "/data/draft/title" },
+                "priority": { "path": "/data/draft/priority" },
+                "dueDate": { "path": "/data/draft/dueDate" },
                 "displayLabel": "Save todo"
               }
             }
@@ -622,11 +745,45 @@
       "successMessage": "Todo updated"
     },
     {
+      "id": "set-completed-all",
+      "method": "todo.complete",
+      "params": {
+        "id": { "$context": "id" },
+        "completed": { "$context": "completed" }
+      },
+      "risk": "low",
+      "refreshRoute": "all",
+      "successMessage": "Todo updated"
+    },
+    {
+      "id": "set-completed-active",
+      "method": "todo.complete",
+      "params": {
+        "id": { "$context": "id" },
+        "completed": { "$context": "completed" }
+      },
+      "risk": "low",
+      "refreshRoute": "active",
+      "successMessage": "Todo completed"
+    },
+    {
+      "id": "set-completed-completed",
+      "method": "todo.complete",
+      "params": {
+        "id": { "$context": "id" },
+        "completed": { "$context": "completed" }
+      },
+      "risk": "low",
+      "refreshRoute": "completed",
+      "successMessage": "Todo reopened"
+    },
+    {
       "id": "create-todo",
       "method": "todo.create",
       "params": {
         "title": { "$context": "title" },
-        "priority": { "$context": "priority" }
+        "priority": { "$context": "priority" },
+        "dueDate": { "$context": "dueDate" }
       },
       "risk": "important",
       "refreshRoute": "all",
@@ -638,7 +795,8 @@
       "params": {
         "id": { "$context": "id" },
         "title": { "$context": "title" },
-        "priority": { "$context": "priority" }
+        "priority": { "$context": "priority" },
+        "dueDate": { "$context": "dueDate" }
       },
       "risk": "important",
       "refreshRoute": "detail",
@@ -651,8 +809,63 @@
       "risk": "destructive",
       "refreshRoute": "all",
       "confirmation": {
-        "title": "Delete todo?",
-        "message": "This permanently removes this todo from the current workspace.",
+        "title": ["Delete “", { "$context": "titleExcerpt" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "titleExcerpt" },
+          "” from the current workspace."
+        ],
+        "confirmLabel": "Delete todo"
+      },
+      "successMessage": "Todo deleted"
+    },
+    {
+      "id": "delete-todo-all",
+      "method": "todo.delete",
+      "params": { "id": { "$context": "id" } },
+      "risk": "destructive",
+      "refreshRoute": "all",
+      "confirmation": {
+        "title": ["Delete “", { "$context": "titleExcerpt" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "titleExcerpt" },
+          "” from the current workspace."
+        ],
+        "confirmLabel": "Delete todo"
+      },
+      "successMessage": "Todo deleted"
+    },
+    {
+      "id": "delete-todo-active",
+      "method": "todo.delete",
+      "params": { "id": { "$context": "id" } },
+      "risk": "destructive",
+      "refreshRoute": "active",
+      "confirmation": {
+        "title": ["Delete “", { "$context": "titleExcerpt" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "titleExcerpt" },
+          "” from the current workspace."
+        ],
+        "confirmLabel": "Delete todo"
+      },
+      "successMessage": "Todo deleted"
+    },
+    {
+      "id": "delete-todo-completed",
+      "method": "todo.delete",
+      "params": { "id": { "$context": "id" } },
+      "risk": "destructive",
+      "refreshRoute": "completed",
+      "confirmation": {
+        "title": ["Delete “", { "$context": "titleExcerpt" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "titleExcerpt" },
+          "” from the current workspace."
+        ],
         "confirmLabel": "Delete todo"
       },
       "successMessage": "Todo deleted"

@@ -62,9 +62,12 @@ import {
 } from './store'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { cors } from 'hono/cors'
 import { z } from 'zod'
 
 export const app = new Hono()
+
+app.use('/api/*', cors())
 
 app.use('/api/moldable/today', async (c, next) => {
   if (c.req.method !== 'GET') {
@@ -1040,7 +1043,8 @@ async function dispatch(
           id: deck.id,
           title: deck.title,
           subtitle: deck.subtitle ?? '',
-          detail: `${slides.length} ${slides.length === 1 ? 'slide' : 'slides'} · ${deck.density === 'high' ? 'Reading-first' : 'Speaker-led'}`,
+          deckName: deck.title,
+          detail: `${slides.length} ${slides.length === 1 ? 'slide' : 'slides'} · ${deck.density === 'high' ? 'Reading-first' : 'Speaker-led'} · ${deck.published ? 'Published' : 'Draft'}`,
           publishLabel: deck.published
             ? 'Published'
             : deck.publishPending
@@ -1051,6 +1055,17 @@ async function dispatch(
             : deck.publishPending
               ? 'pending'
               : 'neutral',
+          publishPending: deck.publishPending,
+          publishPendingBadges: deck.publishPending
+            ? [
+                {
+                  text: 'Publish requested — waiting for your Mac',
+                  icon: 'clock.arrow.circlepath',
+                },
+              ]
+            : [],
+          canPublish: !deck.publishPending && !deck.published,
+          canUnpublish: !deck.publishPending && Boolean(deck.published),
           publishActions:
             !deck.publishPending && !deck.published
               ? [{ id: deck.id, label: 'Publish deck' }]
@@ -1085,6 +1100,7 @@ async function dispatch(
         slideId: slide.slideId,
         slideIndex: index,
         title: slide.title,
+        slideName: slide.title,
         position: `Slide ${index + 1} of ${slides.length}`,
         summary: slide.summary,
         notes: slide.notes,

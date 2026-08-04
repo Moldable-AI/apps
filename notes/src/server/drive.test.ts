@@ -111,6 +111,7 @@ describe('Notes drive contract', () => {
       await rpc('notes.create', {
         title: 'Native route proof',
         content: '# Mobile\n\nA searchable native note.',
+        labels: ['mobile'],
       })
     ).json()
     const noteId = created.result.id as string
@@ -124,6 +125,10 @@ describe('Notes drive contract', () => {
       ]),
     )
     expect(home.result.emptyStates).toEqual([])
+    expect(home.result).toMatchObject({
+      archivedCountLabel: expect.any(String),
+      trashCountLabel: expect.any(String),
+    })
 
     const results = await (
       await rpc('notes.native.read', {
@@ -143,13 +148,30 @@ describe('Notes drive contract', () => {
       title: 'Native route proof',
       contentDisplay: '# Mobile\n\nA searchable native note.',
       truncationNotice: '',
+      labelChoices: ['label-1'],
     })
+    expect(note.result.labelOptionLabels).toHaveLength(8)
+    expect(note.result.labelOptionLabels[0]).toBe('mobile')
     expect(home.result.notes).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: noteId, leadingIcon: 'note.text' }),
+        expect.objectContaining({
+          id: noteId,
+          canPin: true,
+          canUnpin: false,
+          nextPinned: true,
+        }),
       ]),
     )
     expect(note.result.updatedAtLabel).toBeTruthy()
+
+    const labelsUpdated = await rpc('notes.native.updateLabels', {
+      id: noteId,
+      labelChoices: [],
+    })
+    expect(await labelsUpdated.json()).toMatchObject({
+      ok: true,
+      result: { id: noteId, labels: [] },
+    })
   })
 
   it('creates and opens a note as one voice-safe outcome', async () => {
@@ -228,6 +250,13 @@ describe('Notes drive contract', () => {
       ok: true,
       result: { id: noteId, isDeleted: true, isPinned: false },
     })
+
+    const trash = await (
+      await rpc('notes.native.read', { route: 'home', view: 'trash' })
+    ).json()
+    expect(trash.result.notes).toEqual([
+      expect.objectContaining({ id: noteId, status: 'Trash' }),
+    ])
 
     const restoreResponse = await rpc('notes.restore', { id: noteId })
     expect(await restoreResponse.json()).toMatchObject({

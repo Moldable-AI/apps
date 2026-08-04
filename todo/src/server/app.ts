@@ -114,6 +114,13 @@ const nativeReadParamsSchema = z
   })
   .strict()
 
+const nativeDraftParamsSchema = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('create') }).strict(),
+  z
+    .object({ mode: z.literal('edit'), id: z.string().trim().min(1).max(160) })
+    .strict(),
+])
+
 const TODO_UI_VIEW_DESCRIPTIONS = [
   {
     id: 'all',
@@ -205,9 +212,19 @@ function formatTodoDate(value: string | null) {
   }).format(date)
 }
 
+function boundedTitle(value: string, maximumLength = 80) {
+  const compact = value.replace(/\s+/g, ' ').trim()
+  if (!compact) return 'Untitled todo'
+  return compact.length <= maximumLength
+    ? compact
+    : `${compact.slice(0, maximumLength - 1).trimEnd()}…`
+}
+
 function nativeTodo(todo: Todo) {
+  const titleExcerpt = boundedTitle(todo.title)
   return {
     ...todo,
+    titleExcerpt,
     dueDateLabel: formatTodoDate(todo.dueDate),
     priorityLabel:
       todo.priority.charAt(0).toUpperCase() + todo.priority.slice(1),
@@ -215,13 +232,21 @@ function nativeTodo(todo: Todo) {
     completedLabel: todo.completed ? 'Yes' : 'No',
     createdAtLabel: formatTodoDate(todo.createdAt),
     updatedAtLabel: formatTodoDate(todo.updatedAt),
-    leadingIcon: todo.completed
-      ? 'checkmark.circle.fill'
-      : todo.priority === 'high'
-        ? 'exclamationmark.circle.fill'
-        : todo.dueDate
-          ? 'calendar.badge.clock'
-          : 'circle',
+    canComplete: !todo.completed,
+    canReopen: todo.completed,
+    nextCompleted: !todo.completed,
+    stateActionLabel: todo.completed ? 'Reopen' : 'Complete',
+    stateActionIcon: todo.completed
+      ? 'arrow.uturn.backward.circle'
+      : 'checkmark.circle',
+    openDisplayLabel: `Open todo: ${boundedTitle(todo.title, 48)}`,
+    completeDisplayLabel: `Mark complete: ${boundedTitle(todo.title, 48)}`,
+    reopenDisplayLabel: `Reopen todo: ${boundedTitle(todo.title, 48)}`,
+    stateActionDisplayLabel: todo.completed
+      ? `Reopen todo: ${boundedTitle(todo.title, 48)}`
+      : `Mark complete: ${boundedTitle(todo.title, 48)}`,
+    editDisplayLabel: `Edit todo: ${boundedTitle(todo.title, 48)}`,
+    deleteDisplayLabel: `Delete todo: ${boundedTitle(todo.title, 48)}`,
     statusActions: [
       {
         label: todo.completed ? 'Reopen' : 'Mark complete',
@@ -274,7 +299,7 @@ function readTodoView(
                   ? 'Completed todos will collect here.'
                   : view === 'active'
                     ? 'You are caught up in this workspace.'
-                    : 'Add your first todo from the desktop app.',
+                    : 'Add your first todo with New todo.',
             },
           ]
         : [],
@@ -638,6 +663,43 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
+    if (body.method === 'todo.native.draft') {
+      const params = nativeDraftParamsSchema.parse(body.params)
+      if (params.mode === 'create') {
+        return c.json({
+          ok: true,
+          result: {
+            draft: { title: '', priority: 'medium', dueDate: '' },
+          },
+        })
+      }
+
+      const todo = todos.find((item) => item.id === params.id)
+      if (!todo) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'todo_not_found',
+              message: `Todo ${params.id} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      return c.json({
+        ok: true,
+        result: {
+          id: todo.id,
+          draft: {
+            title: todo.title,
+            priority: todo.priority,
+            dueDate: todo.dueDate ?? '',
+          },
+        },
+      })
+    }
+
     if (body.method === 'todo.list' || body.method === 'todo.search') {
       const params = todoListParamsSchema.parse(body.params)
       return c.json({ ok: true, result: filterTodos(todos, params) })
@@ -671,7 +733,7 @@ app.post('/api/moldable/rpc', async (c) => {
         title: params.title,
         completed: params.completed ?? false,
         priority: params.priority ?? 'medium',
-        dueDate: params.dueDate ?? null,
+        dueDate: params.dueDate || null,
         createdAt: now,
         updatedAt: now,
       }
@@ -702,7 +764,7 @@ app.post('/api/moldable/rpc', async (c) => {
         ...('title' in params ? { title: params.title } : {}),
         ...('completed' in params ? { completed: params.completed } : {}),
         ...('priority' in params ? { priority: params.priority } : {}),
-        ...('dueDate' in params ? { dueDate: params.dueDate } : {}),
+        ...('dueDate' in params ? { dueDate: params.dueDate || null } : {}),
         updatedAt: new Date().toISOString(),
       }
 

@@ -39,6 +39,10 @@
                   "type": "string",
                   "enum": ["home", "search", "note"]
                 },
+                "view": {
+                  "type": "string",
+                  "enum": ["active", "archived", "trash"]
+                },
                 "id": {
                   "type": "string"
                 },
@@ -206,6 +210,60 @@
             }
           },
           {
+            "id": "notes.native.updateLabels",
+            "risk": "important",
+            "surfaces": ["nativeUI"],
+            "name": "Update note labels",
+            "description": "Resolve a bounded set of native label slots and replace one note's labels.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "labelChoices": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "label-1",
+                      "label-2",
+                      "label-3",
+                      "label-4",
+                      "label-5",
+                      "label-6",
+                      "label-7",
+                      "label-8"
+                    ]
+                  }
+                }
+              },
+              "required": ["id", "labelChoices"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "notes.native.setPin",
+            "risk": "low",
+            "surfaces": ["nativeUI"],
+            "name": "Pin or unpin a note",
+            "description": "Set the pinned state of one note from the native Notes experience.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "isPinned": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["id", "isPinned"],
+              "additionalProperties": false
+            }
+          },
+          {
             "id": "notes.delete",
             "risk": "destructive",
             "surfaces": ["voice", "nativeUI"],
@@ -224,7 +282,7 @@
           {
             "id": "notes.restore",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Restore note from Trash",
             "description": "Restore one trashed note by ID. For voice requests without an ID, use notes.search with includeDeleted true first.",
             "inputSchema": {

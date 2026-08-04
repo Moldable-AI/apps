@@ -209,6 +209,7 @@ function progressFor(
 function songRow(song: SongSummary) {
   return {
     id: song.id,
+    songName: plainText(song.title, 120),
     title: plainText(song.title, 120),
     subtitle: songCredit(song),
     metadata: `${durationLabel(song.duration)} · ${song.bpm} bpm · ${song.beatsPerBar}/${song.beatUnit ?? 4}`,
@@ -229,7 +230,7 @@ function courseRow(
     id: course.id,
     title: plainText(course.title, 120),
     subtitle: plainText(course.subtitle || course.description, 180),
-    metadata: `${course.difficulty} · ${course.estimatedMinutes} min`,
+    metadata: `${course.difficulty} · ${course.estimatedMinutes} min · ${completed} complete`,
     trailingText: `${completed}/${lessons.length}`,
   }
 }
@@ -255,6 +256,7 @@ export function projectNativeHome(
           title: lesson.titleOverride ?? lesson.moduleTitle,
           subtitle: course.title,
           metadata: plainText(lesson.teaser, 140),
+          trailingText: 'Next',
         },
       ]
     })
@@ -302,7 +304,13 @@ export function projectNativeSongs(
     draftQuery: '',
     folderEdits: folder ? [{ folderId: folder.id, name: folder.name }] : [],
     folderDeleteActions: folder
-      ? [{ folderId: folder.id, label: 'Delete folder' }]
+      ? [
+          {
+            folderId: folder.id,
+            folderName: plainText(folder.name, 100),
+            label: 'Delete folder',
+          },
+        ]
       : [],
     emptyStates:
       rows.length === 0
@@ -344,7 +352,12 @@ export function projectNativeSongSearch(songs: SongSummary[], query: string) {
               message: 'Try another title, artist, or composer.',
             },
           ]
-        : [],
+        : [
+            {
+              title: 'Search complete',
+              message: `${results.length} ${results.length === 1 ? 'song' : 'songs'} found.`,
+            },
+          ],
   }
 }
 
@@ -355,6 +368,8 @@ export function projectNativeSong(song: PianoSong, folders: Folder[] = []) {
   )
   const tutorial = song.tutorial
   return {
+    id: song.id,
+    songName: plainText(song.title, 140),
     title: plainText(song.title, 140),
     credit: songCredit({
       composer: song.sourceInfo?.composer,
@@ -382,7 +397,13 @@ export function projectNativeSong(song: PianoSong, folders: Folder[] = []) {
         folderId: folder.id,
       })),
     ],
-    deleteActions: [{ label: 'Delete song', songId: song.id }],
+    deleteActions: [
+      {
+        label: 'Delete song',
+        songId: song.id,
+        songName: plainText(song.title, 140),
+      },
+    ],
     tutorialSummaries: tutorial
       ? [{ message: plainText(tutorial.summary, 600) }]
       : [],
@@ -443,6 +464,10 @@ export function projectNativeCourse(
   const completedCount = allLessons.filter((lesson) =>
     completed.has(lesson.id),
   ).length
+  const nextLesson =
+    allLessons.find((lesson) => lesson.id === state.currentLessonId) ??
+    allLessons.find((lesson) => !completed.has(lesson.id)) ??
+    allLessons[0]
   const lessons = course.modules.slice(0, 12).flatMap((module) =>
     module.lessons.slice(0, 16).map((lesson) => ({
       id: lesson.id,
@@ -466,6 +491,19 @@ export function projectNativeCourse(
       `${course.estimatedMinutes} min`,
       `${completedCount}/${allLessons.length} complete`,
     ],
+    progressValue:
+      allLessons.length > 0 ? completedCount / allLessons.length : 0,
+    progressLabel: `${completedCount} of ${allLessons.length} lessons complete`,
+    canContinue: Boolean(nextLesson),
+    continueLabel:
+      completedCount === 0
+        ? 'Start course'
+        : completedCount === allLessons.length
+          ? 'Review course'
+          : 'Continue',
+    nextLessonId: nextLesson?.id ?? '',
+    canReset: completedCount > 0,
+    courseName: plainText(course.title, 140),
     lessons,
     lessonEmptyStates:
       lessons.length === 0
@@ -479,7 +517,13 @@ export function projectNativeCourse(
         : [],
     resetActions:
       completedCount > 0
-        ? [{ label: 'Reset course progress', courseId: course.id }]
+        ? [
+            {
+              label: 'Reset course progress',
+              courseId: course.id,
+              courseName: plainText(course.title, 140),
+            },
+          ]
         : [],
   }
 }
@@ -493,6 +537,12 @@ export function projectNativeLesson(
   const lesson = lessonRows(course).find((item) => item.id === lessonId)!
   const tutorial = song.tutorial
   const completed = progress?.completedLessonIds.includes(lessonId) ?? false
+  const completionAction = {
+    label: completed ? 'Mark incomplete' : 'Mark complete',
+    courseId: course.id,
+    lessonId,
+    completed: !completed,
+  }
   return {
     title: plainText(lesson.titleOverride ?? song.title, 140),
     courseLabel: `${course.title} · ${lesson.moduleTitle}`,
@@ -501,14 +551,8 @@ export function projectNativeLesson(
       completed ? 'Completed' : 'Not completed',
       tutorial?.level ?? course.difficulty,
     ],
-    completionActions: [
-      {
-        label: completed ? 'Mark incomplete' : 'Mark complete',
-        courseId: course.id,
-        lessonId,
-        completed: !completed,
-      },
-    ],
+    completionAction,
+    completionActions: [completionAction],
     desktopNotices: [
       {
         title: 'Ready when you are',

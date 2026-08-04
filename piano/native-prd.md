@@ -8,36 +8,37 @@ Authoritative state is stored under the active workspace app-data directory: `so
 
 ## Routes and visual model
 
-| Route     | Mobile purpose                                              | Primary presentation                                |
-| --------- | ----------------------------------------------------------- | --------------------------------------------------- |
-| `home`    | Resume the current lesson and enter library/courses/folders | compact continue card plus bounded navigation lists |
-| `songs`   | Browse all songs or one folder                              | metadata-rich list, capped at 24                    |
-| `song`    | Read song metadata and tutorial summary                     | title, tags, facts, desktop playback notice         |
-| `courses` | Browse learning paths and progress                          | progress-aware course list                          |
-| `course`  | Read course overview and choose a lesson                    | overview plus ordered lesson list                   |
-| `lesson`  | Carry a reference guide during practice                     | objectives, disclosure sections, completion control |
+| Route                            | Mobile purpose                                              | Primary presentation                                                                  |
+| -------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `home`                           | Resume the current lesson, then choose Songs or Courses     | one rich Continue row, one compact summary, and a short divided destination list      |
+| `songs` / `folder`               | Browse all songs or one folder                              | divided disclosure rows with Move/Delete swipes, capped at 24                         |
+| `search` / `new-folder` / `move` | Complete one library-management task                        | focused bound forms or destination choices reached from native header/toolbar actions |
+| `song`                           | Read song metadata, tutorial summary, and organize the song | title, tags, compact action toolbar, guide, and desktop playback notice               |
+| `courses`                        | Browse learning paths and progress                          | progress-aware course list                                                            |
+| `course`                         | Continue and choose an ordered lesson                       | overview, linear progress, compact toolbar, and divided lesson rows                   |
+| `lesson`                         | Carry a reference guide during practice                     | objectives, disclosure sections, and one prominent bound completion action            |
 
 The first frame is textual and structural. No route depends on audio, MIDI, or artwork arriving before it can render.
 
 ## Interaction contract
 
-- Implemented: search songs; create/rename/delete folders; move/delete songs; mark a lesson complete/incomplete; and reset a course through host-confirmed actions with refreshed authoritative state.
+- Implemented: focused search and folder creation; folder rename/delete; move/delete song gestures with visible detail fallbacks; course progress/continue/reset; and prominent lesson completion with inline receipts and refreshed authoritative state.
 - Desktop-only hardware and authoring: play/pause/seek, MIDI or microphone capture, keyboard interaction, instrument installation, audio settings, song import/content editing, and course content editing.
 
 ## Desktop → iPhone parity matrix
 
-| Area                        | Desktop truth                                                   | iPhone implementation / disposition                                                                                                                         |
-| --------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| IA                          | Library, practice, courses, folder views                        | Adapted to `home`, songs/folder, song, courses/course, and lesson routes.                                                                                   |
-| Primary objects and details | Songs, folders, courses, lessons; playable song/practice detail | Same authoritative objects and metadata; song detail is reference-only because playback is deferred.                                                        |
-| Search / filter / sort      | Library search and folder filtering; saved ordering             | Song search and folder filtering implemented; desktop-authored ordering is preserved, no mobile reorder control.                                            |
-| Create                      | Import/create song, folder, course content                      | Folder creation implemented; song import and course authoring deferred on verified file import/editor contracts.                                            |
-| Edit / state                | Song/course edits, lesson progress, playback/settings           | Lesson completion, folder rename, and song move implemented; content, audio, and settings editing deferred.                                                 |
-| Archive / delete            | Song/folder delete and course-progress reset                    | Host-confirmed song/folder deletion and course reset implemented; no separate archive model exists.                                                         |
-| Menus / toolbars            | Dense player, sound, edit, and library toolbars                 | Replaced by route actions and focused forms; hardware/player commands intentionally absent.                                                                 |
-| Media                       | Notation, falling notes, keyboard, audio/MIDI                   | Textual lesson/song references only; requires a native audio/MIDI lease, interruption, and playback-state bridge.                                           |
-| Async / error / empty       | Import/player loading and library empty/error states            | Stable structural first frame, bounded lists, empty states, inline success, and server errors; import/player async states deferred with those capabilities. |
-| Accessibility               | Desktop keyboard/pointer affordances                            | Native semantic controls, labels, Dynamic Type/reflow expectation, textual status, and no color-only state.                                                 |
+| Area                        | Desktop truth                                                                 | iPhone implementation / disposition                                                                                                                         |
+| --------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| IA                          | Library and Courses peer tabs, folder drill-down, course detail, and practice | Adapted to a restrained Continue-first `home`, short Songs/Courses destinations, and focused collection/detail routes.                                      |
+| Primary objects and details | Songs, folders, courses, lessons; playable song/practice detail               | Same authoritative objects and metadata; song detail is reference-only because playback is deferred.                                                        |
+| Search / filter / sort      | Library search and folder filtering; saved ordering                           | Song search and folder filtering implemented; desktop-authored ordering is preserved, no mobile reorder control.                                            |
+| Create                      | Import/create song, folder, course content                                    | Folder creation implemented; song import and course authoring deferred on verified file import/editor contracts.                                            |
+| Edit / state                | Song/course edits, lesson progress, playback/settings                         | Lesson completion, folder rename, and song move implemented; content, audio, and settings editing deferred.                                                 |
+| Archive / delete            | Song/folder delete and course-progress reset                                  | Host-confirmed song/folder deletion and course reset implemented; no separate archive model exists.                                                         |
+| Menus / toolbars            | Dense player, sound, edit, and library toolbars                               | Search/New Folder use Songs header actions; song/course use compact `ActionToolbar`s; lesson completion is the sole prominent action.                       |
+| Media                       | Notation, falling notes, keyboard, audio/MIDI                                 | Textual lesson/song references only; requires a native audio/MIDI lease, interruption, and playback-state bridge.                                           |
+| Async / error / empty       | Import/player loading and library empty/error states                          | Stable structural first frame, bounded lists, empty states, inline success, and server errors; import/player async states deferred with those capabilities. |
+| Accessibility               | Desktop keyboard/pointer affordances                                          | Native semantic controls, labels, Dynamic Type/reflow expectation, textual status, and no color-only state.                                                 |
 
 ## Assets and playback
 
@@ -55,10 +56,12 @@ Simulator/manual QA is read-only: launch from the app catalog; visit home, songs
 
 ## Native implementation checklist
 
-- [x] The entry route loads bounded song, folder, course, and lesson projections.
-- [x] Home, songs, folders, song detail, courses, course detail, and lesson navigation is declared.
+- [x] The entry route is a Continue hero followed by only Songs/Courses destinations and one compact library summary.
+- [x] Home, songs, focused search/create/move, folders, song detail, courses, course detail, and lesson navigation is declared.
 - [x] Lesson completion, folder create/rename, and song move actions are implemented.
-- [x] Folder/song deletion and course reset are destructive and package-confirmed.
+- [x] Song rows own navigation, dividers, disclosure, Move/Delete swipes, and visible detail fallbacks.
+- [x] Folder/song deletion and course reset are destructive, named with interpolated context, and package-confirmed.
+- [x] Search and lesson completion provide bounded receipts; course detail provides authoritative linear progress.
 - [x] Artwork assets use verified aliases or stable placeholders; unavailable playback is explicitly omitted.
 - [x] Empty, missing, truncation, loading-frame, and action-error expectations are specified.
 - [ ] Accessibility needs live VoiceOver, Dynamic Type, notation/chord reading, and touch-target verification.

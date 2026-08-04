@@ -23,9 +23,19 @@ import { z } from 'zod'
 const HISTORY_LIMIT = 100
 const historyMutationQueues = new Map<string, Promise<void>>()
 
+function boundedExcerpt(value: string, maximumLength = 72): string {
+  const compact = value.replace(/\s+/g, ' ').trim()
+  if (!compact) return 'Untitled translation'
+  return compact.length <= maximumLength
+    ? compact
+    : `${compact.slice(0, maximumLength - 1).trimEnd()}…`
+}
+
 function nativeTranslationRecord(record: TranslationRecord) {
   return {
     ...record,
+    sourceExcerpt: boundedExcerpt(record.sourceText),
+    displayLabel: `Open translation: ${boundedExcerpt(record.sourceText, 48)}`,
     sourceLanguageLabel: languageLabel(record.sourceLanguage),
     targetLanguageLabel: languageLabel(record.targetLanguage),
     languagePairLabel: `${languageLabel(record.sourceLanguage)} → ${languageLabel(record.targetLanguage)}`,
@@ -314,7 +324,6 @@ async function readTranslationView(
     return {
       view: params.view ?? 'translator',
       translation: nativeTranslationRecord(record),
-      deleteActions: [{}],
       emptyStates: [],
     }
   }
@@ -346,7 +355,6 @@ async function readTranslationView(
             ]
           : [],
     recentTranslations: history.slice(0, 4).map(nativeTranslationRecord),
-    historyDestinations: history.length > 4 ? [{}] : [],
     clearActions: history.length > 0 ? [{ count: history.length }] : [],
     recentSections:
       history.length > 0
@@ -418,6 +426,22 @@ function isMissingCredentialError(message: string): boolean {
     message.includes('CredentialNotFound') ||
     message.toLowerCase().includes('credential')
   )
+}
+
+export function projectTranslationFailureNotices(message: string) {
+  return [
+    isMissingCredentialError(message)
+      ? {
+          title: 'Translation unavailable',
+          message:
+            'Connect DeepL credentials in the desktop Translate app, then try again.',
+        }
+      : {
+          title: 'Translation failed',
+          message:
+            'The translation provider could not complete this request. Try again.',
+        },
+  ]
 }
 
 app.get('/api/moldable/health', (c) => {
@@ -678,7 +702,22 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (body.method === 'translate.text') {
       const params = translateRequestSchema.parse(body.params)
-      const result = await runTranslation(params)
+      let result: Awaited<ReturnType<typeof runTranslation>>
+      try {
+        result = await runTranslation(params)
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Translate could not complete the request.'
+        return c.json({
+          ok: true,
+          result: {
+            resultPanels: [],
+            failureNotices: projectTranslationFailureNotices(message),
+          },
+        })
+      }
       await saveTranslationToHistory(params, result, workspaceId)
       const updatedHistory = await loadHistory(workspaceId)
       const recentTranslations = updatedHistory
@@ -717,8 +756,8 @@ app.post('/api/moldable/rpc', async (c) => {
                   description: 'Enter some text and try again.',
                 },
               ],
+          failureNotices: [],
           recentTranslations,
-          historyDestinations: updatedHistory.length > 4 ? [{}] : [],
           recentSections:
             recentTranslations.length > 0
               ? [{ title: 'Recent', subtitle: 'Private to this workspace' }]

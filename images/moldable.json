@@ -38,9 +38,12 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": ["gallery", "thread"]
+                  "enum": ["gallery", "thread", "iteration"]
                 },
                 "id": {
+                  "type": "string"
+                },
+                "iterationId": {
                   "type": "string"
                 },
                 "limit": {
@@ -55,7 +58,7 @@
           {
             "id": "images.list",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": ["voice", "nativeUI"],
             "name": "List images",
             "description": "List image threads with their latest iteration metadata.",
             "inputSchema": {
@@ -72,7 +75,7 @@
           {
             "id": "images.get",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Get image thread",
             "description": "Get one image thread including all iteration metadata.",
             "inputSchema": {
@@ -234,7 +237,7 @@
           {
             "id": "images.generateFromReference",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Generate from reference",
             "description": "Use an existing image iteration as visual reference while adding a distinct new root image to the same image thread.",
             "inputSchema": {
@@ -340,7 +343,7 @@
           {
             "id": "images.removeBackground",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Remove background",
             "description": "Remove the background from an image iteration using remove.bg and save the transparent PNG as a new iteration in the same image thread.",
             "inputSchema": {

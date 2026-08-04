@@ -105,6 +105,8 @@ describe('Wiki drive contract', () => {
       result: {
         notesLabel: string
         wordsLabel: string
+        todayPath: string
+        trashCountLabel: string
         recent: Array<{ path: string; leadingIcon: string }>
       }
     }
@@ -113,6 +115,8 @@ describe('Wiki drive contract', () => {
     ).toBe(true)
     expect(Number(home.result.notesLabel)).toBeGreaterThanOrEqual(1)
     expect(home.result.wordsLabel).toBeTruthy()
+    expect(home.result.todayPath).toMatch(/^daily\/\d{4}-\d{2}-\d{2}\.md$/)
+    expect(home.result.trashCountLabel).toEqual(expect.any(String))
     expect(home.result.recent[0]?.leadingIcon).toBeTruthy()
 
     const note = (await (
@@ -148,6 +152,14 @@ describe('Wiki drive contract', () => {
     ).json()) as { result: { outbound: unknown[]; inbound: unknown[] } }
     expect(related.result.outbound).toEqual([])
     expect(related.result.inbound).toEqual([])
+
+    const create = (await (
+      await rpc('wiki.native.read', { route: 'create' })
+    ).json()) as {
+      result: { draft: { templateChoice: string[] }; templateLabels: string[] }
+    }
+    expect(create.result.draft.templateChoice).toEqual(['blank'])
+    expect(create.result.templateLabels).toHaveLength(5)
   })
 
   it('updates and trashes a temporary page through focused native-safe methods', async () => {
@@ -178,6 +190,30 @@ describe('Wiki drive contract', () => {
         await rpc('wiki.notes.delete', { path: created.result.path })
       ).json(),
     ).toMatchObject({ ok: true, result: { ok: true } })
+
+    const trash = (await (
+      await rpc('wiki.native.read', { route: 'trash', limit: 16 })
+    ).json()) as {
+      result: { items: Array<{ id: string; subtitle: string; title: string }> }
+    }
+    const trashItem = trash.result.items.find(
+      (item) => item.subtitle === created.result.path,
+    )
+    expect(trashItem).toBeTruthy()
+
+    const trashDetail = await rpc('wiki.native.read', {
+      route: 'trash-note',
+      id: trashItem!.id,
+    })
+    expect(await trashDetail.json()).toMatchObject({
+      result: { id: trashItem!.id, originalPath: created.result.path },
+    })
+
+    expect(
+      await (await rpc('wiki.trash.restore', { id: trashItem!.id })).json(),
+    ).toMatchObject({ ok: true, result: { ok: true } })
+
+    await rpc('wiki.notes.delete', { path: created.result.path })
 
     expect((await rpc('wiki.read', { path: created.result.path })).status).toBe(
       400,

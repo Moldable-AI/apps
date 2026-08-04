@@ -164,6 +164,7 @@ const commitParamsSchema = z
     paths: z.array(z.string().trim().min(1).max(4096)).min(1).optional(),
     summary: z.string().trim().min(1).max(200).optional(),
     description: z.string().trim().max(20_000).optional(),
+    message: z.string().trim().min(1).max(20_200).optional(),
   })
   .strict()
 
@@ -507,6 +508,7 @@ type CommitChangesInput = {
   paths?: string[]
   summary?: string
   description?: string
+  message?: string
   mode: 'selected' | 'all'
   push?: boolean
 }
@@ -536,12 +538,14 @@ async function commitChanges(input: CommitChangesInput, workspaceId?: string) {
   }
 
   const message =
-    input.summary !== undefined
-      ? {
-          summary: input.summary,
-          description: input.description ?? '',
-        }
-      : await generateCommitMessage(paths, workspaceId, repoPath)
+    input.message !== undefined
+      ? splitCommitMessage(input.message)
+      : input.summary !== undefined
+        ? {
+            summary: input.summary,
+            description: input.description ?? '',
+          }
+        : await generateCommitMessage(paths, workspaceId, repoPath)
 
   const commit = await (input.mode === 'all' ? commitAllFiles : commitFiles)(
     paths,
@@ -574,6 +578,16 @@ async function commitChanges(input: CommitChangesInput, workspaceId?: string) {
     fileCount: paths.length,
     remainingCount: finalStatus.files.length,
     remainingPaths: finalStatus.files.map((file) => file.path),
+  }
+}
+
+function splitCommitMessage(message: string) {
+  const [summaryLine = '', ...bodyLines] = message.trim().split('\n')
+  const summary = summaryLine.trim().slice(0, 200)
+  if (!summary) throw new Error('Commit message summary is required.')
+  return {
+    summary,
+    description: bodyLines.join('\n').trim().slice(0, 20_000),
   }
 }
 
@@ -1519,6 +1533,17 @@ app.post('/api/moldable/rpc', async (c) => {
           statusLabel: status.isClean
             ? 'Working tree clean'
             : `${status.files.length.toLocaleString()} ${status.files.length === 1 ? 'change' : 'changes'}`,
+          statusBadges: [
+            {
+              text: status.isClean
+                ? 'Working tree clean'
+                : `${status.files.length.toLocaleString()} ${status.files.length === 1 ? 'change' : 'changes'}`,
+              tone: status.isClean ? 'success' : 'warning',
+              icon: status.isClean
+                ? 'checkmark.circle'
+                : 'exclamationmark.triangle',
+            },
+          ],
           files,
           changeSummary: status.isClean
             ? 'No changed or untracked files'
@@ -1545,8 +1570,78 @@ app.post('/api/moldable/rpc', async (c) => {
                   label: `Commit all ${status.files.length.toLocaleString()} ${status.files.length === 1 ? 'change' : 'changes'}`,
                 },
               ],
+          canReview: !status.isClean,
+          reviewLabel: `Review ${status.files.length.toLocaleString()} ${status.files.length === 1 ? 'change' : 'changes'}`,
+          reviewDisplayLabel: `Review ${status.files.length.toLocaleString()} ${status.files.length === 1 ? 'change' : 'changes'} before committing`,
           ahead: status.ahead,
           tracking: status.tracking,
+        },
+      })
+    }
+
+    if (method === 'git-flow.native.commitReview') {
+      const status = await getStatus(repoPath, workspaceId)
+      const files = status.files.slice(0, 40).map((file) => ({
+        ...file,
+        repoId: nativeRepoId(status.repoPath),
+        statusLabel:
+          [file.index, file.working_dir]
+            .filter((value) => value && value.trim())
+            .join(' · ') || 'Changed',
+        displayLabel: `Review ${file.path}`,
+      }))
+      if (files.length === 0) {
+        return c.json({
+          ok: true,
+          result: {
+            repoId: nativeRepoId(status.repoPath),
+            repoName: status.repoName,
+            files: [],
+            paths: [],
+            draft: { message: '' },
+            commitLabel: 'Commit changes',
+            displayLabel: 'Commit changes',
+            emptyStates: [
+              {
+                title: 'Working tree clean',
+                description: 'There are no changes to review or commit.',
+              },
+            ],
+            truncationNotices: [],
+          },
+        })
+      }
+      const generated = await generateCommitMessage(
+        files.map((file) => file.path),
+        workspaceId,
+        status.repoPath,
+      )
+      const countLabel = `${files.length.toLocaleString()} ${files.length === 1 ? 'change' : 'changes'}`
+      return c.json({
+        ok: true,
+        result: {
+          repoId: nativeRepoId(status.repoPath),
+          repoName: status.repoName,
+          files,
+          paths: files.map((file) => file.path),
+          draft: {
+            message: [generated.summary, generated.description]
+              .filter(Boolean)
+              .join('\n\n'),
+          },
+          commitLabel: `Commit ${countLabel}`,
+          displayLabel: `Commit ${countLabel}`,
+          emptyStates: [],
+          truncationNotices:
+            status.files.length > files.length
+              ? [
+                  {
+                    title: 'Review is bounded',
+                    message: `Showing 40 of ${status.files.length.toLocaleString()} changed files. Commit from Mac to review the complete scope.`,
+                    tone: 'warning',
+                  },
+                ]
+              : [],
         },
       })
     }
@@ -1592,6 +1687,16 @@ app.post('/api/moldable/rpc', async (c) => {
           title: filePath ?? 'Working tree diff',
           diff: truncateDiff(diff, maxChars),
           truncated: diff.length > maxChars,
+          truncationNotices:
+            diff.length > maxChars
+              ? [
+                  {
+                    title: 'Bounded diff',
+                    message: `Showing the first ${maxChars.toLocaleString()} characters. Review the complete patch on Mac before committing.`,
+                    tone: 'warning',
+                  },
+                ]
+              : [],
         },
       })
     }
@@ -1610,6 +1715,16 @@ app.post('/api/moldable/rpc', async (c) => {
           title: hash,
           diff: truncateDiff(diff, maxChars),
           truncated: diff.length > maxChars,
+          truncationNotices:
+            diff.length > maxChars
+              ? [
+                  {
+                    title: 'Bounded diff',
+                    message: `Showing the first ${maxChars.toLocaleString()} characters of this commit.`,
+                    tone: 'warning',
+                  },
+                ]
+              : [],
         },
       })
     }

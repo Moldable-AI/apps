@@ -58,6 +58,59 @@ app.use('/api/*', cors())
 
 const HISTORY_LIMIT = 500
 
+const NATIVE_CONVERSION_PAIRS = [
+  {
+    value: 'length-km-mi',
+    label: 'Length · Kilometres → miles',
+    category: 'length',
+    from: 'km',
+    to: 'mi',
+  },
+  {
+    value: 'length-mi-km',
+    label: 'Length · Miles → kilometres',
+    category: 'length',
+    from: 'mi',
+    to: 'km',
+  },
+  {
+    value: 'mass-kg-lb',
+    label: 'Mass · Kilograms → pounds',
+    category: 'mass',
+    from: 'kg',
+    to: 'lb',
+  },
+  {
+    value: 'mass-lb-kg',
+    label: 'Mass · Pounds → kilograms',
+    category: 'mass',
+    from: 'lb',
+    to: 'kg',
+  },
+  {
+    value: 'temperature-c-f',
+    label: 'Temperature · Celsius → Fahrenheit',
+    category: 'temperature',
+    from: 'C',
+    to: 'F',
+  },
+  {
+    value: 'temperature-f-c',
+    label: 'Temperature · Fahrenheit → Celsius',
+    category: 'temperature',
+    from: 'F',
+    to: 'C',
+  },
+] as const
+
+function boundedExpression(value: string, maximumLength = 72): string {
+  const compact = value.replace(/\s+/g, ' ').trim()
+  if (!compact) return 'Untitled result'
+  return compact.length <= maximumLength
+    ? compact
+    : `${compact.slice(0, maximumLength - 1).trimEnd()}…`
+}
+
 function normalizeWorkspaceId(
   value: string | null | undefined,
 ): string | undefined {
@@ -118,6 +171,9 @@ async function appendEntry(
 function nativeHistoryEntry(entry: HistoryEntry) {
   return {
     ...entry,
+    expressionExcerpt: boundedExpression(entry.expression),
+    displayLabel: `Open result: ${boundedExpression(entry.expression, 48)}`,
+    deleteDisplayLabel: `Delete result: ${boundedExpression(entry.expression, 48)}`,
     kindLabel: entry.kind === 'calc' ? 'Calculation' : 'Conversion',
     createdLabel: new Date(entry.createdAt).toLocaleString('en-US', {
       month: 'short',
@@ -232,25 +288,30 @@ const evaluateParamsSchema = z.object({
   record: z.boolean().optional(),
 })
 
-const convertParamsSchema = z.object({
-  value: z.number(),
-  from: z.string().min(1),
-  to: z.string().min(1),
-  category: z
-    .enum([
-      'length',
-      'mass',
-      'temperature',
-      'volume',
-      'area',
-      'speed',
-      'data',
-      'time',
-      'currency',
-    ])
-    .optional(),
-  record: z.boolean().optional(),
-})
+const conversionCategorySchema = z.enum([
+  'length',
+  'mass',
+  'temperature',
+  'volume',
+  'area',
+  'speed',
+  'data',
+  'time',
+  'currency',
+])
+
+const convertParamsSchema = z
+  .object({
+    value: z.number(),
+    from: z.string().min(1).optional(),
+    to: z.string().min(1).optional(),
+    category: conversionCategorySchema.optional(),
+    pair: z.string().min(1).optional(),
+    record: z.boolean().optional(),
+  })
+  .refine((input) => input.pair || (input.from && input.to), {
+    message: 'Choose a conversion pair or provide from and to units.',
+  })
 
 const recordEntrySchema = z.object({
   kind: z.enum(['calc', 'convert']),
@@ -574,21 +635,24 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (body.method === 'calculator.convert.units') {
       const params = convertParamsSchema.parse(body.params)
+      const selectedPair = params.pair
+        ? NATIVE_CONVERSION_PAIRS.find((pair) => pair.value === params.pair)
+        : undefined
+      if (params.pair && !selectedPair) {
+        throw new ConvertError(`Unknown conversion pair "${params.pair}"`)
+      }
+      const from = selectedPair?.from ?? params.from!
+      const to = selectedPair?.to ?? params.to!
+      const category = selectedPair?.category ?? params.category
       // Currency needs live rates; other categories convert offline.
       const isCurrency =
-        params.category === 'currency' ||
-        (!params.category &&
+        category === 'currency' ||
+        (!category &&
           CATEGORIES.find((c) => c.id === 'currency')?.units.some(
-            (u) => u.id === params.from,
+            (u) => u.id === from,
           ))
       const rates = isCurrency ? (await getRates(workspaceId)).rates : undefined
-      const conv = runConvert(
-        params.value,
-        params.from,
-        params.to,
-        params.category,
-        rates,
-      )
+      const conv = runConvert(params.value, from, to, category, rates)
       if (params.record !== false) {
         await appendEntry(workspaceId, {
           kind: 'convert',
@@ -770,6 +834,17 @@ app.post('/api/moldable/rpc', async (c) => {
           ok: true,
           result: {
             view,
+            ...(view === 'convert'
+              ? {
+                  draft: {
+                    value: 1,
+                    conversionPair: [NATIVE_CONVERSION_PAIRS[0].value],
+                  },
+                  conversionOptions: NATIVE_CONVERSION_PAIRS.map(
+                    ({ value, label }) => ({ value, label }),
+                  ),
+                }
+              : {}),
             resultPanels: [],
             successNotices: [],
             emptyStates: [
@@ -779,7 +854,7 @@ app.post('/api/moldable/rpc', async (c) => {
                 description:
                   view === 'calc'
                     ? 'Enter an expression, choose the angle mode, then calculate.'
-                    : 'Set a value and choose one of the common conversion pairs.',
+                    : 'Choose a common conversion pair, set a value, then convert.',
               },
             ],
             recentEntries: history.slice(0, 5).map(nativeHistoryEntry),
@@ -802,7 +877,14 @@ app.post('/api/moldable/rpc', async (c) => {
             ? `Results for “${params.query.trim()}”`
             : 'All calculations',
           clearActions:
-            history.length > 0 ? [{ label: 'Clear calculation history' }] : [],
+            history.length > 0
+              ? [
+                  {
+                    label: 'Clear calculation history',
+                    count: history.length,
+                  },
+                ]
+              : [],
           emptyStates:
             entries.length === 0
               ? [

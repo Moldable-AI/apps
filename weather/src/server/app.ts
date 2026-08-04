@@ -17,6 +17,7 @@ import {
 import { weatherEmoji } from '../lib/wmo'
 import {
   nativeWeatherReadParamsSchema,
+  projectNativeLocationSearch,
   projectNativeWeather,
 } from './native-ui-api'
 import {
@@ -452,7 +453,7 @@ app.post('/api/moldable/rpc', async (c) => {
           country: location.country ?? null,
           timezone: location.timezone ?? null,
         }))
-      return c.json({ ok: true, result: { results } })
+      return c.json({ ok: true, result: projectNativeLocationSearch(results) })
     }
 
     if (method === 'weather.native.refresh') {

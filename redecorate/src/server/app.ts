@@ -4069,7 +4069,19 @@ app.post('/api/moldable/rpc', async (c) => {
       }
       return c.json({
         ok: true,
-        result: { ok: true, id: design.id, favorite: design.favorite === true },
+        result: {
+          ok: true,
+          id: design.id,
+          favorite: design.favorite === true,
+          notices: [
+            {
+              title: design.favorite
+                ? 'Added to favorites'
+                : 'Removed from favorites',
+              message: design.title || 'Untitled design',
+            },
+          ],
+        },
       })
     }
 

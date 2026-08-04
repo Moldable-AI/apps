@@ -14,16 +14,44 @@
           "route": "home"
         }
       },
+      "headerActions": [
+        {
+          "id": "generate",
+          "label": "New design",
+          "icon": "sparkles",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create",
+                "displayLabel": "Generate a design"
+              }
+            }
+          }
+        },
+        {
+          "id": "new-space",
+          "label": "New space",
+          "icon": "folder.badge.plus",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "new-space",
+                "displayLabel": "Create a space"
+              }
+            }
+          }
+        }
+      ],
       "components": [
         {
           "id": "home-root",
           "component": "Column",
           "children": [
             "home-summary",
-            "home-empty-notices",
-            "home-create-folder",
-            "home-header",
             "home-collections",
+            "home-empty",
             "home-folder-notice"
           ]
         },
@@ -36,103 +64,51 @@
           "variant": "caption"
         },
         {
-          "id": "home-empty-notices",
+          "id": "home-empty",
           "component": "List",
           "children": {
-            "path": "/data/emptyNotices",
-            "componentId": "home-empty-notice"
+            "path": "/data/emptyStates",
+            "componentId": "home-empty-state"
           }
         },
         {
-          "id": "home-empty-notice",
-          "component": "Notice",
+          "id": "home-empty-state",
+          "component": "EmptyState",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": {
             "path": "title"
           },
-          "message": {
-            "path": "message"
+          "description": {
+            "path": "description"
           },
           "icon": "photo.badge.plus",
-          "tone": "info"
-        },
-        {
-          "id": "home-create-folder",
-          "component": "List",
-          "children": {
-            "path": "/data/folderDrafts",
-            "componentId": "home-create-folder-form"
-          }
-        },
-        {
-          "id": "home-create-folder-form",
-          "component": "Column",
-          "children": ["home-folder-name", "home-create-folder-button"]
-        },
-        {
-          "id": "home-folder-name",
-          "component": "TextField",
-          "label": "New space",
-          "value": { "path": "name" },
-          "placeholder": "Kitchen, backyard…"
-        },
-        {
-          "id": "home-create-folder-button-label",
-          "component": "Text",
-          "text": "Create space"
-        },
-        {
-          "id": "home-create-folder-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "home-create-folder-button-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "create-folder",
-                "name": { "path": "name" },
-                "displayLabel": "Create space"
-              }
-            }
-          }
-        },
-        {
-          "id": "home-header",
-          "component": "SectionHeader",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Collections",
-          "subtitle": "All designs, favorites, and spaces"
+          "compact": false
         },
         {
           "id": "home-collections",
-          "component": "Grid",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "component": "List",
           "children": {
             "path": "/data/collections",
-            "componentId": "home-collection-tile"
-          },
-          "columns": 2,
-          "spacing": 8
+            "componentId": "home-collection-item"
+          }
         },
         {
-          "id": "home-collection-tile",
-          "component": "MediaTile",
+          "id": "home-collection-item",
+          "component": "Column",
+          "children": ["home-collection-row", "home-collection-divider"]
+        },
+        {
+          "id": "home-collection-row",
+          "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "imageURL": {
-            "path": "imageURL"
-          },
           "title": {
             "path": "title"
           },
-          "subtitle": {
+          "trailingText": {
             "path": "subtitle"
           },
-          "description": {
-            "path": "title"
-          },
-          "placeholderIcon": "photo.on.rectangle",
-          "aspectRatio": 1,
+          "leadingIcon": { "path": "icon" },
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -148,6 +124,11 @@
               }
             }
           }
+        },
+        {
+          "id": "home-collection-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "home-folder-notice",
@@ -181,6 +162,7 @@
           "id": "collection-root",
           "component": "Column",
           "children": [
+            "collection-action-notices",
             "collection-title",
             "collection-header",
             "collection-folder-edits",
@@ -189,6 +171,23 @@
             "collection-empty",
             "collection-truncation"
           ]
+        },
+        {
+          "id": "collection-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "collection-action-notice"
+          }
+        },
+        {
+          "id": "collection-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
         },
         {
           "id": "collection-title",
@@ -275,6 +274,7 @@
               "context": {
                 "moldableAppActionId": "delete-folder",
                 "folderId": { "path": "folderId" },
+                "folderName": { "path": "folderName" },
                 "displayLabel": "Delete space"
               }
             }
@@ -320,7 +320,53 @@
                 "displayLabel": "Open design"
               }
             }
-          }
+          },
+          "menuActions": [
+            {
+              "label": { "path": "favoriteLabel" },
+              "icon": "heart",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "favorite-collection",
+                    "designId": { "path": "id" },
+                    "favorite": { "path": "favoriteValue" },
+                    "displayLabel": { "path": "favoriteLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Move",
+              "icon": "folder",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "move",
+                    "designId": { "path": "id" },
+                    "displayLabel": "Move design"
+                  }
+                }
+              }
+            },
+            {
+              "label": { "path": "archiveLabel" },
+              "icon": "archivebox",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "archive-collection",
+                    "designId": { "path": "id" },
+                    "archived": true,
+                    "displayLabel": "Archive design"
+                  }
+                }
+              }
+            }
+          ]
         },
         {
           "id": "collection-empty",
@@ -371,20 +417,33 @@
           "id": "design-root",
           "component": "Column",
           "children": [
+            "design-action-notices",
             "design-media",
             "design-title",
             "design-state-tags",
-            "design-favorite-actions",
-            "design-status-actions",
+            "design-toolbar",
             "design-rendering",
             "design-failures",
             "design-prompts",
-            "design-variant-sections",
-            "design-move-header",
-            "design-move-actions",
-            "design-archive-actions",
-            "design-delete-actions"
+            "design-variant-sections"
           ]
+        },
+        {
+          "id": "design-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "design-action-notice"
+          }
+        },
+        {
+          "id": "design-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
         },
         {
           "id": "design-media",
@@ -418,103 +477,125 @@
           "tone": "neutral"
         },
         {
-          "id": "design-favorite-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/favoriteActions",
-            "componentId": "design-favorite-button"
-          }
-        },
-        {
-          "id": "design-favorite-label",
-          "component": "Text",
-          "text": {
-            "path": "label"
-          }
-        },
-        {
-          "id": "design-favorite-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "design-favorite-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "favorite-design",
-                "designId": {
-                  "path": "designId"
-                },
-                "favorite": {
-                  "path": "favorite"
-                },
-                "displayLabel": "Update design favorite"
+          "id": "design-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Retry",
+              "icon": "arrow.clockwise",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canRetry" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "retry-design",
+                    "designId": { "path": "/data/id" },
+                    "displayLabel": "Retry design render"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Cancel",
+              "icon": "xmark.circle",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canCancel" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "cancel-design",
+                    "designId": { "path": "/data/id" },
+                    "displayLabel": "Cancel design render"
+                  }
+                }
+              }
+            },
+            {
+              "label": { "path": "/data/favoriteLabel" },
+              "icon": "heart",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canFavorite" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "favorite-design",
+                    "designId": { "path": "/data/id" },
+                    "favorite": { "path": "/data/favoriteValue" },
+                    "displayLabel": { "path": "/data/favoriteLabel" }
+                  }
+                }
+              }
+            },
+            {
+              "label": "Remix",
+              "icon": "wand.and.stars",
+              "visible": { "path": "/data/canRemix" },
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "remix",
+                    "designId": { "path": "/data/id" },
+                    "displayLabel": "Remix design"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "design-status-actions",
-          "component": "Column",
-          "children": ["design-retry-actions", "design-cancel-actions"]
-        },
-        {
-          "id": "design-retry-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/retryActions",
-            "componentId": "design-retry-button"
-          }
-        },
-        {
-          "id": "design-retry-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "design-retry-button",
-          "component": "Button",
-          "variant": "primary",
-          "child": "design-retry-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "retry-design",
-                "designId": { "path": "designId" },
-                "displayLabel": "Retry render"
+          ],
+          "menuActions": [
+            {
+              "label": "Move",
+              "icon": "folder",
+              "visible": { "path": "/data/canManage" },
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "move",
+                    "designId": { "path": "/data/id" },
+                    "displayLabel": "Move design"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Archive",
+              "icon": "archivebox",
+              "visible": { "path": "/data/canManage" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "archive-design",
+                    "designId": { "path": "/data/id" },
+                    "archived": true,
+                    "displayLabel": "Archive design"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete design",
+              "icon": "trash",
+              "role": "destructive",
+              "visible": { "path": "/data/canManage" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-design",
+                    "designId": { "path": "/data/id" },
+                    "designName": { "path": "/data/title" },
+                    "displayLabel": "Delete design"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "design-cancel-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/cancelActions",
-            "componentId": "design-cancel-button"
-          }
-        },
-        {
-          "id": "design-cancel-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "design-cancel-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "design-cancel-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "cancel-design",
-                "designId": { "path": "designId" },
-                "displayLabel": "Cancel render"
-              }
-            }
-          }
+          ]
         },
         {
           "id": "design-rendering",
@@ -646,31 +727,248 @@
           },
           "placeholderIcon": "photo",
           "aspectRatio": 1.333
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "title": "New design",
+      "root": "create-root",
+      "initialData": {
+        "draft": { "prompt": "", "aspectRatio": "landscape", "quality": "auto" }
+      },
+      "components": [
+        {
+          "id": "create-root",
+          "component": "Column",
+          "children": [
+            "create-prompt",
+            "create-ratio",
+            "create-quality",
+            "create-submit"
+          ]
         },
         {
-          "id": "design-move-header",
-          "component": "SectionHeader",
+          "id": "create-prompt",
+          "component": "TextArea",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Move to space"
+          "label": "Design direction",
+          "placeholder": "Describe the room or space to create",
+          "value": { "path": "/draft/prompt" },
+          "minimumHeight": 180,
+          "maximumLength": 6000,
+          "showsCount": true
         },
         {
-          "id": "design-move-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/moveActions",
-            "componentId": "design-move-button"
+          "id": "create-ratio",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Aspect ratio",
+          "value": { "path": "/draft/aspectRatio" },
+          "options": [
+            { "label": "Square", "value": "square" },
+            { "label": "Portrait", "value": "portrait" },
+            { "label": "Landscape", "value": "landscape" }
+          ]
+        },
+        {
+          "id": "create-quality",
+          "component": "SegmentedControl",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Quality",
+          "value": { "path": "/draft/quality" },
+          "options": [
+            { "label": "Auto", "value": "auto" },
+            { "label": "Medium", "value": "medium" },
+            { "label": "High", "value": "high" }
+          ]
+        },
+        {
+          "id": "create-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "create-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/prompt" } }
+              },
+              "message": "Describe the design to generate."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "generate-design",
+                "prompt": { "path": "/draft/prompt" },
+                "aspectRatio": { "path": "/draft/aspectRatio" },
+                "quality": { "path": "/draft/quality" },
+                "displayLabel": "Generate design"
+              }
+            }
+          }
+        },
+        { "id": "create-submit-label", "component": "Text", "text": "Generate" }
+      ]
+    },
+    {
+      "id": "new-space",
+      "title": "New space",
+      "root": "new-space-root",
+      "initialData": { "draft": { "name": "" } },
+      "components": [
+        {
+          "id": "new-space-root",
+          "component": "Column",
+          "children": ["new-space-name", "new-space-submit"]
+        },
+        {
+          "id": "new-space-name",
+          "component": "TextField",
+          "label": "Space name",
+          "placeholder": "Kitchen, backyard…",
+          "value": { "path": "/draft/name" }
+        },
+        {
+          "id": "new-space-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "new-space-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/name" } }
+              },
+              "message": "Name the space."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-folder",
+                "name": { "path": "/draft/name" },
+                "displayLabel": "Create space"
+              }
+            }
           }
         },
         {
-          "id": "design-move-label",
+          "id": "new-space-submit-label",
           "component": "Text",
-          "text": { "path": "label" }
+          "text": "Create space"
+        }
+      ]
+    },
+    {
+      "id": "remix",
+      "title": "Remix",
+      "root": "remix-root",
+      "query": {
+        "method": "redecorate.native.read",
+        "params": { "route": "design", "id": { "$route": "designId" } }
+      },
+      "initialData": { "draft": { "prompt": "" } },
+      "components": [
+        {
+          "id": "remix-root",
+          "component": "Column",
+          "children": ["remix-design", "remix-prompt", "remix-submit"]
         },
         {
-          "id": "design-move-button",
+          "id": "remix-design",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/title" }
+        },
+        {
+          "id": "remix-prompt",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "What should change?",
+          "placeholder": "Make the walls sage green",
+          "value": { "path": "/draft/prompt" },
+          "minimumHeight": 160,
+          "maximumLength": 6000,
+          "showsCount": true
+        },
+        {
+          "id": "remix-submit",
           "component": "Button",
-          "variant": "borderless",
-          "child": "design-move-label",
+          "variant": "primary",
+          "child": "remix-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/prompt" } }
+              },
+              "message": "Describe the change."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "remix-design",
+                "designId": { "path": "/data/id" },
+                "iterationId": { "path": "/data/displayedIterationId" },
+                "prompt": { "path": "/draft/prompt" },
+                "displayLabel": "Remix design"
+              }
+            }
+          }
+        },
+        {
+          "id": "remix-submit-label",
+          "component": "Text",
+          "text": "Render remix"
+        }
+      ]
+    },
+    {
+      "id": "move",
+      "title": "Move design",
+      "root": "move-root",
+      "query": {
+        "method": "redecorate.native.read",
+        "params": { "route": "design", "id": { "$route": "designId" } }
+      },
+      "components": [
+        {
+          "id": "move-root",
+          "component": "Column",
+          "children": ["move-design-title", "move-list"]
+        },
+        {
+          "id": "move-design-title",
+          "component": "Text",
+          "variant": "caption",
+          "text": { "path": "/data/title" }
+        },
+        {
+          "id": "move-list",
+          "component": "List",
+          "children": {
+            "path": "/data/moveActions",
+            "componentId": "move-item"
+          }
+        },
+        {
+          "id": "move-item",
+          "component": "Column",
+          "children": ["move-row", "move-divider"]
+        },
+        {
+          "id": "move-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "label" },
+          "leadingIcon": "folder",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppAction",
@@ -678,70 +976,12 @@
                 "moldableAppActionId": "move-design",
                 "designId": { "path": "designId" },
                 "folderId": { "path": "folderId" },
-                "displayLabel": "Move design"
+                "displayLabel": { "path": "label" }
               }
             }
           }
         },
-        {
-          "id": "design-archive-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/archiveActions",
-            "componentId": "design-archive-button"
-          }
-        },
-        {
-          "id": "design-archive-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "design-archive-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "design-archive-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "archive-design",
-                "designId": { "path": "designId" },
-                "archived": { "path": "archived" },
-                "displayLabel": "Archive design"
-              }
-            }
-          }
-        },
-        {
-          "id": "design-delete-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/deleteActions",
-            "componentId": "design-delete-button"
-          }
-        },
-        {
-          "id": "design-delete-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "design-delete-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "design-delete-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-design",
-                "designId": { "path": "designId" },
-                "displayLabel": "Delete design"
-              }
-            }
-          }
-        }
+        { "id": "move-divider", "component": "Divider", "axis": "horizontal" }
       ]
     }
   ],
@@ -759,6 +999,43 @@
         }
       },
       "risk": "low",
+      "successMessage": "Favorite updated.",
+      "refreshRoute": "design"
+    },
+    {
+      "id": "favorite-collection",
+      "method": "redecorate.native.mutate",
+      "params": {
+        "action": "favorite",
+        "id": { "$context": "designId" },
+        "favorite": { "$context": "favorite" }
+      },
+      "risk": "low",
+      "successMessage": "Favorite updated.",
+      "refreshRoute": "collection"
+    },
+    {
+      "id": "generate-design",
+      "method": "redecorate.designs.generate",
+      "params": {
+        "prompt": { "$context": "prompt" },
+        "aspectRatio": { "$context": "aspectRatio" },
+        "quality": { "$context": "quality" }
+      },
+      "risk": "important",
+      "successMessage": "Design generation started.",
+      "refreshRoute": "home"
+    },
+    {
+      "id": "remix-design",
+      "method": "redecorate.designs.remix",
+      "params": {
+        "id": { "$context": "designId" },
+        "baseIterationId": { "$context": "iterationId" },
+        "prompt": { "$context": "prompt" }
+      },
+      "risk": "important",
+      "successMessage": "Design remix started.",
       "refreshRoute": "design"
     },
     {
@@ -790,9 +1067,13 @@
       "params": { "id": { "$context": "folderId" } },
       "risk": "destructive",
       "confirmation": {
-        "title": "Delete this space?",
-        "message": "Its designs return to All designs.",
-        "confirmLabel": "Delete space"
+        "title": ["Delete “", { "$context": "folderName" }, "”?"],
+        "message": [
+          "Designs in “",
+          { "$context": "folderName" },
+          "” return to All designs."
+        ],
+        "confirmLabel": "Delete Space"
       },
       "successMessage": "Space deleted.",
       "refreshRoute": "home"
@@ -820,14 +1101,29 @@
       "refreshRoute": "home"
     },
     {
+      "id": "archive-collection",
+      "method": "redecorate.designs.archive",
+      "params": {
+        "id": { "$context": "designId" },
+        "archived": { "$context": "archived" }
+      },
+      "risk": "important",
+      "successMessage": "Design archived.",
+      "refreshRoute": "collection"
+    },
+    {
       "id": "delete-design",
       "method": "redecorate.designs.delete",
       "params": { "id": { "$context": "designId" } },
       "risk": "destructive",
       "confirmation": {
-        "title": "Delete this design?",
-        "message": "This permanently removes the design and all of its renders.",
-        "confirmLabel": "Delete design"
+        "title": ["Delete “", { "$context": "designName" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "designName" },
+          "” and all of its renders."
+        ],
+        "confirmLabel": "Delete Design"
       },
       "successMessage": "Design deleted.",
       "refreshRoute": "home"
@@ -853,9 +1149,10 @@
     }
   ],
   "limitations": [
-    "Importing photos and starting a new generation or remix still require the desktop file picker and long-running generation flow.",
+    "Importing a room photo or using a new reference image still requires Redecorate on your Mac; prompt-only generation and existing-design remix are available on iPhone.",
     "Renaming a design, selecting a cover, comparing versions, and deleting a single version remain desktop-only until those controls have bounded NativeUI contracts.",
     "Galleries show at most 16 verified design images per snapshot.",
-    "Rendering continues on the paired Mac; iPhone presents authoritative progress and finished results."
+    "Rendering continues on the paired Mac; iPhone presents authoritative progress and finished results.",
+    "Earlier versions are view-only in this release; cover selection, version deletion, and compare stay on Mac."
   ]
 }

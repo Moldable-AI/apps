@@ -2921,10 +2921,14 @@ app.post('/api/moldable/rpc', async (c) => {
               serializedEntry.source === 'generated' && generatedIsWorking
                 ? [{ id: serializedEntry.id, label: 'Cancel generation' }]
                 : [],
+            canCancel:
+              serializedEntry.source === 'generated' && generatedIsWorking,
             regenerateActions:
               serializedEntry.source === 'generated' && !generatedIsWorking
                 ? [{ id: serializedEntry.id, label: 'Regenerate exploration' }]
                 : [],
+            canRegenerate:
+              serializedEntry.source === 'generated' && !generatedIsWorking,
             retryBackgroundActions:
               serializedEntry.source === 'generated' &&
               serializedEntry.backgroundStatus === 'failed'
@@ -2935,15 +2939,23 @@ app.post('/api/moldable/rpc', async (c) => {
                     },
                   ]
                 : [],
+            canRetryBackground:
+              serializedEntry.source === 'generated' &&
+              serializedEntry.backgroundStatus === 'failed',
             regenerateModelActions:
               serializedEntry.source === 'generated' &&
               serializedEntry.modelStatus === 'failed'
                 ? [{ id: serializedEntry.id, label: 'Retry 3D model' }]
                 : [],
+            canRegenerateModel:
+              serializedEntry.source === 'generated' &&
+              serializedEntry.modelStatus === 'failed',
             managementActions:
               serializedEntry.source === 'generated'
                 ? [{ id: serializedEntry.id, label: 'Move or delete' }]
                 : [],
+            canOrganize: serializedEntry.source === 'generated',
+            canDelete: serializedEntry.source === 'generated',
             moveDestinations:
               serializedEntry.source === 'generated'
                 ? CATEGORIES.filter(
@@ -3036,6 +3048,16 @@ app.post('/api/moldable/rpc', async (c) => {
               scale,
             }))
           : CATEGORIES,
+        emptyStates:
+          CATEGORIES.length === 0
+            ? [
+                {
+                  title: 'No science worlds',
+                  description:
+                    'Science worlds will appear here when the library is available.',
+                },
+              ]
+            : [],
         searchResults,
         searchEmptyStates:
           searchResults.length === 0

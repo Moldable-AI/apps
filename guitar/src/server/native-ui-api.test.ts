@@ -117,6 +117,8 @@ describe('Guitar NativeUI projections', () => {
       courseId: course.id,
       id: firstLesson.id,
     })
+    expect(courseDetail.progressValue).toBe(0)
+    expect(courseDetail.progressLabel).toContain('0 of')
     expect(lesson.completionActions[0]).toMatchObject({
       courseId: course.id,
       lessonId: firstLesson.id,
@@ -153,11 +155,10 @@ describe('Guitar NativeUI package boundary', () => {
 
     expect(
       packageValue.routes.every(
-        (route) => route.query?.method === 'guitar.native.read',
+        (route) =>
+          route.query?.method === 'guitar.native.read' ||
+          route.initialData !== undefined,
       ),
-    ).toBe(true)
-    expect(
-      packageValue.routes.every((route) => route.initialData === undefined),
     ).toBe(true)
     expect(packageValue.actions).toEqual(
       expect.arrayContaining([

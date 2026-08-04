@@ -2,63 +2,67 @@
 
 ## Product intent
 
-Remotion on iPhone is a project inventory and composition-readiness app. It can create projects and safely edit lightweight metadata while leaving code authoring, preview, rendering, and export to the desktop runtime.
+Remotion on iPhone is a bounded production companion. It leads with active and recent render outcomes, surfaces failures without implying playback, and keeps project creation, readiness, metadata, validated render settings, and deletion available away from the Mac.
 
 ## Audited authority
 
-- Desktop: project creation/settings, source editor, composition preview, duration/canvas controls, render/export, and name-confirmed deletion.
-- API: `remotion.native.read` projects bounded project metadata; `remotion.projects.update` owns metadata and code changes.
-- Storage: workspace project index and `projects/{id}/` metadata/source/public files through app storage.
+- Desktop: recent projects lead to a player/editor workspace with composition readiness, canvas/duration settings, rendering, export, and typed-name deletion.
+- API: `remotion.native.read` projects bounded projects and persisted render-job state; `remotion.projects.create`, `.update`, and `.delete` remain authoritative writes.
+- Verified update contract: width, height, fps, and duration are accepted and persisted with server-side ranges, so the focused Edit route exposes them.
+- Verified render contract: the desktop render endpoint persists active/completed/failed jobs, but no durable cancellation RPC exists. NativeUI therefore does not invent Cancel.
 
 ## Native routes and visual model
 
-- `library`: compact project rows with duration/frame/canvas summary.
-- `project`: readiness, metrics, exported components, and native name/description fields.
-- No video or frame is shown unless it becomes a verified app asset.
+- `library`: Active & Recent Renders first, with progress/status/failure outcomes, followed by the bounded divided project list. New Project is the sole header action.
+- `project`: composition readiness and latest render state, an Edit-prominent/Delete-overflow toolbar, render contract, bounded recent render timeline, and exported components.
+- `edit`: focused name, description, width, height, fps, and frame-duration draft with required-name validation.
+- `create`: draft-first standard-format project creation.
+- `delete-project`: exact-name entry before the host-native destructive confirmation.
+- No video or thumbnail is shown without a verified asset alias and supported native playback component.
 
 ## Actions
 
-- Implemented: create a standard 16:9 project and save project name/description through authoritative project methods.
-- Text fields are local drafts until the explicit Save tap, which is confirmation.
-- Implemented: project deletion requires an exact typed project name, server-side name verification, and a second host-native destructive confirmation.
-- Deferred: composition code editing, advanced duration/canvas changes, render/export, and preview.
+- `create-project`: important, creates a standard project, reports success, and refreshes the library.
+- `save-project-metadata`: important, validates/persists metadata and render settings, reports success, and refreshes project detail.
+- `delete-project`: destructive, verifies the exact typed name server-side, names the project in the interpolated confirmation, reports success, and refreshes the library.
+- Render start/cancel, source editing, playback, and Finder reveal stay on Mac.
 
 ## Safe simulator QA
 
-- Render empty library and ready/missing-composition fixtures.
-- Verify metric grid, exported-component empty state, long metadata layout, and keyboard avoidance.
-- Edit fields only in a disposable fixture; read-only screenshot QA should not tap Save.
-- Verify no unverified preview URL or source code is embedded in the native route.
+- Exercise empty, active, completed, and failed render projections; confirm failed jobs are announced with error tone and bounded detail.
+- Verify long project/render names, Dynamic Type, toolbar overflow, timelines, dividers, and keyboard avoidance.
+- Create/edit/delete only disposable fixtures; confirm invalid ranges are rejected server-side.
+- Verify no unverified preview URL, local file path, or composition source is embedded.
 
 ## Honest limitations and shared needs
 
-- Shared need: durable form dirty-state and post-action success feedback.
-- Shared need: verified video/thumbnail assets and a native video component before preview.
+- A durable render-control API is required before iPhone can start or cancel jobs.
+- Verified video/thumbnail aliases and native playback support are required before preview.
+- Live VoiceOver, Dynamic Type, and touch-target verification remain simulator/device QA.
 
 ## Desktop → iPhone parity matrix
 
-| Capability               | Desktop React                                    | iPhone NativeUI                                                          | Status / dependency                                                   |
-| ------------------------ | ------------------------------------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Information architecture | Project library → player/editor/settings/export  | Project library → create/detail/edit metadata                            | Project management parity; production remains desktop-only            |
-| Primary objects          | Projects, composition and exports                | Projects and composition metadata                                        | Render jobs/exports are not projected                                 |
-| Detail views             | Live player, settings, source errors and exports | Readiness, dimensions, duration, exports detected                        | Partial; no runtime execution                                         |
-| Search/filter/sort       | Recent project list                              | Bounded recent project list                                              | Search needs query/cursor support                                     |
-| Create                   | Named project with format/fps settings           | Standard 1920×1080, 30 fps project                                       | Custom preset form is feasible after numeric/catalog input support    |
-| Edit                     | Source, metadata and render settings             | Name and description                                                     | Source editing requires safe code editor/write contract               |
-| State/archive/delete     | Render/cancel and typed-name delete              | Exact-name field, server verification, and destructive host confirmation | Delete parity complete; render requires desktop runtime job API       |
-| Menus/toolbars           | Player, settings, export and Finder tools        | Create/save/navigation                                                   | Platform-only tools omitted                                           |
-| Media                    | Live video player and rendered files             | No unverified preview                                                    | Verified thumbnail/video aliases plus native video component required |
-| Async/error/empty        | Render progress/cancel/success/composition error | Empty project/export and action feedback                                 | Render lifecycle unavailable until job API exists                     |
-| Accessibility            | Player/editor keyboard semantics                 | Native labels, metrics and Dynamic Type                                  | Media accessibility awaits native player contract                     |
+| Capability               | Desktop React                                   | iPhone NativeUI                                              | Status / dependency                           |
+| ------------------------ | ----------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------- |
+| Information architecture | Recent projects → player/editor/settings/export | Render activity → project detail → focused edit              | Production-companion adaptation               |
+| Primary objects          | Projects, composition, renders, exports         | Projects, readiness, persisted render outcomes               | Bounded parity                                |
+| Detail views             | Player, source, settings, render/export         | Readiness, render state/timeline, settings, exports detected | Playback/source remain desktop-only           |
+| Search/filter/sort       | Recent project list                             | Bounded recently updated project list                        | No phone search contract                      |
+| Create                   | Named project and defaults                      | Draft-first name/description, standard format                | Shipped                                       |
+| Edit                     | Source, metadata, canvas/fps/duration           | Metadata plus validated width/height/fps/duration            | Source remains desktop-only                   |
+| State/archive/delete     | Render/cancel and typed-name delete             | Persisted render status and typed-name delete                | Cancel deferred: no durable RPC               |
+| Menus/toolbars           | Player/settings/export/Finder controls          | Edit prominent; named Delete in overflow                     | Native toolbar parity                         |
+| Media                    | Live player and rendered files                  | No unverified preview                                        | Verified asset aliases/player required        |
+| Async/error/empty        | Render progress/cancel/success/failure          | Active progress, recent completion/failure, empty states     | Read-only render lifecycle visibility shipped |
+| Accessibility            | Player/editor keyboard semantics                | Native labels, status tones, timelines, metrics              | Live device verification pending              |
 
 ## Native implementation checklist
 
-- [x] The entry route loads bounded project and export-state projections.
-- [x] Project list, detail, create, and metadata-edit navigation is declared.
-- [x] Standard project creation and name/description editing are implemented.
-- [x] Destructive confirmation is not applicable because project deletion is not exposed.
-- [x] Native icons and the no-unverified-preview policy are explicit.
-- [x] Empty project/export, loading-frame, truncation, and action-error expectations are specified.
-- [ ] Accessibility needs live VoiceOver, Dynamic Type, player semantics, and touch-target verification.
-- [ ] Live simulator QA of navigation and disposable create/edit flows has not been exercised in this audit.
-- [ ] Rendering/cancel, source editing, custom presets, video previews, and typed-name deletion remain deferred on runtime jobs and richer native contracts.
+- [x] Entry leads with bounded active/recent renders and visibly surfaces failures.
+- [x] Project detail includes readiness, render state, bounded recent renders, and an Edit/Delete ActionToolbar.
+- [x] Edit is focused and draft-based, with TextArea plus validated render settings.
+- [x] Create, update, and destructive delete have risk, success, refresh, display labels, and specific confirmation semantics.
+- [x] Repeated project/component/render records are bounded and templated; navigable rows have dividers and disclosure.
+- [x] Titles are normalized to New Project, Project, Edit, and Delete.
+- [x] Render cancellation is explicitly deferred because the server exposes no durable cancellation RPC.
+- [ ] Live simulator/device accessibility and destructive-flow QA remain to be exercised.

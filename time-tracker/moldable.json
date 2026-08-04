@@ -47,7 +47,9 @@
                     "entry",
                     "summary",
                     "projects",
-                    "project"
+                    "archived-projects",
+                    "project",
+                    "project-draft"
                   ]
                 },
                 "entryId": {

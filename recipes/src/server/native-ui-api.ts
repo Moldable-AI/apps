@@ -176,6 +176,9 @@ function recipeCard(recipe: Recipe) {
       [recipe.category, recipe.cookingTime].filter(Boolean).join(' · ') ||
       'Saved recipe',
     imageURL: path ?? '',
+    favoriteLabel: recipe.isFavorite ? 'Remove favorite' : 'Add to favorites',
+    favoriteValue: !recipe.isFavorite,
+    recipeName: recipe.title,
   }
 }
 
@@ -214,9 +217,40 @@ export function projectNativeLibrary(
     Math.max(0, Math.min(limit, MAX_NATIVE_ASSETS - folderAssetCount)),
   )
   const favoritesCount = live.filter((recipe) => recipe.isFavorite).length
+  const filedRecipeIds = new Set(folders.flatMap((folder) => folder.recipeIds))
+  const libraryRecipes = live.filter((recipe) => !filedRecipeIds.has(recipe.id))
+  const visibleLibraryRecipes = libraryRecipes.slice(0, limit)
   return {
     summary: `${live.length} ${live.length === 1 ? 'recipe' : 'recipes'} · ${folders.length} ${folders.length === 1 ? 'collection' : 'collections'}`,
     draftQuery: '',
+    scope: 'all',
+    recipes: visibleLibraryRecipes.map(recipeCard),
+    collectionDestinations: [
+      {
+        title: 'Collections',
+        subtitle: `${folders.length} ${folders.length === 1 ? 'collection' : 'collections'}`,
+      },
+    ],
+    collectionRows: [
+      ...(favoritesCount > 0
+        ? [
+            {
+              title: 'Favorites',
+              subtitle: `${favoritesCount} saved`,
+              view: 'favorites',
+              folderId: '',
+              icon: 'heart.fill',
+            },
+          ]
+        : []),
+      ...visibleFolders.map((folder) => ({
+        title: folder.name,
+        subtitle: folder.countLabel,
+        view: 'folder',
+        folderId: folder.id,
+        icon: 'folder',
+      })),
+    ],
     folderDrafts: [{ name: '' }],
     folderSections:
       visibleFolders.length > 0
@@ -309,6 +343,7 @@ export function projectNativeCollection(
     folderDeleteActions: selectedFolder
       ? [{ folderId: selectedFolder.id, label: 'Delete collection' }]
       : [],
+    folderName: selectedFolder?.name ?? '',
   }
 }
 
@@ -336,6 +371,7 @@ export function projectNativeRecipe(
       ingredientCountLabel: `${recipe.ingredients.length} ${recipe.ingredients.length === 1 ? 'ingredient' : 'ingredients'}`,
       ingredients: recipe.ingredients.map((value) => ({
         title: plainText(value),
+        checked: false,
       })),
       emptyStates:
         recipe.ingredients.length === 0
@@ -387,12 +423,17 @@ export function projectNativeRecipe(
   }
 
   const path = imagePath(recipe.imageUrl)
+  const hasCookSteps = splitSteps(recipe.instructions).length > 0
   return {
     id: recipe.id,
     title: recipe.title,
     description: plainText(recipe.description),
     ...imagePresentation(path, recipe.title, 'No recipe photo'),
     categoryTags: recipe.category ? [recipe.category] : [],
+    hasCookSteps,
+    hasIngredients: recipe.ingredients.length > 0,
+    favoriteLabel: recipe.isFavorite ? 'Remove favorite' : 'Add to favorites',
+    favoriteValue: !recipe.isFavorite,
     meta: recipeMeta(recipe),
     favoriteBadges: recipe.isFavorite
       ? [{ text: 'Favorite', icon: 'heart.fill' }]
@@ -415,10 +456,9 @@ export function projectNativeRecipe(
     ],
     deleteActions: [{ label: 'Delete recipe', recipeId: recipe.id }],
     ingredientDestinations: [{ label: 'Check ingredients' }],
-    cookDestinations:
-      splitSteps(recipe.instructions).length > 0
-        ? [{ label: 'Start cook mode', stepIndex: 0 }]
-        : [],
+    cookDestinations: hasCookSteps
+      ? [{ label: 'Start cook mode', stepIndex: 0 }]
+      : [],
     noStepsNotices:
       splitSteps(recipe.instructions).length === 0
         ? [

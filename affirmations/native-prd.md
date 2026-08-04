@@ -16,31 +16,31 @@ The affirmation library is bundled application content. User-owned state is limi
 
 ## Desktop → iPhone parity matrix
 
-| Product surface          | Desktop React                                                                         | iPhone NativeUI                                                                                           | Parity decision / remaining dependency                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Information architecture | Dated dashboard → shuffled theme viewer; favorites opens as an overlay                | Dated home → daily/theme/focused/random/favorites routes                                                  | Same mental model; explicit routes keep the conversation/navigation timeline observable |
-| Primary objects          | Bundled categories and affirmation strings; workspace favorites and streak            | Same bundled library and authoritative workspace state, with 16-item route bounds                         | Complete except cursor pagination for unusually large favorites/themes                  |
-| Detail                   | Full-screen single-card viewer, theme accent, favorite, another-card control          | Full multiline Quote, favorite, another-from-theme, browse-theme path                                     | Functional parity; animation/accent wash is presentation-only                           |
-| Search / filter / sort   | No search; themes organize content; each opened theme uses an in-memory shuffled deck | No search; themes organize content; bounded daily selection plus Shuffle and Another paths                | Same product IA; exact shuffled deck cursor is intentionally not persisted              |
-| Create                   | Library is editorial, not user-created                                                | Same                                                                                                      | Not applicable                                                                          |
-| Edit                     | Library entries are not editable                                                      | Same                                                                                                      | Not applicable                                                                          |
-| State transitions        | Save/remove favorite; randomize within theme                                          | Save/remove from focused/daily/home/favorites; shuffle a theme; global Surprise Me                        | Complete for authoritative state and common discovery                                   |
-| Archive / delete         | No archive; removing a favorite is reversible and does not delete library content     | Same, including inline remove inside Favorites                                                            | Complete                                                                                |
-| Menus / toolbars         | Header Favorites; viewer back/heart/random icon controls                              | Explicit home destinations and labeled content actions; native shell back                                 | Semantic parity with text-first mobile placement                                        |
-| Media                    | No media objects                                                                      | No media objects                                                                                          | Not applicable                                                                          |
-| Async / error / empty    | Favorites loading/error, empty overlay, optimistic toast receipts                     | Route placeholders, empty favorites, bounded overflow notices, inline authoritative receipts, host errors | In-surface retry still depends on the shared route-error component                      |
-| Accessibility            | Labeled icon buttons, keyboard arrows/random shortcut, reduced motion                 | Semantic Buttons, full-text Quote, validation-free read routes, labels that do not rely on icons/color    | Core parity; hardware-keyboard deck shortcuts are desktop-specific                      |
+| Product surface          | Desktop React                                                                         | iPhone NativeUI                                                                                               | Parity decision / remaining dependency                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Information architecture | Dated dashboard → shuffled theme viewer; favorites opens as an overlay                | Dated home → daily/theme/focused/random/favorites routes                                                      | Same mental model; explicit routes keep the conversation/navigation timeline observable |
+| Primary objects          | Bundled categories and affirmation strings; workspace favorites and streak            | Same bundled library and authoritative workspace state, with 16-item route bounds                             | Complete except cursor pagination for unusually large favorites/themes                  |
+| Detail                   | Full-screen single-card viewer, theme accent, favorite, another-card control          | Full multiline Quote plus `ActionToolbar` with server-visible Save/Remove, Another, and Browse theme overflow | Functional parity; animation/accent wash is presentation-only                           |
+| Search / filter / sort   | No search; themes organize content; each opened theme uses an in-memory shuffled deck | No search; themes organize content; bounded daily selection plus Shuffle and Another paths                    | Same product IA; exact shuffled deck cursor is intentionally not persisted              |
+| Create                   | Library is editorial, not user-created                                                | Same                                                                                                          | Not applicable                                                                          |
+| Edit                     | Library entries are not editable                                                      | Same                                                                                                          | Not applicable                                                                          |
+| State transitions        | Save/remove favorite; randomize within theme                                          | Save/remove from focused/daily/home/favorites; shuffle a theme; global Surprise Me                            | Complete for authoritative state and common discovery                                   |
+| Archive / delete         | No archive; removing a favorite is reversible and does not delete library content     | Same, including normal-role swipe Remove in Favorites                                                         | Complete                                                                                |
+| Menus / toolbars         | Header Favorites; viewer back/heart/random icon controls                              | Favorites and Surprise header actions; focused-card `ActionToolbar`; native shell back                        | Semantic parity with native mobile placement                                            |
+| Media                    | No media objects                                                                      | No media objects                                                                                              | Not applicable                                                                          |
+| Async / error / empty    | Favorites loading/error, empty overlay, optimistic toast receipts                     | Route placeholders, empty favorites, bounded overflow notices, inline authoritative receipts, host errors     | In-surface retry still depends on the shared route-error component                      |
+| Accessibility            | Labeled icon buttons, keyboard arrows/random shortcut, reduced motion                 | Semantic Buttons, full-text Quote, validation-free read routes, labels that do not rely on icons/color        | Core parity; hardware-keyboard deck shortcuts are desktop-specific                      |
 
 ## Native routes and visual model
 
-| Route         | Mobile job                                | Visual model                                                                                                     |
-| ------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `home`        | Start the daily ritual and choose a theme | Date/greeting, tappable daily quote, compact streak/favorite metrics, theme rows, Favorites and Surprise actions |
-| `daily`       | Focus on today’s affirmation              | Date, one quote card, favorite control, truthful desktop-streak note                                             |
-| `theme`       | Browse a bounded daily selection          | Theme heading/blurb, full-text quote rows, bounded-selection notice                                              |
-| `affirmation` | Focus on one selected card                | Theme title, quote card, favorite control, back-link to theme                                                    |
-| `favorites`   | Reopen saved cards                        | Bounded quote list with honest empty/overflow states                                                             |
-| `random`      | Get a fresh card                          | One random quote, category context, open/save path, another-card action                                          |
+| Route         | Mobile job                                | Visual model                                                                                                                                            |
+| ------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `home`        | Start the daily ritual and choose a theme | Favorites/Surprise header actions, date/greeting, tappable daily quote, compact metrics, and divided disclosure theme rows                              |
+| `daily`       | Focus on today’s affirmation              | Date, one quote card, favorite control, truthful desktop-streak note                                                                                    |
+| `theme`       | Browse a bounded daily selection          | Theme heading/blurb, full-text quote rows, bounded-selection notice                                                                                     |
+| `affirmation` | Focus on one selected card                | Theme title, quote card, visible Save/Remove and Another toolbar actions, Browse theme overflow                                                         |
+| `favorites`   | Reopen saved cards                        | Bounded divided `RichListItem` quote excerpts with theme metadata, direct detail navigation, normal-role swipe Remove, and honest empty/overflow states |
+| `random`      | Get a fresh card                          | One random quote, category context, open/save path, another-card action                                                                                 |
 
 Every initial route is an API-driven `affirmations.native.read`; the package does not embed copied user data or a fake favorite list.
 
@@ -48,12 +48,12 @@ Every initial route is an API-driven `affirmations.native.read`; the package doe
 
 ### Ship in NativeUI
 
-| Action                                    | Risk                 | Confirmation and result                                                                       |
-| ----------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
-| Save/remove favorite                      | Low and reversible   | Explicit button tap; refresh current route; show inline success from `/actionResult/notices`  |
-| Another random affirmation                | Low/read-like        | Explicit tap; re-query `random`; the changed card is the primary result                       |
-| Shuffle a theme / another from this theme | Read-only navigation | Server projects a known library card and navigation opens it without mutating workspace state |
-| Remove inside Favorites                   | Low and reversible   | Explicit labeled action; refresh favorites and show inline confirmation                       |
+| Action                                    | Risk                 | Confirmation and result                                                                                                        |
+| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Save/remove favorite                      | Low and reversible   | Explicit button tap; refresh current route; show inline success from `/actionResult/notices`                                   |
+| Another random affirmation                | Low/read-like        | Explicit tap; re-query `random`; the changed card is the primary result                                                        |
+| Shuffle a theme / another from this theme | Read-only navigation | Server projects a known library card and navigation opens it without mutating workspace state                                  |
+| Remove inside Favorites                   | Low and reversible   | Normal-role native swipe action; refresh favorites and show inline confirmation; the focused route retains visible Save/Remove |
 
 ### Not part of this product
 
@@ -77,7 +77,7 @@ Every initial route is an API-driven `affirmations.native.read`; the package doe
 ## Shared component and host needs
 
 - Keep full multiline `Quote` support; do not force affirmation text into one-line list titles.
-- Keep borderless semantic Button wrapping for quote rows so the full tap target is accessible without giant filled cards.
+- Keep full multiline `Quote` on focused reading routes; favorites intentionally use bounded `RichListItem` excerpts with the full row as the semantic tap target.
 - Keep `/actionResult` hydration for inline save/remove confirmation without storing transient receipts.
 - A local PageDeck/swipe state primitive could eventually support deck navigation without regenerating every card.
 - Share sheet, reminders, and cross-device streak semantics remain shared platform work.

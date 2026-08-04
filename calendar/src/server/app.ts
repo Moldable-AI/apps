@@ -20,10 +20,13 @@ import {
 } from '../shared/ui-intent'
 import type { calendar_v3 } from 'googleapis'
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
 export const app = new Hono()
+
+app.use('*', cors())
 
 app.use('/api/moldable/today', async (c, next) => {
   if (c.req.method !== 'GET') {
@@ -55,7 +58,7 @@ app.use('/api/moldable/today', async (c, next) => {
     headers,
   })
 })
-interface CalendarEvent {
+export interface CalendarEvent {
   id: string | null | undefined
   iCalUID?: string | null | undefined
   title: string | null | undefined
@@ -82,6 +85,8 @@ interface CalendarEvent {
   selfResponseStatus?: string | null
   conferenceUrl?: string | null
   conferenceProvider?: string | null
+  description?: string | null
+  recurrence?: string[] | null
 }
 
 function formatCalendarDate(value: string | null | undefined, allDay = false) {
@@ -101,6 +106,49 @@ function formatCalendarDate(value: string | null | undefined, allDay = false) {
 function humanizeCalendarStatus(value: string | null | undefined) {
   if (!value) return 'No response'
   return value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ')
+}
+
+function calendarInitials(name?: string | null, email?: string | null) {
+  const source = name?.trim() || email?.split('@')[0] || ''
+  const parts = source.split(/[\s._-]+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase()
+  return `${parts[0]![0]}${parts.at(-1)![0]}`.toUpperCase()
+}
+
+function sanitizedCalendarDescription(value: string | null | undefined) {
+  const clean = (value ?? '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[([^\]]+)\]\((?:javascript:|data:)[^)]+\)/gi, '$1')
+    .replace(/\r/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  const truncated = clean.length > 6_000
+  return {
+    text: truncated ? `${clean.slice(0, 6_000).trimEnd()}…` : clean,
+    truncationNotice: truncated
+      ? 'The event description is abbreviated on iPhone. Open Google Calendar on your Mac for the complete description.'
+      : '',
+  }
+}
+
+function calendarRecurrenceLabel(recurrence: string[] | null | undefined) {
+  const rule = recurrence?.find((item) => item.startsWith('RRULE:'))
+  if (!rule) return 'Does not repeat'
+  const frequency = /(?:^RRULE:|;)FREQ=([A-Z]+)/.exec(rule)?.[1]
+  const interval = Number(/(?:^|;)INTERVAL=(\d+)/.exec(rule)?.[1] ?? '1')
+  const labels: Record<string, string> = {
+    DAILY: 'day',
+    WEEKLY: 'week',
+    MONTHLY: 'month',
+    YEARLY: 'year',
+  }
+  const unit = frequency ? labels[frequency] : undefined
+  if (!unit) return 'Repeating event'
+  return interval > 1 ? `Every ${interval} ${unit}s` : `Every ${unit}`
 }
 
 function nativeCalendarLocation(event: CalendarEvent) {
@@ -134,12 +182,14 @@ function nativeCalendarEventSummary(event: CalendarEvent) {
   }
 }
 
-function nativeCalendarEvent(event: CalendarEvent) {
+export function nativeCalendarEvent(event: CalendarEvent) {
+  const description = sanitizedCalendarDescription(event.description)
   const attendees = (event.attendees ?? []).map((attendee) => ({
     ...attendee,
     displayName: attendee.displayName || attendee.email || 'Guest',
     email: attendee.email || 'Email unavailable',
     responseLabel: humanizeCalendarStatus(attendee.responseStatus),
+    initials: calendarInitials(attendee.displayName, attendee.email),
   }))
   return {
     id: event.id,
@@ -158,10 +208,13 @@ function nativeCalendarEvent(event: CalendarEvent) {
       event.organizer?.displayName || event.organizer?.email || 'Not available',
     organizerEmail: event.organizer?.email || '',
     conferenceLabel: event.conferenceProvider || 'No video meeting',
-    attendees: attendees.slice(0, 50),
+    recurrenceLabel: calendarRecurrenceLabel(event.recurrence),
+    descriptionSections: description.text ? [{ text: description.text }] : [],
+    descriptionTruncationNotice: description.truncationNotice,
+    attendees: attendees.slice(0, 24),
     attendeeSummary:
-      attendees.length > 50
-        ? `Showing 50 of ${attendees.length} guests`
+      attendees.length > 24
+        ? `Showing 24 of ${attendees.length} guests`
         : `${attendees.length} ${attendees.length === 1 ? 'guest' : 'guests'}`,
     attendeeEmptyStates:
       attendees.length === 0
@@ -236,12 +289,16 @@ const upcomingEventsParamsSchema = z
 
 const nativeEventsParamsSchema = z
   .object({
-    view: z.enum(['today', 'upcoming', 'range', 'search']),
+    view: z.enum(['today', 'upcoming', 'range', 'search', 'picker', 'day']),
     query: z.string().trim().min(1).max(200).optional(),
     days: z.number().int().min(1).max(90).optional(),
     timeMin: dateTimeParamSchema.optional(),
     timeMax: dateTimeParamSchema.optional(),
     maxResults: z.number().int().min(1).max(100).optional(),
+    date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
   })
   .strict()
   .superRefine((value, context) => {
@@ -257,6 +314,13 @@ const nativeEventsParamsSchema = z
         code: z.ZodIssueCode.custom,
         message: 'timeMin and timeMax are required for a range.',
         path: ['timeMin'],
+      })
+    }
+    if (value.view === 'day' && !value.date) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'date is required for a day agenda.',
+        path: ['date'],
       })
     }
   })
@@ -399,6 +463,13 @@ function calendarReadRange(view: CalendarUiView, entityId: string) {
   return { timeMin: start.toISOString(), timeMax: end.toISOString() }
 }
 
+function calendarDateValue(date: Date) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 function mapGoogleEvent(event: calendar_v3.Schema$Event): CalendarEvent {
   const selfAttendee = event.attendees?.find((attendee) => attendee.self)
   const conferenceEntryPoint = event.conferenceData?.entryPoints?.find(
@@ -435,6 +506,8 @@ function mapGoogleEvent(event: calendar_v3.Schema$Event): CalendarEvent {
     selfResponseStatus: selfAttendee?.responseStatus ?? null,
     conferenceUrl: conferenceEntryPoint?.uri ?? event.hangoutLink ?? null,
     conferenceProvider: event.conferenceData?.conferenceSolution?.name ?? null,
+    description: event.description,
+    recurrence: event.recurrence,
   }
 }
 
@@ -1409,6 +1482,20 @@ app.post('/api/moldable/rpc', async (c) => {
     if (body.method === 'calendar.native.events') {
       const params = nativeEventsParamsSchema.parse(rawParams)
       const now = new Date()
+      if (params.view === 'picker') {
+        const minimum = new Date(now)
+        minimum.setDate(minimum.getDate() - 90)
+        const maximum = new Date(now)
+        maximum.setDate(maximum.getDate() + 90)
+        return c.json({
+          ok: true,
+          result: {
+            selectedDate: calendarDateValue(now),
+            minimumDate: calendarDateValue(minimum),
+            maximumDate: calendarDateValue(maximum),
+          },
+        })
+      }
       let timeMin: string | undefined
       let timeMax: string | undefined
 
@@ -1424,6 +1511,10 @@ app.post('/api/moldable/rpc', async (c) => {
       } else if (params.view === 'range') {
         timeMin = params.timeMin
         timeMax = params.timeMax
+      } else if (params.view === 'day') {
+        const range = calendarReadRange('day', params.date!)
+        timeMin = range.timeMin
+        timeMax = range.timeMax
       }
 
       try {

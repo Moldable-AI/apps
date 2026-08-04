@@ -247,7 +247,7 @@ const uiReadSchema = z.object({
   entityId: z.string().trim().min(1).max(160).optional(),
 })
 const nativeReadSchema = z.object({
-  route: z.enum(['library', 'artifact']),
+  route: z.enum(['library', 'artifact', 'versions']),
   id: z.string().trim().min(1).max(160).optional(),
 })
 
@@ -1087,6 +1087,50 @@ async function dispatch(
           'id is required for the artifact route',
         )
       }
+      if (params.route === 'versions') {
+        const artifact = await getArtifact(workspaceId, params.id)
+        if (!artifact) {
+          throw new OperationError(
+            'artifact_not_found',
+            `No artifact: ${params.id}`,
+            404,
+          )
+        }
+        const allVersions = await listVersions(workspaceId, params.id)
+        const versions = allVersions
+          .slice(0, 20)
+          .map((version, index, list) => ({
+            versionId: version.versionId,
+            title: version.label || 'Saved version',
+            subtitle: `${version.slideCount} ${version.slideCount === 1 ? 'slide' : 'slides'}`,
+            timestamp: new Date(version.createdAt).toLocaleString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+              hour: 'numeric',
+              minute: '2-digit',
+            }),
+            isLast: index === list.length - 1,
+          }))
+        return {
+          artifactId: artifact.id,
+          artifactTitle: artifact.title,
+          versions,
+          emptyStates:
+            versions.length === 0
+              ? [
+                  {
+                    title: 'No versions yet',
+                    description: 'Saved restore points appear here.',
+                  },
+                ]
+              : [],
+          truncationNote:
+            allVersions.length > versions.length
+              ? `Showing the 20 most recent of ${allVersions.length} versions.`
+              : '',
+        }
+      }
       const artifact = await getArtifact(workspaceId, params.id)
       if (!artifact) {
         throw new OperationError(
@@ -1121,6 +1165,15 @@ async function dispatch(
           : artifact.published
             ? 'Published'
             : 'Draft',
+        canPublish: !artifact.publishPending && !artifact.published,
+        canUnpublish: !artifact.publishPending && Boolean(artifact.published),
+        draft: {
+          title: artifact.title,
+          subtitle: artifact.subtitle ?? '',
+        },
+        versionCountLabel: String(
+          (await listVersions(workspaceId, artifact.id)).length,
+        ),
         publishActions:
           !artifact.publishPending && !artifact.published
             ? [{ id: artifact.id, label: 'Publish artifact' }]

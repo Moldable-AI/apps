@@ -155,6 +155,24 @@ const noteUpdateParamsSchema = z.object({
   color: z.string().optional(),
 })
 
+const nativeLabelChoiceSchema = z.enum([
+  'label-1',
+  'label-2',
+  'label-3',
+  'label-4',
+  'label-5',
+  'label-6',
+  'label-7',
+  'label-8',
+])
+
+const nativeUpdateLabelsParamsSchema = z
+  .object({
+    id: noteGetParamsSchema.shape.id,
+    labelChoices: z.array(nativeLabelChoiceSchema).max(8),
+  })
+  .strict()
+
 const notesDriveViewSchema = z.enum(['notes', 'note'])
 const notesDriveEmptyParamsSchema = z.object({}).strict()
 const notesDriveNavigateParamsSchema = z
@@ -207,6 +225,7 @@ const notesDriveReadParamsSchema = z.object({
 const notesNativeReadParamsSchema = z
   .object({
     route: z.enum(['home', 'search', 'note']),
+    view: z.enum(['active', 'archived', 'trash']).optional(),
     id: z.string().min(1).max(255).optional(),
     query: z.string().max(200).optional(),
     limit: z.number().int().min(1).max(50).optional(),
@@ -495,7 +514,6 @@ function formatNoteDate(value: string) {
 
 function nativeNoteSummary(note: Note) {
   const snippet = plainNoteText(note.content)
-  const plainContent = note.content.toLowerCase()
   return {
     id: note.id,
     title: note.title.trim() || 'Untitled note',
@@ -506,15 +524,50 @@ function nativeNoteSummary(note: Note) {
       : 'No preview',
     updatedAt: note.updatedAt,
     updatedAtLabel: formatNoteDate(note.updatedAt),
-    status: note.isPinned ? 'Pinned' : '',
+    status: note.isDeleted
+      ? 'Trash'
+      : note.isArchived
+        ? 'Archived'
+        : note.isPinned
+          ? 'Pinned'
+          : '',
+    metadata: [note.isPinned ? 'Pinned' : '', ...note.labels]
+      .filter(Boolean)
+      .join(' · '),
     labels: note.labels,
-    leadingIcon: note.isPinned
-      ? 'pin.fill'
-      : /(^|\n)\s*[-*]\s+\[[ x]\]/i.test(note.content)
-        ? 'checkmark.square'
-        : plainContent.includes('http://') || plainContent.includes('https://')
-          ? 'link'
-          : 'note.text',
+    canPin: !note.isPinned && !note.isDeleted,
+    canUnpin: note.isPinned && !note.isDeleted,
+    pinActionLabel: note.isPinned ? 'Unpin' : 'Pin',
+    nextPinned: !note.isPinned,
+  }
+}
+
+function nativeLabelCatalog(notes: Note[], target: Note) {
+  const current = [...new Set(target.labels)].sort((a, b) => a.localeCompare(b))
+  const remaining = [...new Set(notes.flatMap((note) => note.labels))]
+    .filter((label) => !current.includes(label))
+    .sort((a, b) => a.localeCompare(b))
+  return [...current, ...remaining].slice(0, 8)
+}
+
+function nativeLabelProjection(notes: Note[], target: Note) {
+  const catalog = nativeLabelCatalog(notes, target)
+  return {
+    labelChoices: target.labels.flatMap((label) => {
+      const index = catalog.indexOf(label)
+      return index === -1 ? [] : [`label-${index + 1}`]
+    }),
+    labelOptionLabels: [
+      ...catalog,
+      ...Array.from(
+        { length: Math.max(0, 8 - catalog.length) },
+        () => 'Unused label slot',
+      ),
+    ],
+    labelPickerHelp:
+      catalog.length > 0
+        ? 'Choose from up to eight workspace labels.'
+        : 'Create labels in Notes on your Mac before assigning them here.',
   }
 }
 
@@ -866,27 +919,54 @@ app.post('/api/moldable/rpc', async (c) => {
               ...(note.isDeleted ? ['Trash'] : []),
               ...note.labels,
             ],
+            canEdit: !note.isDeleted,
+            canPin: !note.isPinned && !note.isDeleted,
+            canUnpin: note.isPinned && !note.isDeleted,
+            canTrash: !note.isDeleted,
+            canRestore: note.isDeleted,
+            ...nativeLabelProjection(notes, note),
           },
         })
       }
 
       const query = params.route === 'search' ? params.query : undefined
-      const visible = filterNotes(notes, {
+      const view = params.view ?? 'active'
+      const candidates =
+        view === 'trash'
+          ? notes.filter((note) => note.isDeleted)
+          : view === 'archived'
+            ? notes.filter((note) => note.isArchived && !note.isDeleted)
+            : notes.filter((note) => !note.isArchived && !note.isDeleted)
+      const visible = filterNotes(candidates, {
         query,
-        includeArchived: false,
-        includeDeleted: false,
+        includeArchived: true,
+        includeDeleted: true,
         includeContent: true,
         limit: params.limit ?? 30,
       })
+      const viewTitle =
+        params.route === 'search'
+          ? 'Search results'
+          : view === 'archived'
+            ? 'Archived'
+            : view === 'trash'
+              ? 'Trash'
+              : 'Notes'
       return c.json({
         ok: true,
         result: {
-          title: params.route === 'search' ? 'Search results' : 'Notes',
+          title: viewTitle,
           subtitle:
             params.route === 'search'
               ? `${visible.length} ${visible.length === 1 ? 'match' : 'matches'}`
-              : `${visible.length} active ${visible.length === 1 ? 'note' : 'notes'}`,
+              : `${visible.length} ${view === 'active' ? 'active ' : ''}${visible.length === 1 ? 'note' : 'notes'}`,
           notes: visible.map(nativeNoteSummary),
+          archivedCountLabel: String(
+            notes.filter((note) => note.isArchived && !note.isDeleted).length,
+          ),
+          trashCountLabel: String(
+            notes.filter((note) => note.isDeleted).length,
+          ),
           emptyStates:
             visible.length === 0
               ? [
@@ -894,11 +974,19 @@ app.post('/api/moldable/rpc', async (c) => {
                     title:
                       params.route === 'search'
                         ? 'No matching notes'
-                        : 'No notes yet',
+                        : view === 'archived'
+                          ? 'No archived notes'
+                          : view === 'trash'
+                            ? 'Trash is empty'
+                            : 'No notes yet',
                     description:
                       params.route === 'search'
                         ? 'Try another word or phrase.'
-                        : 'Create your first note from Notes on desktop.',
+                        : view === 'archived'
+                          ? 'Archived notes appear here.'
+                          : view === 'trash'
+                            ? 'Notes moved to Trash appear here until restored on iPhone or permanently removed on Mac.'
+                            : 'Create your first note on iPhone.',
                   },
                 ]
               : [],
@@ -968,6 +1056,67 @@ app.post('/api/moldable/rpc', async (c) => {
         updatedAt: new Date().toISOString(),
       }
 
+      await saveNote(updated, workspaceId)
+      return c.json({ ok: true, result: updated })
+    }
+
+    if (body.method === 'notes.native.setPin') {
+      const params = z
+        .object({
+          id: noteGetParamsSchema.shape.id,
+          isPinned: z.boolean(),
+        })
+        .strict()
+        .parse(body.params)
+      const note = notes.find((item) => item.id === params.id)
+      if (!note) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'note_not_found',
+              message: `Note ${params.id} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const updated: Note = {
+        ...note,
+        isPinned: params.isPinned,
+        updatedAt: new Date().toISOString(),
+      }
+      await saveNote(updated, workspaceId)
+      return c.json({ ok: true, result: updated })
+    }
+
+    if (body.method === 'notes.native.updateLabels') {
+      const params = nativeUpdateLabelsParamsSchema.parse(body.params)
+      const note = notes.find((item) => item.id === params.id)
+      if (!note) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'note_not_found',
+              message: `Note ${params.id} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+
+      const catalog = nativeLabelCatalog(notes, note)
+      const labels = params.labelChoices.flatMap((choice) => {
+        const index = Number(choice.slice('label-'.length)) - 1
+        const label = catalog[index]
+        return label ? [label] : []
+      })
+      const updated: Note = {
+        ...note,
+        labels: [...new Set(labels)],
+        updatedAt: new Date().toISOString(),
+      }
       await saveNote(updated, workspaceId)
       return c.json({ ok: true, result: updated })
     }

@@ -1,7 +1,7 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "Browse Remotion projects and inspect composition readiness and render settings",
+  "description": "A Remotion production companion for render activity, failures, completed exports, project readiness, and focused metadata/settings maintenance.",
   "entryRoute": "library",
   "routes": [
     {
@@ -15,8 +15,8 @@
       "headerActions": [
         {
           "id": "create",
-          "label": "New video project",
-          "icon": "add",
+          "label": "New Project",
+          "icon": "plus",
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -33,17 +33,108 @@
           "id": "library-root",
           "component": "Column",
           "children": [
-            "library-header",
+            "renders-header",
+            "active-renders",
+            "recent-renders",
+            "render-empty",
+            "projects-header",
             "library-list",
             "library-empty",
             "library-truncation"
           ]
         },
         {
-          "id": "library-header",
+          "id": "renders-header",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Video projects",
+          "title": "Active & Recent Renders",
+          "subtitle": { "path": "/data/renderSummary" }
+        },
+        {
+          "id": "active-renders",
+          "component": "List",
+          "children": {
+            "path": "/data/activeRenders",
+            "componentId": "active-render-item"
+          }
+        },
+        {
+          "id": "active-render-item",
+          "component": "Column",
+          "children": [
+            "active-render-status",
+            "active-render-progress",
+            "active-render-started",
+            "active-render-divider"
+          ]
+        },
+        {
+          "id": "active-render-status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "statusLabel" },
+          "tone": { "path": "statusTone" },
+          "icon": "film"
+        },
+        {
+          "id": "active-render-progress",
+          "component": "Progress",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": { "path": "progressLabel" },
+          "style": "linear"
+        },
+        {
+          "id": "active-render-started",
+          "component": "Text",
+          "text": { "path": "startedLabel" },
+          "variant": "caption"
+        },
+        {
+          "id": "active-render-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "recent-renders",
+          "component": "List",
+          "children": {
+            "path": "/data/recentRenders",
+            "componentId": "recent-render-item"
+          }
+        },
+        {
+          "id": "recent-render-item",
+          "component": "TimelineItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "timestamp": { "path": "timestamp" },
+          "icon": { "path": "icon" },
+          "tone": { "path": "tone" },
+          "isLast": { "path": "isLast" }
+        },
+        {
+          "id": "render-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/renderEmptyStates",
+            "componentId": "render-empty-state"
+          }
+        },
+        {
+          "id": "render-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "film",
+          "compact": true
+        },
+        {
+          "id": "projects-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Projects",
           "subtitle": { "path": "/data/summary" }
         },
         {
@@ -51,24 +142,13 @@
           "component": "List",
           "children": {
             "path": "/data/projects",
-            "componentId": "library-project-button"
+            "componentId": "library-project-item"
           }
         },
         {
-          "id": "library-project-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "library-project-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "project",
-                "projectId": { "path": "id" },
-                "displayLabel": "Open video project"
-              }
-            }
-          }
+          "id": "library-project-item",
+          "component": "Column",
+          "children": ["library-project-row", "library-project-divider"]
         },
         {
           "id": "library-project-row",
@@ -76,7 +156,23 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "metadata": { "path": "detail" }
+          "metadata": { "path": "detail" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "project",
+                "projectId": { "path": "id" },
+                "displayLabel": { "path": "displayLabel" }
+              }
+            }
+          }
+        },
+        {
+          "id": "library-project-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "library-empty",
@@ -105,9 +201,11 @@
     },
     {
       "id": "create",
-      "title": "New video project",
+      "title": "New Project",
       "root": "create-root",
-      "initialData": { "name": "Untitled Project", "description": "" },
+      "initialData": {
+        "draft": { "name": "Untitled Project", "description": "" }
+      },
       "components": [
         {
           "id": "create-root",
@@ -123,23 +221,26 @@
           "id": "create-name",
           "component": "TextField",
           "label": "Name",
-          "value": { "path": "/name" },
+          "value": { "path": "/draft/name" },
           "variant": "shortText"
         },
         {
           "id": "create-description",
-          "component": "TextField",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Description",
-          "value": { "path": "/description" },
-          "variant": "longText"
+          "value": { "path": "/draft/description" },
+          "minimumHeight": 120,
+          "maximumLength": 4000,
+          "showsCount": true
         },
         {
           "id": "create-format",
           "component": "Notice",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": "Default format",
-          "message": "1920 × 1080 · 30 fps · 15 seconds. Fine-tune render settings on the project detail after creation.",
-          "icon": "rectangle.landscape",
+          "message": "1920 × 1080 · 30 fps · 15 seconds. Adjust validated render settings from Edit after creation.",
+          "icon": "aspectratio",
           "tone": "neutral"
         },
         {
@@ -151,7 +252,7 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/name" } }
+                "args": { "value": { "path": "/draft/name" } }
               },
               "message": "Enter a project name."
             }
@@ -161,8 +262,9 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "create-project",
-                "name": { "path": "/name" },
-                "description": { "path": "/description" }
+                "name": { "path": "/draft/name" },
+                "description": { "path": "/draft/description" },
+                "displayLabel": "Create project"
               }
             }
           }
@@ -170,13 +272,13 @@
         {
           "id": "create-submit-label",
           "component": "Text",
-          "text": "Create project"
+          "text": "Create Project"
         }
       ]
     },
     {
       "id": "project",
-      "title": "Video project",
+      "title": "Project",
       "root": "project-root",
       "query": {
         "method": "remotion.native.read",
@@ -189,19 +291,19 @@
           "children": [
             "project-title",
             "project-description",
-            "project-status",
+            "project-statuses",
+            "project-render-statuses",
             "project-updated",
-            "edit-header",
-            "edit-name",
-            "edit-description",
-            "save-metadata",
+            "project-toolbar",
             "project-header",
             "project-metrics",
+            "project-renders-header",
+            "project-recent-renders",
+            "project-render-empty",
             "project-components-header",
             "project-components",
             "project-empty-components",
-            "project-notice",
-            "delete-project-open"
+            "project-notice"
           ]
         },
         {
@@ -218,12 +320,36 @@
           "variant": "body"
         },
         {
+          "id": "project-statuses",
+          "component": "List",
+          "children": {
+            "path": "/data/statusBadges",
+            "componentId": "project-status"
+          }
+        },
+        {
           "id": "project-status",
           "component": "StatusBadge",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/statusLabel" },
-          "tone": "neutral",
-          "icon": "film.stack"
+          "text": { "path": "text" },
+          "tone": { "path": "tone" },
+          "icon": { "path": "icon" }
+        },
+        {
+          "id": "project-render-statuses",
+          "component": "List",
+          "children": {
+            "path": "/data/renderStatusBadges",
+            "componentId": "project-render-status"
+          }
+        },
+        {
+          "id": "project-render-status",
+          "component": "StatusBadge",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "text" },
+          "tone": { "path": "tone" },
+          "icon": { "path": "icon" }
         },
         {
           "id": "project-updated",
@@ -232,47 +358,43 @@
           "variant": "caption"
         },
         {
-          "id": "edit-header",
-          "component": "SectionHeader",
+          "id": "project-toolbar",
+          "component": "ActionToolbar",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Project details",
-          "subtitle": "Edit metadata without changing composition code"
-        },
-        {
-          "id": "edit-name",
-          "component": "TextField",
-          "label": "Name",
-          "value": { "path": "/data/title" },
-          "variant": "shortText"
-        },
-        {
-          "id": "edit-description",
-          "component": "TextField",
-          "label": "Description",
-          "value": { "path": "/data/description" },
-          "variant": "longText"
-        },
-        {
-          "id": "save-metadata",
-          "component": "Button",
-          "variant": "primary",
-          "child": "save-metadata-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "save-project-metadata",
-                "projectId": { "path": "/data/id" },
-                "name": { "path": "/data/title" },
-                "description": { "path": "/data/description" }
+          "actions": [
+            {
+              "label": "Edit",
+              "icon": "pencil",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit",
+                    "projectId": { "path": "/data/id" },
+                    "displayLabel": { "path": "/data/editLabel" }
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "save-metadata-label",
-          "component": "Text",
-          "text": "Save project details"
+          ],
+          "menuActions": [
+            {
+              "label": { "path": "/data/deleteLabel" },
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "delete-project",
+                    "projectId": { "path": "/data/id" },
+                    "displayLabel": { "path": "/data/deleteLabel" }
+                  }
+                }
+              }
+            }
+          ]
         },
         {
           "id": "project-header",
@@ -301,6 +423,49 @@
           "detail": { "path": "detail" }
         },
         {
+          "id": "project-renders-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Recent Renders",
+          "subtitle": { "path": "/data/renderSummary" }
+        },
+        {
+          "id": "project-recent-renders",
+          "component": "List",
+          "children": {
+            "path": "/data/recentRenders",
+            "componentId": "project-render-item"
+          }
+        },
+        {
+          "id": "project-render-item",
+          "component": "TimelineItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "timestamp": { "path": "timestamp" },
+          "icon": { "path": "icon" },
+          "tone": { "path": "tone" },
+          "isLast": { "path": "isLast" }
+        },
+        {
+          "id": "project-render-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/renderEmptyStates",
+            "componentId": "project-render-empty-state"
+          }
+        },
+        {
+          "id": "project-render-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "film",
+          "compact": true
+        },
+        {
           "id": "project-components-header",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
@@ -312,16 +477,25 @@
           "component": "List",
           "children": {
             "path": "/data/components",
-            "componentId": "project-component-row"
+            "componentId": "project-component-item"
           }
+        },
+        {
+          "id": "project-component-item",
+          "component": "Column",
+          "children": ["project-component-row", "project-component-divider"]
         },
         {
           "id": "project-component-row",
           "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "name" },
-          "subtitle": "Exported component",
-          "leadingIcon": "curlybraces"
+          "metadata": { "path": "detail" }
+        },
+        {
+          "id": "project-component-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "project-empty-components",
@@ -345,36 +519,152 @@
           "component": "Notice",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": "Desktop renderer",
-          "message": "Playback, source editing, and video export use the Remotion runtime on your Mac. The iPhone app reports authoritative project state without simulating a render.",
+          "message": "Start and cancel renders, preview playback, edit source, and reveal exports from Remotion on Mac. iPhone reports persisted render outcomes without simulating playback.",
           "icon": "display",
           "tone": "neutral"
+        }
+      ]
+    },
+    {
+      "id": "edit",
+      "title": "Edit",
+      "root": "edit-root",
+      "query": {
+        "method": "remotion.native.read",
+        "params": { "route": "project", "id": { "$route": "projectId" } }
+      },
+      "components": [
+        {
+          "id": "edit-root",
+          "component": "Column",
+          "children": [
+            "edit-title",
+            "edit-name",
+            "edit-description",
+            "edit-settings-header",
+            "edit-width",
+            "edit-height",
+            "edit-fps",
+            "edit-duration",
+            "edit-submit"
+          ]
         },
         {
-          "id": "delete-project-open",
+          "id": "edit-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "edit-name",
+          "component": "TextField",
+          "label": "Name",
+          "value": { "path": "/data/draft/name" },
+          "variant": "shortText"
+        },
+        {
+          "id": "edit-description",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Description",
+          "value": { "path": "/data/draft/description" },
+          "minimumHeight": 130,
+          "maximumLength": 4000,
+          "showsCount": true
+        },
+        {
+          "id": "edit-settings-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Render Settings",
+          "subtitle": "Validated by Remotion"
+        },
+        {
+          "id": "edit-width",
+          "component": "Stepper",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Width",
+          "value": { "path": "/data/draft/width" },
+          "minimum": 16,
+          "maximum": 8192,
+          "step": 16,
+          "unit": "px"
+        },
+        {
+          "id": "edit-height",
+          "component": "Stepper",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Height",
+          "value": { "path": "/data/draft/height" },
+          "minimum": 16,
+          "maximum": 8192,
+          "step": 16,
+          "unit": "px"
+        },
+        {
+          "id": "edit-fps",
+          "component": "Stepper",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Frame Rate",
+          "value": { "path": "/data/draft/fps" },
+          "minimum": 1,
+          "maximum": 120,
+          "step": 1,
+          "unit": "fps"
+        },
+        {
+          "id": "edit-duration",
+          "component": "Stepper",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Duration",
+          "value": { "path": "/data/draft/durationInFrames" },
+          "minimum": 1,
+          "maximum": 1000000,
+          "step": 1,
+          "unit": "frames"
+        },
+        {
+          "id": "edit-submit",
           "component": "Button",
-          "variant": "default",
-          "child": "delete-project-open-label",
+          "variant": "primary",
+          "child": "edit-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/draft/name" } }
+              },
+              "message": "Enter a project name."
+            }
+          ],
           "action": {
             "event": {
-              "name": "moldableAppNavigate",
+              "name": "moldableAppAction",
               "context": {
-                "moldableAppRouteId": "delete-project",
+                "moldableAppActionId": "save-project-metadata",
                 "projectId": { "path": "/data/id" },
-                "displayLabel": "Delete video project"
+                "name": { "path": "/data/draft/name" },
+                "description": { "path": "/data/draft/description" },
+                "width": { "path": "/data/draft/width" },
+                "height": { "path": "/data/draft/height" },
+                "fps": { "path": "/data/draft/fps" },
+                "durationInFrames": { "path": "/data/draft/durationInFrames" },
+                "displayLabel": { "path": "/data/editLabel" }
               }
             }
           }
         },
         {
-          "id": "delete-project-open-label",
+          "id": "edit-submit-label",
           "component": "Text",
-          "text": "Delete project"
+          "text": "Save Project"
         }
       ]
     },
     {
       "id": "delete-project",
-      "title": "Delete Project",
+      "title": "Delete",
       "root": "delete-project-root",
       "query": {
         "method": "remotion.native.read",
@@ -402,16 +692,16 @@
           "component": "Notice",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": "Permanent deletion",
-          "message": "Type the exact project name below. This deletes project metadata, composition source, and workspace assets and cannot be undone.",
+          "message": "Type the exact project name. This deletes metadata, composition source, and workspace assets and cannot be undone.",
           "icon": "exclamationmark.triangle",
           "tone": "warning"
         },
         {
           "id": "delete-project-field",
           "component": "TextField",
-          "label": "Project name",
+          "label": "Project Name",
           "placeholder": { "path": "/data/title" },
-          "value": { "path": "/data/deleteConfirmationName" },
+          "value": { "path": "/data/draft/deleteConfirmationName" },
           "variant": "shortText"
         },
         {
@@ -423,7 +713,9 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/data/deleteConfirmationName" } }
+                "args": {
+                  "value": { "path": "/data/draft/deleteConfirmationName" }
+                }
               },
               "message": "Type the exact project name."
             }
@@ -435,8 +727,10 @@
                 "moldableAppActionId": "delete-project",
                 "projectId": { "path": "/data/id" },
                 "projectName": { "path": "/data/title" },
-                "confirmationName": { "path": "/data/deleteConfirmationName" },
-                "displayLabel": "Delete video project"
+                "confirmationName": {
+                  "path": "/data/draft/deleteConfirmationName"
+                },
+                "displayLabel": { "path": "/data/deleteLabel" }
               }
             }
           }
@@ -444,7 +738,7 @@
         {
           "id": "delete-project-submit-label",
           "component": "Text",
-          "text": "Delete project permanently"
+          "text": "Delete Project"
         }
       ]
     }
@@ -467,7 +761,11 @@
       "params": {
         "id": { "$context": "projectId" },
         "name": { "$context": "name" },
-        "description": { "$context": "description" }
+        "description": { "$context": "description" },
+        "width": { "$context": "width" },
+        "height": { "$context": "height" },
+        "fps": { "$context": "fps" },
+        "durationInFrames": { "$context": "durationInFrames" }
       },
       "risk": "important",
       "successMessage": "Project details saved.",
@@ -485,12 +783,18 @@
       "refreshRoute": "library",
       "confirmation": {
         "title": ["Delete ", { "$context": "projectName" }, "?"],
-        "message": "This permanently deletes the project, composition source, and workspace assets. The typed name will be verified again by Remotion.",
-        "confirmLabel": "Delete project"
+        "message": [
+          "This permanently deletes ",
+          { "$context": "projectName" },
+          ", its composition source, and workspace assets. The typed name will be verified again."
+        ],
+        "confirmLabel": "Delete Project"
       }
     }
   ],
   "limitations": [
-    "NativeUI can create projects, edit project metadata, and delete with typed-name plus destructive confirmation, but does not edit composition code, execute Remotion, render/export video, or present an unverified preview."
+    "iPhone reports persisted active, completed, and failed render/export state; render start, cancellation, playback, source editing, and Finder reveal remain on Mac.",
+    "The current server render endpoint does not expose a durable cancellation RPC, so NativeUI does not invent a Cancel action.",
+    "Video and thumbnail preview require verified asset aliases and a native playback component."
   ]
 }

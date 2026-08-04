@@ -166,18 +166,27 @@ describe('scribo drive contract', () => {
       ),
     )
     expect(
-      appPackage.actions
-        .filter((action) => action.method.startsWith('scribo.entries.'))
-        .map((action) => [
-          action.id,
-          action.risk,
-          manifestRisk.get(action.method),
-        ]),
+      appPackage.actions.map((action) => [
+        action.id,
+        action.risk,
+        manifestRisk.get(action.method),
+      ]),
     ).toEqual([
       ['create-entry', 'important', 'important'],
       ['update-entry', 'important', 'important'],
+      ['save-entry-only', 'important', 'important'],
+      ['retry-translation', 'important', 'important'],
       ['delete-entry', 'destructive', 'destructive'],
     ])
+  })
+
+  it('rejects invalid native language pairs before any provider call', async () => {
+    const response = await rpc('scribo.native.createTranslated', {
+      title: 'Invalid pair',
+      content: 'This must not be saved.',
+      languagePair: ['en-en'],
+    })
+    expect(response.status).toBe(400)
   })
 
   it('updates and deletes only the disposable test entry', async () => {

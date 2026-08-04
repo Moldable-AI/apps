@@ -9,6 +9,7 @@ import { MAX_SEARCH_RESULTS } from '../lib/constants'
 import { getImageMimeType, isImageFile } from '../lib/file-utils'
 import fg from 'fast-glob'
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import ignore, { type Ignore } from 'ignore'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -91,6 +92,8 @@ const PUBLIC_API_PATHS = new Set([
 ])
 
 export const app = new Hono()
+
+app.use('/api/*', cors())
 
 app.use('/api/moldable/today', async (c, next) => {
   if (c.req.method !== 'GET') {
@@ -1124,19 +1127,50 @@ app.post('/api/moldable/rpc', async (c) => {
       const results = matches.slice(0, limit)
 
       if (params.nativeProjection === true) {
+        const projectId = nativeProjectId(searchRoot)
+        const projectedFiles = results.map(({ name, relativePath }) => ({
+          name,
+          relativePath,
+          projectId,
+          directoryLabel:
+            path.dirname(relativePath) === '.'
+              ? 'Project root'
+              : path.dirname(relativePath),
+        }))
+        const grouped = new Map<
+          string,
+          { title: string; files: typeof projectedFiles }
+        >()
+        for (const file of projectedFiles) {
+          const topLevel =
+            file.relativePath.split(path.sep)[0] || 'Project Root'
+          const isRootFile = !file.relativePath.includes(path.sep)
+          const key = isRootFile ? '__root__' : topLevel
+          const current = grouped.get(key) ?? {
+            title: isRootFile ? 'Project Root' : topLevel,
+            files: [],
+          }
+          current.files.push(file)
+          grouped.set(key, current)
+        }
+        const folders = [...grouped.entries()]
+          .sort(([left], [right]) => {
+            if (left === '__root__') return -1
+            if (right === '__root__') return 1
+            return left.localeCompare(right)
+          })
+          .slice(0, 16)
+          .map(([, folder]) => ({
+            ...folder,
+            fileCountLabel: `${folder.files.length} ${folder.files.length === 1 ? 'file' : 'files'}`,
+          }))
         return c.json({
           ok: true,
           result: {
             summary: `${matches.length.toLocaleString()} ${matches.length === 1 ? 'file' : 'files'} in this project`,
-            projectId: nativeProjectId(searchRoot),
-            files: results.map(({ name, relativePath }) => ({
-              name,
-              relativePath,
-              directoryLabel:
-                path.dirname(relativePath) === '.'
-                  ? 'Project root'
-                  : path.dirname(relativePath),
-            })),
+            projectId,
+            files: projectedFiles,
+            folders,
             emptyStates:
               matches.length === 0
                 ? [

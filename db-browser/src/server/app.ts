@@ -40,6 +40,7 @@ import {
 } from './db'
 import { getDataDir, getWorkspaceId, jsonError } from './moldable'
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 
@@ -75,6 +76,8 @@ const requireFromMoldableUi = createRequire(
 const { z } = requireFromMoldableUi('zod') as { z: ZodApi }
 
 export const app = new Hono()
+
+app.use('/api/*', cors())
 
 app.use('/api/moldable/today', async (c, next) => {
   if (c.req.method !== 'GET') {
@@ -299,6 +302,181 @@ function nativeCellText(value: unknown): string {
         ? JSON.stringify(value)
         : String(value)
   return text.length > 240 ? `${text.slice(0, 237)}…` : text
+}
+
+function nativeDateLabel(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value || 'Unknown'
+  return date.toLocaleDateString('en-CA', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function boundedDashboardSql(sql: string) {
+  const statement = sql.trim().replace(/;+$/, '')
+  if (!statement) throw new Error('Chart SQL is empty')
+  return `select * from (${statement}) as moldable_native_chart limit 64;`
+}
+
+function firstNumericColumn(
+  rows: Record<string, unknown>[],
+  columns: string[],
+) {
+  return columns.find((column) =>
+    rows.some((row) => Number.isFinite(Number(row[column]))),
+  )
+}
+
+async function projectNativeDashboard(
+  workspaceId: string,
+  dataDir: string,
+  connectionId: string,
+  dashboard: Dashboard,
+  timeoutMs: number,
+) {
+  const metricCharts: Array<{
+    label: string
+    value: string
+    detail: string
+  }> = []
+  const tableCharts: Array<{
+    columns: string[]
+    rows: string[][]
+    caption: string
+  }> = []
+  const chartCharts: Array<{
+    title: string
+    values: number[]
+    labels: string[]
+    style: 'line' | 'area' | 'bar'
+  }> = []
+  const unsupportedCharts: Array<{
+    title: string
+    subtitle: string
+    metadata: string
+  }> = []
+  const notices: Array<{ title: string; message: string; tone: string }> = []
+
+  for (const chart of dashboard.charts.slice(0, 12)) {
+    if (
+      chart.type !== 'number' &&
+      chart.type !== 'table' &&
+      chart.type !== 'line' &&
+      chart.type !== 'area' &&
+      chart.type !== 'bar'
+    ) {
+      unsupportedCharts.push({
+        title: chart.title || 'Untitled chart',
+        subtitle: chart.type || 'Unknown chart type',
+        metadata: 'View this chart on Mac',
+      })
+      continue
+    }
+    try {
+      const result = await runReadOnlyQuery(
+        workspaceId,
+        dataDir,
+        connectionId,
+        boundedDashboardSql(chart.sql),
+        timeoutMs,
+      )
+      const rows = result.rows.slice(0, 64)
+      if (chart.type === 'number') {
+        const column =
+          chart.metricColumn ||
+          firstNumericColumn(rows, result.columns) ||
+          result.columns[0]
+        metricCharts.push({
+          label: chart.title || 'Metric',
+          value: nativeCellText(column ? rows[0]?.[column] : ''),
+          detail: chart.description?.trim() || column || 'Saved number chart',
+        })
+        continue
+      }
+      if (chart.type === 'table') {
+        const requested = (chart.tableColumns ?? []).filter((column) =>
+          result.columns.includes(column),
+        )
+        const columns = (
+          requested.length > 0 ? requested : result.columns
+        ).slice(0, 8)
+        tableCharts.push({
+          columns,
+          rows: rows.map((row) =>
+            columns.map((column) => nativeCellText(row[column])),
+          ),
+          caption: `${chart.title || 'Table'} · ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`,
+        })
+        continue
+      }
+      const labelColumn =
+        chart.xAxis || chart.categoryColumn || result.columns[0]
+      const valueColumn =
+        chart.series?.[0]?.column ||
+        firstNumericColumn(
+          rows,
+          result.columns.filter((column) => column !== labelColumn),
+        )
+      const points = valueColumn
+        ? rows
+            .map((row) => ({
+              label: nativeCellText(row[labelColumn]),
+              value: Number(row[valueColumn]),
+            }))
+            .filter((point) => Number.isFinite(point.value))
+        : []
+      if (points.length === 0) {
+        notices.push({
+          title: chart.title || 'Chart unavailable',
+          message: 'The saved result did not contain a bounded numeric series.',
+          tone: 'warning',
+        })
+        continue
+      }
+      chartCharts.push({
+        title: chart.title || 'Chart',
+        labels: points.map((point) => point.label),
+        values: points.map((point) => point.value),
+        style: chart.type,
+      })
+    } catch (error) {
+      notices.push({
+        title: chart.title || 'Chart unavailable',
+        message:
+          error instanceof Error
+            ? error.message.slice(0, 240)
+            : 'The saved chart could not be loaded.',
+        tone: 'error',
+      })
+    }
+  }
+
+  const chartCount = dashboard.charts.length
+  return {
+    countLabel: `${chartCount} ${chartCount === 1 ? 'chart' : 'charts'}`,
+    metricCharts,
+    tableCharts,
+    lineCharts: chartCharts.filter((chart) => chart.style === 'line'),
+    areaCharts: chartCharts.filter((chart) => chart.style === 'area'),
+    barCharts: chartCharts.filter((chart) => chart.style === 'bar'),
+    unsupportedCharts,
+    notices,
+    emptyStates:
+      chartCount === 0
+        ? [
+            {
+              title: 'No charts',
+              description: 'Add charts to this dashboard on Mac.',
+            },
+          ]
+        : [],
+    truncationNote:
+      chartCount > 12
+        ? `Showing 12 of ${chartCount.toLocaleString()} charts.`
+        : '',
+  }
 }
 
 function normalizedLookup(value: string) {
@@ -1042,7 +1220,9 @@ app.post('/api/moldable/rpc', async (c) => {
             sqlPreview:
               tab.sql.trim().replaceAll(/\s+/g, ' ').slice(0, 180) ||
               'Empty SQL tab',
+            metadata: `Updated ${nativeDateLabel(tab.updatedAt)}`,
             stateLabel: tab.id === workspace.activeTabId ? 'Active' : '',
+            displayLabel: `Open ${tab.title || 'Untitled query'}`,
           })),
           emptyStates:
             workspace.tabs.length === 0
@@ -1051,6 +1231,54 @@ app.post('/api/moldable/rpc', async (c) => {
                     title: 'No saved queries',
                     description:
                       'Create a SQL tab in Database on Mac to see it here.',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
+
+    if (method === 'db-browser.native.queryDetail') {
+      const connectionId = await resolveRpcConnectionId(
+        workspaceId,
+        dataDir,
+        params,
+      )
+      const queryId = typeof params.queryId === 'string' ? params.queryId : ''
+      const workspace = await getSqlWorkspace(
+        workspaceId,
+        dataDir,
+        connectionId,
+      )
+      const tab = workspace.tabs.find((candidate) => candidate.id === queryId)
+      if (!tab) throw new Error('Saved query not found')
+      const sql = tab.sql.slice(0, 50_000)
+      return c.json({
+        ok: true,
+        result: {
+          connectionId,
+          id: tab.id,
+          title: tab.title || 'Untitled query',
+          sql,
+          metadataRows: [
+            {
+              label: 'State',
+              value:
+                tab.id === workspace.activeTabId ? 'Active tab' : 'Saved tab',
+            },
+            { label: 'Created', value: nativeDateLabel(tab.createdAt) },
+            { label: 'Updated', value: nativeDateLabel(tab.updatedAt) },
+            {
+              label: 'Length',
+              value: `${tab.sql.length.toLocaleString()} characters`,
+            },
+          ],
+          truncationNotices:
+            sql.length < tab.sql.length
+              ? [
+                  {
+                    message: 'SQL is capped at 50,000 characters on iPhone.',
+                    tone: 'warning',
                   },
                 ]
               : [],
@@ -1078,8 +1306,12 @@ app.post('/api/moldable/rpc', async (c) => {
             id: dashboard.id,
             title: dashboard.title,
             subtitle: `${dashboard.charts.length.toLocaleString()} ${dashboard.charts.length === 1 ? 'chart' : 'charts'}`,
+            metadata:
+              dashboard.description?.trim() ||
+              `Updated ${nativeDateLabel(dashboard.updatedAt)}`,
             stateLabel:
               dashboard.id === workspace.activeDashboardId ? 'Active' : '',
+            displayLabel: `Open ${dashboard.title}`,
           })),
           emptyStates:
             workspace.dashboards.length === 0
@@ -1091,6 +1323,45 @@ app.post('/api/moldable/rpc', async (c) => {
                   },
                 ]
               : [],
+        },
+      })
+    }
+
+    if (method === 'db-browser.native.dashboardDetail') {
+      const connectionId = await resolveRpcConnectionId(
+        workspaceId,
+        dataDir,
+        params,
+      )
+      const dashboardId =
+        typeof params.dashboardId === 'string' ? params.dashboardId : ''
+      const workspace = await getDashboardWorkspace(
+        workspaceId,
+        dataDir,
+        connectionId,
+      )
+      const dashboard = workspace.dashboards.find(
+        (candidate) => candidate.id === dashboardId,
+      )
+      if (!dashboard) throw new Error('Dashboard not found')
+      const projection = await projectNativeDashboard(
+        workspaceId,
+        dataDir,
+        connectionId,
+        dashboard,
+        preferences.queryTimeoutMs,
+      )
+      return c.json({
+        ok: true,
+        result: {
+          connectionId,
+          id: dashboard.id,
+          title: dashboard.title,
+          description: dashboard.description?.trim() || 'Saved dashboard',
+          stateLabel:
+            dashboard.id === workspace.activeDashboardId ? 'Active' : 'Saved',
+          updatedLabel: nativeDateLabel(dashboard.updatedAt),
+          ...projection,
         },
       })
     }

@@ -167,7 +167,9 @@ const nativeReadSchema = z
       'entry',
       'summary',
       'projects',
+      'archived-projects',
       'project',
+      'project-draft',
     ]),
     entryId: z.string().trim().min(1).optional(),
     projectId: z.string().trim().min(1).optional(),
@@ -509,6 +511,33 @@ function localDateKey(value: Date) {
     String(value.getDate()).padStart(2, '0'),
   ].join('-')
 }
+
+function currentWeekRange(now: Date) {
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  start.setDate(start.getDate() - start.getDay())
+  const end = new Date(start)
+  end.setDate(end.getDate() + 6)
+  return {
+    startDate: localDateKey(start),
+    endDate: localDateKey(end),
+    label: `${new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+    }).format(start)} – ${new Intl.DateTimeFormat(undefined, {
+      month: 'short',
+      day: 'numeric',
+    }).format(end)}`,
+  }
+}
+
+const NATIVE_PROJECT_PALETTE = [
+  { label: 'Blue', value: '#3b82f6' },
+  { label: 'Violet', value: '#8b5cf6' },
+  { label: 'Green', value: '#22c55e' },
+  { label: 'Orange', value: '#f97316' },
+  { label: 'Red', value: '#ef4444' },
+] as const
 
 app.get('/api/moldable/health', (c) => {
   const portRaw = process.env.MOLDABLE_PORT
@@ -1346,53 +1375,91 @@ app.post('/api/moldable/rpc', async (c) => {
         projects.map((project) => [project.id, project]),
       )
       const activeProjects = projects.filter((project) => !project.archived)
+      const archivedProjects = projects.filter((project) => project.archived)
+      const serverNow = new Date().toISOString()
+      const weekRange = currentWeekRange(new Date())
+      const todayKey = localDateKey(new Date())
+      const timerProjectName = timer.projectId
+        ? (projectMap.get(timer.projectId)?.name ?? 'Unknown project')
+        : 'No project selected'
+      const timerProjection = {
+        anchor: timer.startTime ?? serverNow,
+        serverNow,
+        running: timer.isRunning,
+        accumulatedSeconds: 0,
+        statusLabel: timer.isRunning ? 'Running' : 'Stopped',
+        projectName: timerProjectName,
+        descriptionDisplay: timer.isRunning
+          ? timer.description.trim() || 'No description'
+          : 'Ready to start',
+        startLabel: timer.isRunning
+          ? formatTrackedDate(timer.startTime)
+          : 'Not running',
+        canStart: !timer.isRunning,
+        canStop: timer.isRunning,
+      }
+      const projectSummary = (
+        summary: ReturnType<typeof summarizeTime>,
+        periodLabel: string,
+      ) => {
+        const byProject = summary.byProject.slice(0, 50)
+        return {
+          periodLabel,
+          totalHoursLabel: formatTrackedDuration(summary.totalSeconds),
+          entriesLabel: String(summary.entries),
+          byProject: byProject.map((project) => ({
+            ...project,
+            durationLabel: formatTrackedDuration(project.seconds),
+          })),
+          emptyStates:
+            summary.entries === 0
+              ? [
+                  {
+                    title: 'Nothing to summarize yet',
+                    description:
+                      'Finish a timer session to build this summary.',
+                  },
+                ]
+              : [],
+        }
+      }
+      const projectedProjects = (items: Project[]) =>
+        items.slice(0, parsed.data.limit ?? 100).map((project) => ({
+          ...project,
+          createdAtLabel: formatTrackedDate(project.createdAt),
+          statusLabel: project.archived ? 'Archived' : 'Active',
+          archiveName: project.name,
+        }))
 
       if (parsed.data.view === 'dashboard') {
-        const todayKey = localDateKey(new Date())
-        const todayEntries = entries.filter(
-          (entry) => localDateKey(new Date(entry.startTime)) === todayKey,
-        )
-        const todaySeconds = todayEntries.reduce(
-          (total, entry) => total + (entry.duration ?? 0),
-          0,
-        )
+        const today = summarizeTime(entries, projects, {
+          startDate: todayKey,
+          endDate: todayKey,
+        })
+        const week = summarizeTime(entries, projects, weekRange)
         return c.json({
           ok: true,
           result: {
+            serverNow,
             title: timer.isRunning ? 'Timer running' : 'Ready when you are',
-            message: timer.isRunning
-              ? timer.description.trim() ||
-                'An untitled timer is running on your Mac.'
-              : todayEntries.length > 0
-                ? `${formatTrackedDuration(todaySeconds)} tracked across ${todayEntries.length} ${todayEntries.length === 1 ? 'entry' : 'entries'} today.`
-                : 'No timer is running and no time has been logged today.',
+            timer: timerProjection,
             timerStatus: timer.isRunning ? 'Running' : 'Stopped',
-            todayDurationLabel: formatTrackedDuration(todaySeconds),
-            todayEntriesLabel: String(todayEntries.length),
-            activeProjectsLabel: String(activeProjects.length),
+            todayDurationLabel: formatTrackedDuration(today.totalSeconds),
+            todayEntriesLabel: String(today.entries),
+            weekDurationLabel: formatTrackedDuration(week.totalSeconds),
+            weekSummaryLabel: `This week ${formatTrackedDuration(week.totalSeconds)}`,
+            weekRangeLabel: weekRange.label,
           },
         })
       }
 
       if (parsed.data.view === 'timer') {
-        const timerItems = timer.isRunning
-          ? [
-              {
-                ...timer,
-                statusLabel: 'Running',
-                descriptionDisplay:
-                  timer.description.trim() || 'No description',
-                startLabel: formatTrackedDate(timer.startTime),
-                projectName: timer.projectId
-                  ? (projectMap.get(timer.projectId)?.name ?? 'Unknown project')
-                  : 'None',
-              },
-            ]
-          : []
         return c.json({
           ok: true,
           result: {
-            timers: timerItems,
+            serverNow,
+            timer: timerProjection,
+            timers: timer.isRunning ? [{ ...timer, ...timerProjection }] : [],
             stopActions: timer.isRunning ? [{ label: 'Stop and save' }] : [],
             startRoutes: timer.isRunning ? [] : [{ label: 'Start a timer' }],
             emptyStates: timer.isRunning
@@ -1410,15 +1477,25 @@ app.post('/api/moldable/rpc', async (c) => {
       if (parsed.data.view === 'entries') {
         const recentEntries = filterEntries(entries, {
           limit: parsed.data.limit ?? 50,
-        }).map((entry) => ({
-          ...entry,
-          descriptionDisplay: entry.description.trim() || 'Untitled session',
-          projectName:
-            projectMap.get(entry.projectId)?.name ?? 'Unknown project',
-          durationHours: Number(formatHoursDecimal(entry.duration ?? 0)),
-          durationLabel: formatTrackedDuration(entry.duration ?? 0),
-          startLabel: formatTrackedDate(entry.startTime),
-        }))
+        }).map((entry) => {
+          const projectName =
+            projectMap.get(entry.projectId)?.name ?? 'Unknown project'
+          const dateLabel = new Intl.DateTimeFormat(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          }).format(new Date(entry.startTime))
+          return {
+            ...entry,
+            descriptionDisplay: entry.description.trim() || 'Untitled session',
+            projectName,
+            durationHours: Number(formatHoursDecimal(entry.duration ?? 0)),
+            durationLabel: formatTrackedDuration(entry.duration ?? 0),
+            startLabel: formatTrackedDate(entry.startTime),
+            dateLabel,
+            deleteName: `${projectName} on ${dateLabel}`,
+          }
+        })
         return c.json({
           ok: true,
           result: {
@@ -1449,12 +1526,22 @@ app.post('/api/moldable/rpc', async (c) => {
           ok: true,
           result: {
             ...entry,
+            draft: {
+              id: entry.id,
+              description: entry.description,
+              startTime: entry.startTime,
+              endTime: entry.endTime ?? '',
+            },
             descriptionDraft: entry.description,
             startTimeDraft: entry.startTime,
             endTimeDraft: entry.endTime ?? '',
             descriptionDisplay: entry.description.trim() || 'Untitled session',
             projectName:
               projectMap.get(entry.projectId)?.name ?? 'Unknown project',
+            deleteName: `${projectMap.get(entry.projectId)?.name ?? 'Unknown project'} on ${new Intl.DateTimeFormat(
+              undefined,
+              { month: 'short', day: 'numeric', year: 'numeric' },
+            ).format(new Date(entry.startTime))}`,
             durationLabel: formatTrackedDuration(entry.duration ?? 0),
             startLabel: formatTrackedDate(entry.startTime),
             endLabel: entry.endTime
@@ -1465,32 +1552,28 @@ app.post('/api/moldable/rpc', async (c) => {
       }
 
       if (parsed.data.view === 'summary') {
-        const summary = summarizeTime(entries, projects, {})
-        const projectSummaries = summary.byProject.slice(0, 50)
+        const today = summarizeTime(entries, projects, {
+          startDate: todayKey,
+          endDate: todayKey,
+        })
+        const week = summarizeTime(entries, projects, weekRange)
+        const allTime = summarizeTime(entries, projects, {})
         return c.json({
           ok: true,
           result: {
-            ...summary,
-            totalHoursLabel: formatTrackedDuration(summary.totalSeconds),
-            entriesLabel: String(summary.entries),
-            byProject: projectSummaries.map((project) => ({
-              ...project,
-              durationLabel: formatTrackedDuration(project.seconds),
-            })),
-            truncationNotice:
-              summary.byProject.length > projectSummaries.length
-                ? `Showing the first ${projectSummaries.length} projects.`
-                : '',
-            emptyStates:
-              summary.entries === 0
-                ? [
-                    {
-                      title: 'Nothing to summarize yet',
-                      description:
-                        'Finish a timer session to build your time summary.',
-                    },
-                  ]
-                : [],
+            today: projectSummary(today, 'Today'),
+            week: projectSummary(week, weekRange.label),
+            allTime: projectSummary(allTime, 'All tracked time'),
+          },
+        })
+      }
+
+      if (parsed.data.view === 'project-draft') {
+        return c.json({
+          ok: true,
+          result: {
+            draft: { name: '', color: NATIVE_PROJECT_PALETTE[0].value },
+            palette: NATIVE_PROJECT_PALETTE,
           },
         })
       }
@@ -1511,10 +1594,19 @@ app.post('/api/moldable/rpc', async (c) => {
           ok: true,
           result: {
             ...project,
+            draft: {
+              id: project.id,
+              name: project.name,
+              color: project.color,
+            },
+            palette: NATIVE_PROJECT_PALETTE,
             nameDraft: project.name,
             colorDraft: project.color,
             createdAtLabel: formatTrackedDate(project.createdAt),
             statusLabel: project.archived ? 'Archived' : 'Active',
+            canArchive: !project.archived,
+            canUnarchive: Boolean(project.archived),
+            archiveName: project.name,
             archiveActions: project.archived
               ? []
               : [{ label: 'Archive project' }],
@@ -1522,22 +1614,27 @@ app.post('/api/moldable/rpc', async (c) => {
         })
       }
 
-      const visibleProjects = activeProjects.slice(0, parsed.data.limit ?? 100)
+      const showingArchived = parsed.data.view === 'archived-projects'
+      const visibleProjects = projectedProjects(
+        showingArchived ? archivedProjects : activeProjects,
+      )
       return c.json({
         ok: true,
         result: {
-          projects: visibleProjects.map((project) => ({
-            ...project,
-            createdAtLabel: formatTrackedDate(project.createdAt),
-          })),
-          subtitle: `${visibleProjects.length} active ${visibleProjects.length === 1 ? 'project' : 'projects'}`,
+          projects: visibleProjects,
+          subtitle: showingArchived
+            ? `${visibleProjects.length} archived ${visibleProjects.length === 1 ? 'project' : 'projects'}`
+            : `${visibleProjects.length} active ${visibleProjects.length === 1 ? 'project' : 'projects'}`,
           emptyStates:
             visibleProjects.length === 0
               ? [
                   {
-                    title: 'No active projects',
-                    description:
-                      'Create a project from Time Tracker on your Mac.',
+                    title: showingArchived
+                      ? 'No archived projects'
+                      : 'No active projects',
+                    description: showingArchived
+                      ? 'Archived projects will appear here.'
+                      : 'Create a project to start tracking time.',
                   },
                 ]
               : [],

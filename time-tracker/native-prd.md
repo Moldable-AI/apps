@@ -1,69 +1,62 @@
 # Time Tracker NativeUI product brief
 
-## Product model
+## Product promise
 
-Time Tracker stores workspace projects, entries, and one timer in `projects.json`, `entries.json`, and `timer.json` behind its API. The phone experience prioritizes seeing and controlling the current timer, then reviewing recent time.
+Time Tracker on iPhone is for the recurring mobile job first: see the authoritative elapsed timer with project and description context, then Start or Stop it. Entries, summaries, and projects are focused secondary routes backed by the same workspace JSON store as desktop.
 
 ## Routes and visual model
 
-| Route                                         | Purpose                 | Native treatment                                                  |
-| --------------------------------------------- | ----------------------- | ----------------------------------------------------------------- |
-| `dashboard`                                   | Current status and week | Running timer card, week totals, recent entries, shortcuts        |
-| `current-timer`                               | Timer focus             | Large elapsed/status treatment and Stop action when running       |
-| `start-timer`                                 | Start work              | Project picker, optional description, explicit Start              |
-| `entries`                                     | Recent entries          | Bounded chronological rows                                        |
-| `entry`                                       | Entry detail            | Project, dates, duration, edit and confirmed permanent delete     |
-| `choose-entry-project` / `create-entry`       | Manual entry capture    | Active-project selection plus native start/end date-time controls |
-| `edit-entry`                                  | Edit entry              | Description and start/end date-time fields with explicit Save     |
-| `summary`                                     | Weekly summary          | Total and per-project progress rows                               |
-| `projects`                                    | Project directory       | Color/icon-supported rows and archived state                      |
-| `project` / `create-project` / `edit-project` | Project management      | Detail, create/edit form, and reversible archive                  |
-
-Elapsed time is derived from authoritative timer timestamps; the renderer must not write its own timer state.
+| Route                                   | Mobile job                 | Shipped treatment                                                                                                                                                               |
+| --------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dashboard`                             | Read and control the timer | Live elapsed hero first, project/description facts, stateful Start/Stop toolbar, one compact Today metric with week detail, then divided Entries/Summary/Projects destinations. |
+| `current-timer`                         | Focus the timer            | Live elapsed, project, description, start time, and stateful Start/Stop toolbar. Existing stable route retained.                                                                |
+| `start-timer`                           | Begin work                 | Optional description plus divided direct project rows that start immediately.                                                                                                   |
+| `entries`                               | Browse recent sessions     | New Entry header action; divided disclosure rows; named date+project destructive Delete swipe.                                                                                  |
+| `entry`                                 | Inspect one session        | Project/date/duration facts and one toolbar with prominent Edit plus destructive Delete overflow.                                                                               |
+| `choose-entry-project` / `create-entry` | Add manual time            | Divided project picker, then validated native start/end fields and explicit Save.                                                                                               |
+| `edit-entry`                            | Correct a session          | Server-projected `/data/draft` fields and explicit Save.                                                                                                                        |
+| `summary`                               | Compare time scopes        | Native `Tabs` segmented treatment for Today, This Week, and All Time, each with real totals and divided project rows.                                                           |
+| `projects`                              | Browse active projects     | New Project and Archived header actions; divided disclosure rows with normal Archive swipe.                                                                                     |
+| `archived-projects`                     | Browse archived projects   | Divided disclosure rows with normal Unarchive swipe and empty state.                                                                                                            |
+| `project`                               | Inspect project state      | Created/status facts and one toolbar with prominent Edit plus stateful Archive/Unarchive overflow.                                                                              |
+| `create-project` / `edit-project`       | Manage identity            | Name plus server-projected named color palette in a preset `ChoicePicker`; raw hex input is absent.                                                                             |
 
 ## Desktop → iPhone parity matrix
 
-| Capability         | Desktop reality                                       | iPhone decision / exact dependency                                                                                                            |
-| ------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| IA                 | Live timer, weekly calendar/list, projects, export    | Dashboard → timer/start, entries, summary, projects; export remains a desktop file workflow                                                   |
-| Objects/details    | Projects, running timer, entries, week totals         | All core objects and bounded editable entry/project drafts ship                                                                               |
-| Search/filter/sort | Week/date navigation and chronological lists          | Recent chronological list and summary ship; arbitrary date ranges need native date-range params and calendar controls wired to `entries.list` |
-| Create/edit/state  | Start/update/stop timer, create/edit entries/projects | Start/stop plus project and manual-entry create/edit ship through existing APIs                                                               |
-| Archive/delete     | Archive projects, delete entries                      | Reversible project archive and confirmed permanent entry deletion ship; project deletion is unavailable because the store exposes no RPC      |
-| Menus/toolbars     | Timer controls, project manager, export               | Focused timer controls ship; export needs iOS file-share integration and bounded export RPC                                                   |
-| Media              | No primary media model                                | None required                                                                                                                                 |
-| Async/error/empty  | Running clock, save/network errors                    | Idle/running/no-project states ship; live elapsed clock requires renderer clock/refresh policy; retries need shared action error UI           |
-| Accessibility      | Color-coded projects and live timer                   | Project name/status text is primary; elapsed/running state must be announced without color                                                    |
+| Product area      | Mac experience                                                         | iPhone NativeUI                                                                             | Status / exact dependency                                                  |
+| ----------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| IA                | Live timer in the primary toolbar, week list/calendar, project manager | Timer-first dashboard with focused Entries, Summary, and Projects routes                    | Implemented; matches desktop emphasis using iOS route idioms.              |
+| Live timer        | Client ticks from stored start time                                    | `LiveTime` uses server-projected anchor, `serverNow`, running flag, and accumulated seconds | Implemented without polling or per-second wire traffic.                    |
+| Entries           | Weekly list, create/edit/delete                                        | Recent bounded list, create/edit forms, detail toolbar, named destructive swipes            | Implemented; arbitrary week navigation remains desktop-only.               |
+| Summaries         | Current week list/calendar totals                                      | Server computes current Sunday–Saturday range plus Today and All Time peer scopes           | Implemented; no all-time value is mislabeled as weekly.                    |
+| Projects          | Create/edit/color/archive/unarchive/delete                             | Create/edit with named palette; active and archived lists; Archive/Unarchive                | Implemented except permanent project deletion, which remains desktop-only. |
+| Export            | CSV/JSON file workflow                                                 | Not exposed                                                                                 | Deferred on bounded export RPC and iOS share/file handoff.                 |
+| Empty/error/async | React Query states                                                     | Server empty records, host pending/error UI, per-action success messages                    | Implemented; live simulator QA remains.                                    |
+| Accessibility     | Color dots plus text, live duration                                    | Names/status remain primary; semantic rows, toolbars, and accessible live duration          | Requires device VoiceOver and Dynamic Type verification.                   |
 
-## Actions
+## Mutations and safety
 
-| Gesture             | Authoritative API                     | Risk          | Postcondition / confirmation                                                       |
-| ------------------- | ------------------------------------- | ------------- | ---------------------------------------------------------------------------------- |
-| Start timer         | `time-tracker.timer.startByProjectId` | `important`   | Explicit Start; validate project, refresh current timer                            |
-| Stop and save       | `time-tracker.timer.stopAndSave`      | `important`   | Explicit Stop; refresh to idle and show saved entry in recents                     |
-| Create/edit project | project methods                       | `important`   | Explicit Save; refresh project/list from the authoritative store                   |
-| Archive project     | `time-tracker.projects.update`        | `important`   | Set archived and return to active projects; unarchive remains available on desktop |
-| Create/edit entry   | entry methods                         | `important`   | Native date-time fields; server validates project and chronological bounds         |
-| Delete entry        | `time-tracker.entries.delete`         | `destructive` | Native confirmation states permanent deletion; refresh entries                     |
+- Start and Stop are important actions and refresh the timer-first route that dispatched them.
+- New Entry and New Project are route-level header actions; forms submit only after explicit Save.
+- Entry Delete is destructive and interpolates the projected project+date name into confirmation copy.
+- Archive and Unarchive are important, reversible actions exposed in row swipes and project detail.
+- Every action declares risk, refresh route, and success message; all contexts carry stable scalar IDs and human display labels.
 
-## Safe QA
+## Honest limitations
 
-- In personal data, only inspect dashboard, current timer, entries, summary, projects, scrolling, and back navigation.
-- Verify idle/running states, no-project state, archived projects, zero-week totals, long descriptions, and reconnect.
-- Do **not** tap Start or Stop in personal data. Timer mutations require isolated API tests because they alter real time records.
-
-## Deferred / shared needs
-
-- Live elapsed-time updates need a renderer clock or bounded refresh policy.
-- Action locking, offline/retry semantics, dirty-dismiss behavior, and inline success/error announcement remain shared renderer needs.
+- CSV/JSON export stays on the Mac until iPhone file sharing is connected.
+- Week-by-week calendar navigation and live edits to a running timer’s project/description stay on the Mac.
+- Permanent project deletion stays on the Mac; iPhone exposes reversible Archive and Unarchive.
 
 ## Native implementation checklist
 
-- [x] Dashboard/timer/entries/projects and focused detail/edit drafts come from workspace-scoped NativeUI projections.
-- [x] Timer, entry, and project navigation carries stable authoritative IDs; manual entry creation selects an active project first.
-- [x] Timer start/stop, project create/edit/archive, and entry create/edit use the existing JSON store APIs with server-side time/project validation.
-- [x] Permanent entry deletion is destructive and explicitly confirmed; project deletion remains deferred because no authoritative delete RPC exists.
-- [x] The app has no primary media model; project identity remains textual and does not depend on color alone.
-- [x] Idle/running, no-project, no-entry, missing-detail, and bounded summary states are modeled.
-- [x] Date/time fields and every action have visible labels; timer/project status is announced as text.
-- [ ] Exercise timer locks, project/entry forms, cancel, archive, confirmed deletion, empty, loading, error, VoiceOver, and Dynamic Type in a live iOS simulator/device session.
+- [x] `dashboard` remains entry and is timer-first with only one compact summary line.
+- [x] Dashboard and timer focus use authoritative `LiveTime` elapsed projections.
+- [x] Summary includes real Today, current-week, and all-time totals computed by the server.
+- [x] Entry/project lists and pickers use direct divided rows; navigation rows disclose and immediate actions do not.
+- [x] Entry Delete and project Archive/Unarchive swipes are declared with visible detail alternatives.
+- [x] New Entry/New Project are header actions and all tappables have display labels.
+- [x] Archived projects are browsable and can be unarchived.
+- [x] Project color uses a server-projected named preset palette; raw hex fields are removed.
+- [x] Every action has risk, refresh route, and success message; destructive Delete has target-specific confirmation.
+- [ ] Live iOS simulator/device QA, VoiceOver, Dynamic Type, and offline/retry verification remain.

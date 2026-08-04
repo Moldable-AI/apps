@@ -37,6 +37,22 @@ beforeAll(async () => {
       duration: 1800,
       notes: 'Decision: ship the drive contract.',
       enhancedNotes: '## Summary\nThe team approved the rollout.',
+      calendarContext: {
+        title: 'Planning review',
+        start: '2026-07-27T10:00:00Z',
+        organizer: {
+          name: 'Ada Lovelace',
+          email: 'ada@example.com',
+          organizer: true,
+        },
+        attendees: [
+          {
+            name: 'Grace Hopper',
+            email: 'grace@example.com',
+            responseStatus: 'accepted',
+          },
+        ],
+      },
       segments: [
         {
           id: 'segment-1',
@@ -138,12 +154,46 @@ describe('Meetings drive contract', () => {
         section: 'transcript',
       })
     ).json()) as {
-      result: { contentDisplay: string; truncationNotice: string }
+      result: {
+        contentDisplay: string
+        truncationNotice: string
+        segments: Array<{
+          speakerName: string
+          speakerInitials: string
+          timestamp: string
+        }>
+      }
     }
     expect(transcript.result.contentDisplay).toBe(
       'Ada: We approved the rollout.',
     )
     expect(transcript.result.truncationNotice).toBe('')
+    expect(transcript.result.segments[0]).toMatchObject({
+      speakerName: 'Ada',
+      speakerInitials: 'AD',
+      timestamp: '0:00',
+    })
+
+    const overview = (await (
+      await rpc('meetings.native.detail', {
+        id: MEETING_ID,
+        section: 'overview',
+      })
+    ).json()) as {
+      result: {
+        attendees: Array<{ name: string; initials: string; roleLabel: string }>
+      }
+    }
+    expect(overview.result.attendees).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Ada Lovelace',
+          initials: 'AL',
+          roleLabel: 'Organizer',
+        }),
+        expect.objectContaining({ name: 'Grace Hopper', initials: 'GH' }),
+      ]),
+    )
 
     const empty = (await (
       await rpc('meetings.native.list', { query: 'definitely absent' })

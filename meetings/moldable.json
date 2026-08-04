@@ -317,7 +317,7 @@
             "description": "Generate enhanced notes for a meeting, optionally saving them back to the meeting.",
             "id": "meetings.enhanceNotes",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {

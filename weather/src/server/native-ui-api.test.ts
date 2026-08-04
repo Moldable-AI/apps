@@ -1,7 +1,10 @@
 import { ensureDir, getAppDataDir, writeJson } from '@moldable-ai/storage'
 import type { WeatherData } from '../lib/types'
 import { app } from './app'
-import { projectNativeWeather } from './native-ui-api'
+import {
+  projectNativeLocationSearch,
+  projectNativeWeather,
+} from './native-ui-api'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -58,8 +61,8 @@ test('native weather overview faithfully formats live conditions', () => {
     place: 'Toronto, Ontario, Canada',
     sourceLabel: 'Saved location',
     temperatureValue: '24°',
-    conditionEmoji: '🌤️',
-    currentSummary: 'Partly cloudy · Feels like 26° · Celsius',
+    conditionLabel: '🌤️ Partly cloudy',
+    feelsLikeLabel: 'Feels like 26° · Celsius',
     humidityValue: '63%',
     windValue: '9 mph',
     precipitationLabel: '70% precipitation chance',
@@ -73,6 +76,32 @@ test('native weather overview faithfully formats live conditions', () => {
     updatedLabel: result.updatedLabel,
   })
   assert.match(result.updatedLabel, /^Updated .+ · Open-Meteo$/)
+})
+
+test('native weather location search projects bounded labels and no-match state', () => {
+  const empty = projectNativeLocationSearch([])
+  assert.equal(empty.results.length, 0)
+  assert.deepEqual(empty.emptyStates, [
+    {
+      title: 'No matching locations',
+      description: 'Try a city, region, or nearby place name.',
+    },
+  ])
+
+  const matched = projectNativeLocationSearch([
+    {
+      id: 1,
+      name: 'Toronto',
+      subtitle: 'Ontario, Canada',
+      latitude: 43.6532,
+      longitude: -79.3832,
+      region: 'Ontario',
+      country: 'Canada',
+      timezone: 'America/Toronto',
+    },
+  ])
+  assert.equal(matched.emptyStates.length, 0)
+  assert.equal(matched.results[0]?.displayLabel, 'Use Toronto for weather')
 })
 
 test('native weather routes remain bounded and expose honest empty states', () => {
@@ -330,9 +359,11 @@ test('native weather location search, save, and reset stay bounded in temporary 
     const searchBody = (await search.json()) as {
       result: {
         results: Array<{ name: string; latitude: number; longitude: number }>
+        emptyStates: Array<unknown>
       }
     }
     assert.equal(searchBody.result.results.length, 8)
+    assert.equal(searchBody.result.emptyStates.length, 0)
     assert.equal(searchBody.result.results[0]?.name, 'Toronto')
 
     const selected = searchBody.result.results[0]!

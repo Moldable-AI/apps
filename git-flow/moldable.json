@@ -84,6 +84,23 @@
             }
           },
           {
+            "id": "git-flow.native.commitReview",
+            "risk": "low",
+            "surfaces": ["nativeUI"],
+            "name": "Prepare a native commit review",
+            "description": "Return bounded changed-file rows and an editable generated commit message for one tracked repository.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "repoPath": {
+                  "type": "string"
+                }
+              },
+              "required": ["repoPath"],
+              "additionalProperties": false
+            }
+          },
+          {
             "id": "git-flow.diff",
             "risk": "low",
             "surfaces": ["voice", "nativeUI"],
@@ -232,6 +249,10 @@
                 "description": {
                   "type": "string",
                   "description": "Optional commit body, used only when summary is provided."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Editable complete commit message; the first line is the summary and remaining lines form the body."
                 }
               },
               "required": ["repoPath"]

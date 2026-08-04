@@ -76,6 +76,36 @@ app.use('/api/moldable/today', async (c, next) => {
 })
 app.use('/api/*', cors())
 
+type NativeRenderJob = {
+  id: string
+  projectId: string
+  projectName: string
+  status: 'active' | 'completed' | 'failed'
+  startedAt: string
+  completedAt?: string
+  outputFileName?: string
+  error?: string
+}
+
+function renderJobsPath(workspaceId?: string) {
+  return safePath(getAppDataDir(workspaceId), 'render-jobs.json')
+}
+
+async function readRenderJobs(workspaceId?: string) {
+  return readJson<NativeRenderJob[]>(renderJobsPath(workspaceId), [])
+}
+
+async function upsertRenderJob(
+  workspaceId: string | undefined,
+  job: NativeRenderJob,
+) {
+  const jobs = await readRenderJobs(workspaceId)
+  await writeJson(
+    renderJobsPath(workspaceId),
+    [job, ...jobs.filter((candidate) => candidate.id !== job.id)].slice(0, 50),
+  )
+}
+
 type RpcRequest = {
   method?: unknown
   params?: unknown
@@ -137,6 +167,96 @@ const nativeReadParamsSchema = z
     }
   })
   .strict()
+
+function nativeRenderDate(value: string) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString('en-CA', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
+function projectNativeRenderJobs(jobs: NativeRenderJob[], projectId?: string) {
+  const scoped = jobs
+    .filter((job) => !projectId || job.projectId === projectId)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+  const activeRenders = scoped
+    .filter((job) => job.status === 'active')
+    .slice(0, 4)
+    .map((job) => ({
+      title: job.projectName,
+      statusLabel: 'Rendering',
+      statusTone: 'pending',
+      progressLabel: `Rendering ${job.projectName}`,
+      startedLabel: `Started ${nativeRenderDate(job.startedAt)}`,
+    }))
+  const recentRenders = scoped
+    .filter((job) => job.status !== 'active')
+    .slice(0, projectId ? 8 : 6)
+    .map((job, index, records) => ({
+      title: job.projectName,
+      subtitle:
+        job.status === 'completed'
+          ? `Exported ${job.outputFileName || 'video'}`
+          : `Failed · ${job.error?.trim().slice(0, 180) || 'Render failed'}`,
+      timestamp: nativeRenderDate(job.completedAt ?? job.startedAt),
+      tone: job.status === 'completed' ? 'success' : 'error',
+      icon: job.status === 'completed' ? 'checkmark.circle' : 'xmark.octagon',
+      isLast: index === records.length - 1,
+    }))
+  const latest = scoped[0]
+  return {
+    activeRenders,
+    recentRenders,
+    renderSummary:
+      activeRenders.length > 0
+        ? `${activeRenders.length} active`
+        : recentRenders.length > 0
+          ? `${recentRenders.length} recent`
+          : 'No renders yet',
+    renderStatusBadges: [
+      latest
+        ? {
+            text:
+              latest.status === 'active'
+                ? 'Render in progress'
+                : latest.status === 'completed'
+                  ? 'Last render completed'
+                  : 'Last render failed',
+            tone:
+              latest.status === 'active'
+                ? 'pending'
+                : latest.status === 'completed'
+                  ? 'success'
+                  : 'error',
+            icon:
+              latest.status === 'active'
+                ? 'hourglass'
+                : latest.status === 'completed'
+                  ? 'checkmark.circle'
+                  : 'xmark.octagon',
+          }
+        : {
+            text: 'Not rendered yet',
+            tone: 'neutral',
+            icon: 'film',
+          },
+    ],
+    renderEmptyStates:
+      activeRenders.length === 0 && recentRenders.length === 0
+        ? [
+            {
+              title: 'No renders yet',
+              description:
+                'Start an export from Remotion on Mac to track it here.',
+            },
+          ]
+        : [],
+  }
+}
 
 const SAFE_CHILD_ENV_KEYS = new Set([
   'HOME',
@@ -560,9 +680,10 @@ app.get('/api/projects/:id/public/*', async (c) => {
 })
 
 app.post('/api/projects/:id/render', async (c) => {
+  const workspaceId = getWorkspaceFromRequest(c.req.raw)
+  let renderJob: NativeRenderJob | null = null
   try {
     const id = c.req.param('id')
-    const workspaceId = getWorkspaceFromRequest(c.req.raw)
     const metadata = await readProjectMetadata(workspaceId, id)
 
     if (!metadata) {
@@ -580,6 +701,15 @@ app.post('/api/projects/:id/render', async (c) => {
     const renderScript = path.join(appRoot, 'scripts', 'render.mjs')
     const projectDir = getProjectDir(workspaceId, id)
 
+    renderJob = {
+      id: uuidv4(),
+      projectId: id,
+      projectName: metadata.name,
+      status: 'active',
+      startedAt: new Date().toISOString(),
+    }
+    await upsertRenderJob(workspaceId, renderJob)
+
     const { stdout, stderr } = await execFileAsync(
       'node',
       [renderScript, projectDir, outputPath],
@@ -596,14 +726,31 @@ app.post('/api/projects/:id/render', async (c) => {
     console.log('Render stdout:', stdout)
     if (stderr) console.error('Render stderr:', stderr)
 
+    renderJob = {
+      ...renderJob,
+      status: 'completed',
+      completedAt: new Date().toISOString(),
+      outputFileName,
+    }
+    await upsertRenderJob(workspaceId, renderJob)
+
     return c.json({
       success: true,
       outputPath,
       fileName: outputFileName,
+      renderId: renderJob.id,
     })
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : String(error)
     console.error('Render error:', errorMessage)
+    if (renderJob) {
+      await upsertRenderJob(workspaceId, {
+        ...renderJob,
+        status: 'failed',
+        completedAt: new Date().toISOString(),
+        error: errorMessage.slice(0, 500),
+      }).catch(() => undefined)
+    }
     return c.json({ error: 'Export failed', details: errorMessage }, 500)
   }
 })
@@ -650,7 +797,10 @@ app.post('/api/moldable/rpc', async (c) => {
       }
       const input = parsed.data
       if (input.route === 'library') {
-        const ids = await readProjectIndex(workspaceId)
+        const [ids, renderJobs] = await Promise.all([
+          readProjectIndex(workspaceId),
+          readRenderJobs(workspaceId),
+        ])
         const projects = (
           await Promise.all(
             ids.map((id) => readProjectMetadata(workspaceId, id)),
@@ -660,9 +810,11 @@ app.post('/api/moldable/rpc', async (c) => {
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         const limit = input.limit ?? 24
         const visible = projects.slice(0, limit)
+        const renderProjection = projectNativeRenderJobs(renderJobs)
         return c.json({
           ok: true,
           result: {
+            ...renderProjection,
             summary: `${projects.length} ${projects.length === 1 ? 'project' : 'projects'}`,
             projects: visible.map((project) => ({
               id: project.id,
@@ -670,6 +822,7 @@ app.post('/api/moldable/rpc', async (c) => {
               subtitle:
                 project.description || `${project.width} × ${project.height}`,
               detail: `${(project.durationInFrames / project.fps).toFixed(1)} sec · ${project.fps} fps · ${project.width} × ${project.height}`,
+              displayLabel: `Open ${project.name}`,
             })),
             emptyStates:
               projects.length === 0
@@ -704,16 +857,32 @@ app.post('/api/moldable/rpc', async (c) => {
         (match) => match[1],
       )
       const durationSeconds = project.durationInFrames / project.fps
+      const renderProjection = projectNativeRenderJobs(
+        await readRenderJobs(workspaceId),
+        project.id,
+      )
       return c.json({
         ok: true,
         result: {
+          ...renderProjection,
           id: project.id,
           title: project.name,
+          editLabel: `Edit ${project.name}`,
+          deleteLabel: `Delete ${project.name}`,
           description: project.description || 'No description',
           statusLabel: project.compositionCode.trim()
             ? 'Composition ready'
             : 'Composition needed',
           statusTone: project.compositionCode.trim() ? 'success' : 'warning',
+          statusBadges: [
+            {
+              text: project.compositionCode.trim()
+                ? 'Composition ready'
+                : 'Composition needed',
+              tone: project.compositionCode.trim() ? 'success' : 'warning',
+              icon: 'film.stack',
+            },
+          ],
           metrics: [
             {
               label: 'Duration',
@@ -737,7 +906,10 @@ app.post('/api/moldable/rpc', async (c) => {
               detail: `${exportedComponents.length} exported ${exportedComponents.length === 1 ? 'component' : 'components'}`,
             },
           ],
-          components: exportedComponents.map((name) => ({ name })),
+          components: exportedComponents.map((name) => ({
+            name,
+            detail: 'Exported component',
+          })),
           emptyComponents:
             exportedComponents.length === 0
               ? [
@@ -750,6 +922,15 @@ app.post('/api/moldable/rpc', async (c) => {
               : [],
           updatedLabel: `Updated ${new Date(project.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
           deleteConfirmationName: '',
+          draft: {
+            name: project.name,
+            description: project.description,
+            width: project.width,
+            height: project.height,
+            fps: project.fps,
+            durationInFrames: project.durationInFrames,
+            deleteConfirmationName: '',
+          },
         },
       })
     }
@@ -1044,6 +1225,29 @@ app.post('/api/moldable/rpc', async (c) => {
         return c.json(error.body, error.status)
       }
 
+      const width = numberParam(params, 'width')
+      const height = numberParam(params, 'height')
+      const fps = numberParam(params, 'fps')
+      const durationInFrames = numberParam(params, 'durationInFrames')
+      if (
+        (width !== undefined &&
+          (!Number.isInteger(width) || width < 16 || width > 8192)) ||
+        (height !== undefined &&
+          (!Number.isInteger(height) || height < 16 || height > 8192)) ||
+        (fps !== undefined &&
+          (!Number.isInteger(fps) || fps < 1 || fps > 120)) ||
+        (durationInFrames !== undefined &&
+          (!Number.isInteger(durationInFrames) ||
+            durationInFrames < 1 ||
+            durationInFrames > 1_000_000))
+      ) {
+        const error = rpcError(
+          'invalid_render_settings',
+          'Width and height must be 16–8192, fps 1–120, and duration 1–1,000,000 frames.',
+        )
+        return c.json(error.body, error.status)
+      }
+
       const updatedMetadata: ProjectMetadata = {
         ...existing,
         ...(stringParam(params, 'name') !== undefined
@@ -1052,18 +1256,10 @@ app.post('/api/moldable/rpc', async (c) => {
         ...(stringParam(params, 'description') !== undefined
           ? { description: stringParam(params, 'description')! }
           : {}),
-        ...(numberParam(params, 'width') !== undefined
-          ? { width: numberParam(params, 'width')! }
-          : {}),
-        ...(numberParam(params, 'height') !== undefined
-          ? { height: numberParam(params, 'height')! }
-          : {}),
-        ...(numberParam(params, 'fps') !== undefined
-          ? { fps: numberParam(params, 'fps')! }
-          : {}),
-        ...(numberParam(params, 'durationInFrames') !== undefined
-          ? { durationInFrames: numberParam(params, 'durationInFrames')! }
-          : {}),
+        ...(width !== undefined ? { width } : {}),
+        ...(height !== undefined ? { height } : {}),
+        ...(fps !== undefined ? { fps } : {}),
+        ...(durationInFrames !== undefined ? { durationInFrames } : {}),
         ...(booleanParam(params, 'autoDuration') !== undefined
           ? { autoDuration: booleanParam(params, 'autoDuration')! }
           : {}),

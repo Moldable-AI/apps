@@ -15,6 +15,22 @@
       "initialData": {
         "draft": { "sourceText": "", "targetLanguages": ["fr"] }
       },
+      "headerActions": [
+        {
+          "id": "history",
+          "label": "History",
+          "icon": "clock.arrow.circlepath",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "history",
+                "displayLabel": "Open translation history"
+              }
+            }
+          }
+        }
+      ],
       "components": [
         {
           "id": "translator-root",
@@ -24,10 +40,11 @@
             "target-header",
             "target-language",
             "translate-button",
+            "translation-failure-notices",
             "result-panels",
+            "translator-empty-states",
             "recent-header",
-            "recent-translations",
-            "translator-history-list"
+            "recent-translations"
           ]
         },
         {
@@ -54,12 +71,31 @@
           "value": { "path": "/draft/targetLanguages" },
           "displayStyle": "chips",
           "variant": "mutuallyExclusive",
+          "filterable": true,
           "options": [
             { "label": "English", "value": "en" },
-            { "label": "Français", "value": "fr" },
             { "label": "Español", "value": "es" },
+            { "label": "Français", "value": "fr" },
             { "label": "Deutsch", "value": "de" },
-            { "label": "日本語", "value": "ja" }
+            { "label": "Italiano", "value": "it" },
+            { "label": "Português", "value": "pt" },
+            { "label": "Nederlands", "value": "nl" },
+            { "label": "Polski", "value": "pl" },
+            { "label": "Русский", "value": "ru" },
+            { "label": "Українська", "value": "uk" },
+            { "label": "中文", "value": "zh" },
+            { "label": "日本語", "value": "ja" },
+            { "label": "한국어", "value": "ko" },
+            { "label": "Bahasa Indonesia", "value": "id" },
+            { "label": "العربية", "value": "ar" },
+            { "label": "Türkçe", "value": "tr" },
+            { "label": "Svenska", "value": "sv" },
+            { "label": "Dansk", "value": "da" },
+            { "label": "Suomi", "value": "fi" },
+            { "label": "Čeština", "value": "cs" },
+            { "label": "Română", "value": "ro" },
+            { "label": "Magyar", "value": "hu" },
+            { "label": "Ελληνικά", "value": "el" }
           ]
         },
         {
@@ -89,6 +125,23 @@
           }
         },
         { "id": "translate-label", "component": "Text", "text": "Translate" },
+        {
+          "id": "translation-failure-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/failureNotices",
+            "componentId": "translation-failure-notice"
+          }
+        },
+        {
+          "id": "translation-failure-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "exclamationmark.triangle",
+          "tone": "error"
+        },
         {
           "id": "result-panels",
           "component": "List",
@@ -123,6 +176,23 @@
           "icon": "character.bubble"
         },
         {
+          "id": "translator-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "translator-empty-state"
+          }
+        },
+        {
+          "id": "translator-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "character.bubble",
+          "compact": true
+        },
+        {
           "id": "recent-header",
           "component": "List",
           "children": {
@@ -148,67 +218,32 @@
         {
           "id": "recent-translation-item",
           "component": "Column",
-          "children": [
-            "recent-translation-button",
-            "recent-translation-divider"
-          ]
+          "children": ["recent-translation", "recent-translation-divider"]
         },
         {
-          "id": "recent-translation-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "recent-translation",
+          "id": "recent-translation",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "sourceExcerpt" },
+          "subtitle": { "path": "translatedText" },
+          "metadata": { "path": "createdLabel" },
+          "trailingText": { "path": "targetLanguageLabel" },
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "translation",
                 "recordId": { "path": "id" },
-                "displayLabel": "Open recent translation"
+                "displayLabel": { "path": "displayLabel" }
               }
             }
           }
-        },
-        {
-          "id": "recent-translation",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "sourceText" },
-          "subtitle": { "path": "translatedText" },
-          "trailingText": { "path": "targetLanguageLabel" },
-          "disclosureIndicator": true
         },
         {
           "id": "recent-translation-divider",
           "component": "Divider",
           "axis": "horizontal"
-        },
-        {
-          "id": "translator-history-list",
-          "component": "List",
-          "children": {
-            "path": "/data/historyDestinations",
-            "componentId": "translator-history-button"
-          }
-        },
-        {
-          "id": "translator-history-button",
-          "component": "Button",
-          "child": "history-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "history",
-                "displayLabel": "Open translation history"
-              }
-            }
-          }
-        },
-        {
-          "id": "history-label",
-          "component": "Text",
-          "text": "View all history"
         }
       ]
     },
@@ -249,33 +284,27 @@
         {
           "id": "history-item",
           "component": "Column",
-          "children": ["history-button", "history-divider"]
+          "children": ["history-row", "history-divider"]
         },
         {
-          "id": "history-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "history-row",
+          "id": "history-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "sourceExcerpt" },
+          "subtitle": { "path": "translatedText" },
+          "metadata": { "path": "createdLabel" },
+          "trailingText": { "path": "targetLanguageLabel" },
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "translation",
                 "recordId": { "path": "id" },
-                "displayLabel": "Open saved translation"
+                "displayLabel": { "path": "displayLabel" }
               }
             }
           }
-        },
-        {
-          "id": "history-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "sourceText" },
-          "subtitle": { "path": "translatedText" },
-          "metadata": { "path": "createdLabel" },
-          "trailingText": { "path": "targetLanguageLabel" },
-          "disclosureIndicator": true
         },
         {
           "id": "history-divider",
@@ -349,7 +378,7 @@
             "target-card",
             "language-pair",
             "detail-date",
-            "detail-delete-list"
+            "detail-toolbar"
           ]
         },
         {
@@ -393,33 +422,45 @@
           "variant": "caption"
         },
         {
-          "id": "detail-delete-list",
-          "component": "List",
-          "children": {
-            "path": "/data/deleteActions",
-            "componentId": "detail-delete"
-          }
-        },
-        {
-          "id": "detail-delete",
-          "component": "Button",
-          "variant": "default",
-          "child": "detail-delete-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-translation",
-                "translationId": { "path": "/data/translation/id" },
-                "displayLabel": "Delete saved translation"
+          "id": "detail-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "New translation",
+              "icon": "character.bubble",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "translator",
+                    "displayLabel": "Start a new translation"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "detail-delete-label",
-          "component": "Text",
-          "text": "Delete from history"
+          ],
+          "menuActions": [
+            {
+              "label": "Delete from history",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-translation",
+                    "translationId": { "path": "/data/translation/id" },
+                    "sourceExcerpt": {
+                      "path": "/data/translation/sourceExcerpt"
+                    },
+                    "displayLabel": "Delete saved translation"
+                  }
+                }
+              }
+            }
+          ]
         }
       ]
     }
@@ -433,7 +474,9 @@
         "from": "auto",
         "to": { "$context": "to" }
       },
-      "risk": "low"
+      "risk": "low",
+      "refreshRoute": "translator",
+      "successMessage": "Translation request finished."
     },
     {
       "id": "delete-translation",
@@ -442,8 +485,12 @@
       "risk": "destructive",
       "refreshRoute": "history",
       "confirmation": {
-        "title": "Delete this translation?",
-        "message": "This permanently removes the saved source and translated text from this workspace history.",
+        "title": ["Delete “", { "$context": "sourceExcerpt" }, "”?"],
+        "message": [
+          "This permanently removes the saved translation beginning “",
+          { "$context": "sourceExcerpt" },
+          "” from this workspace history."
+        ],
         "confirmLabel": "Delete Translation"
       },
       "successMessage": "Translation deleted."
@@ -455,15 +502,19 @@
       "risk": "destructive",
       "refreshRoute": "history",
       "confirmation": {
-        "title": "Clear translation history?",
-        "message": "This permanently deletes every saved translation in this workspace. This cannot be undone.",
+        "title": ["Delete ", { "$context": "count" }, " saved translations?"],
+        "message": [
+          "This permanently deletes all ",
+          { "$context": "count" },
+          " saved translations in this workspace. This cannot be undone."
+        ],
         "confirmLabel": "Clear History"
       },
       "successMessage": "Translation history cleared."
     }
   ],
   "limitations": [
-    "The mobile quick targets cover five common languages; the desktop app retains the complete supported-language picker and swap workflow.",
+    "Source language remains automatic on iPhone; the desktop app retains explicit source selection and source/target swap.",
     "Text remains selectable, but dedicated Copy and Share actions require shared NativeUI contracts."
   ]
 }

@@ -74,8 +74,18 @@ const notePathSchema = z.object({
 
 const nativeReadParamsSchema = z
   .object({
-    route: z.enum(['home', 'folder', 'search', 'note', 'related']),
+    route: z.enum([
+      'home',
+      'folder',
+      'search',
+      'note',
+      'related',
+      'create',
+      'trash',
+      'trash-note',
+    ]),
     path: z.string().optional(),
+    id: z.string().optional(),
     query: z.string().trim().max(160).optional(),
     limit: z.number().int().min(1).max(16).optional(),
   })
@@ -87,7 +97,32 @@ const nativeReadParamsSchema = z
         message: 'path is required.',
       })
     }
+    if (value.route === 'trash-note' && !value.id?.trim()) {
+      context.addIssue({
+        code: 'custom',
+        path: ['id'],
+        message: 'id is required.',
+      })
+    }
   })
+
+const nativeCreateNoteSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    content: z.string().max(48_000),
+    templateChoice: z
+      .array(
+        z.enum([
+          'blank',
+          'template-1',
+          'template-2',
+          'template-3',
+          'template-4',
+        ]),
+      )
+      .length(1),
+  })
+  .strict()
 
 const mediaPathSchema = z.object({
   path: z.string().min(1),
@@ -2252,6 +2287,10 @@ async function projectNativeWiki(
       summary: `${tree.totals.notes} ${tree.totals.notes === 1 ? 'note' : 'notes'} · ${tree.totals.words.toLocaleString()} words`,
       notesLabel: String(tree.totals.notes),
       wordsLabel: tree.totals.words.toLocaleString(),
+      todayPath: `daily/${new Date().toISOString().slice(0, 10)}.md`,
+      trashCountLabel: String(
+        (await readTrashIndex(workspaceId, vaultId)).length,
+      ),
       folders,
       folderSections:
         folders.length > 0
@@ -2283,6 +2322,9 @@ async function projectNativeWiki(
     return {
       title: folderPath ? folder.title : 'All notes',
       subtitle: `${folder.children?.length ?? 0} items`,
+      pathLabel: folderPath
+        ? `Wiki / ${folderPath.split('/').join(' / ')}`
+        : 'Wiki',
       folders: entries
         .filter((entry) => entry.kind === 'folder')
         .map(nativeWikiEntry),
@@ -2335,6 +2377,68 @@ async function projectNativeWiki(
           : [],
     }
   }
+  if (params.route === 'create') {
+    const templates = (await listTemplates(workspaceId, vaultId)).slice(0, 4)
+    const labels = [
+      'Blank note',
+      ...templates.map((template) => template.title),
+      ...Array.from({ length: 4 - templates.length }, () => 'No template'),
+    ]
+    return {
+      draft: { title: '', content: '', templateChoice: ['blank'] },
+      templateLabels: labels,
+    }
+  }
+  if (params.route === 'trash' || params.route === 'trash-note') {
+    const items = await readTrashIndex(workspaceId, vaultId)
+    if (params.route === 'trash-note') {
+      const item = items.find((candidate) => candidate.id === params.id)
+      if (!item) return null
+      const content =
+        item.kind === 'note'
+          ? await fs.readFile(
+              resolveVaultPath(workspaceId, item.trashPath, vaultId),
+              'utf8',
+            )
+          : ''
+      return {
+        id: item.id,
+        title: item.title,
+        originalPath: item.originalPath,
+        detail: `Deleted ${new Date(item.deletedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+        content: content
+          ? nativeMarkdown(content)
+          : 'Folder contents are restored together.',
+      }
+    }
+    const trashItems = items.slice(0, limit).map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: item.originalPath,
+      deletedLabel: new Date(item.deletedAt).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      }),
+      kindLabel: item.kind === 'note' ? 'Note' : 'Folder',
+    }))
+    return {
+      items: trashItems,
+      summary: `${trashItems.length} ${trashItems.length === 1 ? 'item' : 'items'}`,
+      emptyStates:
+        trashItems.length === 0
+          ? [
+              {
+                title: 'Trash is empty',
+                description: 'Deleted pages and folders appear here.',
+              },
+            ]
+          : [],
+      truncationNotice:
+        items.length > trashItems.length
+          ? `Showing the first ${trashItems.length} items.`
+          : '',
+    }
+  }
   if (params.route === 'note') {
     const document = await readMarkdownDocument(
       workspaceId,
@@ -2377,14 +2481,16 @@ async function projectNativeWiki(
   )
   return {
     outbound,
-    inbound: graph.inbound.slice(0, limit).map((entry) => ({
-      path: entry.path,
-      title: entry.title,
-      subtitle: nativePlainText(entry.snippets[0] ?? 'Links here').slice(
-        0,
-        120,
-      ),
-    })),
+    inbound: graph.inbound
+      .slice(0, limit)
+      .map((entry) => ({
+        path: entry.path,
+        title: entry.title,
+        subtitle: nativePlainText(entry.snippets[0] ?? 'Links here').slice(
+          0,
+          120,
+        ),
+      })),
     outboundSections:
       outbound.length > 0 ? [{ title: 'Links from this note' }] : [],
     inboundSections: graph.inbound.length > 0 ? [{ title: 'Backlinks' }] : [],
@@ -3749,6 +3855,35 @@ app.post('/api/moldable/rpc', async (c) => {
           workspaceId,
           notePath,
           parsed.content ?? [`# ${title}`, '', ''].join('\n'),
+          vaultId,
+        ),
+      )
+    }
+
+    if (body.method === 'wiki.native.create') {
+      const parsed = nativeCreateNoteSchema.parse(params)
+      const templates = (await listTemplates(workspaceId, vaultId)).slice(0, 4)
+      const selectedIndex = Number(parsed.templateChoice[0]?.split('-')[1]) - 1
+      const selected = Number.isInteger(selectedIndex)
+        ? templates[selectedIndex]
+        : undefined
+      const templateContent = selected
+        ? applyTemplateVariables(selected.content).trim()
+        : ''
+      const content = [templateContent, parsed.content.trim()]
+        .filter(Boolean)
+        .join('\n\n')
+      const notePath = await uniqueNotePath(
+        workspaceId,
+        parsed.title,
+        undefined,
+        vaultId,
+      )
+      return rpcOk(
+        await writeMarkdownDocument(
+          workspaceId,
+          notePath,
+          content || `# ${parsed.title}\n`,
           vaultId,
         ),
       )

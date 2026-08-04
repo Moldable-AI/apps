@@ -1,7 +1,7 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "Browse your Reader library, choose chapters, read clean text, and keep a shared reading position",
+  "description": "A Continue-first iPhone reader with native pages, speed reading, library search and folders, and explicit shared-position saves.",
   "entryRoute": "library",
   "routes": [
     {
@@ -15,48 +15,67 @@
           "limit": 16
         }
       },
+      "headerActions": [
+        {
+          "id": "search",
+          "label": "Search",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "library-search",
+                "displayLabel": "Search library"
+              }
+            }
+          }
+        },
+        {
+          "id": "folders",
+          "label": "Folders",
+          "icon": "folder",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "folders",
+                "displayLabel": "Browse library folders"
+              }
+            }
+          }
+        }
+      ],
       "components": [
         {
           "id": "library-root",
           "component": "Column",
           "children": [
-            "library-summary",
+            "continue-section",
+            "continue-books",
+            "continue-empty",
             "library-section",
             "library-grid",
-            "library-empty-states",
+            "library-empty",
             "library-truncation"
           ]
         },
         {
-          "id": "library-summary",
-          "component": "Text",
-          "text": {
-            "path": "/data/summary"
-          },
-          "variant": "body"
-        },
-        {
-          "id": "library-section",
+          "id": "continue-section",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Your library",
-          "subtitle": "Recently read first"
+          "title": "Continue Reading",
+          "subtitle": "Your latest saved position"
         },
         {
-          "id": "library-grid",
+          "id": "continue-books",
           "component": "List",
           "children": {
-            "path": "/data/books",
-            "componentId": "library-item"
+            "path": "/data/continueBooks",
+            "componentId": "continue-book"
           }
         },
         {
-          "id": "library-item",
-          "component": "Column",
-          "children": ["library-book", "library-divider"]
-        },
-        {
-          "id": "library-book",
+          "id": "continue-book",
           "component": "MediaTile",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "imageURL": {
@@ -84,25 +103,51 @@
             "event": {
               "name": "moldableAppNavigate",
               "context": {
-                "moldableAppRouteId": "chapters",
+                "moldableAppRouteId": "read",
                 "bookId": {
                   "path": "id"
                 },
-                "displayLabel": "Open book"
+                "chapterIndex": {
+                  "path": "chapterIndex"
+                },
+                "wordIndex": {
+                  "path": "wordIndex"
+                },
+                "displayLabel": "Continue reading"
               }
             }
           },
           "menuActions": [
             {
-              "label": "Remove from library",
+              "label": "Move to Folder",
+              "icon": "folder",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "move-book",
+                    "bookId": {
+                      "path": "id"
+                    },
+                    "displayLabel": "Move book"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Remove from Library",
               "icon": "trash",
               "action": {
                 "event": {
                   "name": "moldableAppAction",
                   "context": {
                     "moldableAppActionId": "delete-book",
-                    "bookId": { "path": "id" },
-                    "bookTitle": { "path": "title" },
+                    "bookId": {
+                      "path": "id"
+                    },
+                    "bookTitle": {
+                      "path": "title"
+                    },
                     "displayLabel": "Remove book from library"
                   }
                 }
@@ -111,12 +156,71 @@
           ]
         },
         {
-          "id": "library-divider",
-          "component": "Divider",
-          "axis": "horizontal"
+          "id": "continue-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/continueEmptyStates",
+            "componentId": "continue-empty-state"
+          }
         },
         {
-          "id": "library-empty-states",
+          "id": "continue-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "bookmark",
+          "compact": true
+        },
+        {
+          "id": "library-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Library",
+          "subtitle": "Recently read first"
+        },
+        {
+          "id": "library-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/books",
+            "componentId": "library-book"
+          },
+          "columns": 2,
+          "spacing": 16
+        },
+        {
+          "id": "library-book",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "coverImageUrl"
+          },
+          "title": {
+            "path": "title"
+          },
+          "placeholderIcon": "book.closed.fill",
+          "aspectRatio": 0.75,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "chapters",
+                "bookId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open book"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-empty",
           "component": "List",
           "children": {
             "path": "/data/emptyStates",
@@ -147,6 +251,440 @@
       ]
     },
     {
+      "id": "folders",
+      "title": "Folders",
+      "root": "folders-root",
+      "query": {
+        "method": "reader.native.read",
+        "params": {
+          "route": "folders"
+        }
+      },
+      "components": [
+        {
+          "id": "folders-root",
+          "component": "Column",
+          "children": ["folders-list", "folders-empty", "folders-truncation"]
+        },
+        {
+          "id": "folders-list",
+          "component": "List",
+          "children": {
+            "path": "/data/folders",
+            "componentId": "folder-item"
+          }
+        },
+        {
+          "id": "folder-item",
+          "component": "Column",
+          "children": ["folder-row", "folder-divider"]
+        },
+        {
+          "id": "folder-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "subtitle"
+          },
+          "leadingIcon": "folder",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "library-folder",
+                "folderId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open Reader folder"
+              }
+            }
+          }
+        },
+        {
+          "id": "folder-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "folders-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "folders-empty-state"
+          }
+        },
+        {
+          "id": "folders-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "folder",
+          "compact": false
+        },
+        {
+          "id": "folders-truncation",
+          "component": "Text",
+          "text": {
+            "path": "/data/truncationNotice"
+          },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "library-search",
+      "title": "Search Library",
+      "root": "library-search-root",
+      "initialData": {
+        "draft": {
+          "query": ""
+        }
+      },
+      "components": [
+        {
+          "id": "library-search-root",
+          "component": "Column",
+          "children": ["library-search-field", "library-search-submit"]
+        },
+        {
+          "id": "library-search-field",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Library",
+          "placeholder": "Title or author",
+          "value": {
+            "path": "/draft/query"
+          }
+        },
+        {
+          "id": "library-search-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "library-search-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": {
+                  "value": {
+                    "path": "/draft/query"
+                  }
+                }
+              },
+              "message": "Enter a title or author."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "library-results",
+                "query": {
+                  "path": "/draft/query"
+                },
+                "displayLabel": "Search Reader library"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-search-label",
+          "component": "Text",
+          "text": "Search"
+        }
+      ]
+    },
+    {
+      "id": "library-results",
+      "title": "Results",
+      "root": "library-results-root",
+      "query": {
+        "method": "reader.native.read",
+        "params": {
+          "route": "library-search",
+          "query": {
+            "$route": "query"
+          },
+          "limit": 16
+        }
+      },
+      "components": [
+        {
+          "id": "library-results-root",
+          "component": "Column",
+          "children": [
+            "library-results-summary",
+            "library-results-grid",
+            "library-results-empty",
+            "library-results-truncation"
+          ]
+        },
+        {
+          "id": "library-results-summary",
+          "component": "Text",
+          "text": {
+            "path": "/data/summary"
+          },
+          "variant": "caption"
+        },
+        {
+          "id": "library-results-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/books",
+            "componentId": "library-result-book"
+          },
+          "columns": 2,
+          "spacing": 16
+        },
+        {
+          "id": "library-result-book",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "coverImageUrl"
+          },
+          "title": {
+            "path": "title"
+          },
+          "placeholderIcon": "book.closed.fill",
+          "aspectRatio": 0.75,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "chapters",
+                "bookId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open book"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-results-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "library-results-empty-state"
+          }
+        },
+        {
+          "id": "library-results-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "magnifyingglass",
+          "compact": false
+        },
+        {
+          "id": "library-results-truncation",
+          "component": "Text",
+          "text": {
+            "path": "/data/truncationNotice"
+          },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "library-folder",
+      "title": "Folder",
+      "root": "library-folder-root",
+      "query": {
+        "method": "reader.native.read",
+        "params": {
+          "route": "library",
+          "folderId": {
+            "$route": "folderId"
+          },
+          "limit": 16
+        }
+      },
+      "components": [
+        {
+          "id": "library-folder-root",
+          "component": "Column",
+          "children": [
+            "library-folder-title",
+            "library-folder-grid",
+            "library-folder-empty",
+            "library-folder-truncation"
+          ]
+        },
+        {
+          "id": "library-folder-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": {
+            "path": "/data/title"
+          },
+          "level": 1
+        },
+        {
+          "id": "library-folder-grid",
+          "component": "Grid",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "children": {
+            "path": "/data/books",
+            "componentId": "library-folder-book"
+          },
+          "columns": 2,
+          "spacing": 16
+        },
+        {
+          "id": "library-folder-book",
+          "component": "MediaTile",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "imageURL": {
+            "path": "coverImageUrl"
+          },
+          "title": {
+            "path": "title"
+          },
+          "placeholderIcon": "book.closed.fill",
+          "aspectRatio": 0.75,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "chapters",
+                "bookId": {
+                  "path": "id"
+                },
+                "displayLabel": "Open book"
+              }
+            }
+          }
+        },
+        {
+          "id": "library-folder-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "library-folder-empty-state"
+          }
+        },
+        {
+          "id": "library-folder-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
+          "icon": "folder",
+          "compact": false
+        },
+        {
+          "id": "library-folder-truncation",
+          "component": "Text",
+          "text": {
+            "path": "/data/truncationNotice"
+          },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "move-book",
+      "title": "Move Book",
+      "root": "move-book-root",
+      "query": {
+        "method": "reader.native.read",
+        "params": {
+          "route": "move-book",
+          "bookId": {
+            "$route": "bookId"
+          }
+        }
+      },
+      "components": [
+        {
+          "id": "move-book-root",
+          "component": "Column",
+          "children": [
+            "move-book-section",
+            "move-book-destinations",
+            "move-book-truncation"
+          ]
+        },
+        {
+          "id": "move-book-section",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "/data/title"
+          },
+          "subtitle": "Choose a destination"
+        },
+        {
+          "id": "move-book-destinations",
+          "component": "List",
+          "children": {
+            "path": "/data/destinations",
+            "componentId": "move-book-button"
+          }
+        },
+        {
+          "id": "move-book-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "move-book-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "move-book",
+                "bookId": {
+                  "path": "bookId"
+                },
+                "folderId": {
+                  "path": "folderId"
+                },
+                "displayLabel": {
+                  "path": "label"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "move-book-label",
+          "component": "Text",
+          "text": {
+            "path": "label"
+          }
+        },
+        {
+          "id": "move-book-truncation",
+          "component": "Text",
+          "text": {
+            "path": "/data/truncationNotice"
+          },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
       "id": "chapters",
       "title": "Chapters",
       "root": "chapters-root",
@@ -168,13 +706,11 @@
             "chapters-about-list",
             "chapters-progress",
             "chapters-resume-list",
-            "chapters-speed-list",
-            "chapters-search",
+            "chapters-toolbar",
             "chapters-section",
             "chapters-list",
             "chapters-empty-states",
-            "chapters-truncation",
-            "chapters-destinations"
+            "chapters-truncation"
           ]
         },
         {
@@ -277,55 +813,66 @@
           "variant": "body"
         },
         {
-          "id": "chapters-speed-list",
-          "component": "List",
-          "children": {
-            "path": "/data/speedDestinations",
-            "componentId": "chapters-speed"
-          }
-        },
-        {
-          "id": "chapters-speed",
-          "component": "Button",
-          "child": "chapters-speed-label",
-          "variant": "default",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "speed",
-                "bookId": { "path": "bookId" },
-                "chapterIndex": { "path": "chapterIndex" },
-                "wordIndex": { "path": "wordIndex" },
-                "autoplay": false,
-                "displayLabel": "Open speed reader"
-              }
-            }
-          }
-        },
-        {
-          "id": "chapters-speed-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "chapters-search",
-          "component": "RichListItem",
+          "id": "chapters-toolbar",
+          "component": "ActionToolbar",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Search this book",
-          "subtitle": "Find a word or passage",
-          "leadingIcon": "magnifyingglass",
-          "disclosureIndicator": true,
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "search",
-                "bookId": { "path": "/data/bookId" },
-                "displayLabel": "Search this book"
+          "actions": [
+            {
+              "label": "Speed",
+              "icon": "bolt.fill",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "speed",
+                    "bookId": {
+                      "path": "/data/bookId"
+                    },
+                    "chapterIndex": {
+                      "path": "/data/currentChapterIndex"
+                    },
+                    "wordIndex": {
+                      "path": "/data/currentWordIndex"
+                    },
+                    "autoplay": false,
+                    "displayLabel": "Open speed reader"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Details",
+              "icon": "info.circle",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "metadata",
+                    "bookId": {
+                      "path": "/data/bookId"
+                    },
+                    "displayLabel": "View book details"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Status",
+              "icon": "chart.bar",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "status",
+                    "bookId": {
+                      "path": "/data/bookId"
+                    },
+                    "displayLabel": "View reading status"
+                  }
+                }
               }
             }
-          }
+          ]
         },
         {
           "id": "chapters-section",
@@ -399,8 +946,12 @@
           "id": "chapters-empty-state",
           "component": "EmptyState",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "description": { "path": "description" },
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
           "icon": "text.book.closed",
           "compact": true
         },
@@ -411,60 +962,25 @@
             "path": "/data/truncationNotice"
           },
           "variant": "caption"
-        },
+        }
+      ],
+      "headerActions": [
         {
-          "id": "chapters-destinations",
-          "component": "Row",
-          "children": ["chapters-metadata", "chapters-status"],
-          "align": "center"
-        },
-        {
-          "id": "chapters-metadata",
-          "component": "Button",
-          "child": "chapters-metadata-label",
-          "variant": "default",
+          "id": "search",
+          "label": "Search",
+          "icon": "search",
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
-                "moldableAppRouteId": "metadata",
+                "moldableAppRouteId": "search",
                 "bookId": {
                   "path": "/data/bookId"
                 },
-                "displayLabel": "View book details"
+                "displayLabel": "Search this book"
               }
             }
           }
-        },
-        {
-          "id": "chapters-metadata-label",
-          "component": "Text",
-          "text": "Book details",
-          "variant": "body"
-        },
-        {
-          "id": "chapters-status",
-          "component": "Button",
-          "child": "chapters-status-label",
-          "variant": "default",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "status",
-                "bookId": {
-                  "path": "/data/bookId"
-                },
-                "displayLabel": "View reading status"
-              }
-            }
-          }
-        },
-        {
-          "id": "chapters-status-label",
-          "component": "Text",
-          "text": "Reading status",
-          "variant": "body"
         }
       ]
     },
@@ -491,64 +1007,235 @@
         {
           "id": "read-root",
           "component": "Column",
-          "children": [
-            "read-location",
-            "read-page",
-            "read-save-note",
-            "read-save-list",
-            "read-speed-list",
-            "read-search",
-            "read-divider",
-            "read-navigation",
-            "read-chapters"
-          ]
-        },
-        {
-          "id": "read-location",
-          "component": "Text",
-          "text": {
-            "path": "/data/locationLabel"
-          },
-          "variant": "caption"
+          "children": ["read-page", "read-toolbar", "read-navigation"]
         },
         {
           "id": "read-page",
           "component": "ReaderPage",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "weight": 1,
           "text": {
             "path": "/data/pageText"
           },
-          "title": { "path": "/data/chapterTitle" },
-          "eyebrow": { "path": "/data/bookTitle" },
-          "progress": { "path": "/data/pageProgress" },
-          "fontSize": { "path": "/data/readerFontSize" },
-          "lineHeight": { "path": "/data/readerLineHeight" },
-          "horizontalMargin": { "path": "/data/readerHorizontalMargin" },
-          "fontFamily": { "path": "/data/readerFont" },
-          "theme": { "path": "/data/readerTheme" },
-          "actionLabel": "Save reading appearance",
+          "title": {
+            "path": "/data/chapterTitle"
+          },
+          "eyebrow": {
+            "path": "/data/bookTitle"
+          },
+          "progress": {
+            "path": "/data/pageProgress"
+          },
+          "fontSize": {
+            "path": "/data/readerFontSize"
+          },
+          "lineHeight": {
+            "path": "/data/readerLineHeight"
+          },
+          "horizontalMargin": {
+            "path": "/data/readerHorizontalMargin"
+          },
+          "fontFamily": {
+            "path": "/data/readerFont"
+          },
+          "theme": {
+            "path": "/data/readerTheme"
+          }
+        },
+        {
+          "id": "read-toolbar",
+          "component": "Row",
+          "children": ["read-appearance-modal", "read-speed", "read-save-list"],
+          "justify": "spaceAround",
+          "align": "center"
+        },
+        {
+          "id": "read-appearance-modal",
+          "component": "Modal",
+          "trigger": "read-appearance-trigger",
+          "content": "read-appearance-content"
+        },
+        {
+          "id": "read-appearance-trigger",
+          "component": "Button",
+          "child": "read-appearance-trigger-label",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "read",
+                "bookId": {
+                  "path": "/data/bookId"
+                },
+                "chapterIndex": {
+                  "path": "/data/chapterIndex"
+                },
+                "wordIndex": {
+                  "path": "/data/wordIndex"
+                },
+                "displayLabel": "Open reading appearance"
+              }
+            }
+          }
+        },
+        {
+          "id": "read-appearance-trigger-label",
+          "component": "Text",
+          "text": "Aa",
+          "variant": "body"
+        },
+        {
+          "id": "read-appearance-content",
+          "component": "Column",
+          "children": [
+            "read-appearance-heading",
+            "read-font-picker",
+            "read-theme-picker",
+            "read-font-size",
+            "read-line-height",
+            "read-horizontal-margin",
+            "read-appearance-save"
+          ]
+        },
+        {
+          "id": "read-appearance-heading",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": "Reading Appearance",
+          "level": 2
+        },
+        {
+          "id": "read-font-picker",
+          "component": "ChoicePicker",
+          "label": "Typeface",
+          "variant": "mutuallyExclusive",
+          "displayStyle": "chips",
+          "options": [
+            { "label": "Serif", "value": "serif" },
+            { "label": "Sans", "value": "sans" },
+            { "label": "Mono", "value": "mono" },
+            { "label": "Readable", "value": "dyslexic" }
+          ],
+          "value": {
+            "path": "/data/readerFontSelection"
+          }
+        },
+        {
+          "id": "read-theme-picker",
+          "component": "ChoicePicker",
+          "label": "Theme",
+          "variant": "mutuallyExclusive",
+          "displayStyle": "chips",
+          "options": [
+            { "label": "System", "value": "system" },
+            { "label": "Paper", "value": "paper" },
+            { "label": "Sepia", "value": "sepia" },
+            { "label": "Slate", "value": "slate" },
+            { "label": "Dark", "value": "dark" },
+            { "label": "Night", "value": "night" }
+          ],
+          "value": {
+            "path": "/data/readerThemeSelection"
+          }
+        },
+        {
+          "id": "read-font-size",
+          "component": "Slider",
+          "label": "Text size",
+          "value": {
+            "path": "/data/readerFontSize"
+          },
+          "min": 16,
+          "max": 30,
+          "steps": 14
+        },
+        {
+          "id": "read-line-height",
+          "component": "Slider",
+          "label": "Line spacing",
+          "value": {
+            "path": "/data/readerLineHeight"
+          },
+          "min": 1.3,
+          "max": 2.2,
+          "steps": 18
+        },
+        {
+          "id": "read-horizontal-margin",
+          "component": "Slider",
+          "label": "Margins",
+          "value": {
+            "path": "/data/readerHorizontalMargin"
+          },
+          "min": 12,
+          "max": 44,
+          "steps": 16
+        },
+        {
+          "id": "read-appearance-save",
+          "component": "Button",
+          "child": "read-appearance-save-label",
+          "variant": "primary",
           "action": {
             "event": {
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "save-reader-settings",
-                "font": { "path": "/data/readerFont" },
-                "fontSize": { "path": "/data/readerFontSize" },
-                "lineHeight": { "path": "/data/readerLineHeight" },
-                "horizontalMargin": { "path": "/data/readerHorizontalMargin" },
-                "theme": { "path": "/data/readerTheme" },
+                "font": {
+                  "path": "/data/readerFontSelection"
+                },
+                "fontSize": {
+                  "path": "/data/readerFontSize"
+                },
+                "lineHeight": {
+                  "path": "/data/readerLineHeight"
+                },
+                "horizontalMargin": {
+                  "path": "/data/readerHorizontalMargin"
+                },
+                "theme": {
+                  "path": "/data/readerThemeSelection"
+                },
                 "displayLabel": "Save reading appearance"
               }
             }
           }
         },
         {
-          "id": "read-save-note",
+          "id": "read-appearance-save-label",
           "component": "Text",
-          "text": {
-            "path": "/data/savedPositionLabel"
-          },
-          "variant": "caption"
+          "text": "Save Appearance"
+        },
+        {
+          "id": "read-speed",
+          "component": "Button",
+          "child": "read-speed-label",
+          "variant": "borderless",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "speed",
+                "bookId": {
+                  "path": "/data/bookId"
+                },
+                "chapterIndex": {
+                  "path": "/data/chapterIndex"
+                },
+                "wordIndex": {
+                  "path": "/data/wordIndex"
+                },
+                "autoplay": false,
+                "displayLabel": "Open speed reader"
+              }
+            }
+          }
+        },
+        {
+          "id": "read-speed-label",
+          "component": "Text",
+          "text": "Speed read"
         },
         {
           "id": "read-save-list",
@@ -562,7 +1249,7 @@
           "id": "read-save",
           "component": "Button",
           "child": "read-save-label",
-          "variant": "primary",
+          "variant": "borderless",
           "action": {
             "event": {
               "name": "moldableAppAction",
@@ -585,65 +1272,7 @@
         {
           "id": "read-save-label",
           "component": "Text",
-          "text": "Save this page",
-          "variant": "body"
-        },
-        {
-          "id": "read-speed-list",
-          "component": "List",
-          "children": {
-            "path": "/data/speedDestinations",
-            "componentId": "read-speed"
-          }
-        },
-        {
-          "id": "read-speed",
-          "component": "Button",
-          "child": "read-speed-label",
-          "variant": "default",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "speed",
-                "bookId": { "path": "bookId" },
-                "chapterIndex": { "path": "chapterIndex" },
-                "wordIndex": { "path": "wordIndex" },
-                "autoplay": false,
-                "displayLabel": "Open speed reader"
-              }
-            }
-          }
-        },
-        {
-          "id": "read-speed-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "read-search",
-          "component": "Button",
-          "child": "read-search-label",
-          "variant": "borderless",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "search",
-                "bookId": { "path": "/data/bookId" },
-                "displayLabel": "Search this book"
-              }
-            }
-          }
-        },
-        {
-          "id": "read-search-label",
-          "component": "Text",
-          "text": "Search this book"
-        },
-        {
-          "id": "read-divider",
-          "component": "Divider"
+          "text": "Save position"
         },
         {
           "id": "read-navigation",
@@ -731,12 +1360,13 @@
             "path": "label"
           },
           "variant": "body"
-        },
+        }
+      ],
+      "headerActions": [
         {
-          "id": "read-chapters",
-          "component": "Button",
-          "child": "read-chapters-label",
-          "variant": "borderless",
+          "id": "toc",
+          "label": "Contents",
+          "icon": "list.bullet",
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -751,10 +1381,21 @@
           }
         },
         {
-          "id": "read-chapters-label",
-          "component": "Text",
-          "text": "Table of contents",
-          "variant": "body"
+          "id": "search",
+          "label": "Search",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "bookId": {
+                  "path": "/data/bookId"
+                },
+                "displayLabel": "Search this book"
+              }
+            }
+          }
         }
       ]
     },
@@ -766,10 +1407,18 @@
         "method": "reader.native.read",
         "params": {
           "route": "speed",
-          "bookId": { "$route": "bookId" },
-          "chapterIndex": { "$route": "chapterIndex" },
-          "wordIndex": { "$route": "wordIndex" },
-          "autoplay": { "$route": "autoplay" }
+          "bookId": {
+            "$route": "bookId"
+          },
+          "chapterIndex": {
+            "$route": "chapterIndex"
+          },
+          "wordIndex": {
+            "$route": "wordIndex"
+          },
+          "autoplay": {
+            "$route": "autoplay"
+          }
         }
       },
       "components": [
@@ -788,36 +1437,66 @@
           "id": "speed-book",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "/data/bookTitle" },
-          "subtitle": { "path": "/data/author" }
+          "title": {
+            "path": "/data/bookTitle"
+          },
+          "subtitle": {
+            "path": "/data/author"
+          }
         },
         {
           "id": "speed-location",
           "component": "Text",
-          "text": { "path": "/data/locationLabel" },
+          "text": {
+            "path": "/data/locationLabel"
+          },
           "variant": "caption"
         },
         {
           "id": "speed-player",
           "component": "SpeedReader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/speedText" },
-          "title": { "path": "/data/chapterTitle" },
-          "wordIndex": { "path": "/data/liveWordIndex" },
-          "segmentStartWordIndex": { "path": "/data/segmentStartWordIndex" },
-          "wordsPerMinute": { "path": "/data/liveWordsPerMinute" },
-          "chunkSize": { "path": "/data/liveChunkSize" },
-          "punctuationPause": { "path": "/data/livePunctuationPause" },
-          "autoplay": { "path": "/data/autoplay" },
-          "continuationAvailable": { "path": "/data/continuationAvailable" },
+          "text": {
+            "path": "/data/speedText"
+          },
+          "title": {
+            "path": "/data/chapterTitle"
+          },
+          "wordIndex": {
+            "path": "/data/liveWordIndex"
+          },
+          "segmentStartWordIndex": {
+            "path": "/data/segmentStartWordIndex"
+          },
+          "wordsPerMinute": {
+            "path": "/data/liveWordsPerMinute"
+          },
+          "chunkSize": {
+            "path": "/data/liveChunkSize"
+          },
+          "punctuationPause": {
+            "path": "/data/livePunctuationPause"
+          },
+          "autoplay": {
+            "path": "/data/autoplay"
+          },
+          "continuationAvailable": {
+            "path": "/data/continuationAvailable"
+          },
           "completionAction": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "speed",
-                "bookId": { "path": "/data/continuationBookId" },
-                "chapterIndex": { "path": "/data/continuationChapterIndex" },
-                "wordIndex": { "path": "/data/continuationWordIndex" },
+                "bookId": {
+                  "path": "/data/continuationBookId"
+                },
+                "chapterIndex": {
+                  "path": "/data/continuationChapterIndex"
+                },
+                "wordIndex": {
+                  "path": "/data/continuationWordIndex"
+                },
                 "autoplay": true,
                 "displayLabel": "Continue speed reading"
               }
@@ -842,12 +1521,24 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "save-speed-position",
-                "bookId": { "path": "/data/bookId" },
-                "chapterIndex": { "path": "/data/chapterIndex" },
-                "wordIndex": { "path": "/data/liveWordIndex" },
-                "wpm": { "path": "/data/liveWordsPerMinute" },
-                "chunkSize": { "path": "/data/liveChunkSize" },
-                "punctuationPause": { "path": "/data/livePunctuationPause" },
+                "bookId": {
+                  "path": "/data/bookId"
+                },
+                "chapterIndex": {
+                  "path": "/data/chapterIndex"
+                },
+                "wordIndex": {
+                  "path": "/data/liveWordIndex"
+                },
+                "wpm": {
+                  "path": "/data/liveWordsPerMinute"
+                },
+                "chunkSize": {
+                  "path": "/data/liveChunkSize"
+                },
+                "punctuationPause": {
+                  "path": "/data/livePunctuationPause"
+                },
                 "displayLabel": "Save speed-reading position"
               }
             }
@@ -868,9 +1559,15 @@
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "read",
-                "bookId": { "path": "/data/bookId" },
-                "chapterIndex": { "path": "/data/chapterIndex" },
-                "wordIndex": { "path": "/data/liveWordIndex" },
+                "bookId": {
+                  "path": "/data/bookId"
+                },
+                "chapterIndex": {
+                  "path": "/data/chapterIndex"
+                },
+                "wordIndex": {
+                  "path": "/data/liveWordIndex"
+                },
                 "displayLabel": "Return to standard reading"
               }
             }
@@ -891,7 +1588,9 @@
         "method": "reader.native.read",
         "params": {
           "route": "search-form",
-          "bookId": { "$route": "bookId" }
+          "bookId": {
+            "$route": "bookId"
+          }
         }
       },
       "components": [
@@ -909,7 +1608,9 @@
           "id": "search-book",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "/data/bookTitle" },
+          "title": {
+            "path": "/data/bookTitle"
+          },
           "subtitle": "Search within this book"
         },
         {
@@ -918,7 +1619,9 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Passage",
           "placeholder": "Word or phrase",
-          "value": { "path": "/data/draftQuery" }
+          "value": {
+            "path": "/data/draftQuery"
+          }
         },
         {
           "id": "search-submit",
@@ -929,7 +1632,11 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/data/draftQuery" } }
+                "args": {
+                  "value": {
+                    "path": "/data/draftQuery"
+                  }
+                }
               },
               "message": "Enter a word or phrase."
             }
@@ -939,14 +1646,22 @@
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "search-results",
-                "bookId": { "path": "/data/bookId" },
-                "query": { "path": "/data/draftQuery" },
+                "bookId": {
+                  "path": "/data/bookId"
+                },
+                "query": {
+                  "path": "/data/draftQuery"
+                },
                 "displayLabel": "Search this book"
               }
             }
           }
         },
-        { "id": "search-submit-label", "component": "Text", "text": "Search" },
+        {
+          "id": "search-submit-label",
+          "component": "Text",
+          "text": "Search"
+        },
         {
           "id": "search-note",
           "component": "Notice",
@@ -965,8 +1680,12 @@
         "method": "reader.native.read",
         "params": {
           "route": "search",
-          "bookId": { "$route": "bookId" },
-          "query": { "$route": "query" }
+          "bookId": {
+            "$route": "bookId"
+          },
+          "query": {
+            "$route": "query"
+          }
         }
       },
       "components": [
@@ -985,13 +1704,17 @@
           "id": "search-results-heading",
           "component": "Heading",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/bookTitle" },
+          "text": {
+            "path": "/data/bookTitle"
+          },
           "level": 1
         },
         {
           "id": "search-results-summary",
           "component": "Text",
-          "text": { "path": "/data/summary" },
+          "text": {
+            "path": "/data/summary"
+          },
           "variant": "caption"
         },
         {
@@ -999,34 +1722,51 @@
           "component": "List",
           "children": {
             "path": "/data/results",
-            "componentId": "search-result-open"
+            "componentId": "search-result-item"
           }
         },
         {
-          "id": "search-result-open",
-          "component": "Button",
-          "child": "search-result-row",
-          "variant": "borderless",
+          "id": "search-result-item",
+          "component": "Column",
+          "children": ["search-result-row", "search-result-divider"]
+        },
+        {
+          "id": "search-result-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": {
+            "path": "title"
+          },
+          "subtitle": {
+            "path": "subtitle"
+          },
+          "metadata": {
+            "path": "metadata"
+          },
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "read",
-                "bookId": { "path": "bookId" },
-                "chapterIndex": { "path": "chapterIndex" },
-                "wordIndex": { "path": "wordIndex" },
+                "bookId": {
+                  "path": "bookId"
+                },
+                "chapterIndex": {
+                  "path": "chapterIndex"
+                },
+                "wordIndex": {
+                  "path": "wordIndex"
+                },
                 "displayLabel": "Open matching passage"
               }
             }
           }
         },
         {
-          "id": "search-result-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "subtitle": { "path": "subtitle" },
-          "metadata": { "path": "metadata" }
+          "id": "search-result-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "search-results-empty",
@@ -1040,15 +1780,21 @@
           "id": "search-results-empty-state",
           "component": "EmptyState",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "description": { "path": "description" },
+          "title": {
+            "path": "title"
+          },
+          "description": {
+            "path": "description"
+          },
           "icon": "magnifyingglass",
           "compact": false
         },
         {
           "id": "search-results-truncation",
           "component": "Text",
-          "text": { "path": "/data/truncationNotice" },
+          "text": {
+            "path": "/data/truncationNotice"
+          },
           "variant": "caption"
         }
       ]
@@ -1346,9 +2092,15 @@
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "speed",
-                "bookId": { "path": "bookId" },
-                "chapterIndex": { "path": "chapterIndex" },
-                "wordIndex": { "path": "wordIndex" },
+                "bookId": {
+                  "path": "bookId"
+                },
+                "chapterIndex": {
+                  "path": "chapterIndex"
+                },
+                "wordIndex": {
+                  "path": "wordIndex"
+                },
                 "autoplay": false,
                 "displayLabel": "Open speed reader"
               }
@@ -1358,7 +2110,9 @@
         {
           "id": "status-speed-label",
           "component": "Text",
-          "text": { "path": "label" }
+          "text": {
+            "path": "label"
+          }
         }
       ]
     }
@@ -1380,49 +2134,101 @@
         }
       },
       "risk": "low",
-      "refreshRoute": "read"
+      "refreshRoute": "read",
+      "successMessage": "Reading position saved"
     },
     {
       "id": "save-reader-settings",
       "method": "reader.native.mutate",
       "params": {
         "action": "saveSettings",
-        "font": { "$context": "font" },
-        "fontSize": { "$context": "fontSize" },
-        "lineHeight": { "$context": "lineHeight" },
-        "horizontalMargin": { "$context": "horizontalMargin" },
-        "theme": { "$context": "theme" }
+        "font": {
+          "$context": "font"
+        },
+        "fontSize": {
+          "$context": "fontSize"
+        },
+        "lineHeight": {
+          "$context": "lineHeight"
+        },
+        "horizontalMargin": {
+          "$context": "horizontalMargin"
+        },
+        "theme": {
+          "$context": "theme"
+        }
       },
       "risk": "low",
-      "refreshRoute": "read"
+      "refreshRoute": "read",
+      "successMessage": "Reading appearance saved"
     },
     {
       "id": "save-speed-position",
       "method": "reader.native.mutate",
       "params": {
         "action": "savePosition",
-        "bookId": { "$context": "bookId" },
-        "chapterIndex": { "$context": "chapterIndex" },
-        "wordIndex": { "$context": "wordIndex" },
-        "wpm": { "$context": "wpm" },
-        "chunkSize": { "$context": "chunkSize" },
-        "punctuationPause": { "$context": "punctuationPause" },
+        "bookId": {
+          "$context": "bookId"
+        },
+        "chapterIndex": {
+          "$context": "chapterIndex"
+        },
+        "wordIndex": {
+          "$context": "wordIndex"
+        },
+        "wpm": {
+          "$context": "wpm"
+        },
+        "chunkSize": {
+          "$context": "chunkSize"
+        },
+        "punctuationPause": {
+          "$context": "punctuationPause"
+        },
         "readerMode": "speed"
       },
       "risk": "low",
-      "refreshRoute": "speed"
+      "refreshRoute": "speed",
+      "successMessage": "Speed-reading position saved"
+    },
+    {
+      "id": "move-book",
+      "method": "reader.native.moveBook",
+      "params": {
+        "bookId": {
+          "$context": "bookId"
+        },
+        "folderId": {
+          "$context": "folderId"
+        }
+      },
+      "risk": "low",
+      "refreshRoute": "library",
+      "successMessage": "Book moved"
     },
     {
       "id": "delete-book",
       "method": "reader.books.delete",
-      "params": { "bookId": { "$context": "bookId" } },
+      "params": {
+        "bookId": {
+          "$context": "bookId"
+        }
+      },
       "risk": "destructive",
       "refreshRoute": "library",
       "confirmation": {
-        "title": ["Remove “", { "$context": "bookTitle" }, "”?"],
+        "title": [
+          "Remove “",
+          {
+            "$context": "bookTitle"
+          },
+          "”?"
+        ],
         "message": [
           "This permanently removes “",
-          { "$context": "bookTitle" },
+          {
+            "$context": "bookTitle"
+          },
           "”, its reading progress, and its Reader assets from this workspace. This cannot be undone."
         ],
         "confirmLabel": "Remove Book"
@@ -1431,7 +2237,7 @@
     }
   ],
   "limitations": [
-    "NativeUI reads bounded clean-text pages and speed-reading segments. Playback, appearance controls, and their writable values stay local until the user explicitly saves them.",
-    "Embedded EPUB media, annotations, importing, folders, and store management remain desktop-only."
+    "NativeUI reads bounded clean-text pages and speed-reading segments. Appearance and position values stay local until the user explicitly saves them.",
+    "Importing EPUB or text files, creating or reordering folders, annotations, embedded media, and store management remain desktop-only."
   ]
 }

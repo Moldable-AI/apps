@@ -324,6 +324,54 @@ function formatMeetingDuration(seconds: number): string {
   return `${safeSeconds}s`
 }
 
+function meetingInitials(value: string | undefined): string {
+  const parts = (value ?? '')
+    .trim()
+    .split(/[\s._@-]+/)
+    .filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase()
+  return `${parts[0]![0]}${parts.at(-1)![0]}`.toUpperCase()
+}
+
+function transcriptTimestamp(seconds: number): string {
+  const safe = Math.max(0, Math.floor(seconds || 0))
+  const minutes = Math.floor(safe / 60)
+  return `${minutes}:${String(safe % 60).padStart(2, '0')}`
+}
+
+function nativeMeetingAttendees(meeting: Meeting) {
+  const context = meeting.calendarContext
+  const people = [context?.organizer, ...(context?.attendees ?? [])].filter(
+    (person): person is NonNullable<typeof person> => Boolean(person),
+  )
+  const seen = new Set<string>()
+  const unique = people.filter((person) => {
+    const key = (person.email || person.name || 'guest').toLocaleLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return unique.slice(0, 12).map((person) => {
+    const name = person.name?.trim() || person.email?.trim() || 'Guest'
+    return {
+      name,
+      initials: meetingInitials(name),
+      email: person.email?.trim() || '',
+      roleLabel:
+        person.organizer || person === context?.organizer
+          ? 'Organizer'
+          : person.optional
+            ? 'Optional'
+            : 'Attendee',
+      responseLabel: person.responseStatus
+        ? person.responseStatus.charAt(0).toUpperCase() +
+          person.responseStatus.slice(1)
+        : '',
+    }
+  })
+}
+
 function boundedMeetingText(
   value: string | undefined,
   fallback: string,
@@ -365,6 +413,7 @@ function toNativeMeetingDetail(
   section: z.infer<typeof nativeMeetingDetailParamsSchema>['section'],
 ) {
   const transcript = meetingTranscript(meeting)
+  const attendees = nativeMeetingAttendees(meeting)
   const base = {
     id: meeting.id,
     title: meeting.title || 'Untitled meeting',
@@ -376,6 +425,21 @@ function toNativeMeetingDetail(
     calendarStartLabel: formatMeetingDate(meeting.calendarContext?.start),
     transcriptPreviewDisplay:
       transcript.slice(0, 280).trim() || 'No transcript preview is available.',
+    attendees,
+    attendeeSummary:
+      attendees.length === 0
+        ? 'No calendar attendees'
+        : `${attendees.length} ${attendees.length === 1 ? 'person' : 'people'}`,
+    attendeeEmptyStates:
+      attendees.length === 0
+        ? [
+            {
+              title: 'No attendee details',
+              description:
+                'This meeting is not linked to calendar people data.',
+            },
+          ]
+        : [],
   }
 
   if (section === 'edit') {
@@ -394,43 +458,87 @@ function toNativeMeetingDetail(
   }
 
   if (section === 'notes') {
-    const content = boundedMeetingText(
-      meeting.notes,
-      'No manual notes were saved for this meeting.',
-      24_000,
-    )
+    const content = meeting.notes?.trim()
+      ? boundedMeetingText(meeting.notes, '', 24_000)
+      : null
     return {
       ...base,
-      contentDisplay: content.text,
-      truncationNotice: content.truncationNotice,
+      contentDisplay: content?.text ?? '',
+      contentSections: content ? [{ text: content.text }] : [],
+      emptyStates: content
+        ? []
+        : [
+            {
+              title: 'No manual notes',
+              description:
+                'Add notes from Edit when there is something worth keeping.',
+            },
+          ],
+      truncationNotice: content?.truncationNotice ?? '',
     }
   }
   if (section === 'enhanced') {
-    const content = boundedMeetingText(
-      meeting.enhancedNotes,
-      'No enhanced notes have been generated for this meeting.',
-      24_000,
-    )
+    const content = meeting.enhancedNotes?.trim()
+      ? boundedMeetingText(meeting.enhancedNotes, '', 24_000)
+      : null
     return {
       ...base,
       enhancedAtLabel: meeting.enhancedAt
         ? formatMeetingDate(meeting.enhancedAt)
         : 'Not generated',
       enhancedTemplateLabel: meeting.enhancedTemplateId || 'No template',
-      contentDisplay: content.text,
-      truncationNotice: content.truncationNotice,
+      contentDisplay: content?.text ?? '',
+      contentSections: content ? [{ text: content.text }] : [],
+      emptyStates: content
+        ? []
+        : [
+            {
+              title: 'No enhanced notes',
+              description:
+                'Use Enhance Notes from the meeting toolbar to create a structured summary.',
+            },
+          ],
+      truncationNotice: content?.truncationNotice ?? '',
     }
   }
   if (section === 'transcript') {
-    const content = boundedMeetingText(
-      transcript,
-      'No transcript was captured for this meeting.',
-      48_000,
+    const sourceSegments = meeting.segments.filter((segment) =>
+      segment.text.trim(),
     )
+    const visibleSegments = sourceSegments.slice(0, 80)
+    const textClipped = visibleSegments.some(
+      (segment) => segment.text.trim().length > 600,
+    )
+    const segments = visibleSegments.map((segment, index) => {
+      const speakerName = segment.speaker?.trim() || 'Speaker'
+      const text = segment.text.trim()
+      return {
+        id: segment.id,
+        speakerName,
+        speakerInitials: meetingInitials(speakerName),
+        text: text.length > 600 ? `${text.slice(0, 600).trimEnd()}…` : text,
+        timestamp: transcriptTimestamp(segment.startTime),
+        isLast: index === visibleSegments.length - 1,
+      }
+    })
     return {
       ...base,
-      contentDisplay: content.text,
-      truncationNotice: content.truncationNotice,
+      contentDisplay: transcript,
+      segments,
+      emptyStates:
+        segments.length === 0
+          ? [
+              {
+                title: 'No transcript',
+                description:
+                  'No spoken transcript was captured for this meeting.',
+              },
+            ]
+          : [],
+      truncationNotice:
+        sourceSegments.length > visibleSegments.length || textClipped
+          ? `Showing a bounded transcript copy (${visibleSegments.length} of ${sourceSegments.length} segments). Open Meetings on your Mac for the complete transcript.`
+          : '',
     }
   }
   return base
@@ -1238,7 +1346,19 @@ app.post('/api/moldable/rpc', async (c) => {
 
       return c.json({
         ok: true,
-        result: { markdown, templateId: template.id, saved: !!params.save },
+        result: {
+          markdown,
+          templateId: template.id,
+          saved: !!params.save,
+          notices: params.save
+            ? [
+                {
+                  title: 'Notes enhanced',
+                  message: `Saved a fresh ${template.name} summary.`,
+                },
+              ]
+            : [],
+        },
       })
     }
 

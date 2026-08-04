@@ -1,10 +1,7 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "A focused mobile Tasks client for project triage, task details, reversible completion, comments, labels, and attachment metadata.",
-  "limitations": [
-    "Project/task create, edit, completion, and confirmed permanent deletion ship. Comments, attachments, labels, project README/logo, and advanced status workflows remain desktop-first."
-  ],
+  "description": "A native iPhone Tasks client for project scanning, task capture, status and label triage, completion, and lightweight comments.",
   "entryRoute": "projects",
   "routes": [
     {
@@ -49,12 +46,7 @@
         {
           "id": "projects-root",
           "component": "Column",
-          "children": [
-            "projects-metrics",
-            "projects-section",
-            "projects-list",
-            "projects-empty"
-          ]
+          "children": ["projects-list", "projects-empty"]
         },
         {
           "id": "projects-metrics",
@@ -89,23 +81,13 @@
           "component": "List",
           "children": {
             "path": "/data/summary/projects",
-            "componentId": "project-button"
+            "componentId": "project-item"
           }
         },
         {
-          "id": "project-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "project-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "project",
-                "projectId": { "path": "id" }
-              }
-            }
-          }
+          "id": "project-item",
+          "component": "Column",
+          "children": ["project-row", "project-divider"]
         },
         {
           "id": "project-row",
@@ -115,7 +97,22 @@
           "subtitle": { "path": "summaryDisplay" },
           "metadata": { "path": "key" },
           "trailingText": { "path": "taskCountLabels/total" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "project",
+                "projectId": { "path": "id" },
+                "displayLabel": { "path": "name" }
+              }
+            }
+          }
+        },
+        {
+          "id": "project-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "projects-empty",
@@ -144,6 +141,23 @@
         "method": "tasks.native.read",
         "params": { "route": "project", "projectId": { "$route": "projectId" } }
       },
+      "headerActions": [
+        {
+          "id": "new-task",
+          "label": "New task",
+          "icon": "add",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "create-task",
+                "projectId": { "path": "/data/id" },
+                "displayLabel": "Create task"
+              }
+            }
+          }
+        }
+      ],
       "components": [
         {
           "id": "project-root",
@@ -153,12 +167,12 @@
             "project-summary",
             "project-key",
             "project-metrics",
-            "project-edit",
-            "task-create-open",
-            "tasks-label",
-            "project-tasks",
-            "project-empty",
-            "project-delete"
+            "project-toolbar",
+            "open-tasks-label",
+            "project-open-tasks",
+            "closed-tasks-label",
+            "project-closed-tasks",
+            "project-empty"
           ]
         },
         {
@@ -221,58 +235,186 @@
           "value": { "path": "/data/taskCountLabels/total" }
         },
         {
-          "id": "project-edit",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "project-edit-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit-project",
-                "projectId": { "path": "/data/id" },
-                "displayLabel": "Edit project"
+          "id": "project-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Edit",
+              "icon": "pencil",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit-project",
+                    "projectId": { "path": "/data/id" },
+                    "displayLabel": "Edit project"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "project-edit-label",
-          "component": "Text",
-          "text": "Edit project"
-        },
-        {
-          "id": "task-create-open",
-          "component": "Button",
-          "variant": "primary",
-          "child": "task-create-open-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "create-task",
-                "projectId": { "path": "/data/id" },
-                "displayLabel": "Create task"
+          ],
+          "menuActions": [
+            {
+              "label": "Delete Project",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-project",
+                    "projectId": { "path": "/data/id" },
+                    "projectName": { "path": "/data/name" },
+                    "displayLabel": "Delete project"
+                  }
+                }
               }
             }
-          }
+          ]
         },
         {
-          "id": "task-create-open-label",
-          "component": "Text",
-          "text": "New task"
-        },
-        {
-          "id": "tasks-label",
+          "id": "open-tasks-label",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Tasks",
-          "trailingText": { "path": "/data/taskCountLabels/total" }
+          "title": "Open tasks"
         },
         {
-          "id": "project-tasks",
+          "id": "project-open-tasks",
           "component": "List",
-          "children": { "path": "/data/tasks", "componentId": "task-button" }
+          "children": {
+            "path": "/data/openTasks",
+            "componentId": "open-task-item"
+          }
+        },
+        {
+          "id": "open-task-item",
+          "component": "Column",
+          "children": ["open-task-row", "open-task-divider"]
+        },
+        {
+          "id": "open-task-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "statusLabel" },
+          "metadata": { "path": "key" },
+          "trailingText": { "path": "priorityLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "task",
+                "taskId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Complete",
+              "icon": "checkmark.circle",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "complete-project-task",
+                    "taskId": { "path": "id" },
+                    "projectId": { "path": "projectId" },
+                    "displayLabel": "Complete task"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-task",
+                    "taskId": { "path": "id" },
+                    "projectId": { "path": "projectId" },
+                    "taskTitle": { "path": "title" },
+                    "displayLabel": "Delete task"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "open-task-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "closed-tasks-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Completed"
+        },
+        {
+          "id": "project-closed-tasks",
+          "component": "List",
+          "children": {
+            "path": "/data/closedTasks",
+            "componentId": "closed-task-item"
+          }
+        },
+        {
+          "id": "closed-task-item",
+          "component": "Column",
+          "children": ["closed-task-row", "closed-task-divider"]
+        },
+        {
+          "id": "closed-task-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "statusLabel" },
+          "metadata": { "path": "key" },
+          "trailingText": { "path": "priorityLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "task",
+                "taskId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-task",
+                    "taskId": { "path": "id" },
+                    "projectId": { "path": "projectId" },
+                    "taskTitle": { "path": "title" },
+                    "displayLabel": "Delete task"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "closed-task-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "project-empty",
@@ -289,58 +431,12 @@
           "title": { "path": "title" },
           "description": { "path": "description" },
           "icon": "checklist"
-        },
-        {
-          "id": "task-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "task-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "task",
-                "taskId": { "path": "id" }
-              }
-            }
-          }
-        },
-        {
-          "id": "task-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "subtitle": { "path": "statusLabel" },
-          "metadata": { "path": "key" },
-          "trailingText": { "path": "priorityLabel" },
-          "leadingIcon": { "path": "leadingIcon" }
-        },
-        {
-          "id": "project-delete",
-          "component": "Button",
-          "variant": "default",
-          "child": "project-delete-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-project",
-                "projectId": { "path": "/data/id" },
-                "displayLabel": "Delete project"
-              }
-            }
-          }
-        },
-        {
-          "id": "project-delete-label",
-          "component": "Text",
-          "text": "Delete project and tasks"
         }
       ]
     },
     {
       "id": "edit-project",
-      "title": "Edit project",
+      "title": "Edit Project",
       "root": "edit-project-root",
       "query": {
         "method": "tasks.native.read",
@@ -418,7 +514,7 @@
     },
     {
       "id": "search",
-      "title": "Search tasks",
+      "title": "Search Tasks",
       "root": "search-root",
       "initialData": { "draft": { "query": "" } },
       "components": [
@@ -500,24 +596,13 @@
           "component": "List",
           "children": {
             "path": "/data/tasks",
-            "componentId": "search-result-button"
+            "componentId": "search-result-item"
           }
         },
         {
-          "id": "search-result-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "search-result-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "task",
-                "taskId": { "path": "id" },
-                "displayLabel": "Open task"
-              }
-            }
-          }
+          "id": "search-result-item",
+          "component": "Column",
+          "children": ["search-result-row", "search-result-divider"]
         },
         {
           "id": "search-result-row",
@@ -525,9 +610,24 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "projectName" },
-          "metadata": { "path": "key" },
-          "trailingText": { "path": "statusLabel" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "metadata": { "path": "statusLabel" },
+          "trailingText": { "path": "priorityLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "task",
+                "taskId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "search-result-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "search-results-empty",
@@ -549,7 +649,7 @@
     },
     {
       "id": "create-project",
-      "title": "New project",
+      "title": "New Project",
       "root": "create-project-root",
       "initialData": { "draft": { "name": "", "key": "", "summary": "" } },
       "components": [
@@ -625,7 +725,7 @@
     },
     {
       "id": "create-task",
-      "title": "New task",
+      "title": "New Task",
       "root": "create-task-root",
       "query": {
         "method": "tasks.native.read",
@@ -751,6 +851,7 @@
             "task-key",
             "task-title",
             "task-state",
+            "task-toolbar",
             "task-description-label",
             "task-description",
             "criteria-label",
@@ -761,13 +862,12 @@
             "attachments-label",
             "attachments",
             "attachments-empty",
+            "comment-compose-label",
+            "comment-compose",
+            "comment-submit",
             "comments-label",
             "comments",
-            "comments-empty",
-            "task-actions",
-            "task-edit",
-            "task-action-note",
-            "task-delete"
+            "comments-empty"
           ]
         },
         {
@@ -801,6 +901,78 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "text": { "path": "/data/priorityLabel" },
           "tone": "neutral"
+        },
+        {
+          "id": "task-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Complete",
+              "icon": "checkmark.circle",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canComplete" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "complete-task",
+                    "taskId": { "path": "/data/id" },
+                    "displayLabel": "Complete task"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Reopen",
+              "icon": "arrow.uturn.backward",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canReopen" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "reopen-task",
+                    "taskId": { "path": "/data/id" },
+                    "displayLabel": "Reopen task"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Edit",
+              "icon": "pencil",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit-task",
+                    "taskId": { "path": "/data/id" },
+                    "displayLabel": "Edit task"
+                  }
+                }
+              }
+            }
+          ],
+          "menuActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-task",
+                    "taskId": { "path": "/data/id" },
+                    "projectId": { "path": "/data/projectId" },
+                    "taskTitle": { "path": "/data/title" },
+                    "displayLabel": "Delete task"
+                  }
+                }
+              }
+            }
+          ]
         },
         {
           "id": "task-description-label",
@@ -905,6 +1077,54 @@
           "compact": true
         },
         {
+          "id": "comment-compose-label",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Add comment"
+        },
+        {
+          "id": "comment-compose",
+          "component": "TextArea",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Comment",
+          "placeholder": "Write a Markdown comment",
+          "value": { "path": "/data/commentDraft/content" },
+          "minimumHeight": 100,
+          "maximumLength": 12000,
+          "showsCount": true
+        },
+        {
+          "id": "comment-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "comment-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/commentDraft/content" } }
+              },
+              "message": "Write a comment first."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "add-comment",
+                "taskId": { "path": "/data/id" },
+                "content": { "path": "/data/commentDraft/content" },
+                "displayLabel": "Add comment"
+              }
+            }
+          }
+        },
+        {
+          "id": "comment-submit-label",
+          "component": "Text",
+          "text": "Add comment"
+        },
+        {
           "id": "comments-label",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
@@ -920,12 +1140,38 @@
         },
         {
           "id": "comment-template",
-          "component": "RichListItem",
+          "component": "Column",
+          "children": ["comment-row", "comment-divider"]
+        },
+        {
+          "id": "comment-row",
+          "component": "Row",
+          "children": ["comment-avatar", "comment-timeline"],
+          "align": "start"
+        },
+        {
+          "id": "comment-avatar",
+          "component": "Avatar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "name": { "path": "authorName" },
+          "initials": { "path": "initials" },
+          "size": "small",
+          "tone": "neutral"
+        },
+        {
+          "id": "comment-timeline",
+          "component": "TimelineItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "authorName" },
           "subtitle": { "path": "content" },
-          "trailingText": { "path": "createdAtLabel" },
-          "leadingIcon": "person.crop.circle"
+          "timestamp": { "path": "createdAtLabel" },
+          "icon": "bubble.left",
+          "tone": "neutral"
+        },
+        {
+          "id": "comment-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "comments-empty",
@@ -943,87 +1189,12 @@
           "description": { "path": "description" },
           "icon": "bubble.left",
           "compact": true
-        },
-        {
-          "id": "task-actions",
-          "component": "List",
-          "direction": "horizontal",
-          "children": {
-            "path": "/data/statusActions",
-            "componentId": "complete-task"
-          }
-        },
-        {
-          "id": "complete-task",
-          "component": "Button",
-          "variant": "primary",
-          "child": "complete-task-text",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "complete-task",
-                "taskId": { "path": "taskId" }
-              }
-            }
-          }
-        },
-        {
-          "id": "complete-task-text",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "task-edit",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "task-edit-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit-task",
-                "taskId": { "path": "/data/id" },
-                "displayLabel": "Edit task"
-              }
-            }
-          }
-        },
-        { "id": "task-edit-label", "component": "Text", "text": "Edit task" },
-        {
-          "id": "task-action-note",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "message": "Completion is saved to Tasks and this page reloads from the authoritative record.",
-          "icon": "checkmark.circle",
-          "tone": "info"
-        },
-        {
-          "id": "task-delete",
-          "component": "Button",
-          "variant": "default",
-          "child": "task-delete-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-task",
-                "taskId": { "path": "/data/id" },
-                "displayLabel": "Delete task"
-              }
-            }
-          }
-        },
-        {
-          "id": "task-delete-label",
-          "component": "Text",
-          "text": "Delete task"
         }
       ]
     },
     {
       "id": "edit-task",
-      "title": "Edit task",
+      "title": "Edit Task",
       "root": "edit-task-root",
       "query": {
         "method": "tasks.native.read",
@@ -1037,7 +1208,9 @@
             "edit-task-title",
             "edit-task-description",
             "edit-task-criteria",
+            "edit-task-status",
             "edit-task-priority",
+            "edit-task-labels",
             "edit-task-submit"
           ]
         },
@@ -1069,6 +1242,21 @@
           "showsCount": true
         },
         {
+          "id": "edit-task-status",
+          "component": "ChoicePicker",
+          "label": "Status",
+          "variant": "mutuallyExclusive",
+          "displayStyle": "chips",
+          "options": [
+            { "label": "Backlog", "value": "backlog" },
+            { "label": "Open", "value": "open" },
+            { "label": "In progress", "value": "in_progress" },
+            { "label": "Completed", "value": "completed" },
+            { "label": "Closed", "value": "closed" }
+          ],
+          "value": { "path": "/data/statusChoice" }
+        },
+        {
           "id": "edit-task-priority",
           "component": "SegmentedControl",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
@@ -1080,6 +1268,40 @@
             { "label": "Medium", "value": "medium" },
             { "label": "High", "value": "high" }
           ]
+        },
+        {
+          "id": "edit-task-labels",
+          "component": "ChoicePicker",
+          "label": "Labels",
+          "variant": "multipleSelection",
+          "displayStyle": "chips",
+          "options": [
+            {
+              "label": { "path": "/data/projectLabelLabels/0" },
+              "value": "label-1"
+            },
+            {
+              "label": { "path": "/data/projectLabelLabels/1" },
+              "value": "label-2"
+            },
+            {
+              "label": { "path": "/data/projectLabelLabels/2" },
+              "value": "label-3"
+            },
+            {
+              "label": { "path": "/data/projectLabelLabels/3" },
+              "value": "label-4"
+            },
+            {
+              "label": { "path": "/data/projectLabelLabels/4" },
+              "value": "label-5"
+            },
+            {
+              "label": { "path": "/data/projectLabelLabels/5" },
+              "value": "label-6"
+            }
+          ],
+          "value": { "path": "/data/labelChoices" }
         },
         {
           "id": "edit-task-submit",
@@ -1107,6 +1329,8 @@
                   "path": "/data/acceptanceCriteriaDraft"
                 },
                 "priority": { "path": "/data/priorityDraft" },
+                "statusChoice": { "path": "/data/statusChoice" },
+                "labelChoices": { "path": "/data/labelChoices" },
                 "displayLabel": "Save task"
               }
             }
@@ -1127,7 +1351,34 @@
       "params": { "taskId": { "$context": "taskId" } },
       "risk": "low",
       "refreshRoute": "task",
-      "successMessage": "Task completed"
+      "successMessage": "Task completed."
+    },
+    {
+      "id": "complete-project-task",
+      "method": "tasks.tasks.complete",
+      "params": { "taskId": { "$context": "taskId" } },
+      "risk": "low",
+      "refreshRoute": "project",
+      "successMessage": "Task completed."
+    },
+    {
+      "id": "reopen-task",
+      "method": "tasks.tasks.update",
+      "params": { "taskId": { "$context": "taskId" }, "status": "open" },
+      "risk": "important",
+      "refreshRoute": "task",
+      "successMessage": "Task reopened."
+    },
+    {
+      "id": "add-comment",
+      "method": "tasks.comments.create",
+      "params": {
+        "taskId": { "$context": "taskId" },
+        "content": { "$context": "content" }
+      },
+      "risk": "important",
+      "refreshRoute": "task",
+      "successMessage": "Comment added."
     },
     {
       "id": "create-project",
@@ -1139,7 +1390,7 @@
       },
       "risk": "important",
       "refreshRoute": "projects",
-      "successMessage": "Project created"
+      "successMessage": "Project created."
     },
     {
       "id": "create-task",
@@ -1153,7 +1404,7 @@
       },
       "risk": "important",
       "refreshRoute": "project",
-      "successMessage": "Task created"
+      "successMessage": "Task created."
     },
     {
       "id": "update-project",
@@ -1166,7 +1417,7 @@
       },
       "risk": "important",
       "refreshRoute": "project",
-      "successMessage": "Project saved"
+      "successMessage": "Project saved."
     },
     {
       "id": "delete-project",
@@ -1174,39 +1425,54 @@
       "params": { "projectId": { "$context": "projectId" } },
       "risk": "destructive",
       "refreshRoute": "projects",
-      "successMessage": "Project deleted",
+      "successMessage": "Project deleted.",
       "confirmation": {
-        "title": "Delete this project and every task?",
-        "message": "This permanently deletes the project and all tasks, comments, and attachment records inside it. This cannot be undone.",
+        "title": ["Delete “", { "$context": "projectName" }, "”?"],
+        "message": [
+          "This permanently deletes “",
+          { "$context": "projectName" },
+          "” and every task, comment, and attachment record inside it."
+        ],
         "confirmLabel": "Delete Project"
       }
     },
     {
       "id": "update-task",
-      "method": "tasks.tasks.update",
+      "method": "tasks.native.update",
       "params": {
         "taskId": { "$context": "taskId" },
         "title": { "$context": "title" },
         "description": { "$context": "description" },
         "acceptanceCriteria": { "$context": "acceptanceCriteria" },
-        "priority": { "$context": "priority" }
+        "priority": { "$context": "priority" },
+        "statusChoice": { "$context": "statusChoice" },
+        "labelChoices": { "$context": "labelChoices" }
       },
       "risk": "important",
       "refreshRoute": "task",
-      "successMessage": "Task saved"
+      "successMessage": "Task saved."
     },
     {
       "id": "delete-task",
       "method": "tasks.tasks.delete",
       "params": { "taskId": { "$context": "taskId" } },
       "risk": "destructive",
-      "refreshRoute": "projects",
-      "successMessage": "Task deleted",
+      "refreshRoute": "project",
+      "successMessage": "Task deleted.",
       "confirmation": {
-        "title": "Delete this task?",
-        "message": "This permanently deletes the task, its comments, and its attachment records. This cannot be undone.",
+        "title": ["Delete “", { "$context": "taskTitle" }, "”?"],
+        "message": [
+          "This permanently deletes “",
+          { "$context": "taskTitle" },
+          "”, its comments, and its attachment records."
+        ],
         "confirmLabel": "Delete Task"
       }
     }
+  ],
+  "limitations": [
+    "Reading comments, labels, and attachment metadata ships on iPhone.",
+    "Comment editing/deletion, label creation/management, attachment upload/download, project README editing, and logo changes remain desktop-only.",
+    "Kanban drag and drop remains desktop-only; every real task status can be selected in Edit Task."
   ]
 }

@@ -1,5 +1,5 @@
 import type { TranslationRecord } from '../lib/types'
-import { app } from './app'
+import { app, projectTranslationFailureNotices } from './app'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -189,6 +189,25 @@ describe('Translate API', () => {
         requestedSource: 'en',
         sourceLanguage: 'en',
         targetLanguage: 'en',
+      },
+    ])
+  })
+
+  it('projects bounded native translation failure notices', () => {
+    expect(
+      projectTranslationFailureNotices('CredentialNotFound: deepl/translate'),
+    ).toEqual([
+      {
+        title: 'Translation unavailable',
+        message:
+          'Connect DeepL credentials in the desktop Translate app, then try again.',
+      },
+    ])
+    expect(projectTranslationFailureNotices('provider timeout')).toEqual([
+      {
+        title: 'Translation failed',
+        message:
+          'The translation provider could not complete this request. Try again.',
       },
     ])
   })

@@ -203,6 +203,29 @@ const tasksCompleteParamsSchema = z.object({
   taskId: z.string().trim().min(1).max(160),
 })
 
+const nativeTaskUpdateSchema = z
+  .object({
+    taskId: z.string().trim().min(1).max(160),
+    title: z.string().trim().min(1).max(180),
+    description: z.string().max(20000),
+    acceptanceCriteria: z.string().max(12000),
+    priority: z.enum(['none', 'low', 'medium', 'high']),
+    statusChoice: z.array(z.enum(TASK_STATUSES)).length(1),
+    labelChoices: z
+      .array(
+        z.enum([
+          'label-1',
+          'label-2',
+          'label-3',
+          'label-4',
+          'label-5',
+          'label-6',
+        ]),
+      )
+      .max(6),
+  })
+  .strict()
+
 const projectSelectorSchema = z.object({
   projectId: z.string().trim().min(1).optional(),
   projectKey: z.string().trim().min(1).optional(),
@@ -753,7 +776,7 @@ function enrichTask(data: TasksData, task: Task) {
         ? [
             {
               title: 'No comments yet',
-              description: 'Comments added on desktop will appear here.',
+              description: 'Add the first comment from this task.',
             },
           ]
         : [],
@@ -794,26 +817,23 @@ function nativeTaskSummary(data: TasksData, task: Task) {
   const project = data.projects.find((item) => item.id === task.projectId)
   return {
     id: task.id,
+    projectId: task.projectId,
     title: task.title,
     key: project ? taskKey(project, task) : String(task.number),
     projectName: project?.name ?? 'Unknown project',
     statusLabel: humanizeTaskValue(task.status),
     priorityLabel: humanizeTaskValue(task.priority),
-    leadingIcon:
-      task.status === 'completed' || task.status === 'closed'
-        ? 'checkmark.circle.fill'
-        : task.status === 'in_progress'
-          ? 'bolt.fill'
-          : task.priority === 'high'
-            ? 'exclamationmark.circle.fill'
-            : 'circle',
+    isOpen: !['completed', 'closed'].includes(task.status),
   }
 }
 
 function nativeTaskDetail(data: TasksData, task: Task) {
   const enriched = enrichTask(data, task)
+  const project = data.projects.find((item) => item.id === task.projectId)
+  const projectLabels = project?.labels.slice(0, 6) ?? []
   const comments = enriched.comments.slice(-20).map((comment) => ({
     authorName: comment.authorName,
+    initials: comment.authorInitial,
     content:
       comment.content.length > 600
         ? `${comment.content.slice(0, 597).trimEnd()}…`
@@ -828,6 +848,17 @@ function nativeTaskDetail(data: TasksData, task: Task) {
     descriptionDraft: task.description.slice(0, 20000),
     acceptanceCriteriaDraft: task.acceptanceCriteria.slice(0, 12000),
     priorityDraft: task.priority,
+    statusChoice: [task.status],
+    labelChoices: task.labels.flatMap((label) => {
+      const index = projectLabels.findIndex(
+        (candidate) => candidate.id === label.id,
+      )
+      return index >= 0 ? [`label-${index + 1}`] : []
+    }),
+    projectLabelLabels: Array.from(
+      { length: 6 },
+      (_, index) => projectLabels[index]?.name ?? 'Unused label slot',
+    ),
     key: enriched.key,
     statusLabel: enriched.statusLabel,
     priorityLabel: enriched.priorityLabel,
@@ -841,6 +872,9 @@ function nativeTaskDetail(data: TasksData, task: Task) {
     })),
     comments,
     statusActions: enriched.statusActions,
+    canComplete: !['completed', 'closed'].includes(task.status),
+    canReopen: ['completed', 'closed'].includes(task.status),
+    commentDraft: { content: '' },
     labelEmptyStates: enriched.labelEmptyStates,
     attachmentEmptyStates: enriched.attachmentEmptyStates,
     commentEmptyStates:
@@ -1244,13 +1278,14 @@ app.post('/api/moldable/rpc', async (c) => {
           rpcOk({
             ...nativeProjectSummary(data, project),
             tasks,
+            openTasks: tasks.filter((task) => task.isOpen),
+            closedTasks: tasks.filter((task) => !task.isOpen),
             emptyStates:
               tasks.length === 0
                 ? [
                     {
                       title: 'No tasks in this project',
-                      description:
-                        'Create the first task from Tasks on desktop.',
+                      description: 'Create the first task from this project.',
                     },
                   ]
                 : [],
@@ -1299,6 +1334,29 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(rpcOk(enrichTask(data, task)))
     }
 
+    if (method === 'tasks.native.update') {
+      const params = nativeTaskUpdateSchema.parse(body.params)
+      const task = requireTask(data, { taskId: params.taskId })
+      const project = requireProject(data, { projectId: task.projectId })
+      const projectLabels = project.labels.slice(0, 6)
+      task.title = params.title
+      task.description = params.description
+      task.acceptanceCriteria = params.acceptanceCriteria
+      task.priority = params.priority
+      task.status = params.statusChoice[0]
+      task.labels = params.labelChoices.flatMap((choice) => {
+        const index = Number(choice.split('-')[1]) - 1
+        const label = projectLabels[index]
+        return label ? [label] : []
+      })
+      task.completedAt =
+        task.status === 'completed' ? (task.completedAt ?? nowIso()) : null
+      task.updatedAt = nowIso()
+      project.updatedAt = task.updatedAt
+      await writeData(c, data)
+      return c.json(rpcOk(enrichTask(data, task)))
+    }
+
     if (
       method === 'tasks.projects.list' ||
       method === 'tasks.projects.search'
@@ -1334,7 +1392,7 @@ app.post('/api/moldable/rpc', async (c) => {
               ? [
                   {
                     title: 'No tasks in this project',
-                    description: 'Create the first task from Tasks on desktop.',
+                    description: 'Create the first task from this project.',
                   },
                 ]
               : [],

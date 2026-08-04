@@ -201,7 +201,14 @@ describe('recipes drive contract', () => {
     expect(mutate.status).toBe(200)
     expect(await mutate.json()).toEqual({
       ok: true,
-      result: { ok: true, id: 'demo-1', favorite: true },
+      result: {
+        ok: true,
+        id: 'demo-1',
+        favorite: true,
+        notices: [
+          { title: 'Added to favorites', message: 'Perfect Pan-Seared Salmon' },
+        ],
+      },
     })
 
     const recipe = await rpc('recipes.native.read', {
@@ -356,11 +363,17 @@ describe('Recipes NativeUI package boundary', () => {
     expect(raw).not.toMatch(/(?:^|["'])assets\//)
     expect(raw).not.toContain('/Users/')
     expect(
-      packageValue.routes.every((route) => route.initialData == null),
+      packageValue.routes.every((route) => {
+        if (route.initialData == null) return true
+        const value = route.initialData as Record<string, unknown>
+        return Object.keys(value).length === 1 && value.draft != null
+      }),
     ).toBe(true)
     expect(
       packageValue.routes.every(
-        (route) => route.query?.method === 'recipes.native.read',
+        (route) =>
+          route.query?.method === 'recipes.native.read' ||
+          route.initialData != null,
       ),
     ).toBe(true)
     expect(packageValue.actions ?? []).toEqual(

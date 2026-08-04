@@ -38,9 +38,21 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": ["home", "folder", "search", "note", "related"]
+                  "enum": [
+                    "home",
+                    "folder",
+                    "search",
+                    "note",
+                    "related",
+                    "create",
+                    "trash",
+                    "trash-note"
+                  ]
                 },
                 "path": {
+                  "type": "string"
+                },
+                "id": {
                   "type": "string"
                 },
                 "query": {
@@ -54,6 +66,69 @@
                 }
               },
               "required": ["route"]
+            }
+          },
+          {
+            "id": "wiki.native.create",
+            "risk": "important",
+            "surfaces": ["nativeUI"],
+            "name": "Create a native Wiki page",
+            "description": "Create one page from a bounded server-projected template choice.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "templateChoice": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "blank",
+                      "template-1",
+                      "template-2",
+                      "template-3",
+                      "template-4"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 1
+                }
+              },
+              "required": ["title", "content", "templateChoice"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "wiki.daily.open",
+            "risk": "important",
+            "surfaces": ["nativeUI"],
+            "name": "Open today's daily note",
+            "description": "Open or create today's daily note in the active vault.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "wiki.trash.restore",
+            "risk": "important",
+            "surfaces": ["nativeUI"],
+            "name": "Restore a Wiki Trash item",
+            "description": "Restore one page or folder from Wiki Trash to its original path.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": false
             }
           },
           {

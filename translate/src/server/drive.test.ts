@@ -73,12 +73,10 @@ describe('Translate drive contract', () => {
       result: {
         translations: unknown[]
         countLabel: string
-        historyDestinations: unknown[]
       }
     }
     expect(read.result.translations).toHaveLength(1)
     expect(read.result.countLabel).toBe('1 translation')
-    expect(read.result.historyDestinations).toEqual([])
 
     await rpc('translate.ui.showHistory')
     const showIntent = (await (

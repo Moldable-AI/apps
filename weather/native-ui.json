@@ -95,26 +95,15 @@
         {
           "id": "overview-current-content",
           "component": "Column",
-          "children": ["overview-current-top", "overview-current-summary"]
-        },
-        {
-          "id": "overview-current-top",
-          "component": "Row",
-          "children": ["overview-temperature"],
-          "align": "center"
+          "children": ["overview-temperature"]
         },
         {
           "id": "overview-temperature",
-          "component": "Heading",
+          "component": "Metric",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/temperatureValue" },
-          "level": 1
-        },
-        {
-          "id": "overview-current-summary",
-          "component": "Text",
-          "text": { "path": "/data/currentSummary" },
-          "variant": "body"
+          "label": { "path": "/data/conditionLabel" },
+          "value": { "path": "/data/temperatureValue" },
+          "detail": { "path": "/data/feelsLikeLabel" }
         },
         {
           "id": "overview-details-card",
@@ -169,13 +158,21 @@
         },
         {
           "id": "overview-forecast-links",
-          "component": "Row",
-          "children": ["overview-hourly-button", "overview-daily-button"]
+          "component": "Column",
+          "children": [
+            "overview-hourly-button",
+            "overview-forecast-divider",
+            "overview-daily-button"
+          ]
         },
         {
           "id": "overview-hourly-button",
-          "component": "Button",
-          "child": "overview-hourly-label",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Hourly forecast",
+          "subtitle": "Next 12 hours",
+          "leadingIcon": "clock",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -187,15 +184,18 @@
           }
         },
         {
-          "id": "overview-hourly-label",
-          "component": "Text",
-          "text": "Hourly"
+          "id": "overview-forecast-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "overview-daily-button",
-          "component": "Button",
-          "variant": "primary",
-          "child": "overview-daily-label",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "7-day forecast",
+          "subtitle": "Daily highs, lows, and rain",
+          "leadingIcon": "calendar",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -205,11 +205,6 @@
               }
             }
           }
-        },
-        {
-          "id": "overview-daily-label",
-          "component": "Text",
-          "text": "7-day"
         },
         {
           "id": "overview-updated",
@@ -334,8 +329,13 @@
           "component": "List",
           "children": {
             "path": "/data/daily",
-            "componentId": "daily-row"
+            "componentId": "daily-item"
           }
+        },
+        {
+          "id": "daily-item",
+          "component": "Column",
+          "children": ["daily-row", "daily-divider"]
         },
         {
           "id": "daily-row",
@@ -345,6 +345,11 @@
           "subtitle": { "path": "conditionLabel" },
           "metadata": { "path": "precipitationLabel" },
           "trailingText": { "path": "temperatureLabel" }
+        },
+        {
+          "id": "daily-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "daily-empty-states",
@@ -394,6 +399,7 @@
             "location-search-field",
             "location-search-button",
             "location-search-results",
+            "location-search-empty-states",
             "location-reset-actions"
           ]
         },
@@ -490,6 +496,18 @@
           "component": "Button",
           "variant": "primary",
           "child": "location-search-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "length",
+                "args": {
+                  "value": { "path": "/data/draftQuery" },
+                  "min": 2
+                }
+              },
+              "message": "Enter at least 2 characters to search locations."
+            }
+          ],
           "action": {
             "event": {
               "name": "moldableAppAction",
@@ -506,8 +524,16 @@
           "component": "List",
           "children": {
             "path": "/actionResult/results",
-            "componentId": "location-search-result-button"
+            "componentId": "location-search-result-item"
           }
+        },
+        {
+          "id": "location-search-result-item",
+          "component": "Column",
+          "children": [
+            "location-search-result-row",
+            "location-search-result-divider"
+          ]
         },
         {
           "id": "location-search-result-row",
@@ -516,13 +542,6 @@
           "title": { "path": "name" },
           "subtitle": { "path": "subtitle" },
           "trailingText": "Use",
-          "disclosureIndicator": true
-        },
-        {
-          "id": "location-search-result-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "location-search-result-row",
           "action": {
             "event": {
               "name": "moldableAppAction",
@@ -534,10 +553,32 @@
                 "region": { "path": "region" },
                 "country": { "path": "country" },
                 "timezone": { "path": "timezone" },
-                "displayLabel": "Use this weather location"
+                "displayLabel": { "path": "displayLabel" }
               }
             }
           }
+        },
+        {
+          "id": "location-search-result-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "location-search-empty-states",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/emptyStates",
+            "componentId": "location-search-empty-state"
+          }
+        },
+        {
+          "id": "location-search-empty-state",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "magnifyingglass",
+          "compact": true
         },
         {
           "id": "location-reset-actions",
@@ -578,7 +619,8 @@
         "query": { "$context": "query" }
       },
       "risk": "low",
-      "refreshRoute": "location"
+      "refreshRoute": "location",
+      "successMessage": "Location search complete"
     },
     {
       "id": "save-location",
@@ -609,7 +651,8 @@
       "method": "weather.native.refresh",
       "params": {},
       "risk": "low",
-      "refreshRoute": "overview"
+      "refreshRoute": "overview",
+      "successMessage": "Weather refreshed"
     }
   ],
   "limitations": [

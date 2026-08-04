@@ -585,7 +585,19 @@ app.post('/api/moldable/rpc', async (c) => {
       await saveRecipes(recipes, workspaceId)
       return c.json({
         ok: true,
-        result: { ok: true, id: params.id, favorite: params.favorite },
+        result: {
+          ok: true,
+          id: params.id,
+          favorite: params.favorite,
+          notices: [
+            {
+              title: params.favorite
+                ? 'Added to favorites'
+                : 'Removed from favorites',
+              message: recipe.title,
+            },
+          ],
+        },
       })
     }
 

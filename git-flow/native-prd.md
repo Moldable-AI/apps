@@ -1,65 +1,48 @@
-# Git NativeUI PRD
+# Git NativeUI product brief
 
-## Product intent
+## Product role
 
-Git on iPhone is a path-safe repository status and history app with one deliberate mutation: committing all current changes using the Git app's authoritative generated message pipeline.
-
-## Audited authority
-
-- Desktop: repository discovery, changed-file selection, diff/review, commit-message generation, commit/push/PR, branches, editors, discard, gitignore, undo, and confirmations.
-- API: Git server helpers own repository validation and all Git subprocess behavior. Native routes use opaque `git-repo-*` ids.
-- Storage: workspace settings and UI intent are app-owned; repositories themselves remain authoritative Git worktrees outside app data.
-
-## Native routes and visual model
-
-- `repositories`: compact tracked repositories with branch and clean/changed status.
-- `repository`: branch/tracking facts, relative changed paths, conditional commit-all control, and bounded branch list.
-- `history`: bounded commit rows without avatar URLs or local paths.
-
-## Actions
-
-- Implemented: Commit all current changes through `git-flow.commit`; the server resolves the opaque repository id before using the shared staging/hooks/message/commit pipeline.
-- Commit is `important`; an explicit “Commit all N changes” tap confirms scope. It never pushes or opens a PR.
-- Deferred: selective staging, custom message editing, push, PR, checkout, discard, ignore, undo, repository removal, and repository discovery.
-- Destructive discard/undo controls require a separate confirmation contract.
-
-## Safe simulator QA
-
-- Render clean, dirty, detached, no-history, many-files, and many-branches fixtures.
-- Assert no `/Users/`, `file:`, or repository path appears in snapshots or action context.
-- Verify commit control is absent when clean and names the full changed-file count when dirty; do not invoke in read-only automation.
-- Verify history remains bounded and compact.
-
-## Honest limitations and shared needs
-
-- NativeUI displays bounded plain-text diffs; it does not yet expose line-level additions/deletions semantics.
-- Shared need: confirmation sheet for destructive Git operations.
-- Shared need: richer action result feedback to expose the new commit hash without another route field.
+Git on iPhone is for checking tracked repository health, reviewing bounded working-tree and historical text diffs, reading history, and making one deliberate local commit after reviewing both scope and message. Filesystem discovery and broader Git operations remain on Mac.
 
 ## Desktop → iPhone parity matrix
 
-| Capability               | Desktop React                                          | iPhone NativeUI                                        | Status / dependency                                                  |
-| ------------------------ | ------------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| Information architecture | Repository list → changes/history → file/commit detail | Repository list → status/history → bounded diff/commit | Core review parity                                                   |
-| Primary objects          | Repositories, files, commits, branches                 | Same objects with opaque repository IDs                | Parity for exposed objects                                           |
-| Detail views             | Text/image diff, history and commit detail             | Bounded text diff and commit patch                     | Image diff needs verified binary preview metadata                    |
-| Search/filter/sort       | File filters, selection and branch/repo switchers      | Bounded changed files/history                          | Cursor/filter APIs required for large repositories                   |
-| Create                   | Commit, branch, PR                                     | Commit all                                             | Branch/PR flows require explicit transport-neutral actions and forms |
-| Edit                     | Message edit, staging selection, gitignore             | Generated commit-all pipeline                          | Multi-select staging/diff review controls required                   |
-| State/archive/delete     | Push, discard, ignore, undo, repo remove               | No destructive Git state operations                    | Missing scoped APIs plus destructive review/confirmation             |
-| Menus/toolbars           | Quick ship, ship all, branch/repo/file menus           | Commit-all and navigation buttons                      | Push/PR remain intentionally absent                                  |
-| Media                    | Image file preview                                     | Text diff only                                         | Verified repository image preview contract required                  |
-| Async/error/empty        | Review/commit/push progress and clean state            | Clean/dirty/no-history/truncation and action feedback  | Covered for available workflows                                      |
-| Accessibility            | Keyboard navigation and diff semantics                 | Native list labels, headings and code block            | Diff line semantics need catalog support                             |
+| Capability     | Desktop React                                                  | iPhone NativeUI                                                                                          | Decision                                                     |
+| -------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| IA             | Repository dashboard → Changes/History tabs → file/commit diff | Repository list → Repository, with History header action and focused Commit Review                       | Desktop grouping translated into focused native routes       |
+| Status         | Branch, tracking, ahead/behind, dirty files                    | Same bounded facts with server-owned success/warning badge                                               | Read parity for core health                                  |
+| Changes        | Filter/select files, full diff, actions                        | Divided changed-file rows → bounded text diff                                                            | Text review ships; image/full/semantic review remains on Mac |
+| Commit         | Select scope, generated/custom summary/body, commit/push/PR    | Commit Review shows bounded scope and editable generated complete message, then important toolbar action | Deliberate local commit ships; push/PR stays desktop-only    |
+| History        | Paged history and commit/file inspection                       | 25 bounded commits → bounded commit diff                                                                 | Core read parity                                             |
+| Branch/actions | Checkout/create/delete, discard, ignore, undo, push            | Read-only branch rows                                                                                    | Mutating operations need dedicated review contracts          |
+| Truncation     | Desktop large-diff paging                                      | Conditional server-projected notices only when clipping occurs                                           | Honest bounded state                                         |
+
+## Routes
+
+- `repositories`: one divided list of tracked repositories.
+- `repository`: projected clean/dirty tone, branch facts, prominent Commit Review toolbar link, divided changed files and non-navigable branch rows; History is a header action.
+- `commit-review`: divided reviewed file scope, conditional truncation record, editable generated `TextArea`, and `ActionToolbar` dispatch labeled with the exact count.
+- `diff`: bounded current text diff with a zero-or-one truncation notice.
+- `history` → `commit`: bounded history and commit text diff with conditional truncation.
+
+## Commit contract
+
+- `git-flow.native.commitReview` resolves only an opaque tracked repository id, caps scope at 40 current changed paths, and uses the existing generated-message pipeline.
+- The reviewed complete message uses its first line as the summary and remaining lines as the optional body.
+- `git-flow.commit` receives the exact reviewed relative paths plus the edited message. It is `important`, never pushes, and refreshes `repository`.
+- An empty or invalid message is rejected server-side; stale/untracked paths are rejected by the shared commit pipeline.
+
+## Deferred honestly
+
+- Selective staging UI, push, pull requests, checkout/create/delete branch, discard, ignore, undo, repository discovery, Finder/editor actions, and code-review findings remain on Mac.
+- Bounded plain-text diffs ship. Complete large diffs, image diffs, and line-semantic review remain desktop-only.
 
 ## Native implementation checklist
 
-- [x] The entry route loads bounded repository status, changed-file, diff, and history projections.
-- [x] Repository, changes, file diff, and commit-history navigation is declared.
-- [x] Commit-all is implemented as an important-risk authoritative action.
-- [x] Destructive confirmation is not applicable because discard, remove, and other destructive Git actions are not exposed.
-- [x] Native repository/file icons and text diffs avoid unverified binary previews.
-- [x] Clean, dirty, no-history, truncation, loading-frame, and action-error expectations are specified.
-- [ ] Accessibility needs live VoiceOver, Dynamic Type, code/diff semantics, and focus-order verification.
-- [ ] Live simulator QA of repository navigation and isolated commit-all has not been exercised in this audit.
-- [ ] Selective staging, custom messages, push/PR, checkout, discard, ignore, undo, and repository removal remain deferred on scoped APIs and review controls.
+- [x] Repository entry is one clean divided list.
+- [x] History is a Repository header action; one-tap Commit All is removed.
+- [x] Commit Review projects changed-file summary rows, an editable generated message, and count-specific toolbar dispatch.
+- [x] Changed-file and branch templates include dividers; disclosure appears only on navigable file rows.
+- [x] Repository status tone is success when clean and warning when dirty.
+- [x] Working-tree and commit truncation notices are conditional server records.
+- [x] Every action declares risk, refresh route, success message, bounded context, and display label.
+- [ ] Live VoiceOver, Dynamic Type, stale-scope, generated-message failure, hook failure, and disposable commit QA remain to be exercised.

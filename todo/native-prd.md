@@ -6,37 +6,37 @@ Todo is a compact workspace list backed by authoritative `todos.json` storage an
 
 ## Routes and visual model
 
-| Route                          | Purpose        | Native treatment                                              |
-| ------------------------------ | -------------- | ------------------------------------------------------------- |
-| `all` / `active` / `completed` | Filtered lists | Native segmented-style shortcuts, count summary, concise rows |
-| `detail`                       | Todo detail    | Completion, priority, due date, creation/update metadata      |
-| `create`                       | New todo       | Title and priority form with explicit Create                  |
-| `edit`                         | Edit todo      | Prefilled title/priority form with explicit Save              |
+| Route                          | Purpose        | Native treatment                                                                                                      |
+| ------------------------------ | -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `all` / `active` / `completed` | Filtered lists | Count summary plus direct divided disclosure rows with priority/due metadata and state-aware completion/delete swipes |
+| `detail`                       | Todo detail    | Completion, priority, due date, creation metadata, and one native action toolbar                                      |
+| `create`                       | New todo       | Server-projected title, priority, and due-date draft with explicit Create                                             |
+| `edit`                         | Edit todo      | Server-projected title, priority, and due-date draft with explicit Save                                               |
 
 Completion uses both text/icon and styling. Due-state labels remain understandable without color.
 
 ## Desktop → iPhone parity matrix
 
-| Capability         | Desktop reality                                   | iPhone decision / exact dependency                                                                        |
-| ------------------ | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| IA                 | Single list with active/completed editing         | All/active/completed → detail; create/edit are focused routes                                             |
-| Objects/details    | Title, completion, priority, due date, timestamps | All fields read on detail; title/priority edit ships                                                      |
-| Search/filter/sort | Active/completed filters and saved order          | All three filters and authoritative order ship; desktop has no separate search experience                 |
-| Create/edit/state  | Create, edit, complete/reopen                     | Create, title/priority edit, complete/reopen ship; due date awaits validated native date/timezone binding |
-| Archive/delete     | Permanent delete                                  | Ships behind product-specific destructive confirmation                                                    |
-| Menus/toolbars     | Compact list/editor actions                       | Native route buttons/forms replace desktop inline controls                                                |
-| Media              | No media model                                    | None required                                                                                             |
-| Async/error/empty  | Save failures and empty filters                   | Empty/missing states ship; save errors/retry need shared inline action feedback                           |
-| Accessibility      | Priority/completion styling                       | Text labels plus icons; all buttons and fields have explicit labels                                       |
+| Capability         | Desktop reality                                   | iPhone decision / exact dependency                                                                                        |
+| ------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| IA                 | Single list with active/completed editing         | All/active/completed → detail; create/edit are focused routes                                                             |
+| Objects/details    | Title, completion, priority, due date, timestamps | All fields read on detail; title, priority, and ISO due-date create/edit ship                                             |
+| Search/filter/sort | Active/completed filters and saved order          | All three filters and authoritative order ship; desktop has no separate search experience                                 |
+| Create/edit/state  | Create, edit, complete/reopen                     | Create/edit include due date through catalog-backed `DateTimeInput`; Complete/Reopen ship on collection swipes and detail |
+| Archive/delete     | Permanent delete                                  | Ships behind title-specific destructive confirmation on collection swipes and detail overflow                             |
+| Menus/toolbars     | Compact list/editor actions                       | Detail uses one `ActionToolbar`: server-visible Complete/Reopen, Edit, and destructive Delete overflow                    |
+| Media              | No media model                                    | None required                                                                                                             |
+| Async/error/empty  | Save failures and empty filters                   | Empty/missing states ship; save errors/retry need shared inline action feedback                                           |
+| Accessibility      | Priority/completion styling                       | Priority/due/completion text, disclosure rows, labeled swipes, toolbar actions, and explicit form labels                  |
 
 ## Actions
 
-| Gesture       | Authoritative API | Risk          | Postcondition / confirmation                                       |
-| ------------- | ----------------- | ------------- | ------------------------------------------------------------------ |
-| Complete todo | `todo.complete`   | `low`         | Explicit action; refresh detail/list inline                        |
-| Create todo   | `todo.create`     | `important`   | Explicit Create; refresh all list                                  |
-| Edit todo     | `todo.update`     | `important`   | Explicit Save; refresh detail                                      |
-| Delete todo   | `todo.delete`     | `destructive` | Product-specific confirmation is required before permanent removal |
+| Gesture              | Authoritative API | Risk          | Postcondition / confirmation                                                                    |
+| -------------------- | ----------------- | ------------- | ----------------------------------------------------------------------------------------------- |
+| Complete/reopen todo | `todo.complete`   | `low`         | Normal-role collection swipe or prominent detail action; refresh the authoritative source route |
+| Create todo          | `todo.create`     | `important`   | Explicit Create passes the optional ISO due date; refresh all list                              |
+| Edit todo            | `todo.update`     | `important`   | Explicit Save passes the optional ISO due date; refresh detail                                  |
+| Delete todo          | `todo.delete`     | `destructive` | Title-interpolated confirmation is required before permanent removal                            |
 
 ## Safe QA
 
@@ -47,8 +47,8 @@ Completion uses both text/icon and styling. Due-state labels remain understandab
 
 ## Deferred / shared needs
 
-- Due-date editing is deferred until the date input contract and timezone behavior are validated end to end.
-- Destructive confirmation, validation errors, dirty-form dismissal, and inline success announcement are shared renderer needs.
+- Bulk Clear completed needs a previewable batch action and is intentionally not exposed on iPhone.
+- Dirty-form dismissal and richer inline field lifecycle remain shared renderer needs.
 
 ## Native implementation checklist
 
@@ -60,4 +60,4 @@ Completion uses both text/icon and styling. Due-state labels remain understandab
 - [x] Empty filters, missing IDs, overdue/missing dates, loading-frame, reconnect, and action-error expectations are specified.
 - [ ] Accessibility needs live VoiceOver, Dynamic Type, status announcement, and touch-target verification.
 - [ ] Live simulator QA of navigation and disposable create/edit/complete/delete flows has not been exercised in this audit.
-- [ ] Due-date editing remains deferred until the native date-input and timezone contract is validated end to end.
+- [ ] Bulk Clear completed, keyboard shortcuts, and richer dirty-form lifecycle remain deferred on explicit platform contracts.

@@ -18,6 +18,7 @@ import {
 } from './image-conversion'
 import { imageRequest } from './moldable'
 import { Hono } from 'hono'
+import { cors } from 'hono/cors'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -1005,6 +1006,7 @@ function nativeAssetPath(
 function nativeImageCard(thread: ImageThread) {
   const displayed = displayIteration(thread)
   const status = threadStatus(thread)
+  const aspectLabel = ASPECT_RATIOS[thread.aspectRatio].label
   return {
     id: thread.id,
     title: thread.title.slice(0, 72),
@@ -1017,6 +1019,12 @@ function nativeImageCard(thread: ImageThread) {
     badge:
       status === 'ready' ? '' : status === 'generating' ? 'Working' : 'Failed',
     imageURL: displayed ? nativeAssetPath(thread, displayed) : '',
+    visualDescription:
+      status === 'ready'
+        ? `Generated image in ${aspectLabel.toLowerCase()} format.`
+        : status === 'generating'
+          ? `Image preview placeholder in ${aspectLabel.toLowerCase()} format while generation continues.`
+          : `Image preview in ${aspectLabel.toLowerCase()} format that needs attention.`,
   }
 }
 
@@ -1070,6 +1078,8 @@ function projectNativeImages(
       quality: iteration.quality,
       size: iteration.size,
       imageURL: nativeAssetPath(thread, iteration),
+      visualDescription: `${iteration.kind.replace('-', ' ')} image version in ${ASPECT_RATIOS[iteration.aspectRatio].label.toLowerCase()} format.`,
+      versionName: `${thread.title} — ${iteration.kind.replace('-', ' ')} version`,
     }
   }
   const status = threadStatus(thread)
@@ -2868,6 +2878,8 @@ function errorResponse(error: unknown, fallback: string) {
 }
 
 export const app = new Hono()
+
+app.use('/api/*', cors())
 
 app.use('/api/moldable/today', async (c, next) => {
   if (c.req.method !== 'GET') {

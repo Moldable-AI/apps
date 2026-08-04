@@ -1,7 +1,7 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "Browse, search, and read the workspace wiki and its connected notes",
+  "description": "A native iPhone companion for browsing, searching, capturing, editing, linking, daily notes, templates, and recoverable Wiki Trash.",
   "entryRoute": "home",
   "routes": [
     {
@@ -10,6 +10,21 @@
       "root": "home-root",
       "query": { "method": "wiki.native.read", "params": { "route": "home" } },
       "headerActions": [
+        {
+          "id": "today",
+          "label": "Today",
+          "icon": "calendar",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "open-daily-note",
+                "path": { "path": "/data/todayPath" },
+                "displayLabel": "Open today's daily note"
+              }
+            }
+          }
+        },
         {
           "id": "create",
           "label": "New note",
@@ -23,20 +38,6 @@
               }
             }
           }
-        },
-        {
-          "id": "search",
-          "label": "Search wiki",
-          "icon": "search",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "search",
-                "displayLabel": "Search wiki"
-              }
-            }
-          }
         }
       ],
       "components": [
@@ -44,8 +45,6 @@
           "id": "home-root",
           "component": "Column",
           "children": [
-            "home-vault",
-            "home-metrics",
             "home-folders-header",
             "home-folders",
             "home-recent-header",
@@ -84,6 +83,52 @@
           "icon": "text.word.spacing"
         },
         {
+          "id": "destinations-header",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Destinations"
+        },
+        {
+          "id": "search-destination",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Search",
+          "leadingIcon": "magnifyingglass",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "displayLabel": "Search wiki"
+              }
+            }
+          }
+        },
+        {
+          "id": "destination-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "trash-destination",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Trash",
+          "leadingIcon": "trash",
+          "trailingText": { "path": "/data/trashCountLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "trash",
+                "displayLabel": "Wiki Trash"
+              }
+            }
+          }
+        },
+        {
           "id": "home-folders-header",
           "component": "List",
           "children": {
@@ -103,24 +148,13 @@
           "component": "List",
           "children": {
             "path": "/data/folders",
-            "componentId": "home-folder-button"
+            "componentId": "home-folder-item"
           }
         },
         {
-          "id": "home-folder-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "home-folder-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "folder",
-                "path": { "path": "path" },
-                "displayLabel": "Open wiki folder"
-              }
-            }
-          }
+          "id": "home-folder-item",
+          "component": "Column",
+          "children": ["home-folder-row", "home-folder-divider"]
         },
         {
           "id": "home-folder-row",
@@ -128,7 +162,23 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "leadingIcon": { "path": "leadingIcon" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "folder",
+                "path": { "path": "path" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "home-folder-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "home-recent-header",
@@ -150,24 +200,13 @@
           "component": "List",
           "children": {
             "path": "/data/recent",
-            "componentId": "home-recent-button"
+            "componentId": "home-recent-item"
           }
         },
         {
-          "id": "home-recent-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "home-recent-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "note",
-                "path": { "path": "path" },
-                "displayLabel": "Open wiki note"
-              }
-            }
-          }
+          "id": "home-recent-item",
+          "component": "Column",
+          "children": ["home-recent-row", "home-recent-divider"]
         },
         {
           "id": "home-recent-row",
@@ -175,7 +214,23 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "leadingIcon": { "path": "leadingIcon" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "path": { "path": "path" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "home-recent-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "home-empty",
@@ -214,6 +269,7 @@
           "component": "Column",
           "children": [
             "folder-title",
+            "folder-path",
             "folder-subtitle",
             "folder-folders",
             "folder-notes",
@@ -229,6 +285,12 @@
           "level": 1
         },
         {
+          "id": "folder-path",
+          "component": "Text",
+          "text": { "path": "/data/pathLabel" },
+          "variant": "caption"
+        },
+        {
           "id": "folder-subtitle",
           "component": "Text",
           "text": { "path": "/data/subtitle" },
@@ -239,24 +301,13 @@
           "component": "List",
           "children": {
             "path": "/data/folders",
-            "componentId": "folder-folder-button"
+            "componentId": "folder-folder-item"
           }
         },
         {
-          "id": "folder-folder-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "folder-folder-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "folder",
-                "path": { "path": "path" },
-                "displayLabel": "Open wiki folder"
-              }
-            }
-          }
+          "id": "folder-folder-item",
+          "component": "Column",
+          "children": ["folder-folder-row", "folder-folder-divider"]
         },
         {
           "id": "folder-folder-row",
@@ -264,31 +315,36 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "leadingIcon": { "path": "leadingIcon" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "folder",
+                "path": { "path": "path" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "folder-folder-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "folder-notes",
           "component": "List",
           "children": {
             "path": "/data/notes",
-            "componentId": "folder-note-button"
+            "componentId": "folder-note-item"
           }
         },
         {
-          "id": "folder-note-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "folder-note-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "note",
-                "path": { "path": "path" },
-                "displayLabel": "Open wiki note"
-              }
-            }
-          }
+          "id": "folder-note-item",
+          "component": "Column",
+          "children": ["folder-note-row", "folder-note-divider"]
         },
         {
           "id": "folder-note-row",
@@ -296,7 +352,23 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "leadingIcon": { "path": "leadingIcon" }
+          "leadingIcon": { "path": "leadingIcon" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "path": { "path": "path" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "folder-note-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "folder-empty",
@@ -327,20 +399,20 @@
       "id": "search",
       "title": "Search",
       "root": "search-root",
-      "initialData": { "query": "" },
+      "initialData": { "draft": { "query": "" } },
       "components": [
         {
           "id": "search-root",
           "component": "Column",
-          "children": ["search-field", "search-submit", "search-help"]
+          "children": ["search-field", "search-submit"]
         },
         {
           "id": "search-field",
-          "component": "TextField",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Search notes",
-          "placeholder": "Title, phrase, tag…",
-          "value": { "path": "/query" },
-          "variant": "shortText"
+          "placeholder": "Title, phrase, or tag",
+          "value": { "path": "/draft/query" }
         },
         {
           "id": "search-submit",
@@ -351,7 +423,7 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/query" } }
+                "args": { "value": { "path": "/draft/query" } }
               },
               "message": "Enter something to search for."
             }
@@ -361,22 +433,13 @@
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "search-results",
-                "query": { "path": "/query" },
+                "query": { "path": "/draft/query" },
                 "displayLabel": "Search wiki"
               }
             }
           }
         },
-        { "id": "search-submit-label", "component": "Text", "text": "Search" },
-        {
-          "id": "search-help",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Search your vault",
-          "message": "Matches note titles, paths, properties, tags, and contents.",
-          "icon": "magnifyingglass",
-          "tone": "neutral"
-        }
+        { "id": "search-submit-label", "component": "Text", "text": "Search" }
       ]
     },
     {
@@ -419,26 +482,12 @@
         {
           "id": "results-list",
           "component": "List",
-          "children": {
-            "path": "/data/results",
-            "componentId": "results-button"
-          }
+          "children": { "path": "/data/results", "componentId": "results-item" }
         },
         {
-          "id": "results-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "results-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "note",
-                "path": { "path": "path" },
-                "displayLabel": "Open search result"
-              }
-            }
-          }
+          "id": "results-item",
+          "component": "Column",
+          "children": ["results-row", "results-divider"]
         },
         {
           "id": "results-row",
@@ -447,7 +496,23 @@
           "title": { "path": "title" },
           "subtitle": { "path": "snippet" },
           "metadata": { "path": "subtitle" },
-          "leadingIcon": "doc.text.magnifyingglass"
+          "leadingIcon": "doc.text.magnifyingglass",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "path": { "path": "path" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "results-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "results-empty",
@@ -490,11 +555,11 @@
             "note-title",
             "note-detail",
             "note-properties",
+            "note-toolbar",
             "note-divider",
             "note-content",
-            "note-edit",
-            "note-trash",
-            "note-related"
+            "note-related",
+            "note-related-divider"
           ]
         },
         {
@@ -525,7 +590,47 @@
           "label": { "path": "label" },
           "value": { "path": "value" }
         },
-        { "id": "note-divider", "component": "Divider" },
+        {
+          "id": "note-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Edit",
+              "icon": "pencil",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit",
+                    "path": { "path": "/data/path" },
+                    "displayLabel": "Edit wiki note"
+                  }
+                }
+              }
+            }
+          ],
+          "menuActions": [
+            {
+              "label": "Move to Trash",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "trash-wiki-note",
+                    "path": { "path": "/data/path" },
+                    "noteTitle": { "path": "/data/title" },
+                    "displayLabel": "Move wiki note to Trash"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        { "id": "note-divider", "component": "Divider", "axis": "horizontal" },
         {
           "id": "note-content",
           "component": "MarkdownText",
@@ -533,80 +638,34 @@
           "text": { "path": "/data/content" }
         },
         {
-          "id": "note-edit",
-          "component": "Button",
-          "variant": "primary",
-          "child": "note-edit-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit",
-                "path": { "path": "/data/path" },
-                "displayLabel": "Edit wiki note"
-              }
-            }
-          }
-        },
-        { "id": "note-edit-label", "component": "Text", "text": "Edit" },
-        {
-          "id": "note-trash",
-          "component": "Button",
-          "variant": "default",
-          "child": "note-trash-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "trash-wiki-note",
-                "path": { "path": "/data/path" },
-                "displayLabel": "Move wiki note to Trash"
-              }
-            }
-          }
-        },
-        {
-          "id": "note-trash-label",
-          "component": "Text",
-          "text": "Move to Trash"
-        },
-        {
           "id": "note-related",
-          "component": "List",
-          "children": {
-            "path": "/data/relatedRoutes",
-            "componentId": "note-related-button"
-          }
-        },
-        {
-          "id": "note-related-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "note-related-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": "Connected notes",
+          "subtitle": "Links and backlinks",
+          "leadingIcon": "point.3.connected.trianglepath.dotted",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
                 "moldableAppRouteId": "related",
-                "path": { "path": "path" },
-                "displayLabel": "Open note links"
+                "path": { "path": "/data/path" },
+                "displayLabel": "Connected notes"
               }
             }
           }
         },
         {
-          "id": "note-related-row",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "label" },
-          "subtitle": "Explore links from and back to this note",
-          "leadingIcon": "point.3.connected.trianglepath.dotted"
+          "id": "note-related-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         }
       ]
     },
     {
       "id": "edit",
-      "title": "Edit wiki note",
+      "title": "Edit Note",
       "root": "edit-root",
       "query": {
         "method": "wiki.native.read",
@@ -658,7 +717,7 @@
     },
     {
       "id": "related",
-      "title": "Connected notes",
+      "title": "Connected Notes",
       "root": "related-root",
       "query": {
         "method": "wiki.native.read",
@@ -717,24 +776,13 @@
           "component": "List",
           "children": {
             "path": "/data/outbound",
-            "componentId": "related-outbound-button"
+            "componentId": "related-outbound-item"
           }
         },
         {
-          "id": "related-outbound-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "related-outbound-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "note",
-                "path": { "path": "path" },
-                "displayLabel": "Open linked note"
-              }
-            }
-          }
+          "id": "related-outbound-item",
+          "component": "Column",
+          "children": ["related-outbound-row", "related-outbound-divider"]
         },
         {
           "id": "related-outbound-row",
@@ -742,7 +790,23 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "leadingIcon": "link"
+          "leadingIcon": "link",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "path": { "path": "path" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "related-outbound-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "related-inbound-header",
@@ -763,24 +827,13 @@
           "component": "List",
           "children": {
             "path": "/data/inbound",
-            "componentId": "related-inbound-button"
+            "componentId": "related-inbound-item"
           }
         },
         {
-          "id": "related-inbound-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "related-inbound-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "note",
-                "path": { "path": "path" },
-                "displayLabel": "Open backlink"
-              }
-            }
-          }
+          "id": "related-inbound-item",
+          "component": "Column",
+          "children": ["related-inbound-row", "related-inbound-divider"]
         },
         {
           "id": "related-inbound-row",
@@ -788,7 +841,23 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "leadingIcon": "arrow.uturn.backward"
+          "leadingIcon": "arrow.uturn.backward",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "note",
+                "path": { "path": "path" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
+        },
+        {
+          "id": "related-inbound-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "related-empty",
@@ -811,18 +880,21 @@
     },
     {
       "id": "create",
-      "title": "New wiki note",
+      "title": "New Note",
       "root": "create-root",
-      "initialData": { "draft": { "title": "", "content": "" } },
+      "query": {
+        "method": "wiki.native.read",
+        "params": { "route": "create" }
+      },
       "components": [
         {
           "id": "create-root",
           "component": "Column",
           "children": [
             "create-title",
+            "create-template",
             "create-content",
-            "create-submit",
-            "create-note"
+            "create-submit"
           ]
         },
         {
@@ -830,8 +902,35 @@
           "component": "TextField",
           "label": "Title",
           "placeholder": "Note title",
-          "value": { "path": "/draft/title" },
+          "value": { "path": "/data/draft/title" },
           "variant": "shortText"
+        },
+        {
+          "id": "create-template",
+          "component": "ChoicePicker",
+          "label": "Template",
+          "variant": "mutuallyExclusive",
+          "displayStyle": "checkbox",
+          "options": [
+            { "label": { "path": "/data/templateLabels/0" }, "value": "blank" },
+            {
+              "label": { "path": "/data/templateLabels/1" },
+              "value": "template-1"
+            },
+            {
+              "label": { "path": "/data/templateLabels/2" },
+              "value": "template-2"
+            },
+            {
+              "label": { "path": "/data/templateLabels/3" },
+              "value": "template-3"
+            },
+            {
+              "label": { "path": "/data/templateLabels/4" },
+              "value": "template-4"
+            }
+          ],
+          "value": { "path": "/data/draft/templateChoice" }
         },
         {
           "id": "create-content",
@@ -839,7 +938,7 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "label": "Content",
           "placeholder": "Write in Markdown",
-          "value": { "path": "/draft/content" },
+          "value": { "path": "/data/draft/content" },
           "minimumHeight": 220,
           "maximumLength": 48000,
           "showsCount": true
@@ -853,7 +952,7 @@
             {
               "condition": {
                 "call": "required",
-                "args": { "value": { "path": "/draft/title" } }
+                "args": { "value": { "path": "/data/draft/title" } }
               },
               "message": "Enter a note title."
             }
@@ -863,8 +962,9 @@
               "name": "moldableAppAction",
               "context": {
                 "moldableAppActionId": "create-wiki-note",
-                "title": { "path": "/draft/title" },
-                "content": { "path": "/draft/content" },
+                "title": { "path": "/data/draft/title" },
+                "content": { "path": "/data/draft/content" },
+                "templateChoice": { "path": "/data/draft/templateChoice" },
                 "displayLabel": "Create wiki note"
               }
             }
@@ -874,14 +974,179 @@
           "id": "create-submit-label",
           "component": "Text",
           "text": "Create note"
+        }
+      ]
+    },
+    {
+      "id": "trash",
+      "title": "Trash",
+      "root": "trash-root",
+      "query": {
+        "method": "wiki.native.read",
+        "params": { "route": "trash", "limit": 16 }
+      },
+      "components": [
+        {
+          "id": "trash-root",
+          "component": "Column",
+          "children": [
+            "trash-summary",
+            "trash-list",
+            "trash-empty",
+            "trash-truncation"
+          ]
         },
         {
-          "id": "create-note",
-          "component": "Notice",
+          "id": "trash-summary",
+          "component": "Text",
+          "text": { "path": "/data/summary" },
+          "variant": "caption"
+        },
+        {
+          "id": "trash-list",
+          "component": "List",
+          "children": { "path": "/data/items", "componentId": "trash-item" }
+        },
+        {
+          "id": "trash-item",
+          "component": "Column",
+          "children": ["trash-row", "trash-divider"]
+        },
+        {
+          "id": "trash-row",
+          "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "message": "The note is created in the active authoritative Wiki vault.",
-          "icon": "books.vertical",
-          "tone": "neutral"
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "kindLabel" },
+          "trailingText": { "path": "deletedLabel" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "trash-note",
+                "id": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Restore",
+              "icon": "arrow.uturn.backward",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "restore-wiki-note",
+                    "id": { "path": "id" },
+                    "displayLabel": "Restore wiki item"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        { "id": "trash-divider", "component": "Divider", "axis": "horizontal" },
+        {
+          "id": "trash-empty",
+          "component": "List",
+          "children": {
+            "path": "/data/emptyStates",
+            "componentId": "trash-empty-item"
+          }
+        },
+        {
+          "id": "trash-empty-item",
+          "component": "EmptyState",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "description": { "path": "description" },
+          "icon": "trash",
+          "compact": false
+        },
+        {
+          "id": "trash-truncation",
+          "component": "Text",
+          "text": { "path": "/data/truncationNotice" },
+          "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "trash-note",
+      "title": "Deleted Item",
+      "root": "trash-note-root",
+      "query": {
+        "method": "wiki.native.read",
+        "params": { "route": "trash-note", "id": { "$route": "id" } }
+      },
+      "components": [
+        {
+          "id": "trash-note-root",
+          "component": "Column",
+          "children": [
+            "trash-note-title",
+            "trash-note-path",
+            "trash-note-detail",
+            "trash-note-toolbar",
+            "trash-note-divider",
+            "trash-note-content"
+          ]
+        },
+        {
+          "id": "trash-note-title",
+          "component": "Heading",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/title" },
+          "level": 1
+        },
+        {
+          "id": "trash-note-path",
+          "component": "Text",
+          "text": { "path": "/data/originalPath" },
+          "variant": "caption"
+        },
+        {
+          "id": "trash-note-detail",
+          "component": "Text",
+          "text": { "path": "/data/detail" },
+          "variant": "caption"
+        },
+        {
+          "id": "trash-note-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Restore",
+              "icon": "arrow.uturn.backward",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "restore-wiki-note",
+                    "id": { "path": "/data/id" },
+                    "displayLabel": "Restore wiki item"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "trash-note-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        },
+        {
+          "id": "trash-note-content",
+          "component": "MarkdownText",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "text": { "path": "/data/content" }
         }
       ]
     }
@@ -889,14 +1154,15 @@
   "actions": [
     {
       "id": "create-wiki-note",
-      "method": "wiki.notes.create",
+      "method": "wiki.native.create",
       "params": {
         "title": { "$context": "title" },
-        "content": { "$context": "content" }
+        "content": { "$context": "content" },
+        "templateChoice": { "$context": "templateChoice" }
       },
       "risk": "important",
       "refreshRoute": "home",
-      "successMessage": "Wiki note created"
+      "successMessage": "Wiki note created."
     },
     {
       "id": "update-wiki-note",
@@ -907,7 +1173,23 @@
       },
       "risk": "important",
       "refreshRoute": "note",
-      "successMessage": "Wiki note saved"
+      "successMessage": "Wiki note saved."
+    },
+    {
+      "id": "open-daily-note",
+      "method": "wiki.daily.open",
+      "params": {},
+      "risk": "important",
+      "refreshRoute": "note",
+      "successMessage": "Today’s daily note is ready."
+    },
+    {
+      "id": "restore-wiki-note",
+      "method": "wiki.trash.restore",
+      "params": { "id": { "$context": "id" } },
+      "risk": "important",
+      "refreshRoute": "trash",
+      "successMessage": "Wiki item restored."
     },
     {
       "id": "trash-wiki-note",
@@ -915,15 +1197,21 @@
       "params": { "path": { "$context": "path" } },
       "risk": "destructive",
       "refreshRoute": "home",
-      "successMessage": "Wiki note moved to Trash",
+      "successMessage": "Wiki note moved to Trash.",
       "confirmation": {
-        "title": "Move this wiki note to Trash?",
-        "message": "The note will leave the vault view. You can restore it from Wiki Trash on your Mac.",
+        "title": ["Move “", { "$context": "noteTitle" }, "” to Trash?"],
+        "message": [
+          "“",
+          { "$context": "noteTitle" },
+          "” will leave the vault and can be restored from Wiki Trash."
+        ],
         "confirmLabel": "Move to Trash"
       }
     }
   ],
   "limitations": [
-    "NativeUI supports browsing, capture, focused Markdown editing, and confirmed recoverable trash. Renaming pages, Trash restore/purge, vault management, properties, and media import remain conversational or desktop workflows."
+    "Rename and move remain desktop-only.",
+    "Permanent Trash deletion, vault management, property editing, and media import remain desktop-only.",
+    "Embedded local media is omitted until Wiki exposes verified asset aliases."
   ]
 }

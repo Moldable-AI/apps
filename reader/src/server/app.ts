@@ -48,7 +48,9 @@ import {
 } from './moldable'
 import {
   NativeReaderError,
+  moveNativeBook,
   mutateNativeReader,
+  nativeMoveBookParamsSchema,
   nativeMutateParamsSchema,
   nativeReadParamsSchema,
   projectNativeReader,
@@ -912,6 +914,25 @@ app.post('/api/moldable/rpc', async (c) => {
             return driveError(c, error.code, error.message, 404)
           }
           throw error
+        }
+      }
+      case 'reader.native.moveBook': {
+        const parsed = parsedParams(c, nativeMoveBookParamsSchema, params)
+        if ('response' in parsed) return parsed.response
+        try {
+          return c.json({
+            ok: true,
+            result: await moveNativeBook(dataDir, parsed.data),
+          })
+        } catch (error) {
+          return driveError(
+            c,
+            error instanceof Error && error.message === 'Folder not found'
+              ? 'folder_not_found'
+              : 'book_not_found',
+            error instanceof Error ? error.message : 'Book could not be moved',
+            404,
+          )
         }
       }
       case 'reader.ui.describe': {

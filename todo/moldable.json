@@ -52,6 +52,27 @@
             }
           },
           {
+            "id": "todo.native.draft",
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Read a mobile todo draft",
+            "description": "Return a bounded server-owned create draft or an editable draft for one existing todo, including its ISO due date.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "mode": {
+                  "type": "string",
+                  "enum": ["create", "edit"]
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": ["mode"],
+              "additionalProperties": false
+            }
+          },
+          {
             "id": "todo.list",
             "risk": "low",
             "surfaces": ["voice"],

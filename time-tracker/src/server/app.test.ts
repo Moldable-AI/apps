@@ -212,6 +212,11 @@ describe('Time Tracker drive contract', () => {
       timerStatus: 'Stopped',
       todayDurationLabel: '0s',
       todayEntriesLabel: '0',
+      timer: {
+        running: false,
+        accumulatedSeconds: 0,
+        canStart: true,
+      },
     })
 
     const emptyEntries = await json<
@@ -394,6 +399,85 @@ describe('Time Tracker drive contract', () => {
       ),
     )
     expect(archived.result.archived).toBe(true)
+  })
+
+  it('projects live timer anchors, real period summaries, palettes, and archived projects', async () => {
+    const project = await json<RpcOk<Project>>(
+      await app.fetch(
+        rpc('time-tracker.projects.create', {
+          name: 'Native summary QA',
+          color: '#3b82f6',
+        }),
+      ),
+    )
+    const end = new Date()
+    const start = new Date(end.getTime() - 60 * 60 * 1000)
+    await app.fetch(
+      rpc('time-tracker.entries.create', {
+        projectId: project.result.id,
+        description: 'Current week projection',
+        startTime: start.toISOString(),
+        endTime: end.toISOString(),
+      }),
+    )
+
+    const dashboard = await json<
+      RpcOk<{
+        serverNow: string
+        timer: { anchor: string; running: boolean }
+        weekDurationLabel: string
+      }>
+    >(await app.fetch(rpc('time-tracker.native.read', { view: 'dashboard' })))
+    expect(dashboard.result.serverNow).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+    expect(dashboard.result.timer).toMatchObject({ running: false })
+    expect(dashboard.result.timer.anchor).toBe(dashboard.result.serverNow)
+    expect(dashboard.result.weekDurationLabel).toBe('1h 0m')
+
+    const summary = await json<
+      RpcOk<{
+        today: { totalHoursLabel: string }
+        week: { totalHoursLabel: string; periodLabel: string }
+        allTime: { totalHoursLabel: string }
+      }>
+    >(await app.fetch(rpc('time-tracker.native.read', { view: 'summary' })))
+    expect(summary.result.today.totalHoursLabel).toBe('1h 0m')
+    expect(summary.result.week.totalHoursLabel).toBe('1h 0m')
+    expect(summary.result.week.periodLabel).toContain('–')
+    expect(summary.result.allTime.totalHoursLabel).toBe('1h 0m')
+
+    const draft = await json<
+      RpcOk<{
+        draft: { color: string }
+        palette: Array<{ label: string; value: string }>
+      }>
+    >(
+      await app.fetch(
+        rpc('time-tracker.native.read', { view: 'project-draft' }),
+      ),
+    )
+    expect(draft.result.draft.color).toBe('#3b82f6')
+    expect(draft.result.palette.map((color) => color.label)).toEqual([
+      'Blue',
+      'Violet',
+      'Green',
+      'Orange',
+      'Red',
+    ])
+
+    await app.fetch(
+      rpc('time-tracker.projects.update', {
+        id: project.result.id,
+        archived: true,
+      }),
+    )
+    const archived = await json<RpcOk<{ projects: Project[] }>>(
+      await app.fetch(
+        rpc('time-tracker.native.read', { view: 'archived-projects' }),
+      ),
+    )
+    expect(archived.result.projects).toEqual([
+      expect.objectContaining({ id: project.result.id, archived: true }),
+    ])
   })
 
   it('keeps intents isolated per workspace', async () => {

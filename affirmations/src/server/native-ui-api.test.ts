@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 const now = new Date('2026-08-02T10:30:00-04:00')
 
 describe('Affirmations NativeUI projection', () => {
-  it('projects the live dashboard hierarchy without embedding records in the package', () => {
+  it('projects the restrained home hierarchy without embedding records in the package', () => {
     const favorite = getAffirmations(categories[0]!.id)[0]!
     const result = projectNativeAffirmations(
       { route: 'home' },
@@ -18,11 +18,7 @@ describe('Affirmations NativeUI projection', () => {
     )
 
     expect(result).toMatchObject({
-      greeting: 'Good morning',
-      dateLabel: 'Sunday, August 2',
-      streakValue: '7',
-      favoritesValue: '1',
-      categoryCountLabel: `${categories.length} themes`,
+      streakCaptions: [{ text: 'Day 7' }],
     })
     expect(result).not.toBeNull()
     if (!result || !('categories' in result)) {
@@ -71,9 +67,11 @@ describe('Affirmations NativeUI projection', () => {
     )
     expect(focused).toMatchObject({
       text: texts[0],
-      anotherActions: [
-        { text: texts[1], label: `Another from ${category.name}` },
-      ],
+      canSaveFavorite: false,
+      canRemoveFavorite: true,
+      canShowAnother: true,
+      anotherText: texts[1],
+      categoryId: category.id,
     })
 
     const favorites = projectNativeAffirmations(
@@ -84,7 +82,9 @@ describe('Affirmations NativeUI projection', () => {
       favorites: [
         {
           text: texts[0],
-          removeActions: [{ text: texts[0], favorite: false, label: 'Remove' }],
+          quoteExcerpt: texts[0],
+          categoryName: category.name,
+          removeDisplayLabel: expect.stringContaining('Remove favorite:'),
         },
       ],
     })
@@ -109,7 +109,8 @@ describe('Affirmations NativeUI projection', () => {
     expect(legacy).toMatchObject({
       text: legacyText,
       title: 'Affirmation',
-      themeActions: [],
+      canBrowseTheme: false,
+      canShowAnother: false,
     })
 
     expect(

@@ -192,6 +192,10 @@ describe('Artifacts drive contract', () => {
         truncationNote: string
         publishActions: Array<{ id: string }>
         unpublishActions: unknown[]
+        canPublish: boolean
+        canUnpublish: boolean
+        draft: { title: string; subtitle: string }
+        versionCountLabel: string
       }
     }
     expect(detailBody.result.sections[0]?.content.length).toBe(3_200)
@@ -200,5 +204,33 @@ describe('Artifacts drive contract', () => {
       { id: artifact.id, label: 'Publish artifact' },
     ])
     expect(detailBody.result.unpublishActions).toEqual([])
+    expect(detailBody.result).toMatchObject({
+      canPublish: true,
+      canUnpublish: false,
+      draft: { title: 'Mobile review', subtitle: '' },
+      versionCountLabel: '0',
+    })
+
+    await rpc('artifacts.update', {
+      id: artifact.id,
+      title: 'Mobile review updated',
+    })
+    const versions = await rpc('artifacts.native.read', {
+      route: 'versions',
+      id: artifact.id,
+    })
+    expect(await versions.json()).toMatchObject({
+      result: {
+        artifactId: artifact.id,
+        artifactTitle: 'Mobile review updated',
+        versions: [
+          expect.objectContaining({
+            versionId: expect.any(String),
+            title: expect.any(String),
+            timestamp: expect.any(String),
+          }),
+        ],
+      },
+    })
   })
 })

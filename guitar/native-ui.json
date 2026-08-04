@@ -1,7 +1,7 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "Browse your Guitar library, courses, and lesson guides from iPhone",
+  "description": "A focused Guitar companion for continuing lessons, browsing saved songs, and tracking course progress on iPhone.",
   "entryRoute": "home",
   "routes": [
     {
@@ -17,97 +17,18 @@
           "id": "home-root",
           "component": "Column",
           "children": [
-            "home-action-notices",
-            "home-summary",
-            "home-destinations",
             "continue-header",
             "continue-list",
             "continue-empty",
-            "folders-header",
-            "folder-list",
-            "folder-notice",
-            "folder-create-list"
+            "home-summary",
+            "destinations"
           ]
-        },
-        {
-          "id": "home-action-notices",
-          "component": "List",
-          "children": {
-            "path": "/actionResult/notices",
-            "componentId": "home-action-notice"
-          }
-        },
-        {
-          "id": "home-action-notice",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "message": { "path": "message" },
-          "icon": "checkmark.circle.fill",
-          "tone": "success"
-        },
-        {
-          "id": "home-summary",
-          "component": "Text",
-          "text": { "path": "/data/summary" },
-          "variant": "body"
-        },
-        {
-          "id": "home-destinations",
-          "component": "Column",
-          "children": ["songs-button", "courses-button"]
-        },
-        {
-          "id": "songs-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "songs-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "songs",
-                "displayLabel": "Open song library"
-              }
-            }
-          }
-        },
-        {
-          "id": "songs-label",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Songs",
-          "subtitle": "Browse your library",
-          "leadingIcon": "music.note"
-        },
-        {
-          "id": "courses-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "courses-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "courses",
-                "displayLabel": "Open courses"
-              }
-            }
-          }
-        },
-        {
-          "id": "courses-label",
-          "component": "RichListItem",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Courses",
-          "subtitle": "Open learning guides",
-          "leadingIcon": "graduationcap"
         },
         {
           "id": "continue-header",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Continue learning",
+          "title": "Continue",
           "subtitle": "Your next guided lesson"
         },
         {
@@ -115,25 +36,13 @@
           "component": "List",
           "children": {
             "path": "/data/continueItems",
-            "componentId": "continue-button"
+            "componentId": "continue-item"
           }
         },
         {
-          "id": "continue-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "continue-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "lesson",
-                "courseId": { "path": "courseId" },
-                "lessonId": { "path": "lessonId" },
-                "displayLabel": "Open lesson guide"
-              }
-            }
-          }
+          "id": "continue-item",
+          "component": "Column",
+          "children": ["continue-row", "continue-divider"]
         },
         {
           "id": "continue-row",
@@ -141,7 +50,26 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "metadata": { "path": "metadata" }
+          "metadata": { "path": "metadata" },
+          "trailingText": { "path": "trailingText" },
+          "leadingIcon": "play.circle.fill",
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "lesson",
+                "courseId": { "path": "courseId" },
+                "lessonId": { "path": "lessonId" },
+                "displayLabel": "Continue Guitar lesson"
+              }
+            }
+          }
+        },
+        {
+          "id": "continue-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "continue-empty",
@@ -161,89 +89,62 @@
           "compact": true
         },
         {
-          "id": "folders-header",
-          "component": "SectionHeader",
+          "id": "home-summary",
+          "component": "Text",
+          "text": { "path": "/data/summary" },
+          "variant": "caption"
+        },
+        {
+          "id": "destinations",
+          "component": "Column",
+          "children": [
+            "songs-row",
+            "songs-divider",
+            "courses-row",
+            "courses-divider"
+          ]
+        },
+        {
+          "id": "songs-row",
+          "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Folders",
-          "subtitle": "Jump into a collection"
-        },
-        {
-          "id": "folder-list",
-          "component": "List",
-          "children": {
-            "path": "/data/folders",
-            "componentId": "folder-button"
-          }
-        },
-        {
-          "id": "folder-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "folder-row",
+          "title": "Songs",
+          "subtitle": "Browse your saved library",
+          "leadingIcon": "music.note.list",
+          "disclosureIndicator": true,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
               "context": {
-                "moldableAppRouteId": "folder",
-                "folderId": { "path": "id" },
-                "displayLabel": "Open song folder"
+                "moldableAppRouteId": "songs",
+                "displayLabel": "Open Guitar songs"
               }
             }
           }
         },
+        { "id": "songs-divider", "component": "Divider", "axis": "horizontal" },
         {
-          "id": "folder-row",
+          "id": "courses-row",
           "component": "RichListItem",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "subtitle": { "path": "subtitle" }
-        },
-        {
-          "id": "folder-notice",
-          "component": "Text",
-          "text": { "path": "/data/folderNotice" },
-          "variant": "caption"
-        },
-        {
-          "id": "folder-create-list",
-          "component": "List",
-          "children": {
-            "path": "/data/folderDrafts",
-            "componentId": "folder-create-column"
-          }
-        },
-        {
-          "id": "folder-create-column",
-          "component": "Column",
-          "children": ["folder-create-name", "folder-create-button"]
-        },
-        {
-          "id": "folder-create-name",
-          "component": "TextField",
-          "label": "New folder name",
-          "value": { "path": "name" },
-          "placeholder": "Practice set"
-        },
-        {
-          "id": "folder-create-label",
-          "component": "Text",
-          "text": "Create folder"
-        },
-        {
-          "id": "folder-create-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "folder-create-label",
+          "title": "Courses",
+          "subtitle": "Learning guides and progress",
+          "leadingIcon": "graduationcap",
+          "disclosureIndicator": true,
           "action": {
             "event": {
-              "name": "moldableAppAction",
+              "name": "moldableAppNavigate",
               "context": {
-                "moldableAppActionId": "create-folder",
-                "name": { "path": "name" },
-                "displayLabel": "Create Guitar folder"
+                "moldableAppRouteId": "courses",
+                "displayLabel": "Open Guitar courses"
               }
             }
           }
+        },
+        {
+          "id": "courses-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         }
       ]
     },
@@ -255,28 +156,64 @@
         "method": "guitar.native.read",
         "params": { "route": "songs", "limit": 24 }
       },
+      "headerActions": [
+        {
+          "id": "search",
+          "label": "Search",
+          "icon": "search",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "search",
+                "displayLabel": "Search Guitar songs"
+              }
+            }
+          }
+        },
+        {
+          "id": "new-folder",
+          "label": "New Folder",
+          "icon": "folder.badge.plus",
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "new-folder",
+                "displayLabel": "Create Guitar folder"
+              }
+            }
+          }
+        }
+      ],
       "components": [
         {
           "id": "songs-root",
           "component": "Column",
           "children": [
-            "songs-title",
+            "songs-action-notices",
             "songs-subtitle",
-            "songs-search",
-            "songs-search-button",
-            "songs-search-notices",
-            "songs-search-results",
             "songs-list",
             "songs-empty",
             "songs-truncation"
           ]
         },
         {
-          "id": "songs-title",
-          "component": "Heading",
+          "id": "songs-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "songs-action-notice"
+          }
+        },
+        {
+          "id": "songs-action-notice",
+          "component": "Notice",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/title" },
-          "level": 1
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
         },
         {
           "id": "songs-subtitle",
@@ -285,75 +222,14 @@
           "variant": "caption"
         },
         {
-          "id": "songs-search",
-          "component": "SearchField",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "value": { "path": "/data/draftQuery" },
-          "placeholder": "Title, artist, or composer",
-          "label": "Search songs"
-        },
-        { "id": "songs-search-label", "component": "Text", "text": "Search" },
-        {
-          "id": "songs-search-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "songs-search-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "search-songs",
-                "query": { "path": "/data/draftQuery" },
-                "displayLabel": "Search Guitar songs"
-              }
-            }
-          }
-        },
-        {
-          "id": "songs-search-notices",
-          "component": "List",
-          "children": {
-            "path": "/actionResult/notices",
-            "componentId": "songs-search-notice"
-          }
-        },
-        {
-          "id": "songs-search-notice",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "message": { "path": "message" },
-          "icon": "magnifyingglass",
-          "tone": "neutral"
-        },
-        {
-          "id": "songs-search-results",
-          "component": "List",
-          "children": {
-            "path": "/actionResult/results",
-            "componentId": "song-button"
-          }
-        },
-        {
           "id": "songs-list",
           "component": "List",
-          "children": { "path": "/data/songs", "componentId": "song-button" }
+          "children": { "path": "/data/songs", "componentId": "song-item" }
         },
         {
-          "id": "song-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "song-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "song",
-                "songId": { "path": "id" },
-                "displayLabel": "Open song details"
-              }
-            }
-          }
+          "id": "song-item",
+          "component": "Column",
+          "children": ["song-row", "song-divider"]
         },
         {
           "id": "song-row",
@@ -362,8 +238,53 @@
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
           "metadata": { "path": "metadata" },
-          "trailingText": { "path": "trailingText" }
+          "trailingText": { "path": "trailingText" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "song",
+                "songId": { "path": "id" },
+                "displayLabel": "Open Guitar song"
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Move",
+              "icon": "folder",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "move",
+                    "songId": { "path": "id" },
+                    "displayLabel": "Choose a folder for song"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-song",
+                    "songId": { "path": "id" },
+                    "songName": { "path": "songName" },
+                    "displayLabel": "Delete Guitar song"
+                  }
+                }
+              }
+            }
+          ]
         },
+        { "id": "song-divider", "component": "Divider", "axis": "horizontal" },
         {
           "id": "songs-empty",
           "component": "List",
@@ -386,6 +307,196 @@
           "component": "Text",
           "text": { "path": "/data/truncationNotice" },
           "variant": "caption"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Search",
+      "root": "search-root",
+      "initialData": { "draft": { "query": "" } },
+      "components": [
+        {
+          "id": "search-root",
+          "component": "Column",
+          "children": [
+            "search-field",
+            "search-submit",
+            "search-notices",
+            "search-results"
+          ]
+        },
+        {
+          "id": "search-field",
+          "component": "SearchField",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "label": "Songs",
+          "placeholder": "Title, artist, or composer",
+          "value": { "path": "/draft/query" }
+        },
+        {
+          "id": "search-submit",
+          "component": "Button",
+          "variant": "primary",
+          "child": "search-submit-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/query" } }
+              },
+              "message": "Enter a song title, artist, or composer."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "search-songs",
+                "query": { "path": "/draft/query" },
+                "displayLabel": "Search Guitar songs"
+              }
+            }
+          }
+        },
+        { "id": "search-submit-label", "component": "Text", "text": "Search" },
+        {
+          "id": "search-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "search-notice"
+          }
+        },
+        {
+          "id": "search-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "magnifyingglass",
+          "tone": "info"
+        },
+        {
+          "id": "search-results",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/results",
+            "componentId": "search-result-item"
+          }
+        },
+        {
+          "id": "search-result-item",
+          "component": "Column",
+          "children": ["search-result-row", "search-result-divider"]
+        },
+        {
+          "id": "search-result-row",
+          "component": "RichListItem",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "subtitle": { "path": "subtitle" },
+          "metadata": { "path": "metadata" },
+          "trailingText": { "path": "trailingText" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "song",
+                "songId": { "path": "id" },
+                "displayLabel": "Open Guitar song"
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Move",
+              "icon": "folder",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "move",
+                    "songId": { "path": "id" },
+                    "displayLabel": "Choose a folder for song"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-song",
+                    "songId": { "path": "id" },
+                    "songName": { "path": "songName" },
+                    "displayLabel": "Delete Guitar song"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "search-result-divider",
+          "component": "Divider",
+          "axis": "horizontal"
+        }
+      ]
+    },
+    {
+      "id": "new-folder",
+      "title": "New Folder",
+      "root": "new-folder-root",
+      "initialData": { "draft": { "name": "" } },
+      "components": [
+        {
+          "id": "new-folder-root",
+          "component": "Column",
+          "children": ["new-folder-name", "new-folder-create"]
+        },
+        {
+          "id": "new-folder-name",
+          "component": "TextField",
+          "label": "Folder name",
+          "placeholder": "Practice set",
+          "value": { "path": "/draft/name" }
+        },
+        {
+          "id": "new-folder-create",
+          "component": "Button",
+          "variant": "primary",
+          "child": "new-folder-create-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/name" } }
+              },
+              "message": "Enter a folder name."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "create-folder",
+                "name": { "path": "/draft/name" },
+                "displayLabel": "Create Guitar folder"
+              }
+            }
+          }
+        },
+        {
+          "id": "new-folder-create-label",
+          "component": "Text",
+          "text": "Create Folder"
         }
       ]
     },
@@ -466,15 +577,19 @@
           "value": { "path": "name" }
         },
         {
-          "id": "folder-rename-label",
-          "component": "Text",
-          "text": "Rename folder"
-        },
-        {
           "id": "folder-rename-button",
           "component": "Button",
           "variant": "default",
           "child": "folder-rename-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "name" } }
+              },
+              "message": "Enter a folder name."
+            }
+          ],
           "action": {
             "event": {
               "name": "moldableAppAction",
@@ -488,17 +603,17 @@
           }
         },
         {
+          "id": "folder-rename-label",
+          "component": "Text",
+          "text": "Rename Folder"
+        },
+        {
           "id": "folder-delete-list",
           "component": "List",
           "children": {
             "path": "/data/folderDeleteActions",
             "componentId": "folder-delete-button"
           }
-        },
-        {
-          "id": "folder-delete-label",
-          "component": "Text",
-          "text": { "path": "label" }
         },
         {
           "id": "folder-delete-button",
@@ -511,34 +626,29 @@
               "context": {
                 "moldableAppActionId": "delete-folder",
                 "folderId": { "path": "folderId" },
+                "folderName": { "path": "folderName" },
                 "displayLabel": "Delete Guitar folder"
               }
             }
           }
         },
         {
+          "id": "folder-delete-label",
+          "component": "Text",
+          "text": { "path": "label" }
+        },
+        {
           "id": "folder-songs",
           "component": "List",
           "children": {
             "path": "/data/songs",
-            "componentId": "folder-song-button"
+            "componentId": "folder-song-item"
           }
         },
         {
-          "id": "folder-song-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "folder-song-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "song",
-                "songId": { "path": "id" },
-                "displayLabel": "Open song details"
-              }
-            }
-          }
+          "id": "folder-song-item",
+          "component": "Column",
+          "children": ["folder-song-row", "folder-song-divider"]
         },
         {
           "id": "folder-song-row",
@@ -547,7 +657,56 @@
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
           "metadata": { "path": "metadata" },
-          "trailingText": { "path": "trailingText" }
+          "trailingText": { "path": "trailingText" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "song",
+                "songId": { "path": "id" },
+                "displayLabel": "Open Guitar song"
+              }
+            }
+          },
+          "swipeActions": [
+            {
+              "label": "Move",
+              "icon": "folder",
+              "role": "normal",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "move",
+                    "songId": { "path": "id" },
+                    "displayLabel": "Choose a folder for song"
+                  }
+                }
+              }
+            },
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-song",
+                    "songId": { "path": "id" },
+                    "songName": { "path": "songName" },
+                    "displayLabel": "Delete Guitar song"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "folder-song-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "folder-empty",
@@ -591,9 +750,7 @@
             "song-title",
             "song-credit",
             "song-tags",
-            "song-move-header",
-            "song-move-actions",
-            "song-delete-actions",
+            "song-toolbar",
             "song-guide-header",
             "song-tutorial-summaries",
             "song-objectives",
@@ -640,87 +797,43 @@
           "tone": "neutral"
         },
         {
-          "id": "song-move-header",
-          "component": "SectionHeader",
+          "id": "song-toolbar",
+          "component": "ActionToolbar",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Organize",
-          "subtitle": "Move this song or remove it"
-        },
-        {
-          "id": "song-move-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/moveActions",
-            "componentId": "song-move-button"
-          }
-        },
-        {
-          "id": "song-move-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "song-move-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "song-move-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "move-song",
-                "songId": { "path": "songId" },
-                "folderId": { "path": "folderId" },
-                "displayLabel": { "path": "label" }
+          "actions": [
+            {
+              "label": "Move",
+              "icon": "folder",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "move",
+                    "songId": { "path": "/data/id" },
+                    "displayLabel": "Choose a folder for song"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "song-delete-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/deleteActions",
-            "componentId": "song-delete-button"
-          }
-        },
-        {
-          "id": "song-delete-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "song-delete-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "song-delete-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-song",
-                "songId": { "path": "songId" },
-                "displayLabel": "Delete Guitar song"
+          ],
+          "menuActions": [
+            {
+              "label": "Delete Song",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-song",
+                    "songId": { "path": "/data/id" },
+                    "songName": { "path": "/data/songName" },
+                    "displayLabel": "Delete Guitar song"
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "song-desktop-notices",
-          "component": "List",
-          "children": {
-            "path": "/data/desktopNotices",
-            "componentId": "song-desktop-notice"
-          }
-        },
-        {
-          "id": "song-desktop-notice",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "message": { "path": "message" },
-          "icon": "macbook",
-          "tone": "info"
+          ]
         },
         {
           "id": "song-guide-header",
@@ -799,7 +912,73 @@
           "description": { "path": "description" },
           "icon": "book.closed",
           "compact": true
+        },
+        {
+          "id": "song-desktop-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/desktopNotices",
+            "componentId": "song-desktop-notice"
+          }
+        },
+        {
+          "id": "song-desktop-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "macbook",
+          "tone": "info"
         }
+      ]
+    },
+    {
+      "id": "move",
+      "title": "Move Song",
+      "root": "move-root",
+      "query": {
+        "method": "guitar.native.read",
+        "params": { "route": "song", "songId": { "$route": "songId" } }
+      },
+      "components": [
+        {
+          "id": "move-root",
+          "component": "Column",
+          "children": ["move-heading", "move-actions"]
+        },
+        {
+          "id": "move-heading",
+          "component": "SectionHeader",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "/data/title" },
+          "subtitle": "Choose a destination"
+        },
+        {
+          "id": "move-actions",
+          "component": "List",
+          "children": {
+            "path": "/data/moveActions",
+            "componentId": "move-button"
+          }
+        },
+        {
+          "id": "move-button",
+          "component": "Button",
+          "variant": "default",
+          "child": "move-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "move-song",
+                "songId": { "path": "songId" },
+                "folderId": { "path": "folderId" },
+                "displayLabel": { "path": "label" }
+              }
+            }
+          }
+        },
+        { "id": "move-label", "component": "Text", "text": { "path": "label" } }
       ]
     },
     {
@@ -830,26 +1009,12 @@
         {
           "id": "courses-list",
           "component": "List",
-          "children": {
-            "path": "/data/courses",
-            "componentId": "course-button"
-          }
+          "children": { "path": "/data/courses", "componentId": "course-item" }
         },
         {
-          "id": "course-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "course-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "course",
-                "courseId": { "path": "id" },
-                "displayLabel": "Open course"
-              }
-            }
-          }
+          "id": "course-item",
+          "component": "Column",
+          "children": ["course-row", "course-divider"]
         },
         {
           "id": "course-row",
@@ -858,7 +1023,23 @@
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
           "metadata": { "path": "metadata" },
-          "trailingText": { "path": "trailingText" }
+          "trailingText": { "path": "trailingText" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "course",
+                "courseId": { "path": "id" },
+                "displayLabel": "Open Guitar course"
+              }
+            }
+          }
+        },
+        {
+          "id": "course-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "courses-empty",
@@ -898,15 +1079,34 @@
           "id": "course-root",
           "component": "Column",
           "children": [
+            "course-action-notices",
             "course-title",
             "course-subtitle",
             "course-description",
             "course-tags",
-            "course-reset-actions",
+            "course-progress",
+            "course-toolbar",
             "course-lessons-header",
             "course-lessons",
             "course-lessons-empty"
           ]
+        },
+        {
+          "id": "course-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "course-action-notice"
+          }
+        },
+        {
+          "id": "course-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
         },
         {
           "id": "course-title",
@@ -935,33 +1135,55 @@
           "tone": "neutral"
         },
         {
-          "id": "course-reset-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/resetActions",
-            "componentId": "course-reset-button"
-          }
+          "id": "course-progress",
+          "component": "Progress",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "value": { "path": "/data/progressValue" },
+          "label": { "path": "/data/progressLabel" },
+          "style": "linear"
         },
         {
-          "id": "course-reset-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "course-reset-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "course-reset-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "reset-course",
-                "courseId": { "path": "courseId" },
-                "displayLabel": "Reset Guitar course progress"
+          "id": "course-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": { "path": "/data/continueLabel" },
+              "icon": "play.fill",
+              "emphasis": "prominent",
+              "visible": { "path": "/data/canContinue" },
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "lesson",
+                    "courseId": { "path": "/data/id" },
+                    "lessonId": { "path": "/data/nextLessonId" },
+                    "displayLabel": "Continue Guitar course"
+                  }
+                }
               }
             }
-          }
+          ],
+          "menuActions": [
+            {
+              "label": "Reset Progress",
+              "icon": "arrow.counterclockwise",
+              "role": "destructive",
+              "visible": { "path": "/data/canReset" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "reset-course",
+                    "courseId": { "path": "/data/id" },
+                    "courseName": { "path": "/data/courseName" },
+                    "displayLabel": "Reset Guitar course progress"
+                  }
+                }
+              }
+            }
+          ]
         },
         {
           "id": "course-lessons-header",
@@ -973,27 +1195,12 @@
         {
           "id": "course-lessons",
           "component": "List",
-          "children": {
-            "path": "/data/lessons",
-            "componentId": "lesson-button"
-          }
+          "children": { "path": "/data/lessons", "componentId": "lesson-item" }
         },
         {
-          "id": "lesson-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "lesson-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "lesson",
-                "courseId": { "path": "courseId" },
-                "lessonId": { "path": "id" },
-                "displayLabel": "Open lesson guide"
-              }
-            }
-          }
+          "id": "lesson-item",
+          "component": "Column",
+          "children": ["lesson-row", "lesson-divider"]
         },
         {
           "id": "lesson-row",
@@ -1002,23 +1209,40 @@
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
           "metadata": { "path": "metadata" },
-          "trailingText": { "path": "trailingText" }
+          "trailingText": { "path": "trailingText" },
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "lesson",
+                "courseId": { "path": "courseId" },
+                "lessonId": { "path": "id" },
+                "displayLabel": "Open Guitar lesson"
+              }
+            }
+          }
+        },
+        {
+          "id": "lesson-divider",
+          "component": "Divider",
+          "axis": "horizontal"
         },
         {
           "id": "course-lessons-empty",
           "component": "List",
           "children": {
             "path": "/data/lessonEmptyStates",
-            "componentId": "course-lessons-empty-state"
+            "componentId": "lesson-empty-state"
           }
         },
         {
-          "id": "course-lessons-empty-state",
+          "id": "lesson-empty-state",
           "component": "EmptyState",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "description": { "path": "description" },
-          "icon": "music.note.list",
+          "icon": "book.closed",
           "compact": true
         }
       ]
@@ -1040,11 +1264,12 @@
           "id": "lesson-root",
           "component": "Column",
           "children": [
+            "lesson-action-notices",
             "lesson-title",
             "lesson-course",
             "lesson-teaser",
             "lesson-tags",
-            "lesson-completion-actions",
+            "lesson-toolbar",
             "lesson-objectives-header",
             "lesson-objectives",
             "lesson-sections-header",
@@ -1052,6 +1277,23 @@
             "lesson-guide-empty",
             "lesson-desktop-notices"
           ]
+        },
+        {
+          "id": "lesson-action-notices",
+          "component": "List",
+          "children": {
+            "path": "/actionResult/notices",
+            "componentId": "lesson-action-notice"
+          }
+        },
+        {
+          "id": "lesson-action-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "checkmark.circle.fill",
+          "tone": "success"
         },
         {
           "id": "lesson-title",
@@ -1068,9 +1310,9 @@
         },
         {
           "id": "lesson-teaser",
-          "component": "MarkdownText",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": { "path": "/data/teaser" }
+          "component": "Text",
+          "text": { "path": "/data/teaser" },
+          "variant": "body"
         },
         {
           "id": "lesson-tags",
@@ -1080,52 +1322,28 @@
           "tone": "neutral"
         },
         {
-          "id": "lesson-completion-actions",
-          "component": "List",
-          "children": {
-            "path": "/data/completionActions",
-            "componentId": "lesson-completion-button"
-          }
-        },
-        {
-          "id": "lesson-completion-label",
-          "component": "Text",
-          "text": { "path": "label" }
-        },
-        {
-          "id": "lesson-completion-button",
-          "component": "Button",
-          "variant": "default",
-          "child": "lesson-completion-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "set-lesson-completed",
-                "courseId": { "path": "courseId" },
-                "lessonId": { "path": "lessonId" },
-                "completed": { "path": "completed" },
-                "displayLabel": { "path": "label" }
+          "id": "lesson-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": { "path": "/data/completionAction/label" },
+              "icon": "checkmark.circle",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "set-lesson-completed",
+                    "courseId": { "path": "/data/completionAction/courseId" },
+                    "lessonId": { "path": "/data/completionAction/lessonId" },
+                    "completed": { "path": "/data/completionAction/completed" },
+                    "displayLabel": { "path": "/data/completionAction/label" }
+                  }
+                }
               }
             }
-          }
-        },
-        {
-          "id": "lesson-desktop-notices",
-          "component": "List",
-          "children": {
-            "path": "/data/desktopNotices",
-            "componentId": "lesson-desktop-notice"
-          }
-        },
-        {
-          "id": "lesson-desktop-notice",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": { "path": "title" },
-          "message": { "path": "message" },
-          "icon": "macbook",
-          "tone": "info"
+          ]
         },
         {
           "id": "lesson-objectives-header",
@@ -1147,13 +1365,13 @@
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
           "title": { "path": "title" },
           "subtitle": { "path": "subtitle" },
-          "leadingIcon": "checkmark.circle"
+          "leadingIcon": "target"
         },
         {
           "id": "lesson-sections-header",
           "component": "SectionHeader",
           "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Lesson guide"
+          "title": "Guide"
         },
         {
           "id": "lesson-sections",
@@ -1193,6 +1411,23 @@
           "description": { "path": "description" },
           "icon": "book.closed",
           "compact": true
+        },
+        {
+          "id": "lesson-desktop-notices",
+          "component": "List",
+          "children": {
+            "path": "/data/desktopNotices",
+            "componentId": "lesson-desktop-notice"
+          }
+        },
+        {
+          "id": "lesson-desktop-notice",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "macbook",
+          "tone": "info"
         }
       ]
     }
@@ -1208,21 +1443,23 @@
         "completed": { "$context": "completed" }
       },
       "risk": "low",
-      "refreshRoute": "lesson"
+      "refreshRoute": "lesson",
+      "successMessage": "Lesson progress updated"
     },
     {
       "id": "search-songs",
       "method": "guitar.native.search",
       "params": { "query": { "$context": "query" } },
       "risk": "low",
-      "refreshRoute": "songs"
+      "refreshRoute": "search",
+      "successMessage": "Search complete"
     },
     {
       "id": "create-folder",
       "method": "guitar.native.library.update",
       "params": { "action": "create-folder", "name": { "$context": "name" } },
       "risk": "important",
-      "refreshRoute": "home",
+      "refreshRoute": "songs",
       "successMessage": "Folder created"
     },
     {
@@ -1257,11 +1494,15 @@
         "folderId": { "$context": "folderId" }
       },
       "risk": "destructive",
-      "refreshRoute": "home",
+      "refreshRoute": "songs",
       "confirmation": {
-        "title": "Delete this folder?",
-        "message": "The folder is removed. Its songs remain in your Guitar library.",
-        "confirmLabel": "Delete folder"
+        "title": ["Delete folder “", { "$context": "folderName" }, "”?"],
+        "message": [
+          "The folder “",
+          { "$context": "folderName" },
+          "” will be removed. Its songs stay in your Guitar library."
+        ],
+        "confirmLabel": "Delete Folder"
       },
       "successMessage": "Folder deleted"
     },
@@ -1272,9 +1513,13 @@
       "risk": "destructive",
       "refreshRoute": "songs",
       "confirmation": {
-        "title": "Delete this song?",
-        "message": "This removes the saved song and its folder references from this workspace.",
-        "confirmLabel": "Delete song"
+        "title": ["Delete “", { "$context": "songName" }, "”?"],
+        "message": [
+          "This permanently removes “",
+          { "$context": "songName" },
+          "” and its folder references from this workspace."
+        ],
+        "confirmLabel": "Delete Song"
       },
       "successMessage": "Song deleted"
     },
@@ -1285,16 +1530,20 @@
       "risk": "destructive",
       "refreshRoute": "course",
       "confirmation": {
-        "title": "Reset course progress?",
-        "message": "Every completed lesson in this course will be marked incomplete.",
-        "confirmLabel": "Reset progress"
+        "title": ["Reset “", { "$context": "courseName" }, "”?"],
+        "message": [
+          "Every completed lesson in “",
+          { "$context": "courseName" },
+          "” will be marked incomplete."
+        ],
+        "confirmLabel": "Reset Progress"
       },
       "successMessage": "Course progress reset"
     }
   ],
   "limitations": [
     "Playback, fretboard visualization, MIDI input, audio controls, and recording require the Mac audio/MIDI runtime and remain in Guitar on Mac.",
-    "MIDI import and external Mutopia catalog installation require a verified iPhone file-import/download contract.",
+    "MIDI import and external Mutopia catalog installation require a verified iPhone file-import and download contract.",
     "Song lists are capped at 24 items per route and learning content is intentionally bounded for fast mobile loading."
   ]
 }

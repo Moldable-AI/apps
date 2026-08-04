@@ -1,7 +1,7 @@
 {
   "version": 2,
   "mode": "native",
-  "description": "Browse a private language journal, compare original writing with translations, and capture a new draft",
+  "description": "A native language journal for capture, server-owned translation, comparison, retry, focused edits, and safe deletion.",
   "entryRoute": "documents",
   "routes": [
     {
@@ -60,23 +60,7 @@
         {
           "id": "document-item",
           "component": "Column",
-          "children": ["document-button", "document-divider"]
-        },
-        {
-          "id": "document-button",
-          "component": "Button",
-          "variant": "borderless",
-          "child": "document-row",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "document",
-                "documentId": { "path": "id" },
-                "displayLabel": "Open journal entry"
-              }
-            }
-          }
+          "children": ["document-row", "document-divider"]
         },
         {
           "id": "document-row",
@@ -85,7 +69,17 @@
           "title": { "path": "title" },
           "subtitle": { "path": "languagePairLabel" },
           "metadata": { "path": "updatedLabel" },
-          "disclosureIndicator": true
+          "disclosureIndicator": true,
+          "action": {
+            "event": {
+              "name": "moldableAppNavigate",
+              "context": {
+                "moldableAppRouteId": "document",
+                "documentId": { "path": "id" },
+                "displayLabel": { "path": "title" }
+              }
+            }
+          }
         },
         {
           "id": "document-divider",
@@ -126,12 +120,13 @@
           "children": [
             "document-title",
             "language-pair",
+            "document-toolbar",
+            "translation-failures",
+            "translation-retries",
             "source-sections",
             "translation-sections",
             "translation-empty",
-            "document-updated",
-            "document-actions",
-            "desktop-note"
+            "document-updated"
           ]
         },
         {
@@ -148,6 +143,92 @@
           "label": "Languages",
           "value": { "path": "/data/document/languagePairLabel" },
           "detail": "Original → translation"
+        },
+        {
+          "id": "document-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Edit",
+              "icon": "pencil",
+              "emphasis": "prominent",
+              "action": {
+                "event": {
+                  "name": "moldableAppNavigate",
+                  "context": {
+                    "moldableAppRouteId": "edit",
+                    "documentId": { "path": "/data/document/id" },
+                    "displayLabel": "Edit journal entry"
+                  }
+                }
+              }
+            }
+          ],
+          "menuActions": [
+            {
+              "label": "Delete",
+              "icon": "trash",
+              "role": "destructive",
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "delete-entry",
+                    "documentId": { "path": "/data/document/id" },
+                    "documentTitle": { "path": "/data/document/title" },
+                    "displayLabel": "Delete journal entry"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "translation-failures",
+          "component": "List",
+          "children": {
+            "path": "/data/translationFailureNotices",
+            "componentId": "translation-failure"
+          }
+        },
+        {
+          "id": "translation-failure",
+          "component": "Notice",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "title": { "path": "title" },
+          "message": { "path": "message" },
+          "icon": "exclamationmark.triangle",
+          "tone": "warning"
+        },
+        {
+          "id": "translation-retries",
+          "component": "List",
+          "children": {
+            "path": "/data/translationRetryActions",
+            "componentId": "translation-retry"
+          }
+        },
+        {
+          "id": "translation-retry",
+          "component": "Button",
+          "variant": "primary",
+          "child": "translation-retry-label",
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "retry-translation",
+                "documentId": { "path": "id" },
+                "displayLabel": "Retry translation"
+              }
+            }
+          }
+        },
+        {
+          "id": "translation-retry-label",
+          "component": "Text",
+          "text": { "path": "label" }
         },
         {
           "id": "source-sections",
@@ -215,57 +296,6 @@
           "component": "Text",
           "text": { "path": "/data/document/updatedLabel" },
           "variant": "caption"
-        },
-        {
-          "id": "document-actions",
-          "component": "Row",
-          "children": ["document-edit", "document-delete"],
-          "align": "center"
-        },
-        {
-          "id": "document-edit",
-          "component": "Button",
-          "child": "document-edit-label",
-          "action": {
-            "event": {
-              "name": "moldableAppNavigate",
-              "context": {
-                "moldableAppRouteId": "edit",
-                "documentId": { "path": "/data/document/id" },
-                "displayLabel": "Edit journal entry"
-              }
-            }
-          }
-        },
-        { "id": "document-edit-label", "component": "Text", "text": "Edit" },
-        {
-          "id": "document-delete",
-          "component": "Button",
-          "variant": "default",
-          "child": "document-delete-label",
-          "action": {
-            "event": {
-              "name": "moldableAppAction",
-              "context": {
-                "moldableAppActionId": "delete-entry",
-                "documentId": { "path": "/data/document/id" },
-                "displayLabel": "Delete journal entry"
-              }
-            }
-          }
-        },
-        {
-          "id": "document-delete-label",
-          "component": "Text",
-          "text": "Delete"
-        },
-        {
-          "id": "desktop-note",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "message": "Rich Markdown editing, translation refresh, and spoken playback remain in the desktop editor.",
-          "tone": "info",
-          "icon": "macbook"
         }
       ]
     },
@@ -282,20 +312,12 @@
           "id": "edit-root",
           "component": "Column",
           "children": [
-            "edit-heading",
             "edit-language",
             "edit-title",
             "edit-content",
-            "edit-note",
-            "edit-save"
+            "edit-save-translate",
+            "edit-save-only"
           ]
-        },
-        {
-          "id": "edit-heading",
-          "component": "Heading",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "text": "Edit source",
-          "level": 1
         },
         {
           "id": "edit-language",
@@ -323,19 +345,10 @@
           "showsCount": true
         },
         {
-          "id": "edit-note",
-          "component": "Notice",
-          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
-          "title": "Translation is preserved",
-          "message": "Saving source changes does not silently regenerate the existing translation. Refresh it later on Mac.",
-          "tone": "info",
-          "icon": "character.book.closed"
-        },
-        {
-          "id": "edit-save",
+          "id": "edit-save-translate",
           "component": "Button",
           "variant": "primary",
-          "child": "edit-save-label",
+          "child": "edit-save-translate-label",
           "checks": [
             {
               "condition": {
@@ -353,12 +366,48 @@
                 "documentId": { "path": "/data/document/id" },
                 "title": { "path": "/data/document/title" },
                 "content": { "path": "/data/document/text" },
-                "displayLabel": "Save Scribo entry changes"
+                "displayLabel": "Save and retranslate entry"
               }
             }
           }
         },
-        { "id": "edit-save-label", "component": "Text", "text": "Save changes" }
+        {
+          "id": "edit-save-translate-label",
+          "component": "Text",
+          "text": "Save & retranslate"
+        },
+        {
+          "id": "edit-save-only",
+          "component": "Button",
+          "variant": "default",
+          "child": "edit-save-only-label",
+          "checks": [
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/data/document/text" } }
+              },
+              "message": "Write something before saving the entry."
+            }
+          ],
+          "action": {
+            "event": {
+              "name": "moldableAppAction",
+              "context": {
+                "moldableAppActionId": "save-entry-only",
+                "documentId": { "path": "/data/document/id" },
+                "title": { "path": "/data/document/title" },
+                "content": { "path": "/data/document/text" },
+                "displayLabel": "Save entry without translation"
+              }
+            }
+          }
+        },
+        {
+          "id": "edit-save-only-label",
+          "component": "Text",
+          "text": "Save only"
+        }
       ]
     },
     {
@@ -366,12 +415,7 @@
       "title": "New Entry",
       "root": "new-root",
       "initialData": {
-        "draft": {
-          "title": "",
-          "content": "",
-          "sourceLanguages": ["en"],
-          "targetLanguages": ["fr"]
-        }
+        "draft": { "title": "", "content": "", "languagePair": ["en-fr"] }
       },
       "components": [
         {
@@ -380,8 +424,7 @@
           "children": [
             "title-input",
             "content-input",
-            "source-language",
-            "target-language",
+            "language-pair-input",
             "create-button"
           ]
         },
@@ -405,31 +448,25 @@
           "showsCount": true
         },
         {
-          "id": "source-language",
+          "id": "language-pair-input",
           "component": "ChoicePicker",
-          "label": "Writing language",
-          "value": { "path": "/draft/sourceLanguages" },
+          "label": "Language pair",
+          "value": { "path": "/draft/languagePair" },
           "displayStyle": "chips",
           "variant": "mutuallyExclusive",
           "options": [
-            { "label": "English", "value": "en" },
-            { "label": "Français", "value": "fr" },
-            { "label": "Español", "value": "es" },
-            { "label": "Deutsch", "value": "de" }
-          ]
-        },
-        {
-          "id": "target-language",
-          "component": "ChoicePicker",
-          "label": "Learning language",
-          "value": { "path": "/draft/targetLanguages" },
-          "displayStyle": "chips",
-          "variant": "mutuallyExclusive",
-          "options": [
-            { "label": "English", "value": "en" },
-            { "label": "Français", "value": "fr" },
-            { "label": "Español", "value": "es" },
-            { "label": "Deutsch", "value": "de" }
+            { "label": "English → Français", "value": "en-fr" },
+            { "label": "English → Español", "value": "en-es" },
+            { "label": "English → Deutsch", "value": "en-de" },
+            { "label": "Français → English", "value": "fr-en" },
+            { "label": "Français → Español", "value": "fr-es" },
+            { "label": "Français → Deutsch", "value": "fr-de" },
+            { "label": "Español → English", "value": "es-en" },
+            { "label": "Español → Français", "value": "es-fr" },
+            { "label": "Español → Deutsch", "value": "es-de" },
+            { "label": "Deutsch → English", "value": "de-en" },
+            { "label": "Deutsch → Français", "value": "de-fr" },
+            { "label": "Deutsch → Español", "value": "de-es" }
           ]
         },
         {
@@ -444,6 +481,13 @@
                 "args": { "value": { "path": "/draft/content" } }
               },
               "message": "Write something before creating the entry."
+            },
+            {
+              "condition": {
+                "call": "required",
+                "args": { "value": { "path": "/draft/languagePair" } }
+              },
+              "message": "Choose two different languages."
             }
           ],
           "action": {
@@ -453,33 +497,47 @@
                 "moldableAppActionId": "create-entry",
                 "title": { "path": "/draft/title" },
                 "content": { "path": "/draft/content" },
-                "sourceLanguage": { "path": "/draft/sourceLanguages/0" },
-                "targetLanguage": { "path": "/draft/targetLanguages/0" },
-                "displayLabel": "Create Scribo entry"
+                "languagePair": { "path": "/draft/languagePair" },
+                "displayLabel": "Translate and save Scribo entry"
               }
             }
           }
         },
-        { "id": "create-label", "component": "Text", "text": "Create entry" }
+        {
+          "id": "create-label",
+          "component": "Text",
+          "text": "Translate & save"
+        }
       ]
     }
   ],
   "actions": [
     {
       "id": "create-entry",
-      "method": "scribo.entries.create",
+      "method": "scribo.native.createTranslated",
       "params": {
         "title": { "$context": "title" },
         "content": { "$context": "content" },
-        "sourceLanguage": { "$context": "sourceLanguage" },
-        "targetLanguage": { "$context": "targetLanguage" }
+        "languagePair": { "$context": "languagePair" }
       },
       "risk": "important",
       "refreshRoute": "documents",
-      "successMessage": "Journal entry created."
+      "successMessage": "Entry saved; translation status refreshed."
     },
     {
       "id": "update-entry",
+      "method": "scribo.native.updateTranslated",
+      "params": {
+        "id": { "$context": "documentId" },
+        "title": { "$context": "title" },
+        "content": { "$context": "content" }
+      },
+      "risk": "important",
+      "refreshRoute": "document",
+      "successMessage": "Entry saved; translation status refreshed."
+    },
+    {
+      "id": "save-entry-only",
       "method": "scribo.entries.update",
       "params": {
         "id": { "$context": "documentId" },
@@ -488,7 +546,15 @@
       },
       "risk": "important",
       "refreshRoute": "document",
-      "successMessage": "Journal entry updated."
+      "successMessage": "Entry saved without retranslation."
+    },
+    {
+      "id": "retry-translation",
+      "method": "scribo.native.retryTranslation",
+      "params": { "id": { "$context": "documentId" } },
+      "risk": "important",
+      "refreshRoute": "document",
+      "successMessage": "Translation retry finished."
     },
     {
       "id": "delete-entry",
@@ -496,16 +562,21 @@
       "params": { "id": { "$context": "documentId" } },
       "risk": "destructive",
       "refreshRoute": "documents",
+      "successMessage": "Journal entry deleted.",
       "confirmation": {
-        "title": "Delete this journal entry?",
-        "message": "This permanently deletes the original writing, translation, and language metadata from this workspace. This cannot be undone.",
+        "title": ["Delete “", { "$context": "documentTitle" }, "”?"],
+        "message": [
+          "This permanently deletes “",
+          { "$context": "documentTitle" },
+          "”, its translation, and language metadata."
+        ],
         "confirmLabel": "Delete Entry"
-      },
-      "successMessage": "Journal entry deleted."
+      }
     }
   ],
   "limitations": [
-    "Mobile editing uses plain Markdown and preserves the prior translation; rich preview, translation refresh, and ElevenLabs playback remain in the desktop app.",
-    "The mobile create form offers four common language choices; existing entries in every supported language remain readable."
+    "Mobile uses plain Markdown fields; rich preview and formatting tools remain desktop-only.",
+    "Dictionary lookup and ElevenLabs spoken playback remain desktop-only.",
+    "The mobile language-pair picker currently includes English, French, Spanish, and German; existing entries in every supported language remain readable."
   ]
 }

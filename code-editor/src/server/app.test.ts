@@ -153,6 +153,8 @@ describe('Code drive contract', () => {
     const recentRoot = path.join(tempDir, 'recent-project')
     await fs.mkdir(recentRoot, { recursive: true })
     await fs.writeFile(path.join(recentRoot, 'README.md'), '# Recent')
+    await fs.mkdir(path.join(recentRoot, 'src'), { recursive: true })
+    await fs.writeFile(path.join(recentRoot, 'src', 'index.ts'), 'export {}')
     await app.request('/api/config', {
       method: 'POST',
       headers: {
@@ -179,7 +181,10 @@ describe('Code drive contract', () => {
       limit: 80,
     })
     await expect(json(response)).resolves.toMatchObject({
-      result: [{ name: 'README.md', relativePath: 'README.md' }],
+      result: [
+        { name: 'README.md', relativePath: 'README.md' },
+        { name: 'index.ts', relativePath: 'src/index.ts' },
+      ],
     })
 
     const projects = (await (
@@ -205,10 +210,30 @@ describe('Code drive contract', () => {
       nativeProjection: true,
     })
     const nativeBody = (await nativeInventory.json()) as {
-      result: { files: Array<{ name: string; path?: string }> }
+      result: {
+        files: Array<{ name: string; path?: string }>
+        folders: Array<{
+          title: string
+          files: Array<{ relativePath: string; projectId: string }>
+        }>
+      }
     }
     expect(nativeBody.result.files[0]?.name).toBe('README.md')
     expect(nativeBody.result.files[0]?.path).toBeUndefined()
+    expect(nativeBody.result.folders).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ title: 'Project Root' }),
+        expect.objectContaining({
+          title: 'src',
+          files: [
+            expect.objectContaining({
+              relativePath: 'src/index.ts',
+              projectId: project.id,
+            }),
+          ],
+        }),
+      ]),
+    )
     expect(JSON.stringify(nativeBody)).not.toContain(recentRoot)
 
     const nativeFile = await rpc('code-editor.native.file.read', {

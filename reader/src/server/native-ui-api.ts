@@ -8,6 +8,8 @@ import {
   getProgress,
   getSettings,
   listBooks,
+  moveBook,
+  readFolders,
   saveSettings,
   searchBook,
   seedDefaultBooks,
@@ -24,6 +26,9 @@ const NATIVE_SPEED_SEGMENT_WORDS = 1_200
 
 const nativeRouteSchema = z.enum([
   'library',
+  'folders',
+  'library-search',
+  'move-book',
   'chapters',
   'read',
   'speed',
@@ -37,6 +42,7 @@ export const nativeReadParamsSchema = z
   .object({
     route: nativeRouteSchema,
     bookId: z.string().min(1).optional(),
+    folderId: z.string().min(1).optional(),
     chapterIndex: z.number().int().nonnegative().optional(),
     page: z.number().int().nonnegative().optional(),
     wordIndex: z.number().int().nonnegative().optional(),
@@ -46,7 +52,10 @@ export const nativeReadParamsSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    if (value.route !== 'library' && !value.bookId) {
+    if (
+      !['library', 'folders', 'library-search'].includes(value.route) &&
+      !value.bookId
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['bookId'],
@@ -93,14 +102,21 @@ export const nativeReadParamsSchema = z
         message: 'autoplay is only supported by the speed route.',
       })
     }
-    if (value.route === 'search' && !value.query) {
+    if (
+      (value.route === 'search' || value.route === 'library-search') &&
+      !value.query
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['query'],
         message: 'query is required for search results.',
       })
     }
-    if (value.route !== 'search' && value.query !== undefined) {
+    if (
+      value.route !== 'search' &&
+      value.route !== 'library-search' &&
+      value.query !== undefined
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['query'],
@@ -108,6 +124,29 @@ export const nativeReadParamsSchema = z
       })
     }
   })
+
+export const nativeMoveBookParamsSchema = z
+  .object({
+    bookId: z.string().min(1),
+    folderId: z.string().min(1).nullable(),
+  })
+  .strict()
+
+const readerFontSchema = z.enum(['serif', 'sans', 'mono', 'dyslexic'])
+const readerThemeSchema = z.enum([
+  'system',
+  'paper',
+  'sepia',
+  'slate',
+  'dark',
+  'night',
+])
+const readerFontInputSchema = z
+  .union([readerFontSchema, z.array(readerFontSchema).length(1)])
+  .transform((value) => (Array.isArray(value) ? value[0] : value))
+const readerThemeInputSchema = z
+  .union([readerThemeSchema, z.array(readerThemeSchema).length(1)])
+  .transform((value) => (Array.isArray(value) ? value[0] : value))
 
 export const nativeMutateParamsSchema = z.discriminatedUnion('action', [
   z
@@ -125,17 +164,18 @@ export const nativeMutateParamsSchema = z.discriminatedUnion('action', [
   z
     .object({
       action: z.literal('saveSettings'),
-      font: z.enum(['serif', 'sans', 'mono', 'dyslexic']),
+      font: readerFontInputSchema,
       fontSize: z.number().min(14).max(30),
       lineHeight: z.number().min(1.3).max(2.2),
       horizontalMargin: z.number().min(12).max(44),
-      theme: z.enum(['system', 'paper', 'sepia', 'slate', 'dark', 'night']),
+      theme: readerThemeInputSchema,
     })
     .strict(),
 ])
 
 export type NativeReadParams = z.infer<typeof nativeReadParamsSchema>
 export type NativeMutateParams = z.infer<typeof nativeMutateParamsSchema>
+export type NativeMoveBookParams = z.infer<typeof nativeMoveBookParamsSchema>
 
 export class NativeReaderError extends Error {
   constructor(
@@ -218,6 +258,8 @@ async function nativeBookCard(dataDir: string, book: BookSummary) {
     coverImageUrl: await nativeCoverPath(dataDir, book),
     subtitle: `${percentLabel(progress)} · ${chapterLabel}`,
     badge: book.format.toUpperCase(),
+    chapterIndex: Math.max(0, progress?.chapterIndex ?? 0),
+    wordIndex: Math.max(0, progress?.wordIndex ?? 0),
   }
 }
 
@@ -227,23 +269,48 @@ async function requireBook(dataDir: string, bookId: string) {
   return book
 }
 
-async function projectLibrary(dataDir: string, limit = MAX_NATIVE_BOOKS) {
+async function projectLibrary(
+  dataDir: string,
+  limit = MAX_NATIVE_BOOKS,
+  folderId?: string,
+) {
   await seedDefaultBooks(dataDir)
   const books = await listBooks(dataDir)
-  const visible = books.slice(0, limit)
+  const folders = await readFolders(dataDir)
+  const folder = folderId
+    ? folders.find((item) => item.id === folderId)
+    : undefined
+  if (folderId && !folder)
+    throw new NativeReaderError('book_not_found', 'Folder not found')
+  const filtered = folder
+    ? books.filter((book) => folder.bookIds.includes(book.id))
+    : books
+  const visible = filtered.slice(0, limit)
   const started = books.filter((book) => (book.progress?.percent ?? 0) > 0)
   const completed = books.filter((book) => (book.progress?.percent ?? 0) >= 1)
+  const current = started[0]
   return {
-    summary: `${plural(books.length, 'book')} · ${plural(started.length, 'in progress', 'in progress')}`,
+    title: folder?.name ?? 'Your library',
+    summary: `${plural(filtered.length, 'book')} · ${plural(started.length, 'in progress', 'in progress')}`,
+    continueBooks: current ? [await nativeBookCard(dataDir, current)] : [],
+    continueEmptyStates: current
+      ? []
+      : [
+          {
+            title: 'Choose a book to begin',
+            description:
+              'Your most recently saved reading position will appear here.',
+          },
+        ],
     books: await Promise.all(
       visible.map((book) => nativeBookCard(dataDir, book)),
     ),
     truncationNotice:
-      books.length > visible.length
+      filtered.length > visible.length
         ? `Showing the ${visible.length} most recently read books. Open Reader on desktop to manage the full library.`
         : '',
     libraryNotices:
-      books.length > 0
+      filtered.length > 0
         ? [
             {
               title:
@@ -256,15 +323,93 @@ async function projectLibrary(dataDir: string, limit = MAX_NATIVE_BOOKS) {
           ]
         : [],
     emptyStates:
-      books.length === 0
+      filtered.length === 0
         ? [
             {
               title: 'Your library is empty',
-              description:
-                'Import an EPUB or text file from Reader on desktop.',
+              description: folder
+                ? 'Move a book here from its library menu.'
+                : 'Import an EPUB or text file from Reader on desktop.',
             },
           ]
         : [],
+  }
+}
+
+async function projectFolders(dataDir: string) {
+  const folders = await readFolders(dataDir)
+  const visible = folders.slice(0, 16)
+  return {
+    folders: visible.map((folder) => ({
+      id: folder.id,
+      title: folder.name,
+      subtitle: plural(folder.bookIds.length, 'book'),
+    })),
+    emptyStates:
+      visible.length === 0
+        ? [
+            {
+              title: 'No folders yet',
+              description:
+                'Create and reorder folders in Reader on desktop, then move books here on iPhone.',
+            },
+          ]
+        : [],
+    truncationNotice:
+      folders.length > visible.length
+        ? `Showing 16 of ${folders.length} folders.`
+        : '',
+  }
+}
+
+async function projectLibrarySearch(dataDir: string, query: string) {
+  await seedDefaultBooks(dataDir)
+  const normalized = query.trim().toLocaleLowerCase()
+  const books = (await listBooks(dataDir)).filter((book) =>
+    [book.title, book.author]
+      .filter(Boolean)
+      .join(' ')
+      .toLocaleLowerCase()
+      .includes(normalized),
+  )
+  const visible = books.slice(0, MAX_NATIVE_BOOKS)
+  return {
+    summary: `${plural(books.length, 'book')} found`,
+    books: await Promise.all(
+      visible.map((book) => nativeBookCard(dataDir, book)),
+    ),
+    emptyStates:
+      visible.length === 0
+        ? [
+            {
+              title: 'No matching books',
+              description: 'Try another title or author.',
+            },
+          ]
+        : [],
+    truncationNotice:
+      books.length > visible.length
+        ? `Showing 16 of ${books.length} matching books.`
+        : '',
+  }
+}
+
+async function projectMoveBook(dataDir: string, bookId: string) {
+  const book = await requireBook(dataDir, bookId)
+  const folders = await readFolders(dataDir)
+  return {
+    bookId: book.id,
+    title: book.title,
+    destinations: [
+      { bookId: book.id, folderId: null, label: 'Library' },
+      ...folders.slice(0, 16).map((folder) => ({
+        bookId: book.id,
+        folderId: folder.id,
+        label: folder.name,
+      })),
+    ],
+    truncationNotice:
+      folders.length > 16 ? `Showing 16 of ${folders.length} folders.` : '',
   }
 }
 
@@ -297,6 +442,8 @@ async function projectChapters(dataDir: string, bookId: string) {
     descriptionSections: book.description?.trim() ? [{}] : [],
     progress: progress?.percent ?? 0,
     progressLabel: percentLabel(progress),
+    currentChapterIndex: current,
+    currentWordIndex: resumeWordIndex,
     resumeDestinations:
       book.chapters.length > 0
         ? [
@@ -395,7 +542,7 @@ async function projectRead(
       bookId: book.id,
       chapterIndex: selectedChapter,
       wordIndex: (resolvedPage - 1) * NATIVE_PAGE_WORDS,
-      label: 'Previous',
+      label: '‹ Previous',
     })
   } else if (selectedChapter > 0) {
     const previous = await getChapter(dataDir, book.id, selectedChapter - 1)
@@ -407,7 +554,7 @@ async function projectRead(
       bookId: book.id,
       chapterIndex: selectedChapter - 1,
       wordIndex: (previousPageCount - 1) * NATIVE_PAGE_WORDS,
-      label: 'Previous',
+      label: '‹ Previous',
     })
   }
 
@@ -417,14 +564,14 @@ async function projectRead(
       bookId: book.id,
       chapterIndex: selectedChapter,
       wordIndex: (resolvedPage + 1) * NATIVE_PAGE_WORDS,
-      label: 'Next',
+      label: 'Next ›',
     })
   } else if (selectedChapter + 1 < book.chapters.length) {
     nextPages.push({
       bookId: book.id,
       chapterIndex: selectedChapter + 1,
       wordIndex: 0,
-      label: 'Next',
+      label: 'Next ›',
     })
   }
 
@@ -449,15 +596,12 @@ async function projectRead(
     overallProgress,
     wordIndex,
     readerFont: settings.font,
+    readerFontSelection: [settings.font],
     readerFontSize: settings.fontSize,
     readerLineHeight: settings.lineHeight,
     readerHorizontalMargin: settings.nativeHorizontalMargin,
     readerTheme: settings.theme,
-    savedPositionLabel:
-      progress?.chapterIndex === selectedChapter &&
-      progress.wordIndex === wordIndex
-        ? 'This page is your saved position.'
-        : 'Save this page to continue here on any Reader surface.',
+    readerThemeSelection: [settings.theme],
     saveActions:
       progress?.chapterIndex === selectedChapter &&
       progress.wordIndex === wordIndex
@@ -701,7 +845,13 @@ export async function projectNativeReader(
 ) {
   switch (params.route) {
     case 'library':
-      return projectLibrary(dataDir, params.limit)
+      return projectLibrary(dataDir, params.limit, params.folderId)
+    case 'folders':
+      return projectFolders(dataDir)
+    case 'library-search':
+      return projectLibrarySearch(dataDir, params.query!)
+    case 'move-book':
+      return projectMoveBook(dataDir, params.bookId!)
     case 'chapters':
       return projectChapters(dataDir, params.bookId!)
     case 'read':
@@ -728,6 +878,30 @@ export async function projectNativeReader(
       return projectMetadata(dataDir, params.bookId!)
     case 'status':
       return projectStatus(dataDir, params.bookId!)
+  }
+}
+
+export async function moveNativeBook(
+  dataDir: string,
+  params: NativeMoveBookParams,
+) {
+  await moveBook(dataDir, params.bookId, params.folderId)
+  const folders = await readFolders(dataDir)
+  const folder = params.folderId
+    ? folders.find((item) => item.id === params.folderId)
+    : undefined
+  return {
+    ok: true,
+    bookId: params.bookId,
+    folderId: params.folderId,
+    notices: [
+      {
+        title: 'Book moved',
+        message: folder
+          ? `Moved to ${folder.name}.`
+          : 'Moved to the main library.',
+      },
+    ],
   }
 }
 

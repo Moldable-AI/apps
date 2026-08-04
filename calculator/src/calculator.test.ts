@@ -101,6 +101,45 @@ assert.deepEqual(nativeCalculation.result.resultPanels, [
 ])
 assert.equal(nativeCalculation.result.successNotices[0]?.title, 'Calculated')
 
+const nativeConvertViewResponse = await app.fetch(
+  new Request('http://calculator.test/api/moldable/rpc', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      method: 'calculator.ui.read',
+      params: { view: 'convert' },
+    }),
+  }),
+)
+assert.equal(nativeConvertViewResponse.status, 200)
+const nativeConvertView = (await nativeConvertViewResponse.json()) as {
+  result: {
+    conversionOptions: Array<{ value: string; label: string }>
+    draft: { value: number; conversionPair: string[] }
+  }
+}
+assert.equal(nativeConvertView.result.conversionOptions.length, 6)
+assert.deepEqual(nativeConvertView.result.draft, {
+  value: 1,
+  conversionPair: ['length-km-mi'],
+})
+
+const nativeConversionResponse = await app.fetch(
+  new Request('http://calculator.test/api/moldable/rpc', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      method: 'calculator.convert.units',
+      params: { value: 1, pair: 'length-km-mi', record: false },
+    }),
+  }),
+)
+assert.equal(nativeConversionResponse.status, 200)
+const nativeConversion = (await nativeConversionResponse.json()) as {
+  result: { formatted: string }
+}
+assert.match(nativeConversion.result.formatted, /mi$/)
+
 const [nativePackageText, manifestText] = await Promise.all([
   fs.readFile(path.join(process.cwd(), 'native-ui.json'), 'utf8'),
   fs.readFile(path.join(process.cwd(), 'moldable.json'), 'utf8'),

@@ -317,13 +317,13 @@ describe('affirmations RPC', () => {
     })
     const body = (await response.json()) as {
       ok: boolean
-      result: { favoritesValue: string; streakValue: string }
+      result: { streakCaptions: Array<{ text: string }> }
     }
 
     expect(response.status).toBe(200)
     expect(body).toMatchObject({
       ok: true,
-      result: { favoritesValue: '1', streakValue: '4' },
+      result: { streakCaptions: [{ text: 'Day 4' }] },
     })
   })
 
