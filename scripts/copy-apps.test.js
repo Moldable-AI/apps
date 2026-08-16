@@ -118,6 +118,30 @@ test('--patch bumps new apps from their copied source manifest version', () => {
   )
 })
 
+test('copies mobile release bundles while excluding disposable build and runtime caches', () => {
+  const fixture = makeFixture()
+  const sourceApp = writeApp(fixture.source, 'notes')
+  mkdirSync(join(sourceApp, 'dist-mobile'), { recursive: true })
+  mkdirSync(join(sourceApp, 'dist'), { recursive: true })
+  mkdirSync(join(sourceApp, '.tmp', 'node-compile-cache'), { recursive: true })
+  writeFileSync(join(sourceApp, 'dist-mobile', 'index.html'), 'mobile bundle\n')
+  writeFileSync(join(sourceApp, 'dist', 'index.html'), 'desktop build\n')
+  writeFileSync(
+    join(sourceApp, '.tmp', 'node-compile-cache', 'compiled'),
+    'machine cache\n',
+  )
+
+  runCopy(fixture, ['notes'])
+
+  const targetApp = join(fixture.target, 'notes')
+  assert.equal(
+    readFileSync(join(targetApp, 'dist-mobile', 'index.html'), 'utf-8'),
+    'mobile bundle\n',
+  )
+  assert.equal(existsSync(join(targetApp, 'dist')), false)
+  assert.equal(existsSync(join(targetApp, '.tmp')), false)
+})
+
 test('--patch preserves the target version when only versions changed', () => {
   const fixture = makeFixture()
   writeApp(fixture.source, 'notes', { version: '0.4.0' }, { version: '7.7.7' })

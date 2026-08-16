@@ -54,6 +54,7 @@ const ALWAYS_EXCLUDE = [
   'build',
   'coverage',
   '.turbo',
+  '.tmp',
   '.moldable.port',
   '.moldable.instances.json',
   '.moldable.install.json',

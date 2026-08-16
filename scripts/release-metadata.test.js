@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -73,4 +74,27 @@ test('manifest hashing ignores installer metadata and JSON key order', () => {
 
   const after = computeAppFileHashes(appDir)['moldable.json']
   assert.equal(after, before)
+})
+
+test('manifest hashing skips dependency and runtime directories before dereferencing entries', () => {
+  const appDir = makeApp()
+  mkdirSync(join(appDir, 'node_modules'), { recursive: true })
+  mkdirSync(join(appDir, '.tmp', 'node-compile-cache'), { recursive: true })
+  symlinkSync(
+    join(appDir, 'missing-optional-package'),
+    join(appDir, 'node_modules', 'missing-optional-package'),
+  )
+  writeFileSync(
+    join(appDir, '.tmp', 'node-compile-cache', 'compiled'),
+    'machine cache\n',
+  )
+
+  const hashes = computeAppFileHashes(appDir)
+
+  assert.equal(
+    Object.keys(hashes).some(
+      (file) => file.startsWith('node_modules/') || file.startsWith('.tmp/'),
+    ),
+    false,
+  )
 })

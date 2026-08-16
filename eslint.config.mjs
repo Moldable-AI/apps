@@ -52,6 +52,8 @@ export default tseslint.config(
       '**/out/**',
       'dist/**',
       '**/dist/**',
+      'dist-mobile/**',
+      '**/dist-mobile/**',
       'coverage/**',
       '**/coverage/**',
       '*.config.cjs',

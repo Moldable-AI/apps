@@ -27,6 +27,7 @@ const RUNTIME_DIRECTORIES = new Set([
   '.next',
   '.turbo',
   '.vite',
+  '.tmp',
 ])
 
 function canonicalizeJson(value) {
@@ -59,15 +60,15 @@ export function computeAppFileHashes(appDir, manifestOverride) {
   const visit = (dir) => {
     for (const entry of readdirSync(dir).sort()) {
       const fullPath = join(dir, entry)
+      const relativePath = relative(appDir, fullPath).split('\\').join('/')
+      if (shouldSkipHashPath(relativePath)) continue
+
       const stat = statSync(fullPath)
       if (stat.isDirectory()) {
         visit(fullPath)
         continue
       }
       if (!stat.isFile()) continue
-
-      const relativePath = relative(appDir, fullPath).split('\\').join('/')
-      if (shouldSkipHashPath(relativePath)) continue
 
       const bytes =
         relativePath === 'moldable.json'
