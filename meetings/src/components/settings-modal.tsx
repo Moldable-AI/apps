@@ -79,7 +79,7 @@ export function SettingsModal({
 }: SettingsModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-border/80 bg-background top-[calc(50%_-_var(--chat-safe-padding,0px)/2)] !flex max-h-[calc(100dvh_-_var(--chat-safe-padding,0px)_-_2rem)] !w-[min(960px,calc(100vw_-_2rem))] !max-w-[min(960px,calc(100vw_-_2rem))] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:!max-w-[min(960px,calc(100vw_-_2rem))]">
+      <DialogContent className="meetings-settings-dialog border-border/80 bg-background !flex max-h-[calc(100dvh_-_var(--chat-safe-padding,0px)_-_2rem)] !w-[min(960px,calc(100vw_-_2rem))] !max-w-[min(960px,calc(100vw_-_2rem))] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:!max-w-[min(960px,calc(100vw_-_2rem))]">
         <DialogHeader className="border-border/80 border-b px-6 py-5">
           <DialogTitle className="font-serif text-2xl font-normal leading-none tracking-normal">
             Preferences
@@ -99,7 +99,7 @@ export function SettingsModal({
                       : 'Choose what Meetings listens to when a meeting starts'
                   }
                 >
-                  <div className="border-border bg-muted/35 dark:bg-muted/25 grid w-80 grid-cols-3 rounded-full border p-0.5">
+                  <div className="meetings-audio-source border-border bg-muted/35 dark:bg-muted/25 grid w-80 grid-cols-3 rounded-full border p-0.5">
                     <Button
                       type="button"
                       size="sm"
@@ -291,7 +291,7 @@ function PreferenceRow({
   return (
     <div
       className={cn(
-        'meetings-dashed-separator flex min-h-20 items-start gap-4 px-4 py-4',
+        'meetings-preference-row flex min-h-20 items-start gap-4 px-4 py-4',
         className,
       )}
     >
@@ -306,7 +306,9 @@ function PreferenceRow({
           {description}
         </div>
       </div>
-      <div className="flex shrink-0 items-start">{children}</div>
+      <div className="meetings-preference-control flex shrink-0 items-start">
+        {children}
+      </div>
     </div>
   )
 }

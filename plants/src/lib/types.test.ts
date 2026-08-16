@@ -23,6 +23,18 @@ describe('watering schedule helpers', () => {
     expect(nextDueAt(plant({ waterIntervalDays: 0 }))).toBeNull()
   })
 
+  it('pauses watering for memorial plants without erasing their cadence', () => {
+    const memorial = plant({
+      lifeStatus: 'deceased',
+      deceasedAt: '2026-08-04T12:00:00.000Z',
+      waterIntervalDays: 7,
+    })
+    expect(currentWaterIntervalDays(memorial)).toBeNull()
+    expect(nextDueAt(memorial)).toBeNull()
+    expect(dueState(memorial)).toBe('unknown')
+    expect(memorial.waterIntervalDays).toBe(7)
+  })
+
   it('uses lastWateredAt as the due-date base when present', () => {
     expect(
       nextDueAt(

@@ -1,9 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { AppErrorBoundary } from '@moldable-ai/ui'
 import {
-  AppErrorBoundary,
-  AppFrame,
   AppFrameContent,
+  AppShell,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
@@ -14,17 +14,23 @@ import { QueryProvider } from './query-provider'
 
 installMoldableFrameLifecycle()
 
+const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary appName="Artifacts">
-      <ThemeProvider sidebarStyle="floating">
+      <ThemeProvider
+        sidebarStyle={isMobileWeb ? 'platform' : 'floating'}
+        platform={isMobileWeb ? 'ios' : 'macos'}
+        platformVersion={isMobileWeb ? '26' : '27'}
+      >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppFrame nativeMaterial={{ background: true }}>
+            <AppShell title="Artifacts" nativeMaterial={{ background: true }}>
               <AppFrameContent scrollable={false} chatSafe={false}>
                 <App />
               </AppFrameContent>
-            </AppFrame>
+            </AppShell>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

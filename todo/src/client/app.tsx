@@ -1,10 +1,13 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import { ListFilter, Loader2 } from 'lucide-react'
+import { ListFilter } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AppHeader,
   Button,
+  DesktopOnly,
+  MoldableLoadingScreen,
   ScrollArea,
   resetMoldableNavigation,
   useMoldableCommands,
@@ -307,8 +310,8 @@ export default function Home() {
 
   if (isLoading) {
     return (
-      <div className="bg-background flex h-screen items-center justify-center">
-        <Loader2 className="text-muted-foreground size-8 animate-spin" />
+      <div className="bg-background flex h-screen">
+        <MoldableLoadingScreen label="Loading tasks" />
       </div>
     )
   }
@@ -325,34 +328,56 @@ export default function Home() {
   }
 
   return (
-    <div className="bg-background flex h-screen flex-col">
+    <div className="todo-app bg-background flex h-screen flex-col">
+      <AppHeader
+        title="Todo"
+        description={`${activeTodoCount} active, ${completedTodoCount} completed`}
+        desktop={false}
+        mobileControls={
+          <div className="border-border flex w-full items-center gap-1 rounded-lg border p-1">
+            {(['all', 'active', 'completed'] as const).map((f) => (
+              <Button
+                key={f}
+                variant={filter === f ? 'secondary' : 'ghost'}
+                size="sm"
+                onClick={() => setFilter(f)}
+                className="flex-1 cursor-pointer capitalize"
+              >
+                {f}
+              </Button>
+            ))}
+          </div>
+        }
+      />
       {/* Header */}
-      <header className="border-border flex items-center justify-between border-b px-6 py-4">
-        <div>
-          <h1 className="text-xl font-semibold">Todos</h1>
-          <p className="text-muted-foreground text-sm">
-            {activeTodoCount} active, {completedTodoCount} completed
-          </p>
-        </div>
+      <DesktopOnly>
+        <header className="border-border flex items-center justify-between border-b px-6 py-4">
+          <div>
+            <h1 className="text-xl font-semibold">Todos</h1>
+            <p className="text-muted-foreground text-sm">
+              {activeTodoCount} active, {completedTodoCount} completed
+            </p>
+          </div>
 
-        {/* Filter buttons */}
-        <div className="border-border flex items-center gap-1 rounded-lg border p-1">
-          {(['all', 'active', 'completed'] as const).map((f) => (
-            <Button
-              key={f}
-              variant={filter === f ? 'secondary' : 'ghost'}
-              size="sm"
-              onClick={() => setFilter(f)}
-              className="cursor-pointer capitalize"
-            >
-              {f}
-            </Button>
-          ))}
-        </div>
-      </header>
+          {/* Filter buttons */}
+          <div className="border-border flex items-center gap-1 rounded-lg border p-1">
+            {(['all', 'active', 'completed'] as const).map((f) => (
+              <Button
+                key={f}
+                variant={filter === f ? 'secondary' : 'ghost'}
+                size="sm"
+                onClick={() => setFilter(f)}
+                className="cursor-pointer capitalize"
+              >
+                {f}
+              </Button>
+            ))}
+          </div>
+        </header>
+      </DesktopOnly>
 
       {/* Main content */}
-      <main className="flex min-h-0 flex-1 flex-col overflow-hidden pt-6">
+      <main className="todo-content flex min-h-0 flex-1 flex-col overflow-hidden pt-6">
         <div className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col px-6">
           {/* Add todo form */}
           <div className="mb-4">

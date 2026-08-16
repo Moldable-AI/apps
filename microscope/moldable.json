@@ -1,7 +1,11 @@
 {
   "name": "Microscope",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "nativeUI": "native-ui.json",
+  "mobile": {
+    "type": "mobile-web",
+    "path": "dist-mobile"
+  },
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Explore the natural world through generated images, transparent 2D relief layers, procedural 3D models, and optional fal Hunyuan3D or Tripo renders.",
@@ -10,7 +14,13 @@
   "icon": "🔬",
   "iconPath": "public/icon.png",
   "category": "education",
-  "tags": ["science", "learning", "images", "gpt-image-2", "3d"],
+  "tags": [
+    "science",
+    "learning",
+    "images",
+    "gpt-image-2",
+    "3d"
+  ],
   "aliases": [
     "magic scope",
     "science explorer",
@@ -18,8 +28,8 @@
     "microscope"
   ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.41",
-    "@moldable-ai/storage": "^0.1.6"
+    "@moldable-ai/ui": "^0.2.53",
+    "@moldable-ai/storage": "^0.1.7"
   },
   "env": [],
   "appApi": {
@@ -49,7 +59,10 @@
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "microscope.generate",
@@ -63,17 +76,28 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["medium", "high"]
+                  "enum": [
+                    "medium",
+                    "high"
+                  ]
                 },
                 "modelProvider": {
                   "type": "string",
-                  "enum": ["fal", "tripo"]
+                  "enum": [
+                    "fal",
+                    "tripo"
+                  ]
                 }
               },
-              "required": ["prompt"]
+              "required": [
+                "prompt"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "microscope.materialize",
@@ -87,17 +111,27 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["medium", "high"]
+                  "enum": [
+                    "medium",
+                    "high"
+                  ]
                 },
                 "modelProvider": {
                   "type": "string",
-                  "enum": ["fal", "tripo"]
+                  "enum": [
+                    "fal",
+                    "tripo"
+                  ]
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "microscope.regenerate",
@@ -111,17 +145,28 @@
                 },
                 "modelProvider": {
                   "type": "string",
-                  "enum": ["fal", "tripo"]
+                  "enum": [
+                    "fal",
+                    "tripo"
+                  ]
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["medium", "high"]
+                  "enum": [
+                    "medium",
+                    "high"
+                  ]
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "microscope.regenerateModel",
@@ -135,17 +180,28 @@
                 },
                 "modelProvider": {
                   "type": "string",
-                  "enum": ["fal", "tripo"]
+                  "enum": [
+                    "fal",
+                    "tripo"
+                  ]
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["medium", "high"]
+                  "enum": [
+                    "medium",
+                    "high"
+                  ]
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "microscope.retryBackground",
@@ -159,17 +215,28 @@
                 },
                 "modelProvider": {
                   "type": "string",
-                  "enum": ["fal", "tripo"]
+                  "enum": [
+                    "fal",
+                    "tripo"
+                  ]
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["medium", "high"]
+                  "enum": [
+                    "medium",
+                    "high"
+                  ]
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "microscope.cancel",
@@ -182,10 +249,15 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "microscope.move",
@@ -201,11 +273,17 @@
                   "type": "string"
                 }
               },
-              "required": ["id", "categoryId"],
+              "required": [
+                "id",
+                "categoryId"
+              ],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "microscope.delete",
@@ -218,25 +296,34 @@
                   "type": "string"
                 }
               },
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "additionalProperties": false
             },
             "risk": "destructive",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "microscope.prompts",
             "name": "Prompt ideas",
             "description": "Return sample prompts and category metadata for chat-driven exploration.",
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "microscope.settings",
             "name": "Read settings",
             "description": "Return Microscope settings including the selected 3D model provider and default quality.",
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "microscope.updateSettings",
@@ -247,17 +334,28 @@
               "properties": {
                 "modelProvider": {
                   "type": "string",
-                  "enum": ["fal", "tripo"]
+                  "enum": [
+                    "fal",
+                    "tripo"
+                  ]
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["medium", "high"]
+                  "enum": [
+                    "medium",
+                    "high"
+                  ]
                 }
               },
-              "required": ["modelProvider", "quality"]
+              "required": [
+                "modelProvider",
+                "quality"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           }
         ]
       },
@@ -275,7 +373,9 @@
               "properties": {}
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "microscope.ui.navigate",
@@ -286,7 +386,11 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["library", "category", "entry"]
+                  "enum": [
+                    "library",
+                    "category",
+                    "entry"
+                  ]
                 },
                 "entityId": {
                   "type": "string",
@@ -298,11 +402,15 @@
                   "additionalProperties": false
                 }
               },
-              "required": ["view"],
+              "required": [
+                "view"
+              ],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "microscope.ui.openEntry",
@@ -315,11 +423,15 @@
                   "type": "string"
                 }
               },
-              "required": ["entryId"],
+              "required": [
+                "entryId"
+              ],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "microscope.ui.read",
@@ -330,7 +442,11 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["library", "category", "entry"]
+                  "enum": [
+                    "library",
+                    "category",
+                    "entry"
+                  ]
                 },
                 "entityId": {
                   "type": "string"
@@ -342,7 +458,10 @@
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           }
         ]
       }

@@ -29,6 +29,8 @@ import {
 } from 'react'
 import { MarkdownEditor } from '@moldable-ai/editor'
 import {
+  AppHeader,
+  DesktopOnly,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -96,6 +98,7 @@ export function ProjectEditorScreen({
   onSubmit: (form: ProjectFormState) => void
 }) {
   const [form, setForm] = useState<ProjectFormState>(emptyProjectForm)
+  const formRef = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
     setForm(project ? projectToForm(project) : emptyProjectForm())
@@ -104,8 +107,23 @@ export function ProjectEditorScreen({
   const submitLabel = mode === 'edit' ? 'Save Changes' : 'Create Project'
 
   return (
-    <div className="mx-auto max-w-7xl p-6">
+    <div className="tasks-editor mx-auto max-w-7xl p-6">
+      <AppHeader
+        title={mode === 'edit' && project ? project.name : 'New Project'}
+        back={onCancel}
+        desktop={false}
+        actions={[
+          {
+            id: 'tasks.save-project',
+            icon: Save,
+            label: submitLabel,
+            disabled: isPending || !form.name.trim(),
+            onPress: () => formRef.current?.requestSubmit(),
+          },
+        ]}
+      />
       <form
+        ref={formRef}
         id="project-form"
         className="space-y-6"
         onSubmit={(event: FormEvent) => {
@@ -407,6 +425,7 @@ export function TaskEditorScreen({
   onSubmit: (form: TaskFormState) => void
 }) {
   const [form, setForm] = useState<TaskFormState>(emptyTaskForm)
+  const formRef = useRef<HTMLFormElement>(null)
   const statusMeta = STATUS_META[form.status]
   const StatusIcon = statusMeta.icon
   const submitLabel = mode === 'edit' ? 'Save Changes' : 'Create Task'
@@ -416,8 +435,23 @@ export function TaskEditorScreen({
   }, [task])
 
   return (
-    <div className="mx-auto max-w-7xl p-6">
+    <div className="tasks-editor mx-auto max-w-7xl p-6">
+      <AppHeader
+        title={mode === 'edit' && task ? task.title : 'New Task'}
+        back={onCancel}
+        desktop={false}
+        actions={[
+          {
+            id: 'tasks.save-task',
+            icon: Save,
+            label: submitLabel,
+            disabled: isPending || !form.title.trim(),
+            onPress: () => formRef.current?.requestSubmit(),
+          },
+        ]}
+      />
       <form
+        ref={formRef}
         id="task-form"
         className="space-y-6"
         onSubmit={(event: FormEvent) => {
@@ -641,101 +675,125 @@ export function TaskDetailScreen({
   }
 
   return (
-    <div className="mx-auto max-w-7xl p-6">
-      <div className="mb-6 flex items-center gap-2 text-sm">
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-        >
-          {project.name}
-        </button>
-        <span className="text-muted-foreground/50">/</span>
-        <button
-          type="button"
-          onClick={onBack}
-          className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
-        >
-          Tasks
-        </button>
-        <span className="text-muted-foreground/50">/</span>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={async () => {
-                await navigator.clipboard.writeText(displayId)
-              }}
-              className="text-foreground hover:bg-accent cursor-pointer rounded-sm px-1 py-0.5 transition-colors"
-            >
-              {displayId}
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>Click to copy</TooltipContent>
-        </Tooltip>
-      </div>
+    <div className="tasks-detail mx-auto max-w-7xl p-6">
+      <AppHeader
+        title={task.title}
+        back={onBack}
+        desktop={false}
+        actions={[
+          {
+            id: 'tasks.edit-task',
+            icon: Pencil,
+            label: 'Edit task',
+            onPress: onEdit,
+          },
+          {
+            id: 'tasks.delete-task',
+            icon: Trash2,
+            label: 'Delete task',
+            placement: 'overflow',
+            onPress: onDeleteTask,
+          },
+        ]}
+      />
+      <DesktopOnly>
+        <div className="mb-6 flex items-center gap-2 text-sm">
+          <button
+            type="button"
+            onClick={onBack}
+            className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+          >
+            {project.name}
+          </button>
+          <span className="text-muted-foreground/50">/</span>
+          <button
+            type="button"
+            onClick={onBack}
+            className="text-muted-foreground hover:text-foreground cursor-pointer transition-colors"
+          >
+            Tasks
+          </button>
+          <span className="text-muted-foreground/50">/</span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(displayId)
+                }}
+                className="text-foreground hover:bg-accent cursor-pointer rounded-sm px-1 py-0.5 transition-colors"
+              >
+                {displayId}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>Click to copy</TooltipContent>
+          </Tooltip>
+        </div>
+      </DesktopOnly>
 
       <div className="space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            {task.title}
-          </h1>
+        <DesktopOnly>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+              {task.title}
+            </h1>
 
-          <div className="flex shrink-0 items-center gap-2">
-            <AppButton
-              type="button"
-              variant="outline"
-              className="gap-2 rounded-xl px-4"
-              onClick={onEdit}
-            >
-              <Pencil className="size-4" />
-              Edit
-            </AppButton>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors"
-                  aria-label="Task actions"
-                >
-                  <MoreVertical className="size-5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={onEdit} className="cursor-pointer">
-                  <Pencil className="mr-2 size-4" />
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() =>
-                    onPatchTask({
-                      status:
-                        task.status === 'completed' ? 'open' : 'completed',
-                    })
-                  }
-                  className="cursor-pointer"
-                >
-                  <CheckCircle2 className="mr-2 size-4" />
-                  {task.status === 'completed' ? 'Reopen task' : 'Mark done'}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => onPatchTask({ status: 'closed' })}
-                  className="cursor-pointer"
-                >
-                  <X className="mr-2 size-4" />
-                  Close task
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={onDeleteTask}
-                  className="text-destructive focus:text-destructive cursor-pointer"
-                >
-                  <Trash2 className="mr-2 size-4" />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div className="flex shrink-0 items-center gap-2">
+              <AppButton
+                type="button"
+                variant="outline"
+                className="gap-2 rounded-xl px-4"
+                onClick={onEdit}
+              >
+                <Pencil className="size-4" />
+                Edit
+              </AppButton>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors"
+                    aria-label="Task actions"
+                  >
+                    <MoreVertical className="size-5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={onEdit} className="cursor-pointer">
+                    <Pencil className="mr-2 size-4" />
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      onPatchTask({
+                        status:
+                          task.status === 'completed' ? 'open' : 'completed',
+                      })
+                    }
+                    className="cursor-pointer"
+                  >
+                    <CheckCircle2 className="mr-2 size-4" />
+                    {task.status === 'completed' ? 'Reopen task' : 'Mark done'}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => onPatchTask({ status: 'closed' })}
+                    className="cursor-pointer"
+                  >
+                    <X className="mr-2 size-4" />
+                    Close task
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={onDeleteTask}
+                    className="text-destructive focus:text-destructive cursor-pointer"
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
-        </div>
+        </DesktopOnly>
 
         <div className="border-border border-b">
           <nav className="-mb-px flex gap-8" aria-label="Task tabs">

@@ -7,6 +7,7 @@ import {
   Plus,
   Tags,
 } from 'lucide-react'
+import { AppHeader } from '@moldable-ai/ui'
 import { formatDate } from '../lib/forms'
 import { AppButton } from './app-button'
 import { activeTaskCount } from '@/shared/task-utils'
@@ -24,58 +25,74 @@ export function ProjectDirectory({
   onSelectProject: (projectId: string) => void
 }) {
   return (
-    <main className="scrollbar-hide bg-background text-foreground h-dvh overflow-y-auto pb-[var(--chat-safe-padding)]">
-      <div className="mx-auto max-w-7xl p-6">
-        <div className="mb-6 flex items-center justify-between gap-3">
-          <h1 className="text-foreground text-base font-semibold">Projects</h1>
-          <AppButton size="sm" className="gap-1.5" onClick={onCreateProject}>
-            <Plus className="size-3.5" />
-            Create Project
-          </AppButton>
-        </div>
+    <>
+      <AppHeader
+        title="Tasks"
+        desktop={false}
+        actions={[
+          {
+            id: 'tasks.create-project',
+            icon: Plus,
+            label: 'Create project',
+            onPress: onCreateProject,
+          },
+        ]}
+      />
+      <main className="tasks-project-directory scrollbar-hide bg-background text-foreground h-dvh overflow-y-auto pb-[var(--chat-safe-padding)]">
+        <div className="mx-auto max-w-7xl p-6">
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <h1 className="text-foreground text-base font-semibold">
+              Projects
+            </h1>
+            <AppButton size="sm" className="gap-1.5" onClick={onCreateProject}>
+              <Plus className="size-3.5" />
+              Create Project
+            </AppButton>
+          </div>
 
-        {isLoading ? (
-          <div className="grid gap-6 md:grid-cols-2">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <div
-                key={index}
-                className="bg-accent h-[118px] rounded-2xl border"
-              />
-            ))}
-          </div>
-        ) : projects.length === 0 ? (
-          <div className="bg-accent rounded-2xl border py-12 text-center">
-            <div className="mx-auto flex max-w-xs flex-col items-center">
-              <div className="bg-primary/10 mb-3 flex size-12 items-center justify-center rounded-xl">
-                <Folder className="text-primary size-6" />
-              </div>
-              <h2 className="text-base font-semibold">No projects yet</h2>
-              <p className="text-muted-foreground mt-1.5 text-sm">
-                Create a project to start organizing tasks.
-              </p>
-              <AppButton
-                size="sm"
-                className="mt-4 gap-1.5"
-                onClick={onCreateProject}
-              >
-                <Plus className="size-3.5" />
-                Create Project
-              </AppButton>
+          {isLoading ? (
+            <div className="grid gap-6 md:grid-cols-2">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="bg-accent h-[118px] rounded-2xl border"
+                />
+              ))}
             </div>
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2">
-            {projects.map((project) => (
-              <ProjectDirectoryCard
-                key={project.id}
-                project={project}
-                onSelectProject={onSelectProject}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </main>
+          ) : projects.length === 0 ? (
+            <div className="bg-accent rounded-2xl border py-12 text-center">
+              <div className="mx-auto flex max-w-xs flex-col items-center">
+                <div className="bg-primary/10 mb-3 flex size-12 items-center justify-center rounded-xl">
+                  <Folder className="text-primary size-6" />
+                </div>
+                <h2 className="text-base font-semibold">No projects yet</h2>
+                <p className="text-muted-foreground mt-1.5 text-sm">
+                  Create a project to start organizing tasks.
+                </p>
+                <AppButton
+                  size="sm"
+                  className="mt-4 gap-1.5"
+                  onClick={onCreateProject}
+                >
+                  <Plus className="size-3.5" />
+                  Create Project
+                </AppButton>
+              </div>
+            </div>
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2">
+              {projects.map((project) => (
+                <ProjectDirectoryCard
+                  key={project.id}
+                  project={project}
+                  onSelectProject={onSelectProject}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </main>
+    </>
   )
 }
 

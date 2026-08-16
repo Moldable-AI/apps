@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
-  AppFrame,
+  AppShell,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
@@ -15,15 +15,20 @@ import { QueryProvider } from './query-provider'
 installMoldableFrameLifecycle()
 installMoldableDeliveryLifecycle()
 
+const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary appName="Piano">
-      <ThemeProvider>
+      <ThemeProvider
+        platform={isMobileWeb ? 'ios' : 'macos'}
+        platformVersion={isMobileWeb ? '26' : '27'}
+      >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppFrame nativeMaterial={{ background: true }}>
+            <AppShell title="Piano" nativeMaterial={{ background: true }}>
               <App />
-            </AppFrame>
+            </AppShell>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

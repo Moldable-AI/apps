@@ -1,7 +1,11 @@
 import { Globe, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Toolbar, ToolbarActions } from '@moldable-ai/ui'
-import { Button } from '../lib/moldable-ui'
+import {
+  MoldableLoadingScreen,
+  Toolbar,
+  ToolbarActions,
+  ToolbarButton,
+} from '@moldable-ai/ui'
 import type { DeckSummary } from '../../shared/types'
 import { ConfirmDialog } from './confirm-dialog'
 import { SlideFrame } from './slide-frame'
@@ -27,6 +31,7 @@ interface DeckGridProps {
   onNew: () => void
   onDelete: (id: string) => void
   creating?: boolean
+  loading?: boolean
 }
 
 export function DeckGrid({
@@ -36,19 +41,22 @@ export function DeckGrid({
   onNew,
   onDelete,
   creating,
+  loading = false,
 }: DeckGridProps) {
   return (
-    <div className="w-full pb-[var(--chat-safe-padding)]">
+    <div className="min-h-full w-full pb-[calc(var(--chat-safe-padding,0px)+2rem)]">
       <Toolbar
         position="top"
         variant="plain"
         material="none"
-        className="border-0"
+        className="slides-grid-toolbar border-0"
       >
         <ToolbarActions>
-          <Button
+          <ToolbarButton
+            type="button"
             onClick={onNew}
             disabled={creating}
+            material="ultra-thin"
             className="cursor-pointer"
           >
             {creating ? (
@@ -57,12 +65,14 @@ export function DeckGrid({
               <Plus className="size-4" />
             )}
             New deck
-          </Button>
+          </ToolbarButton>
         </ToolbarActions>
       </Toolbar>
 
       <div className="mx-auto w-full max-w-6xl px-6 pt-1">
-        {decks.length === 0 ? (
+        {loading ? (
+          <MoldableLoadingScreen className="min-h-full" label="Loading decks" />
+        ) : decks.length === 0 ? (
           <button
             onClick={onNew}
             className="border-border hover:border-primary/50 hover:bg-accent/40 flex aspect-[16/10] w-full max-w-sm cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed transition-colors"
@@ -127,7 +137,7 @@ function DeckCard({ deck, workspaceId, onOpen, onDelete }: DeckCardProps) {
             </span>
           ) : deck.published ? (
             <span className="bg-background/85 text-foreground absolute right-2 top-2 flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium shadow">
-              <Globe className="size-3 text-emerald-500" /> Live
+              <Globe className="text-success size-3" /> Live
             </span>
           ) : null}
         </div>
@@ -145,7 +155,8 @@ function DeckCard({ deck, workspaceId, onOpen, onDelete }: DeckCardProps) {
           e.stopPropagation()
           setConfirmOpen(true)
         }}
-        className="bg-background/80 text-muted-foreground hover:text-destructive absolute bottom-2 right-2 hidden cursor-pointer rounded-md p-1.5 shadow group-hover:block"
+        className="slides-card-delete bg-background/80 text-muted-foreground hover:text-destructive absolute bottom-2 right-2 hidden size-10 cursor-pointer items-center justify-center rounded-full p-0 shadow group-hover:flex"
+        aria-label={`Delete ${deck.title}`}
       >
         <Trash2 className="size-4" />
       </button>

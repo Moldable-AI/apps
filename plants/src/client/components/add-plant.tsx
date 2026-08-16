@@ -247,8 +247,8 @@ export function AddPlant({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="top-[calc((100dvh-var(--chat-safe-padding,0px))/2)] flex max-h-[calc(100dvh-var(--chat-safe-padding,0px)-2rem)] w-full max-w-lg flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+    <Dialog open={open} onOpenChange={(next: boolean) => !next && onClose()}>
+      <DialogContent className="flex max-h-[calc(100dvh-var(--chat-safe-padding,0px)-2rem)] w-full max-w-lg flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogHeader className="border-border border-b px-5 py-4">
           <DialogTitle>Add plant</DialogTitle>
           <DialogDescription>
@@ -285,7 +285,7 @@ export function AddPlant({
 
         <Tabs
           value={tab}
-          onValueChange={(v) => setTab(v as 'photo' | 'manual')}
+          onValueChange={(v: string) => setTab(v as 'photo' | 'manual')}
           className="flex min-h-0 flex-1 flex-col"
         >
           <div className="px-5 pt-4">

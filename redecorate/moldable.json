@@ -1,7 +1,11 @@
 {
   "nativeUI": "native-ui.json",
+  "mobile": {
+    "type": "mobile-web",
+    "path": "dist-mobile"
+  },
   "name": "Redecorate",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "aliases": [
     "interior design",
     "home design",
@@ -32,9 +36,9 @@
     "gpt-image-2"
   ],
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.39",
-    "@moldable-ai/ui": "^0.2.41",
-    "@moldable-ai/storage": "^0.1.6"
+    "@moldable-ai/editor": "^0.1.51",
+    "@moldable-ai/ui": "^0.2.53",
+    "@moldable-ai/storage": "^0.1.7"
   },
   "appApi": {
     "version": 1,
@@ -53,11 +57,19 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": ["home", "collection", "design"]
+                  "enum": [
+                    "home",
+                    "collection",
+                    "design"
+                  ]
                 },
                 "view": {
                   "type": "string",
-                  "enum": ["all", "favorites", "folder"]
+                  "enum": [
+                    "all",
+                    "favorites",
+                    "folder"
+                  ]
                 },
                 "id": {
                   "type": "string"
@@ -68,11 +80,16 @@
                   "maximum": 16
                 }
               },
-              "required": ["route"],
+              "required": [
+                "route"
+              ],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.native.mutate",
@@ -83,7 +100,9 @@
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": ["favorite"]
+                  "enum": [
+                    "favorite"
+                  ]
                 },
                 "id": {
                   "type": "string"
@@ -92,11 +111,18 @@
                   "type": "boolean"
                 }
               },
-              "required": ["action", "id", "favorite"],
+              "required": [
+                "action",
+                "id",
+                "favorite"
+              ],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.folders.list",
@@ -107,7 +133,9 @@
               "properties": {}
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.folders.create",
@@ -124,16 +152,25 @@
                 },
                 "space": {
                   "type": "string",
-                  "enum": ["interior", "exterior", "both"]
+                  "enum": [
+                    "interior",
+                    "exterior",
+                    "both"
+                  ]
                 },
                 "blurb": {
                   "type": "string"
                 }
               },
-              "required": ["name"]
+              "required": [
+                "name"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.folders.rename",
@@ -155,10 +192,15 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.folders.update",
@@ -180,10 +222,14 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.folders.archive",
@@ -196,10 +242,14 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.folders.delete",
@@ -212,10 +262,15 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "destructive",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.designs.list",
@@ -232,7 +287,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.designs.get",
@@ -245,10 +302,14 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.designs.generate",
@@ -272,19 +333,32 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["low", "medium", "high", "auto"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "auto"
+                  ]
                 },
                 "folderId": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "presetId": {
                   "type": "string"
                 }
               },
-              "required": ["prompt"]
+              "required": [
+                "prompt"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.images.import",
@@ -307,7 +381,10 @@
                   "type": "string"
                 },
                 "folderId": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "aspectRatio": {
                   "type": "string",
@@ -320,10 +397,14 @@
                   ]
                 }
               },
-              "required": ["imagePath"]
+              "required": [
+                "imagePath"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.designs.remix",
@@ -353,13 +434,24 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["low", "medium", "high", "auto"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "auto"
+                  ]
                 }
               },
-              "required": ["id", "prompt"]
+              "required": [
+                "id",
+                "prompt"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.designs.generateFromReference",
@@ -389,13 +481,23 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["low", "medium", "high", "auto"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "auto"
+                  ]
                 }
               },
-              "required": ["id", "prompt"]
+              "required": [
+                "id",
+                "prompt"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.designs.favorite",
@@ -411,10 +513,14 @@
                   "type": "boolean"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.designs.archive",
@@ -430,10 +536,15 @@
                   "type": "boolean"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.designs.move",
@@ -446,13 +557,22 @@
                   "type": "string"
                 },
                 "folderId": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
-              "required": ["id", "folderId"]
+              "required": [
+                "id",
+                "folderId"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.designs.delete",
@@ -465,10 +585,15 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "destructive",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.designs.deleteIteration",
@@ -488,10 +613,15 @@
                   "minItems": 1
                 }
               },
-              "required": ["id", "iterationId"]
+              "required": [
+                "id",
+                "iterationId"
+              ]
             },
             "risk": "destructive",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.designs.retry",
@@ -505,13 +635,23 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["low", "medium", "high", "auto"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "auto"
+                  ]
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.designs.cancel",
@@ -527,10 +667,15 @@
                   "type": "boolean"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "redecorate.designs.setAspectRatio",
@@ -556,10 +701,15 @@
                   ]
                 }
               },
-              "required": ["id", "aspectRatio"]
+              "required": [
+                "id",
+                "aspectRatio"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.designs.importGenerated",
@@ -592,16 +742,28 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": ["low", "medium", "high", "auto"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high",
+                    "auto"
+                  ]
                 },
                 "folderId": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
-              "required": ["imagePath"]
+              "required": [
+                "imagePath"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.designs.removeBackground",
@@ -617,10 +779,14 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.presets.list",
@@ -631,7 +797,9 @@
               "properties": {}
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.styles.list",
@@ -642,7 +810,9 @@
               "properties": {}
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.styles.create",
@@ -665,7 +835,11 @@
                 },
                 "applies": {
                   "type": "string",
-                  "enum": ["interior", "exterior", "both"]
+                  "enum": [
+                    "interior",
+                    "exterior",
+                    "both"
+                  ]
                 },
                 "accent": {
                   "type": "string",
@@ -686,10 +860,15 @@
                   "maxItems": 12
                 }
               },
-              "required": ["name", "prompt"]
+              "required": [
+                "name",
+                "prompt"
+              ]
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.styles.delete",
@@ -702,10 +881,14 @@
                   "type": "string"
                 }
               },
-              "required": ["id"]
+              "required": [
+                "id"
+              ]
             },
             "risk": "destructive",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           }
         ]
       },
@@ -724,7 +907,9 @@
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.ui.navigate",
@@ -735,7 +920,13 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["home", "all", "favorites", "folder", "design"]
+                  "enum": [
+                    "home",
+                    "all",
+                    "favorites",
+                    "folder",
+                    "design"
+                  ]
                 },
                 "entityId": {
                   "type": "string",
@@ -747,11 +938,15 @@
                   "additionalProperties": false
                 }
               },
-              "required": ["view"],
+              "required": [
+                "view"
+              ],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.ui.read",
@@ -762,7 +957,13 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["home", "all", "favorites", "folder", "design"]
+                  "enum": [
+                    "home",
+                    "all",
+                    "favorites",
+                    "folder",
+                    "design"
+                  ]
                 },
                 "entityId": {
                   "type": "string",
@@ -772,7 +973,9 @@
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.ui.openDesign",
@@ -785,11 +988,15 @@
                   "type": "string"
                 }
               },
-              "required": ["designId"],
+              "required": [
+                "designId"
+              ],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "redecorate.ui.showFolder",
@@ -802,11 +1009,15 @@
                   "type": "string"
                 }
               },
-              "required": ["folderId"],
+              "required": [
+                "folderId"
+              ],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           }
         ]
       }
@@ -820,7 +1031,9 @@
       "description": "Powers GPT Image 2 redesigns, remixes, and reference renders through OpenAI Codex OAuth.",
       "url": "https://platform.openai.com/api-keys",
       "required": true,
-      "capabilities": ["openai/image-generation"]
+      "capabilities": [
+        "openai/image-generation"
+      ]
     },
     {
       "key": "REMOVE_BG_API_KEY",
@@ -828,7 +1041,9 @@
       "description": "Optional. Enables one-click background removal for a render.",
       "url": "https://www.remove.bg/api",
       "required": false,
-      "capabilities": ["remove-bg/background-removal"]
+      "capabilities": [
+        "remove-bg/background-removal"
+      ]
     }
   ],
   "routeName": "redecorate",

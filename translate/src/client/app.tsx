@@ -20,8 +20,10 @@ import {
   useState,
 } from 'react'
 import {
+  AppHeader,
   Badge,
   Button,
+  DesktopOnly,
   ScrollArea,
   Select,
   SelectContent,
@@ -445,24 +447,48 @@ export default function Home() {
   const groups = useMemo(() => groupByDay(history), [history])
 
   return (
-    <div className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-6 sm:px-6">
-        <TranslationToolbar
-          source={source}
-          target={target}
-          sourceLabel={sourceLabel}
-          historyCount={history.length}
-          onSourceChange={(value) =>
-            dispatch({ type: 'set-source', source: value })
-          }
-          onTargetChange={(value) =>
-            dispatch({ type: 'set-target', target: value })
-          }
-          onSwap={handleSwap}
-          onOpenHistory={() =>
-            dispatch({ type: 'set-history-open', open: true })
-          }
-        />
+    <div className="translate-app bg-background text-foreground flex h-full min-h-0 flex-col overflow-y-auto">
+      <AppHeader
+        title="Translate"
+        desktop={false}
+        mobileControls={
+          <TranslationToolbar
+            source={source}
+            target={target}
+            sourceLabel={sourceLabel}
+            historyCount={history.length}
+            onSourceChange={(value) =>
+              dispatch({ type: 'set-source', source: value })
+            }
+            onTargetChange={(value) =>
+              dispatch({ type: 'set-target', target: value })
+            }
+            onSwap={handleSwap}
+            onOpenHistory={() =>
+              dispatch({ type: 'set-history-open', open: true })
+            }
+          />
+        }
+      />
+      <div className="translate-content mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-6 sm:px-6">
+        <DesktopOnly>
+          <TranslationToolbar
+            source={source}
+            target={target}
+            sourceLabel={sourceLabel}
+            historyCount={history.length}
+            onSourceChange={(value) =>
+              dispatch({ type: 'set-source', source: value })
+            }
+            onTargetChange={(value) =>
+              dispatch({ type: 'set-target', target: value })
+            }
+            onSwap={handleSwap}
+            onOpenHistory={() =>
+              dispatch({ type: 'set-history-open', open: true })
+            }
+          />
+        </DesktopOnly>
 
         <TranslationWorkspace
           source={source}
@@ -525,7 +551,11 @@ function TranslationToolbar({
   onOpenHistory: () => void
 }) {
   return (
-    <Toolbar variant="plain" material="none" className="gap-2 px-0">
+    <Toolbar
+      variant="plain"
+      material="none"
+      className="translate-language-shelf gap-2 px-0"
+    >
       <LanguageBar
         source={source}
         target={target}

@@ -349,6 +349,36 @@ const eventRsvpParamsSchema = z
     message: 'Either eventId or iCalUid is required.',
   })
 
+const eventCreateParamsSchema = z
+  .object({
+    summary: z.string().trim().min(1).max(500),
+    description: z.string().max(10_000).optional(),
+    location: z.string().max(1_000).optional(),
+    start: dateTimeParamSchema,
+    end: dateTimeParamSchema,
+    timeZone: z.string().trim().min(1).max(100).optional(),
+    attendees: z
+      .array(
+        z.object({
+          email: z.string().email(),
+          displayName: z.string().trim().min(1).max(200).optional(),
+          optional: z.boolean().optional(),
+        }),
+      )
+      .max(200)
+      .optional(),
+    sendUpdates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  })
+  .superRefine((value, context) => {
+    if (Date.parse(value.start) >= Date.parse(value.end)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'start must be before end.',
+        path: ['end'],
+      })
+    }
+  })
+
 const calendarDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected a date in YYYY-MM-DD format.')
@@ -714,6 +744,56 @@ async function findGoogleEventByICalUid(workspaceId: string, iCalUid: string) {
   const events = await fetchGoogleEventsByICalUid(workspaceId, iCalUid)
   return (
     events.find((event) => event.status !== 'cancelled') ?? events[0] ?? null
+  )
+}
+
+async function createGoogleEvent(
+  workspaceId: string,
+  options: z.infer<typeof eventCreateParamsSchema>,
+) {
+  if (!(await isAuthenticated(workspaceId))) {
+    const error = new Error('Calendar is not connected')
+    error.name = 'CalendarNotConnected'
+    throw error
+  }
+
+  if (!(await primaryCalendarIsVisible(workspaceId))) {
+    const error = new Error('Primary calendar is not available')
+    error.name = 'CalendarNotConnected'
+    throw error
+  }
+
+  const timeZone = options.timeZone
+  const event: calendar_v3.Schema$Event = {
+    summary: options.summary,
+    description: options.description,
+    location: options.location,
+    start: {
+      dateTime: options.start,
+      ...(timeZone ? { timeZone } : {}),
+    },
+    end: {
+      dateTime: options.end,
+      ...(timeZone ? { timeZone } : {}),
+    },
+    attendees: options.attendees?.map((attendee) => ({
+      email: attendee.email,
+      displayName: attendee.displayName,
+      optional: attendee.optional,
+    })),
+  }
+
+  const params = new URLSearchParams()
+  appendParam(params, 'sendUpdates', options.sendUpdates ?? 'none')
+
+  return invokeAivaultJson<calendar_v3.Schema$Event>(
+    workspaceId,
+    'google-calendar/events',
+    {
+      method: 'POST',
+      path: calendarPath('/calendars/primary/events', params),
+      body: event as unknown as Record<string, unknown>,
+    },
   )
 }
 
@@ -1644,6 +1724,16 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: event ? mapGoogleEvent(event) : null,
+      })
+    }
+
+    if (body.method === 'calendar.events.create') {
+      const eventParams = eventCreateParamsSchema.parse(rawParams)
+      const event = await createGoogleEvent(workspaceId, eventParams)
+
+      return c.json({
+        ok: true,
+        result: mapGoogleEvent(event),
       })
     }
 

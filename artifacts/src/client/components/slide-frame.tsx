@@ -27,6 +27,8 @@ interface SlideFrameProps {
   slidePatch?: SlideFramePatch | null
   /** Presentation mode: move keyboard focus into the iframe on mount/load. */
   autoFocusFrame?: boolean
+  /** Presentation mode: allow a phone's reflowed deck document to scroll. */
+  scrollable?: boolean
   onSlideChange?: (index: number) => void
   className?: string
   title?: string
@@ -42,6 +44,7 @@ export function SlideFrame({
   edit = false,
   slidePatch = null,
   autoFocusFrame = false,
+  scrollable = false,
   onSlideChange,
   className,
   title = 'Slide preview',
@@ -144,7 +147,7 @@ export function SlideFrame({
       tabIndex={autoFocusFrame ? 0 : undefined}
       allow="fullscreen"
       allowFullScreen
-      scrolling="no"
+      scrolling={scrollable ? 'auto' : 'no'}
     />
   )
 }

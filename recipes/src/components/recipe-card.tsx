@@ -49,7 +49,7 @@ export function RecipeCard({
       }}
       style={style}
       className={cn(
-        'animate-recipe-card-in group relative isolate flex aspect-[3/4] cursor-pointer flex-col justify-end overflow-hidden rounded-3xl',
+        'recipe-card animate-recipe-card-in group relative isolate flex aspect-[4/3] cursor-pointer flex-col justify-end overflow-hidden rounded-3xl',
         'border-border/50 border shadow-sm transition-all duration-300 ease-out',
         'focus-visible:ring-primary/40 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2',
       )}
@@ -60,14 +60,14 @@ export function RecipeCard({
           src={image}
           alt={recipe.title}
           loading="lazy"
-          className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-105"
+          className="recipe-card__image absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-105"
         />
       ) : (
-        <div className="from-muted to-muted/40 absolute inset-0 flex items-center justify-center bg-gradient-to-br">
+        <div className="recipe-card__fallback from-muted to-muted/40 absolute inset-0 flex items-center justify-center bg-gradient-to-br">
           <UtensilsCrossed className="text-muted-foreground/30 size-12" />
         </div>
       )}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+      <div className="recipe-card__scrim absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
 
       {/* Top actions */}
       <div className="absolute inset-x-3 top-3 z-10 flex items-start justify-between">
@@ -104,7 +104,7 @@ export function RecipeCard({
       </div>
 
       {/* Content */}
-      <div className="relative z-10 p-5">
+      <div className="recipe-card__content relative z-10 p-5">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           {recipe.category && (
             <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-white backdrop-blur-sm">
@@ -118,11 +118,11 @@ export function RecipeCard({
             </span>
           )}
         </div>
-        <h3 className="text-xl font-semibold leading-tight text-white drop-shadow-sm">
+        <h3 className="recipe-card__title text-xl font-semibold leading-tight text-white drop-shadow-sm">
           {recipe.title}
         </h3>
         {recipe.description && (
-          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-white/80">
+          <p className="recipe-card__description mt-1.5 line-clamp-2 text-sm leading-relaxed text-white/80">
             {recipe.description}
           </p>
         )}

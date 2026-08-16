@@ -1,0 +1,105 @@
+.recipes-filter-bar {
+  display: none;
+}
+
+.recipe-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.recipes-library-scroll > div {
+  padding-top: 16px;
+}
+
+.recipes-library-intro {
+  display: none;
+}
+
+/* A single, compact row keeps titles readable and makes recipes easy to scan
+   with one hand. The old two-up portrait posters gave each title too little
+   horizontal room and pushed the feed far down the screen. */
+.recipe-card,
+.folder-card {
+  min-height: 154px;
+  aspect-ratio: 16 / 9;
+  border-radius: 20px;
+}
+
+.recipe-card__content {
+  max-width: min(78%, 300px);
+  padding: 16px;
+}
+
+.recipe-card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+.recipe-card__description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.recipe-card .absolute.inset-x-3.top-3 {
+  inset: 10px 10px auto;
+}
+
+.recipe-card .absolute.inset-x-3.top-3 button {
+  opacity: 1;
+}
+
+.recipes-library-scroll,
+.recipe-detail-scroll,
+.recipe-editor-scroll {
+  padding-inline: var(--moldable-page-inline);
+  padding-top: var(--moldable-top-clearance);
+  padding-bottom: var(--moldable-bottom-clearance);
+  scroll-padding-top: var(--moldable-top-clearance);
+  scroll-padding-bottom: var(--moldable-bottom-clearance);
+}
+
+img {
+  max-width: 100%;
+}
+
+form {
+  padding-inline: var(--moldable-page-inline);
+  padding-bottom: var(--moldable-bottom-clearance);
+}
+
+form .grid-cols-2,
+form .sm\:grid-cols-3 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.recipe-cook-mode {
+  box-sizing: border-box;
+  padding-top: var(--moldable-top-clearance);
+}
+
+.recipe-cook-step {
+  align-items: flex-start;
+  padding-bottom: 24px;
+}
+
+.recipe-cook-step > div {
+  margin-block: auto;
+}
+
+.recipe-cook-footer {
+  padding-bottom: calc(var(--moldable-safe-bottom) + 12px);
+}
+
+.recipe-cook-footer > div {
+  min-width: 0;
+  overflow: hidden;
+}

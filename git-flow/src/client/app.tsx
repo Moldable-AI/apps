@@ -23,6 +23,7 @@ import {
   FileQuestion,
   FileSymlink,
   FileX,
+  Folder,
   FolderGit,
   FolderOpen,
   GitBranch,
@@ -59,6 +60,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Avatar,
   AvatarFallback,
   AvatarImage,
@@ -71,6 +73,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  MoldableLoadingScreen,
   Separator,
   Toolbar,
   ToolbarActions,
@@ -1669,14 +1672,12 @@ export default function GitFlowPage() {
       setIsHandingOffToChat(true)
       setChatActionFeedback(null)
 
+      const instructions = `The user is working in the Git app at ${data?.repoPath ?? 'the current repository'}. They want help addressing code review feedback. Use the repository and findings below as the active task context.\n\n${prompt}`
       sendToMoldable({
         type: 'moldable:set-chat-instructions',
-        text: `The user is working in the Git app at ${data?.repoPath ?? 'the current repository'}. They want help addressing code review feedback. Use the repository and findings below as the active task context.\n\n${prompt}`,
+        text: instructions,
       })
-      window.parent.postMessage(
-        { type: 'moldable:set-chat-input', text: prompt },
-        '*',
-      )
+      sendToMoldable({ type: 'moldable:set-chat-input', text: prompt })
 
       window.setTimeout(() => {
         setIsHandingOffToChat(false)
@@ -2450,14 +2451,7 @@ export default function GitFlowPage() {
           material="none"
           className="border-0"
         />
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div className="flex flex-col items-center gap-4">
-            <RefreshCw className="text-primary/40 size-8 animate-spin" />
-            <p className="text-muted-foreground animate-pulse text-sm font-medium tracking-tight">
-              Accessing Git Repository...
-            </p>
-          </div>
-        </div>
+        <MoldableLoadingScreen label="Accessing Git repository" />
       </div>
     )
   }
@@ -2506,15 +2500,32 @@ export default function GitFlowPage() {
 
     return (
       <div className="bg-background text-foreground flex h-screen flex-col overflow-hidden">
+        <AppHeader
+          title="Git"
+          desktop={false}
+          actions={[
+            {
+              label: 'Open repository',
+              icon: Folder,
+              onPress: handlePickFolder,
+            },
+            {
+              label: 'Refresh',
+              icon: RefreshCw,
+              onPress: () => void fetchData(),
+              placement: 'overflow',
+            },
+          ]}
+        />
         <Toolbar
           position="top"
           variant="plain"
           material="none"
-          className="border-0"
+          className="git-flow-web-toolbar border-0"
         >
           <ToolbarActions>{homeActions}</ToolbarActions>
         </Toolbar>
-        <div className="relative min-h-0 flex-1 overflow-y-auto">
+        <div className="git-flow-home-scroll relative min-h-0 flex-1 overflow-y-auto">
           {renderErrorOverlay()}
 
           {!hasRepos ? (
@@ -2764,6 +2775,21 @@ export default function GitFlowPage() {
 
   return (
     <div className="bg-background text-foreground flex h-screen flex-col overflow-hidden">
+      <AppHeader
+        title={
+          data?.repoName || data?.repoPath?.split('/').pop() || 'Repository'
+        }
+        back={handleRepoBack}
+        backLabel="Back to repositories"
+        desktop={false}
+        actions={[
+          {
+            label: 'Refresh',
+            icon: RefreshCw,
+            onPress: () => void fetchData(),
+          },
+        ]}
+      />
       <AlertDialog
         open={pendingDiscardPaths !== null}
         onOpenChange={(open) => {
@@ -2821,7 +2847,12 @@ export default function GitFlowPage() {
       </AlertDialog>
 
       {/* Header */}
-      <Toolbar position="top" variant="panel" material="none">
+      <Toolbar
+        position="top"
+        variant="panel"
+        material="none"
+        className="git-flow-web-toolbar"
+      >
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
@@ -3037,7 +3068,7 @@ export default function GitFlowPage() {
         </ToolbarActions>
       </Toolbar>
 
-      <div className="relative flex flex-1 overflow-hidden">
+      <div className="git-flow-repository-content relative flex flex-1 overflow-hidden">
         {/* Commit Hook Error HUD */}
         {renderErrorOverlay()}
 

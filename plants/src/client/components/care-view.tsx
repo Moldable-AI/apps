@@ -374,16 +374,15 @@ function Troubleshoot(props: {
   const askAssistant = () => {
     const sci = plant.scientificName ? ` (${plant.scientificName})` : ''
     const where = plant.room ? ` in the ${plant.room}` : ''
+    const instructions =
+      `You are helping diagnose a house plant in the Plants app. The user is looking at "${plant.commonName}"${sci}${where} (id: ${plant.id}). ` +
+      `Ask what they're seeing (or look at a photo they share), give the most likely cause and a concrete fix, and if the watering rhythm should change adjust it with the Plants RPC plants.update { id, waterIntervalDays } or regenerate the guide with plants.generateCare { id }.`
+    const prompt = `My ${plant.commonName} isn't looking great — `
     sendToMoldable({
       type: 'moldable:set-chat-instructions',
-      text:
-        `You are helping diagnose a house plant in the Plants app. The user is looking at "${plant.commonName}"${sci}${where} (id: ${plant.id}). ` +
-        `Ask what they're seeing (or look at a photo they share), give the most likely cause and a concrete fix, and if the watering rhythm should change adjust it with the Plants RPC plants.update { id, waterIntervalDays } or regenerate the guide with plants.generateCare { id }.`,
+      text: instructions,
     })
-    sendToMoldable({
-      type: 'moldable:set-chat-input',
-      text: `My ${plant.commonName} isn't looking great — `,
-    })
+    sendToMoldable({ type: 'moldable:set-chat-input', text: prompt })
   }
 
   return (

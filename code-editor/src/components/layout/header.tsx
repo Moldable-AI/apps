@@ -1,7 +1,19 @@
 'use client'
 
-import { ArrowLeft, ChevronRight, PanelLeft, PanelRight } from 'lucide-react'
-import { Button, Toolbar, ToolbarActions, ToolbarGroup } from '@moldable-ai/ui'
+import {
+  ArrowLeft,
+  ChevronRight,
+  FolderOpen,
+  PanelLeft,
+  PanelRight,
+} from 'lucide-react'
+import {
+  AppHeader,
+  Button,
+  Toolbar,
+  ToolbarActions,
+  ToolbarGroup,
+} from '@moldable-ai/ui'
 
 interface HeaderProps {
   projectName: string
@@ -29,7 +41,7 @@ export function Header({
     ? activeFilePath.replace(rootPath, '').replace(/^\//, '').split('/')
     : []
 
-  return (
+  const desktopHeader = (
     <Toolbar position="top" variant="panel" material="none">
       <ToolbarGroup>
         <Button
@@ -88,5 +100,27 @@ export function Header({
         </Button>
       </ToolbarActions>
     </Toolbar>
+  )
+
+  return (
+    <AppHeader
+      title={breadcrumbs.at(-1) ?? projectName}
+      back={onBack}
+      backLabel="Back to projects"
+      actions={[
+        {
+          label: isSidebarOpen ? 'Hide files' : 'Show files',
+          icon: FolderOpen,
+          onPress: onToggleSidebar,
+        },
+        {
+          label: isBrowserOpen ? 'Hide preview' : 'Show preview',
+          icon: PanelRight,
+          onPress: onToggleBrowser,
+          placement: 'overflow',
+        },
+      ]}
+      desktop={desktopHeader}
+    />
   )
 }

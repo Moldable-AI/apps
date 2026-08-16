@@ -1,12 +1,13 @@
 'use client'
 
 import {
-  ArrowLeft,
   Bookmark,
+  Flower2,
   Heart,
   ImageOff,
   MapPin,
   MoreVertical,
+  RefreshCw,
   Sprout,
   Sun,
   Trash2,
@@ -29,15 +30,21 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
+  DesktopOnly,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  IconButton,
   Toolbar,
   ToolbarActions,
+  ToolbarBackButton,
+  ToolbarIconButton,
   cn,
 } from '@moldable-ai/ui'
+import { randomMemorialEulogy } from '../../lib/memorial-eulogies'
 import type { IdCandidate, Plant } from '../../lib/types'
 import { CareView } from './care-view'
 import { IdConfirm } from './id-confirm'
@@ -102,10 +109,13 @@ export function PlantDetail(props: {
   onGenerateCare: () => void
   regenerating: boolean
   onFavorite: (next: boolean) => void
+  onMarkDeceased: () => void
+  onRestore: () => void
   onDelete: () => void
   onAddPhoto: (file: File) => Promise<void> | void
   onSetHero: (path: string) => void
   addingPhoto?: boolean
+  deleteRequestID?: number
 }): JSX.Element {
   const {
     plant,
@@ -119,13 +129,30 @@ export function PlantDetail(props: {
     onGenerateCare,
     regenerating,
     onFavorite,
+    onMarkDeceased,
+    onRestore,
     onDelete,
     onAddPhoto,
     onSetHero,
     addingPhoto,
+    deleteRequestID = 0,
   } = props
 
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [confirmMemorial, setConfirmMemorial] = useState(false)
+  const [memorialEulogy, setMemorialEulogy] = useState(() =>
+    randomMemorialEulogy(plant.commonName),
+  )
+
+  useEffect(() => {
+    if (plant.lifeStatus === 'deceased') {
+      setMemorialEulogy(randomMemorialEulogy(plant.commonName))
+    }
+  }, [plant.commonName, plant.lifeStatus])
+
+  useEffect(() => {
+    if (deleteRequestID > 0) setConfirmDelete(true)
+  }, [deleteRequestID])
 
   // Always open a plant at the very top. Depending on the host the scroller may
   // be our own container, the window, or the document — reset all of them before
@@ -146,6 +173,33 @@ export function PlantDetail(props: {
     toTop()
     const raf = requestAnimationFrame(toTop)
     return () => cancelAnimationFrame(raf)
+  }, [plant.id])
+
+  // Older editor bundles select their initial content even with autoFocus off.
+  // WebKit treats that selection as an input focus, so dismiss it once the
+  // detail view is mounted. The shared editor fix keeps this from being needed
+  // after the next editor release, while this guard protects the installed app.
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      !('moldableMobile' in (window as Window & { moldableMobile?: unknown }))
+    ) {
+      return
+    }
+
+    const dismissInitialEditorFocus = () => {
+      const active = document.activeElement
+      if (
+        active instanceof HTMLElement &&
+        active.matches('[contenteditable="true"]') &&
+        scrollRef.current?.contains(active)
+      ) {
+        active.blur()
+      }
+    }
+
+    const frame = requestAnimationFrame(dismissInitialEditorFocus)
+    return () => cancelAnimationFrame(frame)
   }, [plant.id])
 
   // Notes: debounced save with a quiet "Saved" flash.
@@ -182,6 +236,7 @@ export function PlantDetail(props: {
 
   const heroUrl = mediaUrl(plant.heroImageUrl)
   const isWishlist = plant.ownershipStatus === 'wishlist'
+  const isMemorial = plant.lifeStatus === 'deceased'
   const confirmName = (plant.scientificName ?? plant.commonName ?? '').trim()
   const idSource = plant.identification?.source
   // Only nudge for confirmation on machine guesses that haven't been confirmed.
@@ -221,64 +276,103 @@ export function PlantDetail(props: {
 
   return (
     <main className="animate-plant-view-in bg-background relative flex h-full min-h-0 flex-col">
-      <Toolbar
-        position="top"
-        variant="plain"
-        material="none"
-        className="border-b"
-      >
-        <button
-          type="button"
-          aria-label="Back to plants"
-          title="Back to plants"
-          onClick={onBack}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground inline-grid size-8 shrink-0 cursor-pointer place-items-center rounded-md transition-colors"
+      <AppHeader
+        title={plant.commonName}
+        back={onBack}
+        desktop={false}
+        actions={[
+          {
+            id: 'plants.favorite',
+            icon: Heart,
+            label: plant.isFavorite
+              ? 'Remove from favorites'
+              : 'Add to favorites',
+            onPress: () => onFavorite(!plant.isFavorite),
+          },
+          {
+            id: 'plants.memorial',
+            icon: Flower2,
+            label: isMemorial ? 'Return to my plants' : 'Mark as deceased',
+            placement: 'overflow',
+            onPress: () => {
+              if (isMemorial) onRestore()
+              else setConfirmMemorial(true)
+            },
+          },
+          {
+            id: 'plants.delete',
+            icon: Trash2,
+            label: 'Delete plant',
+            placement: 'overflow',
+            onPress: () => setConfirmDelete(true),
+          },
+        ]}
+      />
+      <DesktopOnly>
+        <Toolbar
+          data-position="top"
+          material="none"
+          className="plants-detail-toolbar moldable-mobile-web-native-toolbar sticky top-0 border-b bg-transparent"
         >
-          <ArrowLeft className="size-4" />
-        </button>
-        <ToolbarActions>
-          <button
-            type="button"
-            aria-label={
-              plant.isFavorite ? 'Remove from favorites' : 'Add to favorites'
-            }
-            title={
-              plant.isFavorite ? 'Remove from favorites' : 'Add to favorites'
-            }
-            onClick={() => onFavorite(!plant.isFavorite)}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground inline-grid size-8 cursor-pointer place-items-center rounded-md transition-colors"
-          >
-            <Heart
-              className={cn(
-                'size-[18px]',
-                plant.isFavorite && 'fill-rose-400 text-rose-400',
-              )}
-            />
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label="More actions"
-                className="text-muted-foreground hover:bg-muted hover:text-foreground inline-grid size-8 cursor-pointer place-items-center rounded-md transition-colors"
-              >
-                <MoreVertical className="size-[18px]" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setConfirmDelete(true)}
-                className="cursor-pointer"
-              >
-                <Trash2 className="mr-2 size-4" />
-                Delete plant
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </ToolbarActions>
-      </Toolbar>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+          <ToolbarBackButton
+            onClick={onBack}
+            label="Back to plants"
+            tooltip={false}
+          />
+          <ToolbarActions>
+            <ToolbarIconButton
+              label={
+                plant.isFavorite ? 'Remove from favorites' : 'Add to favorites'
+              }
+              tooltip={false}
+              onClick={() => onFavorite(!plant.isFavorite)}
+              className="text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <Heart
+                className={cn(
+                  'size-[18px]',
+                  plant.isFavorite && 'fill-rose-400 text-rose-400',
+                )}
+              />
+            </ToolbarIconButton>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <ToolbarIconButton
+                  label="More actions"
+                  tooltip={false}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <MoreVertical className="size-[18px]" />
+                </ToolbarIconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (isMemorial) onRestore()
+                    else setConfirmMemorial(true)
+                  }}
+                  className="cursor-pointer"
+                >
+                  <Flower2 className="mr-2 size-4" />
+                  {isMemorial ? 'Return to my plants' : 'Mark as deceased'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setConfirmDelete(true)}
+                  className="cursor-pointer"
+                >
+                  <Trash2 className="mr-2 size-4" />
+                  Delete plant
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
+      <div
+        ref={scrollRef}
+        className="plants-detail-scroll min-h-0 flex-1 overflow-y-auto"
+      >
         <Hero url={heroUrl} name={plant.commonName}>
           {/* Title block over the scrim */}
           <div className="absolute inset-x-0 bottom-0 z-10 px-4 pb-4">
@@ -299,7 +393,12 @@ export function PlantDetail(props: {
                 className="mt-0.5 text-[13px] italic text-white/75 drop-shadow-[0_1px_8px_rgba(0,0,0,0.5)] placeholder:text-white/40 focus:bg-black/25 focus-visible:ring-white/60"
               />
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                {isWishlist ? (
+                {isMemorial ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md">
+                    <Flower2 className="size-3.5" />
+                    In memory of…
+                  </span>
+                ) : isWishlist ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md">
                     <Bookmark className="size-3.5" />
                     Future plant
@@ -332,7 +431,38 @@ export function PlantDetail(props: {
         {/* Content column */}
         <div className="mx-auto w-full max-w-[640px] space-y-5 px-4 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-5">
           <div {...rise()}>
-            {isWishlist ? (
+            {isMemorial ? (
+              <div className="border-border bg-muted/30 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <Flower2 className="text-muted-foreground size-4" />
+                    In loving memory
+                  </p>
+                  <p className="plant-serif mt-1 text-[15px] leading-snug">
+                    {memorialEulogy}
+                  </p>
+                  {plant.deceasedAt ? (
+                    <p className="text-muted-foreground mt-2 text-[11px]">
+                      Remembered since{' '}
+                      {new Date(plant.deceasedAt).toLocaleDateString()}
+                    </p>
+                  ) : null}
+                </div>
+                <IconButton
+                  type="button"
+                  label="Show another epitaph"
+                  tooltip="Show another epitaph"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 cursor-pointer"
+                  onClick={() =>
+                    setMemorialEulogy(randomMemorialEulogy(plant.commonName))
+                  }
+                >
+                  <RefreshCw className="size-4" />
+                </IconButton>
+              </div>
+            ) : isWishlist ? (
               <div className="border-border bg-muted/30 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">Saved for the future</p>
@@ -416,6 +546,7 @@ export function PlantDetail(props: {
                 minHeight="120px"
                 className="text-sm"
                 hideMarkdownHint
+                autoFocus={false}
               />
             </div>
           </div>
@@ -434,11 +565,44 @@ export function PlantDetail(props: {
         </div>
       </div>
 
+      {/* Memorial confirmation */}
+      <AlertDialog open={confirmMemorial} onOpenChange={setConfirmMemorial}>
+        <AlertDialogContent
+          size="sm"
+          className="max-h-[calc(100dvh-var(--chat-safe-padding,0px)-2rem)] overflow-y-auto"
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              In memory of {plant.commonName}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              We&apos;ll keep every photo, note, and care memory, but stop
+              watering reminders and move this plant into a memorial collection.
+              You can return it to your plants anytime.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="cursor-pointer">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="cursor-pointer"
+              onClick={() => {
+                setConfirmMemorial(false)
+                onMarkDeceased()
+              }}
+            >
+              Remember this plant
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Delete confirmation */}
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent
           size="sm"
-          className="top-[calc((100dvh-var(--chat-safe-padding,0px))/2)] max-h-[calc(100dvh-var(--chat-safe-padding,0px)-2rem)] overflow-y-auto"
+          className="plants-delete-dialog max-h-[calc(100dvh-var(--chat-safe-padding,0px)-2rem)] overflow-y-auto"
         >
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this plant?</AlertDialogTitle>

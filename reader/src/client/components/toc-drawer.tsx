@@ -28,10 +28,10 @@ export function TocDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="left"
-        className="flex w-full max-w-sm flex-col gap-0 p-0"
+        className="reader-toc-sheet flex w-full max-w-sm flex-col gap-0 p-0"
         style={{ maxHeight: '100dvh' }}
       >
-        <SheetHeader className="border-border border-b px-5 py-4">
+        <SheetHeader className="reader-toc-header border-border border-b px-5 py-4">
           <SheetTitle>Contents</SheetTitle>
         </SheetHeader>
         <ScrollArea className="min-h-0 flex-1">

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AppHeader,
   Badge,
   Button,
   IconButton,
@@ -840,7 +841,7 @@ export function App() {
   }, [consumeUiIntent, workspaceId])
 
   return (
-    <div className="bg-background text-foreground flex h-full min-h-0 flex-col">
+    <div className="calculator-app bg-background text-foreground flex h-full min-h-0 flex-col">
       {/* No in-app title — Moldable Desktop shows the app name in the macOS
           title bar, so duplicating it here would be redundant. */}
       <Tabs
@@ -851,45 +852,77 @@ export function App() {
         {/* The two modes are centered in the native title area while History
             remains an independent trailing utility action. It is a record of
             what happened in those modes, not a third mode. */}
-        <Toolbar
-          position="top"
-          variant="plain"
-          material="none"
-          density="default"
-          className="border-border/60 border-b"
-        >
-          <ToolbarCenter>
-            <SegmentedControl
-              aria-label="Calculator mode"
-              value={tab}
-              onValueChange={setTab}
-              density="compact"
+        <AppHeader
+          title="Calculator"
+          desktop={
+            <Toolbar
+              position="top"
+              variant="plain"
+              material="none"
+              density="default"
+              className="border-border/60 border-b"
             >
-              {TABS.map((item) => (
-                <SegmentedControlItem key={item.id} value={item.id}>
-                  {item.label}
-                </SegmentedControlItem>
-              ))}
-            </SegmentedControl>
-          </ToolbarCenter>
-          <ToolbarActions>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setHistoryOpen(true)}
-              className="text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <HistoryIcon className="size-4" />
-              History
-            </Button>
-          </ToolbarActions>
-        </Toolbar>
+              <ToolbarCenter>
+                <SegmentedControl
+                  aria-label="Calculator mode"
+                  value={tab}
+                  onValueChange={setTab}
+                  density="compact"
+                >
+                  {TABS.map((item) => (
+                    <SegmentedControlItem key={item.id} value={item.id}>
+                      {item.label}
+                    </SegmentedControlItem>
+                  ))}
+                </SegmentedControl>
+              </ToolbarCenter>
+              <ToolbarActions>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setHistoryOpen(true)}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <HistoryIcon className="size-4" />
+                  History
+                </Button>
+              </ToolbarActions>
+            </Toolbar>
+          }
+          mobileControls={
+            <div className="calculator-mobile-controls flex w-full min-w-0 items-center justify-between gap-2">
+              <SegmentedControl
+                aria-label="Calculator mode"
+                value={tab}
+                onValueChange={setTab}
+                density="compact"
+                className="min-w-0"
+              >
+                {TABS.map((item) => (
+                  <SegmentedControlItem key={item.id} value={item.id}>
+                    {item.label}
+                  </SegmentedControlItem>
+                ))}
+              </SegmentedControl>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setHistoryOpen(true)}
+                className="text-muted-foreground hover:text-foreground size-11 shrink-0 cursor-pointer"
+                aria-label="History"
+              >
+                <HistoryIcon className="size-5" />
+              </Button>
+            </div>
+          }
+        />
 
         {/* Pad the bottom by the host chat dock's safe-area inset (same pattern
             as Piano/Mail) so the keypad and Save button are never hidden behind
             the chat. Falls back to 0px outside Moldable. */}
-        <div className="min-h-0 flex-1 overflow-hidden px-4 pt-4">
+        <div className="calculator-content min-h-0 flex-1 overflow-hidden px-4 pt-4">
           <TabsContent
             value="calc"
             className="mt-0 h-full min-h-0 overflow-hidden"

@@ -1,4 +1,4 @@
-import { Check, Circle, Loader2, Play, RotateCcw } from 'lucide-react'
+import { Check, Circle, Play, RotateCcw } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { useMemo, useState } from 'react'
 import {
@@ -10,7 +10,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
+  DesktopOnly,
+  MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
   ToolbarBackButton,
@@ -62,8 +65,8 @@ export function CourseView({
 
   if (courseQuery.isLoading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="text-muted-foreground size-5 animate-spin" />
+      <div className="flex h-full">
+        <MoldableLoadingScreen label="Loading course" />
       </div>
     )
   }
@@ -92,23 +95,26 @@ export function CourseView({
 
   return (
     <div className="animate-piano-view-forward relative flex h-full min-h-0 flex-col overflow-hidden">
-      <Toolbar
-        position="top"
-        variant="plain"
-        material="none"
-        className="border-border/40 border-b"
-      >
-        <ToolbarBackButton
-          onClick={onBack}
-          label="Back to library"
-          className="shrink-0"
-        />
-        <ToolbarContent>
-          <ToolbarTitle className="piano-serif">{course.title}</ToolbarTitle>
-        </ToolbarContent>
-        <ToolbarActions />
-      </Toolbar>
-      <div className="piano-no-scrollbar min-h-0 flex-1 overflow-y-auto">
+      <AppHeader title={course.title} back={onBack} desktop={false} />
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="moldable-mobile-web-native-toolbar border-border/40 border-b"
+        >
+          <ToolbarBackButton
+            onClick={onBack}
+            label="Back to library"
+            className="shrink-0"
+          />
+          <ToolbarContent>
+            <ToolbarTitle className="piano-serif">{course.title}</ToolbarTitle>
+          </ToolbarContent>
+          <ToolbarActions />
+        </Toolbar>
+      </DesktopOnly>
+      <div className="piano-course-scroll piano-no-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div
           className="mx-auto w-full max-w-3xl px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-8"
           style={style}

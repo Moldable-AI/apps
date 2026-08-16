@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Download,
+  FolderClosed,
   Heart,
   ImagePlus,
   Layers,
@@ -18,7 +19,11 @@ import {
   Wand2,
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { DragEvent, ReactNode } from 'react'
+import type {
+  DragEvent,
+  ReactNode,
+  PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,7 +34,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AppFrameContent,
+  AppHeader,
   Button,
+  DesktopOnly,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -51,12 +58,14 @@ import {
   pushMoldableNavigation,
   resetMoldableNavigation,
   useMoldableNavigationPop,
+  useMoldablePlatform,
   useWorkspace,
 } from '@moldable-ai/ui'
 import { type Catalog, StyleLibrary } from './components/style-library'
 import { ZoomableImage } from './components/zoomable-image'
 import type { PromptTemplate, SpaceKind, StylePreset } from '../shared/catalog'
 import type { RedecorateUiIntent } from '../shared/ui-intent'
+import { parseJson, parseJsonArray } from './api-response'
 
 // ─── Types (mirror the server's serialized shapes) ───────────────────────────
 
@@ -118,6 +127,25 @@ type Folder = {
   sortOrder?: number
   designCount: number
   covers: string[]
+}
+
+function FolderGlyph({
+  emoji,
+  className,
+  fallbackClassName,
+}: {
+  emoji: string
+  className?: string
+  fallbackClassName?: string
+}) {
+  const platform = useMoldablePlatform()
+  const isMobileWeb = platform === 'mobileWeb'
+
+  return isMobileWeb ? (
+    <FolderClosed aria-hidden className={fallbackClassName} />
+  ) : (
+    <span className={cn('rd-emoji', className)}>{emoji}</span>
+  )
 }
 
 const ASPECT_RATIOS: { id: AspectRatioId; label: string; ratio: string }[] = [
@@ -199,21 +227,6 @@ async function copyText(text: string) {
   } finally {
     document.body.removeChild(textarea)
   }
-}
-
-async function parseJson<T>(response: Response, fallback: string): Promise<T> {
-  const json = (await response.json().catch(() => null)) as
-    | T
-    | { error?: string }
-    | null
-  if (!response.ok) {
-    const message =
-      json && typeof json === 'object' && 'error' in json && json.error
-        ? String(json.error)
-        : fallback
-    throw new Error(message)
-  }
-  return json as T
 }
 
 type RpcResponse<T> =
@@ -449,7 +462,11 @@ function MoveMenu({
               className="hover:bg-muted/55 flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px]"
             >
               <span className="inline-flex min-w-0 items-center gap-2">
-                <span className="text-sm leading-none">{folder.emoji}</span>
+                <FolderGlyph
+                  emoji={folder.emoji}
+                  className="text-sm leading-none"
+                  fallbackClassName="text-muted-foreground size-3.5"
+                />
                 <span className="truncate">{folder.name}</span>
               </span>
               {isCurrent ? (
@@ -475,138 +492,7 @@ function MoveMenu({
   )
 }
 
-// ─── Folder & design cards ───────────────────────────────────────────────────
-
-// Rich, deterministic gradients so even photo-less folders look like a
-// considered swatch — keyed by name so a folder always gets the same backdrop.
-const FOLDER_GRADIENTS: [string, string][] = [
-  ['oklch(0.63 0.09 48)', 'oklch(0.40 0.07 36)'], // terracotta / clay
-  ['oklch(0.60 0.06 150)', 'oklch(0.39 0.05 158)'], // sage
-  ['oklch(0.58 0.07 245)', 'oklch(0.37 0.06 255)'], // slate blue
-  ['oklch(0.65 0.08 85)', 'oklch(0.44 0.06 72)'], // ochre
-  ['oklch(0.58 0.06 330)', 'oklch(0.38 0.05 330)'], // mauve
-  ['oklch(0.60 0.05 200)', 'oklch(0.39 0.05 212)'], // teal
-  ['oklch(0.61 0.08 25)', 'oklch(0.40 0.06 18)'], // rust
-  ['oklch(0.57 0.05 115)', 'oklch(0.38 0.05 125)'], // olive
-]
-
-function gradientCss(seed: string): string {
-  let hash = 0
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
-  }
-  const [from, to] = FOLDER_GRADIENTS[hash % FOLDER_GRADIENTS.length]
-  return `linear-gradient(150deg, ${from} 0%, ${to} 100%)`
-}
-
-/** A full-bleed, image-forward tile — a photo mosaic, or a tonal gradient with
- *  a big glyph when there are no renders yet. Ken-Burns zoom on hover. */
-function CoverTile({
-  covers,
-  emoji,
-  seed,
-}: {
-  covers: string[]
-  emoji: string
-  seed: string
-}) {
-  const cells = covers.slice(0, 4)
-  const single = cells.length <= 1
-  if (covers.length === 0) {
-    return (
-      <div
-        className="absolute inset-0 flex items-center justify-center transition-transform duration-[600ms] ease-out group-hover:scale-[1.05]"
-        style={{ background: gradientCss(seed) }}
-      >
-        <span className="select-none text-5xl opacity-95 drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
-          {emoji}
-        </span>
-      </div>
-    )
-  }
-  return (
-    <div className="absolute inset-0 grid grid-cols-2 grid-rows-2 gap-0.5 transition-transform duration-[600ms] ease-out group-hover:scale-[1.05]">
-      {Array.from({ length: single ? 1 : 4 }).map((_, i) => {
-        const url = cells[i]
-        const span = single ? 'col-span-2 row-span-2' : ''
-        return url ? (
-          <img
-            key={i}
-            src={url}
-            alt=""
-            loading="lazy"
-            draggable="false"
-            className={cn('size-full object-cover', span)}
-          />
-        ) : (
-          <div
-            key={i}
-            className={cn('size-full', span)}
-            style={{ background: gradientCss(`${seed}-${i}`) }}
-          />
-        )
-      })}
-    </div>
-  )
-}
-
-function CoverScrim({
-  emoji,
-  title,
-  subtitle,
-}: {
-  emoji?: string
-  title: string
-  subtitle: string
-}) {
-  return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent px-3.5 pb-3.5 pt-16">
-      <div className="flex items-center gap-1.5">
-        {emoji ? (
-          <span className="text-base leading-none drop-shadow">{emoji}</span>
-        ) : null}
-        <h3 className="rd-serif truncate text-[17px] font-semibold leading-tight text-white drop-shadow-sm">
-          {title}
-        </h3>
-      </div>
-      <p className="rd-mono mt-0.5 text-[11px] font-medium text-white/85">
-        {subtitle}
-      </p>
-    </div>
-  )
-}
-
-function FolderCard({
-  folder,
-  index,
-  onOpen,
-}: {
-  folder: Folder
-  index: number
-  onOpen: () => void
-}) {
-  const hasCovers = folder.covers.length > 0
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`Open ${folder.name}`}
-      style={{ animationDelay: `${Math.min(index, 16) * 32}ms` }}
-      className="animate-rd-card-in bg-muted focus-visible:ring-primary/60 group relative block aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-2xl text-left shadow-sm ring-1 ring-black/5 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/25 focus-visible:outline-none focus-visible:ring-2"
-    >
-      <CoverTile
-        covers={folder.covers}
-        emoji={folder.emoji}
-        seed={folder.name}
-      />
-      <CoverScrim
-        emoji={hasCovers ? folder.emoji : undefined}
-        title={folder.name}
-        subtitle={`${folder.designCount} ${folder.designCount === 1 ? 'design' : 'designs'}`}
-      />
-    </button>
-  )
-}
+// ─── Design cards ───────────────────────────────────────────────────────────
 
 function DesignCard({
   design,
@@ -801,13 +687,13 @@ function NewFolderDialog({
               type="button"
               onClick={() => setEmoji(option)}
               className={cn(
-                'flex size-8 cursor-pointer items-center justify-center rounded-lg text-lg transition-colors',
+                'rd-folder-glyph-option flex size-8 cursor-pointer items-center justify-center rounded-lg text-lg transition-colors',
                 emoji === option
                   ? 'bg-foreground/10 ring-foreground/30 ring-2'
                   : 'hover:bg-muted/60',
               )}
             >
-              {option}
+              <FolderGlyph emoji={option} fallbackClassName="size-4" />
             </button>
           ))}
         </div>
@@ -964,36 +850,43 @@ function ViewHeader({
   actions?: ReactNode
 }) {
   return (
-    <Toolbar
-      position="top"
-      variant="plain"
-      material="none"
-      className="relative z-10 gap-3 px-3 sm:px-4"
-    >
-      <div className="flex min-w-0 items-center gap-1.5">
-        {onBack ? (
-          <ToolBtn label={backLabel} onClick={onBack}>
-            <ArrowLeft className="size-4" />
-          </ToolBtn>
-        ) : null}
-        {title ? (
-          <ToolbarContent>
-            <ToolbarTitle className="rd-serif text-lg font-semibold">
-              {emoji ? `${emoji} ` : ''}
-              {title}
-            </ToolbarTitle>
-            {subtitle ? (
-              <span className="text-muted-foreground rd-mono truncate text-[11px]">
-                {subtitle}
-              </span>
+    <AppHeader
+      title={title ?? 'Redecorate'}
+      description={subtitle}
+      back={onBack}
+      backLabel={backLabel}
+      desktop={
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="relative z-10 gap-3 px-3 sm:px-4"
+        >
+          <div className="flex min-w-0 items-center gap-1.5">
+            {onBack ? (
+              <ToolBtn label={backLabel} onClick={onBack}>
+                <ArrowLeft className="size-4" />
+              </ToolBtn>
             ) : null}
-          </ToolbarContent>
-        ) : null}
-      </div>
-      {actions ? (
-        <ToolbarActions className="gap-2">{actions}</ToolbarActions>
-      ) : null}
-    </Toolbar>
+            {title ? (
+              <ToolbarContent>
+                <ToolbarTitle className="rd-serif text-lg font-semibold">
+                  {title}
+                </ToolbarTitle>
+                {subtitle ? (
+                  <span className="text-muted-foreground rd-mono truncate text-[11px]">
+                    {subtitle}
+                  </span>
+                ) : null}
+              </ToolbarContent>
+            ) : null}
+          </div>
+          {actions ? (
+            <ToolbarActions className="gap-2">{actions}</ToolbarActions>
+          ) : null}
+        </Toolbar>
+      }
+    />
   )
 }
 
@@ -1097,7 +990,7 @@ export function App() {
     queryKey: ['designs', workspaceId],
     queryFn: async () => {
       const response = await fetchWithWorkspace('/api/designs')
-      return parseJson<Design[]>(response, 'Failed to load designs')
+      return parseJsonArray<Design>(response, 'Failed to load designs')
     },
     refetchInterval: 2_000,
   })
@@ -1105,7 +998,7 @@ export function App() {
     queryKey: ['folders', workspaceId],
     queryFn: async () => {
       const response = await fetchWithWorkspace('/api/folders')
-      return parseJson<Folder[]>(response, 'Failed to load folders')
+      return parseJsonArray<Folder>(response, 'Failed to load folders')
     },
     refetchInterval: 4_000,
   })
@@ -1168,6 +1061,52 @@ export function App() {
   const collectionSpace: SpaceKind | 'all' = openFolder
     ? openFolder.space
     : 'all'
+
+  // Folders are sections of one browsable library, not a navigation layer.
+  // Keeping the “All designs” and “Favorites” sections mirrors the old useful
+  // smart groups while every folder's actual designs remain one tap away.
+  const gallerySections = useMemo(() => {
+    const sections: {
+      id: string
+      title: string
+      emoji: string
+      designs: Design[]
+      folder?: Folder
+    }[] = []
+
+    if (activeDesigns.length > 0) {
+      sections.push({
+        id: ALL_DESIGNS,
+        title: 'All designs',
+        emoji: '🗂️',
+        designs: activeDesigns,
+      })
+    }
+
+    const favorites = activeDesigns.filter((design) => design.favorite)
+    if (favorites.length > 0) {
+      sections.push({
+        id: FAVORITES,
+        title: 'Favorites',
+        emoji: '❤️',
+        designs: favorites,
+      })
+    }
+
+    for (const folder of folders) {
+      sections.push({
+        id: folder.id,
+        title: folder.name,
+        emoji: folder.emoji,
+        designs: activeDesigns.filter(
+          (design) => design.folderId === folder.id,
+        ),
+        folder,
+      })
+    }
+
+    return sections
+  }, [activeDesigns, folders])
 
   // ── Navigation (Moldable back gesture) ──
   useEffect(() => {
@@ -1380,14 +1319,14 @@ export function App() {
           method: 'POST',
           body: form,
         })
-        return parseJson<Design[]>(response, 'Failed to import photos')
+        return parseJsonArray<Design>(response, 'Failed to import photos')
       }
       const response = await fetchWithWorkspace('/api/designs/import-paths', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ paths, mode: 'separate', folderId }),
       })
-      return parseJson<Design[]>(response, 'Failed to import photos')
+      return parseJsonArray<Design>(response, 'Failed to import photos')
     },
     onSuccess: (imported) => {
       setError(null)
@@ -2045,9 +1984,12 @@ export function App() {
     />
   )
 
-  const errorToast = error ? (
+  const queryError = designsQuery.error ?? foldersQuery.error
+  const errorMessage =
+    error ?? (queryError instanceof Error ? queryError.message : null)
+  const errorToast = errorMessage ? (
     <div className="border-destructive/40 bg-destructive/10 text-destructive absolute bottom-[calc(var(--chat-safe-padding,0px)+1rem)] left-1/2 z-40 w-[min(720px,calc(100%-2rem))] -translate-x-1/2 rounded-lg border px-3 py-2 text-sm shadow-lg">
-      {error}
+      {errorMessage}
     </div>
   ) : null
 
@@ -2070,6 +2012,31 @@ export function App() {
       selectedIteration &&
       baseIteration.id !== selectedIteration.id
 
+    const showOriginalWhilePressed = (
+      event: ReactPointerEvent<HTMLButtonElement>,
+    ) => {
+      if (
+        !event.isPrimary ||
+        (event.pointerType === 'mouse' && event.button !== 0)
+      ) {
+        return
+      }
+
+      event.currentTarget.setPointerCapture(event.pointerId)
+      setShowOriginal(true)
+    }
+
+    const hideOriginalAfterPress = (
+      event: ReactPointerEvent<HTMLButtonElement>,
+    ) => {
+      if (!event.isPrimary) return
+
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId)
+      }
+      setShowOriginal(false)
+    }
+
     return (
       <AppFrameContent
         scrollable={false}
@@ -2080,146 +2047,180 @@ export function App() {
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        <Toolbar
-          position="top"
-          variant="plain"
-          material="none"
-          className="relative z-10 gap-3 px-3 sm:px-4"
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
-            <ToolBtn label="Back (Esc)" onClick={closeDesign}>
-              <ArrowLeft className="size-4" />
-            </ToolBtn>
-            {design.titlePending ? (
-              <div
-                className="flex h-9 min-w-0 flex-1 items-center"
-                aria-label="Generating title"
-                aria-busy="true"
-              >
-                <div className="bg-muted/70 h-5 w-44 max-w-full animate-pulse rounded-md" />
-              </div>
-            ) : (
-              <Input
-                value={designTitleDraft}
-                onChange={(event) => setDesignTitleDraft(event.target.value)}
-                onBlur={() => saveDesignTitle(design, designTitleDraft)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    event.currentTarget.blur()
-                  } else if (event.key === 'Escape') {
-                    event.preventDefault()
-                    skipNextTitleSaveRef.current = true
-                    setDesignTitleDraft(design.title ?? '')
-                    event.currentTarget.blur()
-                  }
-                }}
-                aria-label="Design title"
-                placeholder="Untitled design"
-                className="rd-serif text-foreground h-auto w-full min-w-0 truncate border-none !bg-transparent px-0 py-0 text-lg font-semibold shadow-none outline-none focus-visible:!bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 md:text-lg"
-              />
-            )}
-          </div>
-          <ToolbarActions className="gap-2">
-            <button
-              type="button"
-              disabled={designPending}
-              onClick={() => setStyleOpen(true)}
-              title="Redesign (R)"
-              className="bg-primary text-primary-foreground inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium shadow-sm transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
-            >
-              <Paintbrush className="size-4" />
-              Redesign
-            </button>
-            <div className="border-border/60 bg-card/60 flex items-center gap-0.5 rounded-full border p-1 backdrop-blur">
-              <AspectMenu
-                value={displayIteration?.aspectRatio ?? design.aspectRatio}
-                busy={designPending}
-                onChange={(aspectRatio) =>
-                  simpleRpc.mutate({
-                    method: 'redecorate.designs.setAspectRatio',
-                    params: {
-                      id: design.id,
-                      baseIterationId: displayIteration?.id,
-                      aspectRatio,
-                    },
-                  })
-                }
-              />
-              <ToolBtn
-                label="Quick remix (M)"
-                disabled={designPending || !selectedIteration}
-                onClick={() => {
-                  setRemixPrompt('')
-                  setRemixOpen(true)
-                }}
-              >
-                <Wand2 className="size-4" />
+        <AppHeader
+          title={design.title || 'Design'}
+          back={closeDesign}
+          desktop={false}
+          actions={[
+            {
+              id: 'redecorate.redesign',
+              label: 'Redesign',
+              icon: Paintbrush,
+              onPress: () => setStyleOpen(true),
+            },
+            {
+              id: 'redecorate.favorite',
+              label: design.favorite ? 'Unfavorite' : 'Favorite',
+              icon: Heart,
+              onPress: () =>
+                patchDesign.mutate({
+                  id: design.id,
+                  patch: { favorite: !design.favorite },
+                }),
+            },
+            {
+              id: 'redecorate.delete',
+              label: 'Delete design',
+              icon: Trash2,
+              onPress: () => setPendingDeleteDesign(design),
+              placement: 'overflow',
+            },
+          ]}
+        />
+        <DesktopOnly>
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            className="relative z-10 gap-3 px-3 sm:px-4"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <ToolBtn label="Back (Esc)" onClick={closeDesign}>
+                <ArrowLeft className="size-4" />
               </ToolBtn>
-              <ToolBtn
-                label="Copy prompt (C)"
-                disabled={!selectedIteration?.prompt}
-                onClick={async () => {
-                  if (!selectedIteration?.prompt) return
-                  await copyText(selectedIteration.prompt)
-                  setCopied(true)
-                  window.setTimeout(() => setCopied(false), 1500)
-                }}
-              >
-                {copied ? (
-                  <Check className="size-4" />
-                ) : (
-                  <Copy className="size-4" />
-                )}
-              </ToolBtn>
-              <ToolBtn
-                label="Download (D)"
-                disabled={!displayIteration}
-                onClick={async () => {
-                  if (!displayIteration) return
-                  try {
-                    await downloadIteration(displayIteration)
-                  } catch (downloadError) {
-                    setError(
-                      downloadError instanceof Error
-                        ? downloadError.message
-                        : 'Failed to download',
-                    )
-                  }
-                }}
-              >
-                <Download className="size-4" />
-              </ToolBtn>
-              <ToolBtn
-                label={design.favorite ? 'Remove favorite (F)' : 'Favorite (F)'}
-                active={design.favorite}
-                onClick={() =>
-                  patchDesign.mutate({
-                    id: design.id,
-                    patch: { favorite: !design.favorite },
-                  })
-                }
-              >
-                <Heart
-                  className={cn(
-                    'size-4',
-                    design.favorite && 'fill-rose-500 text-rose-500',
-                  )}
+              {design.titlePending ? (
+                <div
+                  className="flex h-9 min-w-0 flex-1 items-center"
+                  aria-label="Generating title"
+                  aria-busy="true"
+                >
+                  <div className="bg-muted/70 h-5 w-44 max-w-full animate-pulse rounded-md" />
+                </div>
+              ) : (
+                <Input
+                  value={designTitleDraft}
+                  onChange={(event) => setDesignTitleDraft(event.target.value)}
+                  onBlur={() => saveDesignTitle(design, designTitleDraft)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      event.currentTarget.blur()
+                    } else if (event.key === 'Escape') {
+                      event.preventDefault()
+                      skipNextTitleSaveRef.current = true
+                      setDesignTitleDraft(design.title ?? '')
+                      event.currentTarget.blur()
+                    }
+                  }}
+                  aria-label="Design title"
+                  placeholder="Untitled design"
+                  className="rd-serif text-foreground h-auto w-full min-w-0 truncate border-none !bg-transparent px-0 py-0 text-lg font-semibold shadow-none outline-none focus-visible:!bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 md:text-lg"
                 />
-              </ToolBtn>
-              <span className="bg-border/60 mx-0.5 h-5 w-px" />
-              <ToolBtn
-                label="Delete design (⌫)"
-                destructive
-                onClick={() => setPendingDeleteDesign(design)}
-              >
-                <Trash2 className="size-4" />
-              </ToolBtn>
+              )}
             </div>
-          </ToolbarActions>
-        </Toolbar>
+            <ToolbarActions className="gap-2">
+              <button
+                type="button"
+                disabled={designPending}
+                onClick={() => setStyleOpen(true)}
+                title="Redesign (R)"
+                className="bg-primary text-primary-foreground inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium shadow-sm transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
+              >
+                <Paintbrush className="size-4" />
+                Redesign
+              </button>
+              <div className="border-border/60 bg-card/60 flex items-center gap-0.5 rounded-full border p-1 backdrop-blur">
+                <AspectMenu
+                  value={displayIteration?.aspectRatio ?? design.aspectRatio}
+                  busy={designPending}
+                  onChange={(aspectRatio) =>
+                    simpleRpc.mutate({
+                      method: 'redecorate.designs.setAspectRatio',
+                      params: {
+                        id: design.id,
+                        baseIterationId: displayIteration?.id,
+                        aspectRatio,
+                      },
+                    })
+                  }
+                />
+                <ToolBtn
+                  label="Quick remix (M)"
+                  disabled={designPending || !selectedIteration}
+                  onClick={() => {
+                    setRemixPrompt('')
+                    setRemixOpen(true)
+                  }}
+                >
+                  <Wand2 className="size-4" />
+                </ToolBtn>
+                <ToolBtn
+                  label="Copy prompt (C)"
+                  disabled={!selectedIteration?.prompt}
+                  onClick={async () => {
+                    if (!selectedIteration?.prompt) return
+                    await copyText(selectedIteration.prompt)
+                    setCopied(true)
+                    window.setTimeout(() => setCopied(false), 1500)
+                  }}
+                >
+                  {copied ? (
+                    <Check className="size-4" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )}
+                </ToolBtn>
+                <ToolBtn
+                  label="Download (D)"
+                  disabled={!displayIteration}
+                  onClick={async () => {
+                    if (!displayIteration) return
+                    try {
+                      await downloadIteration(displayIteration)
+                    } catch (downloadError) {
+                      setError(
+                        downloadError instanceof Error
+                          ? downloadError.message
+                          : 'Failed to download',
+                      )
+                    }
+                  }}
+                >
+                  <Download className="size-4" />
+                </ToolBtn>
+                <ToolBtn
+                  label={
+                    design.favorite ? 'Remove favorite (F)' : 'Favorite (F)'
+                  }
+                  active={design.favorite}
+                  onClick={() =>
+                    patchDesign.mutate({
+                      id: design.id,
+                      patch: { favorite: !design.favorite },
+                    })
+                  }
+                >
+                  <Heart
+                    className={cn(
+                      'size-4',
+                      design.favorite && 'fill-rose-500 text-rose-500',
+                    )}
+                  />
+                </ToolBtn>
+                <span className="bg-border/60 mx-0.5 h-5 w-px" />
+                <ToolBtn
+                  label="Delete design (⌫)"
+                  destructive
+                  onClick={() => setPendingDeleteDesign(design)}
+                >
+                  <Trash2 className="size-4" />
+                </ToolBtn>
+              </div>
+            </ToolbarActions>
+          </Toolbar>
+        </DesktopOnly>
 
-        <section className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-5 pb-2 sm:px-8">
+        <section className="redecorate-viewer relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-5 pb-2 sm:px-8">
           {isRendering ? (
             <Shimmer
               aspectRatio={shimmerAspect}
@@ -2271,12 +2272,12 @@ export function App() {
           {canCompare ? (
             <button
               type="button"
-              onMouseDown={() => setShowOriginal(true)}
-              onMouseUp={() => setShowOriginal(false)}
-              onMouseLeave={() => setShowOriginal(false)}
-              onTouchStart={() => setShowOriginal(true)}
-              onTouchEnd={() => setShowOriginal(false)}
-              className="bg-background/80 text-muted-foreground hover:text-foreground absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium shadow-sm backdrop-blur transition-colors"
+              onPointerDown={showOriginalWhilePressed}
+              onPointerUp={hideOriginalAfterPress}
+              onPointerCancel={hideOriginalAfterPress}
+              onLostPointerCapture={() => setShowOriginal(false)}
+              onContextMenu={(event) => event.preventDefault()}
+              className="bg-background/80 text-muted-foreground hover:text-foreground absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 cursor-pointer touch-none select-none items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12px] font-medium shadow-sm backdrop-blur transition-colors"
             >
               <Layers className="size-3.5" />
               Hold to see the original
@@ -2480,7 +2481,7 @@ export function App() {
           }
         />
 
-        <div className="rd-no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-1 sm:px-5">
+        <div className="redecorate-route-scroll rd-no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-1 sm:px-5">
           {collectionDesigns.length === 0 ? (
             <button
               type="button"
@@ -2568,16 +2569,6 @@ export function App() {
   // ════════════════════════════════════════════════════════════════════════
   // GALLERY (folders)
   // ════════════════════════════════════════════════════════════════════════
-  const favoriteCount = activeDesigns.filter((design) => design.favorite).length
-  const coverUrls = (list: Design[]) =>
-    list
-      .map((design) => design.latestImageUrl)
-      .filter((url): url is string => Boolean(url))
-      .slice(0, 4)
-  const allCovers = coverUrls(activeDesigns)
-  const favoriteCovers = coverUrls(
-    activeDesigns.filter((design) => design.favorite),
-  )
   const loading = designsQuery.isLoading || foldersQuery.isLoading
 
   return (
@@ -2631,7 +2622,7 @@ export function App() {
         }
       />
 
-      <div className="rd-no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-1 sm:px-5">
+      <div className="redecorate-route-scroll rd-no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-1 sm:px-5">
         {loading ? (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
             {[0, 1, 2, 3].map((i) => (
@@ -2641,43 +2632,86 @@ export function App() {
               />
             ))}
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
-            <SmartCard
-              emoji="🗂️"
-              title="All designs"
-              count={activeDesigns.length}
-              covers={allCovers}
-              onOpen={() => openCollection(ALL_DESIGNS, 'All designs')}
-            />
-            {favoriteCount > 0 ? (
-              <SmartCard
-                emoji="❤️"
-                title="Favorites"
-                count={favoriteCount}
-                covers={favoriteCovers}
-                onOpen={() => openCollection(FAVORITES, 'Favorites')}
-              />
-            ) : null}
+        ) : gallerySections.length > 0 ? (
+          <div className="space-y-8 pb-4">
+            {gallerySections.map((section, sectionIndex) => (
+              <section key={section.id} aria-label={section.title}>
+                <div className="redecorate-gallery-section-header bg-background/95 border-border/60 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-20 -mx-4 flex min-h-12 items-center justify-between gap-3 border-y px-4 py-2.5 backdrop-blur sm:-mx-5 sm:px-5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FolderGlyph
+                      emoji={section.emoji}
+                      className="text-base leading-none"
+                      fallbackClassName="text-muted-foreground size-4"
+                    />
+                    <h2 className="rd-serif truncate text-[18px] font-semibold">
+                      {section.title}
+                    </h2>
+                    <span className="text-muted-foreground shrink-0 text-[12.5px] font-medium tabular-nums">
+                      {section.designs.length}
+                    </span>
+                  </div>
+                  {section.folder ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="text-muted-foreground hover:text-destructive size-8 shrink-0 cursor-pointer rounded-full"
+                      onClick={() => setPendingDeleteFolder(section.folder!)}
+                      aria-label={`Delete ${section.title} folder`}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </Button>
+                  ) : null}
+                </div>
 
-            {folders.map((folder, index) => (
-              <FolderCard
-                key={folder.id}
-                folder={folder}
-                index={index}
-                onOpen={() => openCollection(folder.id, folder.name)}
-              />
+                {section.designs.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-4 px-0 pt-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+                    {section.designs.map((design, index) => (
+                      <DesignCard
+                        key={design.id}
+                        design={design}
+                        index={sectionIndex * 2 + index}
+                        folders={folders}
+                        onOpen={() => openDesign(design)}
+                        onMove={(folderId) =>
+                          patchDesign.mutate({
+                            id: design.id,
+                            patch: { folderId },
+                          })
+                        }
+                        onFavorite={() =>
+                          patchDesign.mutate({
+                            id: design.id,
+                            patch: { favorite: !design.favorite },
+                          })
+                        }
+                        onDelete={() => setPendingDeleteDesign(design)}
+                        onRetry={() =>
+                          simpleRpc.mutate({
+                            method: 'redecorate.designs.retry',
+                            params: { id: design.id },
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground px-1 pt-4 text-sm">
+                    No designs in this folder yet.
+                  </p>
+                )}
+              </section>
             ))}
-
-            <button
-              type="button"
-              onClick={() => setNewFolderOpen(true)}
-              className="border-border/60 text-muted-foreground hover:border-foreground/30 hover:bg-muted/20 hover:text-foreground flex aspect-[4/5] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed transition-colors"
-            >
-              <Plus className="size-5" />
-              <span className="text-[12.5px] font-medium">New folder</span>
-            </button>
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setNewFolderOpen(true)}
+            className="border-border/60 text-muted-foreground hover:border-foreground/30 hover:bg-muted/20 hover:text-foreground mt-6 flex w-full cursor-pointer flex-col items-center rounded-2xl border border-dashed px-6 py-12 transition-colors"
+          >
+            <Plus className="size-5" />
+            <span className="mt-2 text-[12.5px] font-medium">New folder</span>
+          </button>
         )}
       </div>
 
@@ -2694,37 +2728,6 @@ export function App() {
         }}
       />
     </AppFrameContent>
-  )
-}
-
-function SmartCard({
-  emoji,
-  title,
-  count,
-  covers,
-  onOpen,
-}: {
-  emoji: string
-  title: string
-  count: number
-  covers: string[]
-  onOpen: () => void
-}) {
-  const hasCovers = covers.length > 0
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`Open ${title}`}
-      className="animate-rd-card-in bg-muted focus-visible:ring-primary/60 group relative block aspect-[4/5] w-full cursor-pointer overflow-hidden rounded-2xl text-left shadow-sm ring-1 ring-black/5 transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/25 focus-visible:outline-none focus-visible:ring-2"
-    >
-      <CoverTile covers={covers} emoji={emoji} seed={title} />
-      <CoverScrim
-        emoji={hasCovers ? emoji : undefined}
-        title={title}
-        subtitle={`${count} ${count === 1 ? 'design' : 'designs'}`}
-      />
-    </button>
   )
 }
 

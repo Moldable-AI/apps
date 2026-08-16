@@ -1,7 +1,12 @@
 'use client'
 
 import { Code, FolderOpen } from 'lucide-react'
-import { Button, Spinner, Toolbar, ToolbarActions } from '@moldable-ai/ui'
+import {
+  Button,
+  MoldableLoadingScreen,
+  Toolbar,
+  ToolbarActions,
+} from '@moldable-ai/ui'
 import { RecentProjects } from './recent-projects'
 
 interface RecentProject {
@@ -32,9 +37,7 @@ export function ProjectSelector({
           material="none"
           className="border-0"
         />
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <Spinner className="size-8" />
-        </div>
+        <MoldableLoadingScreen label="Loading projects" />
       </div>
     )
   }

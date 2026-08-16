@@ -5,7 +5,9 @@ import { Plus, Settings } from 'lucide-react'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
   AppFrameContent,
+  AppHeader,
   Button,
+  DesktopOnly,
   IconButton,
   Toolbar,
   ToolbarActions,
@@ -15,6 +17,7 @@ import {
   resetMoldableNavigation,
   sendToMoldable,
   useMoldableNavigationPop,
+  useMoldablePlatform,
   useWorkspace,
 } from '@moldable-ai/ui'
 import {
@@ -64,6 +67,13 @@ const MeetingView = lazy(() =>
 )
 
 function calendarErrorMessage(code: string | undefined, error: unknown) {
+  if (
+    error instanceof Error &&
+    error.message === 'App-to-app calls are only available inside Moldable.'
+  ) {
+    return 'Recordings only available on desktop.'
+  }
+
   if (code === 'app_access_required' || code === 'app_access_denied') {
     return 'Grant calendar access to show upcoming events.'
   }
@@ -547,6 +557,7 @@ function findRecoverableRecording(meetings: Meeting[]) {
 }
 
 export default function MeetingsPage() {
+  const isMobileWeb = useMoldablePlatform() === 'mobileWeb'
   // Workspace
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
@@ -2805,42 +2816,70 @@ export default function MeetingsPage() {
       chatSafe={false}
       className="bg-background flex flex-col"
     >
+      <AppHeader
+        title={
+          isViewingPastMeeting
+            ? selectedMeeting.title || 'Meeting'
+            : isViewingActiveMeeting
+              ? meeting?.title || 'Meeting'
+              : 'Meetings'
+        }
+        back={
+          isViewingPastMeeting
+            ? () => closeSelectedMeeting('pop')
+            : isViewingActiveMeeting
+              ? () => closeActiveMeetingDetail('pop')
+              : undefined
+        }
+        desktop={false}
+        actions={[
+          {
+            id: 'meetings.settings',
+            label: 'Settings',
+            icon: Settings,
+            onPress: () => setShowSettings(true),
+            placement: 'primary',
+          },
+        ]}
+      />
       {!isDetailOpen && (
-        <Toolbar
-          position="top"
-          variant="plain"
-          material="none"
-          density="compact"
-          className="px-5"
-        >
-          <div className="mx-auto flex w-full max-w-[44rem]">
-            <ToolbarActions>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={handleStartMeeting}
-                disabled={hasActiveMeeting}
-                className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer rounded-full px-3"
-              >
-                <Plus className="mr-1.5 size-4" />
-                New meeting
-              </Button>
-              <div className="ml-2">
-                <IconButton
-                  label="Settings"
-                  tooltip
-                  variant="ghost"
+        <DesktopOnly>
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            density="compact"
+            className="px-5"
+          >
+            <div className="mx-auto flex w-full max-w-[44rem]">
+              <ToolbarActions>
+                <Button
                   size="sm"
-                  shape="circle"
-                  onClick={() => setShowSettings(true)}
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground size-8 shrink-0 cursor-pointer rounded-full"
+                  variant="ghost"
+                  onClick={handleStartMeeting}
+                  disabled={hasActiveMeeting}
+                  className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer rounded-full px-3"
                 >
-                  <Settings className="size-4" />
-                </IconButton>
-              </div>
-            </ToolbarActions>
-          </div>
-        </Toolbar>
+                  <Plus className="mr-1.5 size-4" />
+                  New meeting
+                </Button>
+                <div className="ml-2">
+                  <IconButton
+                    label="Settings"
+                    tooltip
+                    variant="ghost"
+                    size="sm"
+                    shape="circle"
+                    onClick={() => setShowSettings(true)}
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground size-8 shrink-0 cursor-pointer rounded-full"
+                  >
+                    <Settings className="size-4" />
+                  </IconButton>
+                </div>
+              </ToolbarActions>
+            </div>
+          </Toolbar>
+        </DesktopOnly>
       )}
 
       <SettingsModal
@@ -2870,8 +2909,10 @@ export default function MeetingsPage() {
               onMoveToTrash={() => {
                 void handleDeleteMeeting(selectedMeeting.id)
               }}
-              onResumeRecording={() =>
-                void handleResumeExistingMeeting(selectedMeeting)
+              onResumeRecording={
+                isMobileWeb
+                  ? undefined
+                  : () => void handleResumeExistingMeeting(selectedMeeting)
               }
               onUpdateMeeting={(updated) => {
                 setSelectedMeeting(updated)
@@ -2892,10 +2933,10 @@ export default function MeetingsPage() {
               onBack={() => closeActiveMeetingDetail('pop')}
               onUpdateMeeting={handleUpdateMeeting}
               onResumeRecording={
-                isAppendingTranscript ? handleResume : undefined
+                !isMobileWeb && isAppendingTranscript ? handleResume : undefined
               }
               onPauseRecording={
-                isAppendingTranscript
+                !isMobileWeb && isAppendingTranscript
                   ? handleStopAppendingTranscript
                   : undefined
               }
@@ -2911,11 +2952,14 @@ export default function MeetingsPage() {
               isPaused: Boolean(isPaused),
               isStarting: isRecordingStartPending,
             }}
-            onStartEvent={(event) =>
-              void handleStartMeeting({
-                title: event.title || 'Calendar meeting',
-                calendarEvent: event,
-              })
+            onStartEvent={
+              isMobileWeb
+                ? undefined
+                : (event) =>
+                    void handleStartMeeting({
+                      title: event.title || 'Calendar meeting',
+                      calendarEvent: event,
+                    })
             }
             onGrantCalendarAccess={() =>
               void loadCalendarEvents({ requestAccess: true })
@@ -2927,10 +2971,13 @@ export default function MeetingsPage() {
             onDeleteMeeting={(meetingId) => void handleDeleteMeeting(meetingId)}
           />
         ) : (
-          <EmptyState onStart={handleStartMeeting} />
+          <EmptyState
+            className="h-full"
+            onStart={isMobileWeb ? undefined : handleStartMeeting}
+          />
         )}
       </div>
-      {hasActiveMeeting && !isAppendingTranscript && (
+      {!isMobileWeb && hasActiveMeeting && !isAppendingTranscript && (
         <RecordingDock
           isRecording={isRecordingSessionActive}
           isPaused={!!isPaused}

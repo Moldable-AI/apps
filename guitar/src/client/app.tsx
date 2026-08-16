@@ -34,6 +34,8 @@ import { getSongDuration } from '../shared/song'
 import type { GuitarUiIntent } from '../shared/ui-intent'
 import { GUITAR_PRESETS, type GuitarPresetId } from './audio-presets'
 import { formatDuration } from './guitar-utils'
+import { findFirstNoteStartingAtOrAfter } from './playback-performance'
+import { createPlaybackTimeline } from './playback-timeline'
 import { useAudioOptions } from './use-audio-options'
 import { useCourses } from './use-courses'
 import { useFolders } from './use-folders'
@@ -92,6 +94,7 @@ export function App() {
   >(null)
   const [libraryTab, setLibraryTab] = useState<'library' | 'courses'>('library')
   const [cursor, setCursor] = useState(0)
+  const [playbackTimeline] = useState(() => createPlaybackTimeline())
   const [isPlaying, setIsPlaying] = useState(false)
   const [isScrubbing, setIsScrubbing] = useState(false)
   const [songSoundLoadingLabel, setSongSoundLoadingLabel] = useState<
@@ -362,6 +365,17 @@ export function App() {
   const playStartPerformanceRef = useRef(0)
   const playStartAudioTimeRef = useRef<number | null>(null)
   const lastCursorRef = useRef(0)
+  const commitCursor = useCallback(
+    (nextCursor: number) => {
+      const normalized = Number.isFinite(nextCursor)
+        ? Math.max(0, nextCursor)
+        : 0
+      lastCursorRef.current = normalized
+      playbackTimeline.setCursor(normalized)
+      setCursor(normalized)
+    },
+    [playbackTimeline],
+  )
   const lastLibraryRevisionRef = useRef<string | null>(null)
   const seenUiIntentIds = useRef<Set<string>>(new Set())
   const [playbackSpeed, setPlaybackSpeedState] = useState(1)
@@ -546,7 +560,6 @@ export function App() {
         : null,
     [activeFolderId, folders],
   )
-  const visualCursor = cursor
   const practiceNotes = useMemo(() => {
     if (!song) return []
     return song.notes
@@ -648,7 +661,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
   ])
 
   useEffect(() => {
-    setCursor(0)
+    commitCursor(0)
     setPlaybackSpeedState(1)
     playbackSpeedRef.current = 1
     setIsPlaying(false)
@@ -656,7 +669,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
     playStartPerformanceRef.current = 0
     playStartAudioTimeRef.current = null
     lastCursorRef.current = 0
-  }, [activeSongId])
+  }, [activeSongId, commitCursor])
 
   useEffect(() => {
     stopAll()
@@ -694,8 +707,9 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
     // browser audio graph alive, so each play needs a fresh scheduler anchor.
     stopAll()
     await prepare()
-    const startCursor = cursor >= duration - 0.05 ? 0 : cursor
-    setCursor(startCursor)
+    const currentCursor = playbackTimeline.getCursor()
+    const startCursor = currentCursor >= duration - 0.05 ? 0 : currentCursor
+    commitCursor(startCursor)
     playedNotesRef.current = new Set(
       practiceNotes
         .filter((note) => note.start + note.duration < startCursor)
@@ -704,9 +718,17 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
     playStartCursorRef.current = startCursor
     playStartPerformanceRef.current = performance.now()
     playStartAudioTimeRef.current = getCurrentTime()
-    lastCursorRef.current = startCursor
     setIsPlaying(true)
-  }, [cursor, duration, getCurrentTime, practiceNotes, prepare, song, stopAll])
+  }, [
+    commitCursor,
+    duration,
+    getCurrentTime,
+    playbackTimeline,
+    practiceNotes,
+    prepare,
+    song,
+    stopAll,
+  ])
 
   const pausePlayback = useCallback(() => {
     setIsPlaying(false)
@@ -726,18 +748,16 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
   const restartPlayback = useCallback(() => {
     setIsPlaying(false)
     stopAll()
-    setCursor(0)
+    commitCursor(0)
     playedNotesRef.current = new Set()
     playStartPerformanceRef.current = 0
     playStartAudioTimeRef.current = null
-    lastCursorRef.current = 0
-  }, [stopAll])
+  }, [commitCursor, stopAll])
 
   const seekTo = useCallback(
     (nextCursor: number) => {
       const bounded = Math.min(Math.max(nextCursor, 0), duration)
-      setCursor(bounded)
-      lastCursorRef.current = bounded
+      commitCursor(bounded)
       if (song) {
         playedNotesRef.current = new Set(
           practiceNotes
@@ -752,7 +772,15 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
         playStartAudioTimeRef.current = getCurrentTime()
       }
     },
-    [duration, getCurrentTime, isPlaying, practiceNotes, song, stopAll],
+    [
+      commitCursor,
+      duration,
+      getCurrentTime,
+      isPlaying,
+      practiceNotes,
+      song,
+      stopAll,
+    ],
   )
 
   const startScrubbing = useCallback(() => {
@@ -803,7 +831,17 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
         break
       }
 
-      for (const note of practiceNotes) {
+      const firstScheduledNoteIndex = findFirstNoteStartingAtOrAfter(
+        practiceNotes,
+        previousCursor - 0.02,
+      )
+      for (
+        let noteIndex = firstScheduledNoteIndex;
+        noteIndex < practiceNotes.length;
+        noteIndex += 1
+      ) {
+        const note = practiceNotes[noteIndex]
+        if (note.start >= scheduleCap) break
         if (playedNotesRef.current.has(note.id)) continue
         // Note.start strictly less-than the cap: a note that starts exactly at
         // a section boundary belongs to the next section and should wait.
@@ -832,8 +870,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
             pauseAtBoundary <= section.end + 0.001,
         )
         const rewindTarget = justFinished?.start ?? pauseAtBoundary
-        setCursor(rewindTarget)
-        lastCursorRef.current = rewindTarget
+        commitCursor(rewindTarget)
         if (justFinished) {
           // Allow the section's notes to play again on the next Play.
           for (const note of practiceNotes) {
@@ -852,8 +889,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
         const tutorialSections = song.tutorial?.sections ?? []
         const finalSection = tutorialSections[tutorialSections.length - 1]
         if (finalSection && previousCursor >= finalSection.start - 0.02) {
-          setCursor(finalSection.start)
-          lastCursorRef.current = finalSection.start
+          commitCursor(finalSection.start)
           // Let the last section replay immediately, matching earlier
           // tutorial section pauses.
           for (const note of practiceNotes) {
@@ -867,16 +903,15 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
           return
         }
 
-        setCursor(nextCursor)
-        lastCursorRef.current = nextCursor
+        commitCursor(nextCursor)
         setIsPlaying(false)
         playStartPerformanceRef.current = 0
         playStartAudioTimeRef.current = null
         return
       }
 
-      setCursor(nextCursor)
       lastCursorRef.current = nextCursor
+      playbackTimeline.setCursor(nextCursor)
 
       rafRef.current = requestAnimationFrame(tick)
     }
@@ -886,10 +921,12 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
     }
   }, [
+    commitCursor,
     duration,
     getCurrentTime,
     isPlaying,
     isScrubbing,
+    playbackTimeline,
     playMidi,
     practiceNotes,
     song,
@@ -917,13 +954,13 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
       if (sync === 'pop') popMoldableNavigation()
       setIsPlaying(false)
       stopAll()
-      setCursor(0)
+      commitCursor(0)
       setActiveSongId(null)
       // Reaching here means we exited the lesson without going to the previous
       // one — the breadcrumb is no longer relevant.
       lessonHistoryRef.current = []
     },
-    [stopAll],
+    [commitCursor, stopAll],
   )
 
   const closeFolder = useCallback((sync: 'pop' | 'none' = 'pop') => {
@@ -1001,7 +1038,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
         if (previous) {
           setIsPlaying(false)
           stopAll()
-          setCursor(0)
+          commitCursor(0)
           setActiveCourseLessonId(previous.lessonId)
           setActiveSongId(previous.songId)
           void fetchWithWorkspace(`/api/courses/${activeCourseId}/current`, {
@@ -1079,7 +1116,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
       if (intent.params?.mode === 'practice') {
         setIsPlaying(false)
         stopAll()
-        setCursor(0)
+        commitCursor(0)
       }
     } else {
       applied = false
@@ -1092,6 +1129,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
       { method: 'DELETE' },
     )
   }, [
+    commitCursor,
     courseSummaries,
     fetchWithWorkspace,
     folders,
@@ -1172,7 +1210,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
       popMoldableNavigation()
       setIsPlaying(false)
       stopAll()
-      setCursor(0)
+      commitCursor(0)
       setActiveSongId(null)
       setActiveCourseLessonId(null)
       // Keep activeCourseId — CourseView renders
@@ -1224,6 +1262,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
     activeCourseSummary,
     activeCourseLessonId,
     activeSongId,
+    commitCursor,
     openLessonFromCourse,
     fetchWithWorkspace,
     queryClient,
@@ -1242,8 +1281,7 @@ If the user asks to install a guitar instrument pack, do not use shell curl/wget
           song={song}
           practiceNotes={practiceNotes}
           duration={duration}
-          cursor={cursor}
-          visualCursor={visualCursor}
+          timeline={playbackTimeline}
           isPlaying={isPlaying}
           loadState={loadState}
           soundLoadingLabel={songSoundLoadingLabel}

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import {
   Suspense,
   lazy,
@@ -10,6 +11,7 @@ import {
 } from 'react'
 import {
   type AppCommand,
+  AppHeader,
   useMoldableAppCommands,
   useMoldableCommands,
 } from '@moldable-ai/ui'
@@ -361,8 +363,9 @@ export function App() {
   // Customize the chat system prompt for the current view.
   useEffect(() => {
     let active = true
-    void import('./lib/chat-context').then((context) => {
-      void (async () => {
+    void (async () => {
+      try {
+        const context = await import('./lib/chat-context')
         if (!active) return
         const text =
           openId && currentArtifact
@@ -373,8 +376,11 @@ export function App() {
           { type: 'moldable:set-chat-instructions', text },
           '*',
         )
-      })()
-    })
+      } catch {
+        // Context enrichment is optional; keep Artifacts usable if a lazy
+        // chunk or its backing API is temporarily unavailable.
+      }
+    })()
     return () => {
       active = false
     }
@@ -395,38 +401,57 @@ export function App() {
       publishing: currentArtifact.publishPending,
     }
     return (
-      <Suspense fallback={<FullScreenLoading />}>
-        {currentArtifact.kind === 'page' ? (
-          <PageEditor
-            artifact={currentArtifact}
-            workspaceId={workspaceId}
-            api={api}
-            publishState={publishState}
-            onBack={closeArtifact}
-            onChanged={invalidate}
-            onPublish={publishOne}
-            onUnpublish={unpublishOne}
-          />
-        ) : (
-          <DeckEditor
-            deck={currentArtifact}
-            workspaceId={workspaceId}
-            driveIntent={driveIntent}
-            api={api}
-            publishState={publishState}
-            onBack={closeArtifact}
-            onChanged={invalidate}
-            onDeckUpdated={updateCachedArtifact}
-            onPublish={publishOne}
-            onUnpublish={unpublishOne}
-          />
-        )}
-      </Suspense>
+      <>
+        <AppHeader
+          title={currentArtifact.title}
+          back={closeArtifact}
+          backLabel="Back to artifacts"
+          desktop={false}
+        />
+        <Suspense fallback={<FullScreenLoading />}>
+          {currentArtifact.kind === 'page' ? (
+            <PageEditor
+              artifact={currentArtifact}
+              workspaceId={workspaceId}
+              api={api}
+              publishState={publishState}
+              onBack={closeArtifact}
+              onChanged={invalidate}
+              onPublish={publishOne}
+              onUnpublish={unpublishOne}
+            />
+          ) : (
+            <DeckEditor
+              deck={currentArtifact}
+              workspaceId={workspaceId}
+              driveIntent={driveIntent}
+              api={api}
+              publishState={publishState}
+              onBack={closeArtifact}
+              onChanged={invalidate}
+              onDeckUpdated={updateCachedArtifact}
+              onPublish={publishOne}
+              onUnpublish={unpublishOne}
+            />
+          )}
+        </Suspense>
+      </>
     )
   }
 
   return (
-    <div className="text-foreground h-full overflow-y-auto bg-transparent">
+    <div className="artifact-library-scroll text-foreground h-full overflow-y-auto bg-transparent">
+      <AppHeader
+        title="Artifacts"
+        desktop={false}
+        actions={[
+          {
+            label: 'New artifact',
+            icon: Plus,
+            onPress: beginNewArtifact,
+          },
+        ]}
+      />
       <ArtifactGrid
         artifacts={artifacts}
         workspaceId={workspaceId}
@@ -434,6 +459,7 @@ export function App() {
         onNew={beginNewArtifact}
         onDelete={deleteArtifact}
         creating={creating}
+        loading={artifactsQuery.isLoading}
       />
       {picking ? (
         <Suspense fallback={null}>

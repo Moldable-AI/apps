@@ -33,6 +33,14 @@
   }
 }
 
+:root[data-moldable-display-mode='window'][data-moldable-window-titlebar='app']
+  [data-slot='toolbar'][data-position='top']:not([data-window-inset='none']) {
+  padding-inline-start: max(
+    var(--density-control-padding-inline, 0.625rem),
+    var(--window-control-inset-inline-start, 0px)
+  );
+}
+
 /* ---- Motion -------------------------------------------------------------- */
 /* Tasteful, GPU-friendly entrance animations (Piano-style). Cards stagger in
    via inline animation-delay; chrome and view transitions share the easing. */
@@ -83,6 +91,16 @@
 /* ---- Detail "portrait" view ---------------------------------------------- */
 
 @layer components {
+  .plant-mobile-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (min-width: 640px) {
+    .plant-mobile-grid {
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    }
+  }
+
   /* Serif display for plant names — editorial, premium, a touch tighter. */
   .plant-serif {
     font-family: var(--font-serif);

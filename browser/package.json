@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.14",
-    "@moldable-ai/storage": "^0.1.3",
-    "@moldable-ai/ui": "0.2.41",
+    "@moldable-ai/storage": "^0.1.7",
+    "@moldable-ai/ui": "0.2.53",
     "@tanstack/react-query": "^5.99.2",
     "@vitejs/plugin-react": "^6.0.1",
     "hono": "^4.12.14",
@@ -27,8 +27,8 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@moldable-ai/eslint-config": "0.1.5",
-    "@moldable-ai/typescript-config": "0.1.4",
+    "@moldable-ai/eslint-config": "0.1.6",
+    "@moldable-ai/typescript-config": "0.1.5",
     "@tailwindcss/typography": "^0.5.19",
     "@tailwindcss/vite": "^4.2.2",
     "@types/node": "^25.6.0",
@@ -39,5 +39,6 @@
     "tsx": "^4.21.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.4"
-  }
+  },
+  "packageManager": "pnpm@10.28.0"
 }

@@ -16,10 +16,12 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
+  DesktopOnly,
   Input,
+  MoldableLoadingScreen,
   ScrollArea,
-  Skeleton,
   Spinner,
   Toolbar,
   ToolbarActions,
@@ -251,78 +253,116 @@ export function LibraryView({
         onChange={handleFilePick}
       />
 
-      <Toolbar position="top">
-        {activeFolder ? (
-          <>
+      <AppHeader
+        title={activeFolder?.name ?? 'Reader'}
+        back={activeFolder ? onCloseFolder : undefined}
+        desktop={false}
+        actions={[
+          {
+            id: 'reader.store',
+            label: 'Book store',
+            icon: Store,
+            onPress: () => setStoreOpen(true),
+          },
+          {
+            id: 'reader.import',
+            label: 'Import book',
+            icon: Import,
+            onPress: openFilePicker,
+          },
+          {
+            id: 'reader.new-folder',
+            label: 'New folder',
+            icon: Plus,
+            onPress: () => setNewFolderOpen(true),
+            placement: 'overflow',
+          },
+        ]}
+        mobileControls={
+          <Input
+            ref={searchRef}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search library"
+            aria-label="Search library"
+            className="w-full"
+          />
+        }
+      />
+      <DesktopOnly>
+        <Toolbar position="top">
+          {activeFolder ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="cursor-pointer"
+                onClick={onCloseFolder}
+                aria-label="Back to library"
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <ToolbarContent>
+                <ToolbarTitle>{activeFolder.name}</ToolbarTitle>
+              </ToolbarContent>
+            </>
+          ) : null}
+
+          <ToolbarActions className="gap-2">
+            {isImporting ? (
+              <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                <Spinner className="size-3.5" />
+                Importing…
+              </span>
+            ) : null}
+            {importError ? (
+              <span className="text-destructive max-w-48 truncate text-xs">
+                {importError}
+              </span>
+            ) : null}
+
+            <div className="relative">
+              <Search className="text-muted-foreground pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2" />
+              <Input
+                ref={searchRef}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search"
+                aria-label="Search library"
+                className="h-8 w-40 pl-7"
+              />
+            </div>
+
             <Button
               type="button"
               variant="ghost"
-              size="icon"
-              className="cursor-pointer"
-              onClick={onCloseFolder}
-              aria-label="Back to library"
+              size="sm"
+              className="cursor-pointer gap-1.5"
+              onClick={() => setStoreOpen(true)}
             >
-              <ChevronLeft className="size-4" />
+              <Store className="size-4" />
+              Store
             </Button>
-            <ToolbarContent>
-              <ToolbarTitle>{activeFolder.name}</ToolbarTitle>
-            </ToolbarContent>
-          </>
-        ) : null}
 
-        <ToolbarActions className="gap-2">
-          {isImporting ? (
-            <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-              <Spinner className="size-3.5" />
-              Importing…
-            </span>
-          ) : null}
-          {importError ? (
-            <span className="text-destructive max-w-48 truncate text-xs">
-              {importError}
-            </span>
-          ) : null}
-
-          <div className="relative">
-            <Search className="text-muted-foreground pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2" />
-            <Input
-              ref={searchRef}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search"
-              aria-label="Search library"
-              className="h-8 w-40 pl-7"
-            />
-          </div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="cursor-pointer gap-1.5"
-            onClick={() => setStoreOpen(true)}
-          >
-            <Store className="size-4" />
-            Store
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="cursor-pointer gap-1.5"
-            onClick={openFilePicker}
-            disabled={isImporting}
-          >
-            <Import className="size-4" />
-            Import
-          </Button>
-        </ToolbarActions>
-      </Toolbar>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="cursor-pointer gap-1.5"
+              onClick={openFilePicker}
+              disabled={isImporting}
+            >
+              <Import className="size-4" />
+              Import
+            </Button>
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
 
       {/* Folder chips */}
       {folders.length > 0 || !isLoading ? (
-        <div className="border-border flex shrink-0 items-center gap-2 overflow-x-auto border-b px-3 py-2">
+        <div className="reader-folder-strip border-border flex shrink-0 items-center gap-2 overflow-x-auto border-b px-3 py-2">
           <DndContext
             sensors={sensors}
             collisionDetection={closestCenter}
@@ -366,17 +406,12 @@ export function LibraryView({
 
       {/* Grid */}
       <ScrollArea className="min-h-0 flex-1">
-        <div className="px-3 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-3">
+        <div className="min-h-full px-3 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-3">
           {isLoading ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-4">
-              {Array.from({ length: 12 }).map((_, index) => (
-                <div key={index} className="flex flex-col gap-1.5">
-                  <Skeleton className="aspect-[2/3] w-full rounded-md" />
-                  <Skeleton className="h-3.5 w-3/4 rounded" />
-                  <Skeleton className="h-3 w-1/2 rounded" />
-                </div>
-              ))}
-            </div>
+            <MoldableLoadingScreen
+              className="min-h-full"
+              label="Loading library"
+            />
           ) : visibleBooks.length === 0 ? (
             <EmptyState
               inFolder={Boolean(activeFolder)}

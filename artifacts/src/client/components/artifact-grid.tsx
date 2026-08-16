@@ -1,6 +1,11 @@
 import { FileText, Globe, Layers, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Toolbar, ToolbarActions, ToolbarButton } from '@moldable-ai/ui'
+import {
+  MoldableLoadingScreen,
+  Toolbar,
+  ToolbarActions,
+  ToolbarButton,
+} from '@moldable-ai/ui'
 import type { ArtifactSummary } from '../../shared/types'
 import { ConfirmDialog } from './confirm-dialog'
 import { PageFrame } from './page-frame'
@@ -27,6 +32,7 @@ interface ArtifactGridProps {
   onNew: () => void
   onDelete: (id: string) => void
   creating?: boolean
+  loading?: boolean
 }
 
 export function ArtifactGrid({
@@ -36,14 +42,15 @@ export function ArtifactGrid({
   onNew,
   onDelete,
   creating,
+  loading = false,
 }: ArtifactGridProps) {
   return (
-    <div className="w-full pb-[calc(var(--chat-safe-padding,0px)+2rem)]">
+    <div className="min-h-full w-full pb-[calc(var(--chat-safe-padding,0px)+2rem)]">
       <Toolbar
         position="top"
         variant="plain"
         material="none"
-        className="border-0"
+        className="artifact-grid-toolbar border-0"
       >
         <ToolbarActions>
           <ToolbarButton
@@ -63,7 +70,12 @@ export function ArtifactGrid({
       </Toolbar>
 
       <div className="mx-auto w-full max-w-6xl px-6 pt-1">
-        {artifacts.length === 0 ? (
+        {loading ? (
+          <MoldableLoadingScreen
+            className="min-h-full"
+            label="Loading artifacts"
+          />
+        ) : artifacts.length === 0 ? (
           <button
             onClick={onNew}
             className="border-border hover:border-primary/50 hover:bg-accent/40 flex aspect-[16/10] w-full max-w-sm cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed transition-colors"
@@ -171,7 +183,8 @@ function ArtifactCard({
           e.stopPropagation()
           setConfirmOpen(true)
         }}
-        className="bg-background/80 text-muted-foreground hover:text-destructive absolute bottom-2 right-2 hidden cursor-pointer rounded-md p-1.5 shadow group-hover:block"
+        className="artifact-card-delete bg-background/80 text-muted-foreground hover:text-destructive absolute bottom-2 right-2 hidden size-10 cursor-pointer items-center justify-center rounded-full p-0 shadow group-hover:flex"
+        aria-label={`Delete ${artifact.title}`}
       >
         <Trash2 className="size-4" />
       </button>

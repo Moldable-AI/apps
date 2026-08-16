@@ -18,9 +18,14 @@ import { useTimeTracker } from './time-tracker-context'
 interface TimerProps {
   onNewProject?: () => void
   onManageProjects?: () => void
+  compact?: boolean
 }
 
-export function Timer({ onNewProject, onManageProjects }: TimerProps) {
+export function Timer({
+  onNewProject,
+  onManageProjects,
+  compact = false,
+}: TimerProps) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
   const {
@@ -135,13 +140,23 @@ export function Timer({ onNewProject, onManageProjects }: TimerProps) {
   }
 
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
+    <div
+      className={cn(
+        'min-w-0 flex-1 items-center gap-3',
+        compact
+          ? 'time-tracker-compact-timer grid grid-cols-[minmax(0,1fr)_auto_auto]'
+          : 'flex',
+      )}
+    >
       {/* Project selector */}
       <Popover open={projectOpen} onOpenChange={setProjectOpen}>
         <PopoverTrigger asChild>
           <Button
             variant="outline"
-            className="w-48 justify-between"
+            className={cn(
+              'time-tracker-project-trigger justify-between',
+              compact ? 'w-full min-w-0' : 'w-48',
+            )}
             disabled={timer?.isRunning}
           >
             <div className="flex items-center gap-2 truncate">
@@ -217,11 +232,19 @@ export function Timer({ onNewProject, onManageProjects }: TimerProps) {
         placeholder="What are you working on?"
         value={description}
         onChange={(e) => handleDescriptionChange(e.target.value)}
-        className="flex-1"
+        className={cn(
+          'time-tracker-description flex-1',
+          compact && 'col-span-full min-w-0',
+        )}
       />
 
       {/* Timer display */}
-      <div className="text-foreground w-28 text-center font-mono text-xl font-semibold tabular-nums">
+      <div
+        className={cn(
+          'time-tracker-elapsed text-foreground text-center font-mono font-semibold tabular-nums',
+          compact ? 'w-auto text-base' : 'w-28 text-xl',
+        )}
+      >
         {formatDuration(elapsed)}
       </div>
 

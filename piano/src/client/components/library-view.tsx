@@ -29,7 +29,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
+  DesktopOnly,
+  MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
   ToolbarBackButton,
@@ -286,7 +289,7 @@ function SongCard({
       onKeyDown={handleKeyDown}
       style={{ ...style, animationDelay: `${index * 35}ms` }}
       className={cn(
-        'piano-card-tone animate-piano-card-in group relative isolate flex h-56 flex-col overflow-hidden rounded-2xl text-left',
+        'piano-library-card piano-card-tone animate-piano-card-in group relative isolate flex h-56 flex-col overflow-hidden rounded-2xl text-left',
         'border-border/50 border shadow-sm',
         'cursor-pointer transition-all duration-300 ease-out',
         'focus-visible:ring-primary/40 hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2',
@@ -321,14 +324,14 @@ function SongCard({
             {byline}
           </p>
         ) : null}
-        <h3 className="piano-serif text-foreground line-clamp-2 pr-8 text-xl font-semibold leading-tight tracking-tight">
+        <h3 className="piano-card-title piano-serif text-foreground line-clamp-2 pr-8 text-xl font-semibold leading-tight tracking-tight">
           {song.title}
         </h3>
       </div>
 
       <div className="bg-background/60 border-border/40 relative z-10 border-t px-4 pb-3 pt-2 backdrop-blur-sm">
         <MiniRoll notes={preview} tone={tone} />
-        <div className="text-muted-foreground mt-1 flex items-center justify-between text-[11px]">
+        <div className="piano-card-meta text-muted-foreground mt-1 flex items-center justify-between text-[11px]">
           <span className="piano-mono">
             {song.noteCount} notes · {formatDuration(song.duration)} ·{' '}
             {getTempoLabel(song)} · {getMeterLabel(song)}
@@ -420,7 +423,7 @@ function FolderCard({
         animationDelay: `${index * 35}ms`,
       }}
       className={cn(
-        'piano-card-tone animate-piano-card-in group relative isolate flex h-56 flex-col overflow-hidden rounded-2xl text-left',
+        'piano-library-card piano-card-tone animate-piano-card-in group relative isolate flex h-56 flex-col overflow-hidden rounded-2xl text-left',
         'border-border/50 border shadow-sm',
         'transition-all duration-300 ease-out',
         isDragOverlay
@@ -494,14 +497,14 @@ function FolderCard({
       ) : null}
 
       <div className="relative z-10 flex flex-1 flex-col gap-1 p-5">
-        <p className="text-muted-foreground/70 flex h-4 items-center gap-1.5 text-[10px] font-medium uppercase leading-none tracking-[0.16em]">
+        <p className="piano-card-eyebrow text-muted-foreground/70 flex h-4 items-center gap-1.5 text-[10px] font-medium uppercase leading-none tracking-[0.16em]">
           <FolderIcon className="size-3 shrink-0 opacity-70" aria-hidden />
           <span className="leading-none">
             {songsInFolder.length}{' '}
             {songsInFolder.length === 1 ? 'song' : 'songs'}
           </span>
         </p>
-        <h3 className="piano-serif text-foreground line-clamp-2 pr-8 text-xl font-semibold leading-tight tracking-tight">
+        <h3 className="piano-card-title piano-serif text-foreground line-clamp-2 pr-8 text-xl font-semibold leading-tight tracking-tight">
           {folder.name}
         </h3>
       </div>
@@ -518,7 +521,7 @@ function FolderCard({
             return (
               <div
                 key={song.id}
-                className="flex items-center gap-2 text-[11.5px]"
+                className="piano-card-row flex items-center gap-2 text-[11.5px]"
               >
                 <span
                   className="size-1.5 shrink-0 rounded-full"
@@ -527,7 +530,7 @@ function FolderCard({
                 <span className="piano-serif text-foreground truncate">
                   {song.title}
                 </span>
-                <span className="text-muted-foreground/70 piano-mono ml-auto shrink-0 text-[10px]">
+                <span className="piano-card-duration text-muted-foreground/70 piano-mono ml-auto shrink-0 text-[10px]">
                   {formatDuration(song.duration)}
                 </span>
               </div>
@@ -1049,10 +1052,10 @@ export function LibraryView({
     [importDroppedFiles],
   )
 
-  const handleNewFolderClick = () => {
+  const handleNewFolderClick = useCallback(() => {
     setPendingMoveSongId(null)
     setNewFolderOpen(true)
-  }
+  }, [])
 
   const handleRequestNewFolderForSong = (songId: string) => {
     setPendingMoveSongId(songId)
@@ -1133,87 +1136,140 @@ export function LibraryView({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {openFolder ? (
-        <Toolbar
-          position="top"
-          variant="plain"
-          material="none"
-          className="animate-piano-chrome-in !absolute inset-x-0 top-0 border-0"
-        >
-          <ToolbarBackButton
-            onClick={() => {
-              setFilter('')
-              onCloseFolder()
-            }}
-            label="Back to library"
-            className="shrink-0"
-          />
-          <ToolbarContent>
-            <EditableFolderTitle
-              compact
-              folder={openFolder}
-              onRename={(name) => {
-                void renameFolder(openFolder.id, name)
+      <AppHeader
+        title={openFolder?.name ?? 'Piano'}
+        back={
+          openFolder
+            ? () => {
+                setFilter('')
+                onCloseFolder()
+              }
+            : undefined
+        }
+        desktop={false}
+        actions={
+          openFolder
+            ? [
+                {
+                  id: 'piano.search',
+                  icon: Search,
+                  label: 'Find sheet music',
+                  onPress: () => setCatalogOpen(true),
+                },
+                {
+                  id: 'piano.delete-folder',
+                  icon: Trash2,
+                  label: 'Delete folder',
+                  placement: 'overflow',
+                  onPress: () => setFolderPendingDelete(openFolder),
+                },
+              ]
+            : view === 'library'
+              ? [
+                  {
+                    id: 'piano.search',
+                    icon: Search,
+                    label: 'Find sheet music',
+                    onPress: () => setCatalogOpen(true),
+                  },
+                  {
+                    id: 'piano.new-folder',
+                    icon: FolderPlus,
+                    label: 'New folder',
+                    placement: 'overflow',
+                    onPress: handleNewFolderClick,
+                  },
+                ]
+              : []
+        }
+      />
+      <DesktopOnly>
+        {openFolder ? (
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            className="moldable-mobile-web-native-toolbar animate-piano-chrome-in !absolute inset-x-0 top-0 border-0"
+          >
+            <ToolbarBackButton
+              onClick={() => {
+                setFilter('')
+                onCloseFolder()
               }}
+              label="Back to library"
+              className="shrink-0"
             />
-          </ToolbarContent>
-          <ToolbarActions className="gap-2">
-            <ToolbarButton
-              type="button"
-              material="ultra-thin"
-              className="text-muted-foreground hover:text-destructive cursor-pointer"
-              onClick={() => setFolderPendingDelete(openFolder)}
-            >
-              <Trash2 className="size-4" />
-              Delete
-            </ToolbarButton>
-            <ToolbarButton
-              type="button"
-              material="ultra-thin"
-              className="cursor-pointer"
-              onClick={() => setCatalogOpen(true)}
-            >
-              <Search className="size-4" />
-              Find sheet music
-            </ToolbarButton>
-          </ToolbarActions>
-        </Toolbar>
-      ) : (
-        <Toolbar
-          position="top"
-          variant="plain"
-          material="none"
-          className="animate-piano-chrome-in"
-        >
-          <ToolbarContent />
-          {view === 'library' ? (
+            <ToolbarContent>
+              <EditableFolderTitle
+                compact
+                folder={openFolder}
+                onRename={(name) => {
+                  void renameFolder(openFolder.id, name)
+                }}
+              />
+            </ToolbarContent>
             <ToolbarActions className="gap-2">
               <ToolbarButton
                 type="button"
                 material="ultra-thin"
-                className="cursor-pointer"
-                onClick={handleNewFolderClick}
+                className="piano-mobile-toolbar-action text-muted-foreground hover:text-destructive cursor-pointer"
+                aria-label="Delete folder"
+                onClick={() => setFolderPendingDelete(openFolder)}
               >
-                <FolderPlus className="size-4" />
-                New folder
+                <Trash2 className="size-4" />
+                Delete
               </ToolbarButton>
               <ToolbarButton
                 type="button"
                 material="ultra-thin"
-                className="cursor-pointer"
+                className="piano-mobile-toolbar-action cursor-pointer"
+                aria-label="Find sheet music"
                 onClick={() => setCatalogOpen(true)}
               >
                 <Search className="size-4" />
                 Find sheet music
               </ToolbarButton>
             </ToolbarActions>
-          ) : null}
-        </Toolbar>
-      )}
-      <div className="piano-no-scrollbar min-h-0 flex-1 overflow-y-auto">
+          </Toolbar>
+        ) : (
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            className="moldable-mobile-web-native-toolbar animate-piano-chrome-in"
+          >
+            <ToolbarContent />
+            {view === 'library' ? (
+              <ToolbarActions className="gap-2">
+                <ToolbarButton
+                  type="button"
+                  material="ultra-thin"
+                  className="piano-mobile-toolbar-action cursor-pointer"
+                  aria-label="New folder"
+                  onClick={handleNewFolderClick}
+                >
+                  <FolderPlus className="size-4" />
+                  New folder
+                </ToolbarButton>
+                <ToolbarButton
+                  type="button"
+                  material="ultra-thin"
+                  className="piano-mobile-toolbar-action cursor-pointer"
+                  aria-label="Find sheet music"
+                  onClick={() => setCatalogOpen(true)}
+                >
+                  <Search className="size-4" />
+                  Find sheet music
+                </ToolbarButton>
+              </ToolbarActions>
+            ) : null}
+          </Toolbar>
+        )}
+      </DesktopOnly>
+      <div className="piano-library-scroll piano-no-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div
           className={cn(
-            'mx-auto w-full max-w-5xl px-6 pb-[calc(var(--chat-safe-padding,0px)+4rem)]',
+            'mx-auto min-h-full w-full max-w-5xl px-6 pb-[calc(var(--chat-safe-padding,0px)+4rem)]',
             openFolder ? 'pt-24' : 'pt-4',
           )}
         >
@@ -1223,7 +1279,7 @@ export function LibraryView({
                 type="button"
                 onClick={() => setView('library')}
                 className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition-colors',
+                  'piano-library-tab inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition-colors',
                   view === 'library'
                     ? 'bg-foreground text-background'
                     : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
@@ -1236,7 +1292,7 @@ export function LibraryView({
                 type="button"
                 onClick={() => setView('courses')}
                 className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition-colors',
+                  'piano-library-tab inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-medium transition-colors',
                   view === 'courses'
                     ? 'bg-foreground text-background'
                     : 'text-muted-foreground hover:bg-muted/40 hover:text-foreground',
@@ -1266,12 +1322,12 @@ export function LibraryView({
           ) : null}
 
           {!openFolder && view !== 'courses' ? (
-            <section className="animate-piano-chrome-in mb-10">
+            <section className="piano-library-intro animate-piano-chrome-in mb-10">
               <div className="min-w-0">
                 <h2 className="piano-serif text-foreground text-3xl font-semibold tracking-tight">
                   Tap a song to play it.
                 </h2>
-                <p className="text-muted-foreground mt-2 max-w-xl text-sm leading-6">
+                <p className="piano-library-intro-copy text-muted-foreground mt-2 max-w-xl text-sm leading-6">
                   Search public-domain pieces from the Mutopia Project or drop
                   MIDI files here to convert them automatically.
                 </p>
@@ -1295,6 +1351,7 @@ export function LibraryView({
                           : 'Filter your library…'
                       }
                       className={cn(
+                        'piano-library-filter',
                         'border-border/70 bg-muted/30 focus:bg-background focus:border-foreground/30 h-8 w-full rounded-full border pl-9 pr-9 text-[12.5px] outline-none transition-colors',
                         'placeholder:text-muted-foreground/80',
                       )}
@@ -1319,14 +1376,10 @@ export function LibraryView({
               ) : null}
 
               {isLoading ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {[0, 1, 2].map((i) => (
-                    <div
-                      key={i}
-                      className="bg-muted/30 h-52 animate-pulse rounded-2xl"
-                    />
-                  ))}
-                </div>
+                <MoldableLoadingScreen
+                  className="min-h-full"
+                  label="Loading piano library"
+                />
               ) : isError ? (
                 <div className="border-destructive/30 bg-destructive/5 text-destructive rounded-xl border p-6 text-sm">
                   Could not load songs.

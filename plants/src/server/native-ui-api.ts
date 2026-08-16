@@ -1,3 +1,4 @@
+import { randomMemorialEulogy } from '../lib/memorial-eulogies'
 import { type Plant, dueState, nextDueAt } from '../lib/types'
 import { z } from 'zod'
 
@@ -9,6 +10,7 @@ const collectionViewSchema = z.enum([
   'favorites',
   'needswater',
   'wishlist',
+  'memorials',
   'unplaced',
   'room',
   'search',
@@ -70,6 +72,10 @@ export const nativeMutateParamsSchema = z.discriminatedUnion('action', [
     action: z.literal('favorite'),
     id: z.string().min(1),
     isFavorite: z.boolean(),
+  }),
+  z.object({
+    action: z.literal('refreshMemorialEulogy'),
+    id: z.string().min(1),
   }),
 ])
 
@@ -190,6 +196,7 @@ function nextWateringLabel(iso: string | null, now: Date): string | null {
 }
 
 function waterStatus(plant: Plant, now: Date): string {
+  if (plant.lifeStatus === 'deceased') return 'Remembered'
   if (plant.ownershipStatus === 'wishlist') return 'Saved for later'
   const due = nextDueAt(plant, now)
   if (!due) return 'No watering schedule'
@@ -230,8 +237,12 @@ function folderSubtitle(plants: Plant[], now: Date): string {
 }
 
 export function projectNativeHome(live: Plant[], now: Date) {
-  const owned = live.filter((plant) => plant.ownershipStatus !== 'wishlist')
-  const wishlist = live.filter((plant) => plant.ownershipStatus === 'wishlist')
+  const active = live.filter((plant) => plant.lifeStatus !== 'deceased')
+  const memorials = live.filter((plant) => plant.lifeStatus === 'deceased')
+  const owned = active.filter((plant) => plant.ownershipStatus !== 'wishlist')
+  const wishlist = active.filter(
+    (plant) => plant.ownershipStatus === 'wishlist',
+  )
   const favorites = owned.filter((plant) => plant.isFavorite)
   const unplaced = owned.filter((plant) => !plant.room?.trim())
   const due = owned.filter((plant) => needsWaterNow(plant, now))
@@ -268,6 +279,12 @@ export function projectNativeHome(live: Plant[], now: Date) {
   }
   if (favorites.length > 0) {
     folders.push(folder('favorites', 'Favorites', favorites))
+  }
+  if (memorials.length > 0) {
+    folders.push({
+      ...folder('memorials', 'In memory of…', memorials),
+      subtitle: `${memorials.length} remembered`,
+    })
   }
   for (const [room, plants] of [...rooms.entries()].sort(([a], [b]) =>
     a.localeCompare(b),
@@ -325,7 +342,9 @@ export function projectNativeCollection(
   params: NativeReadParams,
   now: Date,
 ) {
-  const owned = live.filter((plant) => plant.ownershipStatus !== 'wishlist')
+  const active = live.filter((plant) => plant.lifeStatus !== 'deceased')
+  const memorials = live.filter((plant) => plant.lifeStatus === 'deceased')
+  const owned = active.filter((plant) => plant.ownershipStatus !== 'wishlist')
   const room = params.room?.trim() ?? ''
   let title = 'All plants'
   let sectionTitle = 'Your collection'
@@ -352,10 +371,17 @@ export function projectNativeCollection(
     case 'wishlist':
       title = 'Future Plants'
       sectionTitle = 'Saved for later'
-      selected = live.filter((plant) => plant.ownershipStatus === 'wishlist')
+      selected = active.filter((plant) => plant.ownershipStatus === 'wishlist')
       emptyTitle = 'No future plants'
       emptyDescription =
         'Use Add plant and choose Future plants to save one for later.'
+      break
+    case 'memorials':
+      title = 'In memory of…'
+      sectionTitle = 'Remembered plants'
+      selected = memorials
+      emptyTitle = 'No memorials'
+      emptyDescription = 'Plants marked as deceased will be remembered here.'
       break
     case 'unplaced':
       title = 'Unplaced'
@@ -440,26 +466,37 @@ export function projectNativeDetail(
   view: 'plant' | 'care' | 'journal',
 ) {
   const isWishlist = plant.ownershipStatus === 'wishlist'
+  const isMemorial = plant.lifeStatus === 'deceased'
   const statusTags = [
-    isWishlist ? 'Future plant' : plant.room?.trim(),
+    isMemorial
+      ? 'In memory of…'
+      : isWishlist
+        ? 'Future plant'
+        : plant.room?.trim(),
     isWishlist ? undefined : plant.location?.trim(),
     plant.isFavorite ? 'Favorite' : undefined,
   ].filter((value): value is string => Boolean(value))
   const due = nextDueAt(plant, now)
   const cadence = plant.waterIntervalDays ?? plant.care?.water?.intervalDays
-  const wateredToday = !isWishlist && isSameLocalDay(plant.lastWateredAt, now)
+  const wateredToday =
+    !isWishlist && !isMemorial && isSameLocalDay(plant.lastWateredAt, now)
   const nextWatering = nextWateringLabel(due, now)
-  const waterDetail = isWishlist
-    ? 'Care is ready, but watering reminders stay off until this plant joins your collection.'
-    : [
-        plant.lastWateredAt
-          ? `Watered ${shortDate(plant.lastWateredAt, now).toLowerCase()}`
-          : 'No watering recorded yet',
-        cadence ? `Every ${cadence} ${cadence === 1 ? 'day' : 'days'}` : null,
-        nextWatering,
-      ]
-        .filter(Boolean)
-        .join(' · ')
+  const memorialEulogy = isMemorial
+    ? randomMemorialEulogy(plant.commonName)
+    : undefined
+  const waterDetail = isMemorial
+    ? memorialEulogy!
+    : isWishlist
+      ? 'Care is ready, but watering reminders stay off until this plant joins your collection.'
+      : [
+          plant.lastWateredAt
+            ? `Watered ${shortDate(plant.lastWateredAt, now).toLowerCase()}`
+            : 'No watering recorded yet',
+          cadence ? `Every ${cadence} ${cadence === 1 ? 'day' : 'days'}` : null,
+          nextWatering,
+        ]
+          .filter(Boolean)
+          .join(' · ')
   const recentWaterings = [...(plant.waterHistory ?? [])]
     .reverse()
     .slice(0, 5)
@@ -609,6 +646,7 @@ export function projectNativeDetail(
   return {
     id: plant.id,
     commonName: plant.commonName,
+    isMemorial,
     scientificNames: plant.scientificName
       ? [{ text: plant.scientificName }]
       : [],
@@ -618,9 +656,11 @@ export function projectNativeDetail(
       ? []
       : [
           {
-            title: isWishlist
-              ? 'Saved for the future'
-              : waterStatus(plant, now),
+            title: isMemorial
+              ? 'In loving memory'
+              : isWishlist
+                ? 'Saved for the future'
+                : waterStatus(plant, now),
             message: waterDetail,
           },
         ],
@@ -639,11 +679,15 @@ export function projectNativeDetail(
           },
         ]
       : [],
-    waterActions: isWishlist
-      ? []
-      : wateredToday
+    waterActions:
+      isWishlist || isMemorial
         ? []
-        : [{ plantId: plant.id, label: 'Water now' }],
+        : wateredToday
+          ? []
+          : [{ plantId: plant.id, label: 'Water now' }],
+    memorialEulogyActions: isMemorial
+      ? [{ plantId: plant.id, label: 'Show another epitaph' }]
+      : [],
     favoriteActions: [
       {
         plantId: plant.id,
@@ -656,7 +700,7 @@ export function projectNativeDetail(
       : [],
     editActions: [{ plantId: plant.id, label: 'Edit plant' }],
     snoozeActions:
-      !isWishlist && needsWaterNow(plant, now)
+      !isWishlist && !isMemorial && needsWaterNow(plant, now)
         ? [
             {
               plantId: plant.id,

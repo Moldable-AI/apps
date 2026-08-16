@@ -26,12 +26,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
+  DesktopOnly,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
   Input,
+  MobileOnly,
   Switch,
   Toolbar,
   ToolbarActions,
@@ -1758,13 +1761,35 @@ export function App() {
 
     const activeThreadId = selectedThread.id
 
+    async function handleDownload() {
+      if (!selectedIteration || downloadingIterationId === selectedIteration.id)
+        return
+
+      setError(null)
+      setDownloadingIterationId(selectedIteration.id)
+      try {
+        await downloadImage(selectedIteration)
+      } catch (downloadError) {
+        setError(
+          downloadError instanceof Error
+            ? downloadError.message
+            : 'Failed to download image',
+        )
+      } finally {
+        setDownloadingIterationId(null)
+      }
+    }
+
     function remixIteration(iteration: ImageIteration | null | undefined) {
       if (!iteration) return
       setSelectedIterationId(iteration.id)
-      sendChatInstructions(
-        remixInstructionsForIteration(activeThreadId, iteration.id),
+      const instructions = remixInstructionsForIteration(
+        activeThreadId,
+        iteration.id,
       )
-      sendToChatInput('Remix this image: ')
+      const prompt = 'Remix this image: '
+      sendChatInstructions(instructions)
+      sendToChatInput(prompt)
     }
 
     function handleRemoveBackground() {
@@ -2041,361 +2066,417 @@ export function App() {
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
       >
-        <Toolbar
-          position="top"
-          variant="plain"
-          material="none"
-          className="relative z-10 gap-3 px-3 sm:px-4"
-        >
-          <div className="flex min-w-0 items-center gap-1.5">
-            <ToolBtn
-              label="Back to images"
-              onClick={() => closeSelectedThread('pop')}
-            >
-              <ArrowLeft className="size-4" />
-            </ToolBtn>
-          </div>
-          <ToolbarContent>
-            <ToolbarTitle>{selectedThread.title || 'Image'}</ToolbarTitle>
-          </ToolbarContent>
-          <ToolbarActions className="border-border/60 bg-card/60 gap-0.5 rounded-full border p-1 backdrop-blur">
-            <AspectRatioMenu
-              value={displayedAspectRatio}
-              busy={busy}
-              generatedAspectRatios={
-                new Set(
-                  selectedThread.iterations.map(
-                    (iteration) => iteration.aspectRatio,
-                  ),
-                )
-              }
-              onChange={(aspectRatio) => {
-                const existingIteration = latestIterationForAspectRatio(
-                  selectedThread,
-                  aspectRatio,
-                )
-
-                if (existingIteration) {
-                  setError(null)
-                  setSelectedIterationId(existingIteration.id)
-                  return
-                }
-
-                setAspectRatio.mutate({
-                  threadId: selectedThread.id,
-                  aspectRatio,
-                  baseIterationId: selectedIteration?.id,
-                  workspaceId,
-                })
-              }}
-            />
-            <ToolBtn
-              label={
-                removeBgStatusQuery.data?.available
-                  ? 'Remove background'
-                  : 'Add remove.bg key'
-              }
-              disabled={!selectedIteration || removeBackground.isPending}
-              onClick={handleRemoveBackground}
-            >
-              {removeBackground.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Eraser className="size-4" />
-              )}
-            </ToolBtn>
-            <ToolBtn
-              label="Remix image"
-              disabled={!selectedIteration}
-              onClick={() => remixIteration(selectedIteration)}
-            >
-              <Shuffle className="size-4" />
-            </ToolBtn>
-            <ToolBtn
-              label="Copy prompt"
-              disabled={!canCopyPrompt}
-              onClick={() => void handleCopyPrompt()}
-            >
-              {isPromptCopied ? (
-                <Check className="size-4" />
-              ) : (
-                <Copy className="size-4" />
-              )}
-            </ToolBtn>
-            <ToolBtn
-              label="Download image"
-              disabled={
-                !selectedIteration ||
-                downloadingIterationId === selectedIteration.id
-              }
-              onClick={async () => {
-                if (!selectedIteration) return
-                setError(null)
-                setDownloadingIterationId(selectedIteration.id)
-                try {
-                  await downloadImage(selectedIteration)
-                } catch (downloadError) {
-                  setError(
-                    downloadError instanceof Error
-                      ? downloadError.message
-                      : 'Failed to download image',
+        <AppHeader
+          title={selectedThread.title || 'Image'}
+          back={() => closeSelectedThread('pop')}
+          desktop={false}
+          actions={[
+            ...(selectedIteration
+              ? [
+                  {
+                    id: 'images.download',
+                    label: 'Download',
+                    icon: Download,
+                    disabled: downloadingIterationId === selectedIteration.id,
+                    onPress: () => void handleDownload(),
+                  },
+                ]
+              : []),
+            ...(canDeleteSelectedIteration && selectedIteration
+              ? [
+                  {
+                    id: 'images.delete',
+                    label: 'Delete image',
+                    icon: Trash2,
+                    onPress: () =>
+                      setPendingDeleteIterationId(selectedIteration.id),
+                    placement: 'overflow' as const,
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <DesktopOnly>
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            className="relative z-10 gap-3 px-3 sm:px-4"
+          >
+            <div className="flex min-w-0 items-center gap-1.5">
+              <ToolBtn
+                label="Back to images"
+                onClick={() => closeSelectedThread('pop')}
+              >
+                <ArrowLeft className="size-4" />
+              </ToolBtn>
+            </div>
+            <ToolbarContent>
+              <ToolbarTitle>{selectedThread.title || 'Image'}</ToolbarTitle>
+            </ToolbarContent>
+            <ToolbarActions className="border-border/60 bg-card/60 gap-0.5 rounded-full border p-1 backdrop-blur">
+              <AspectRatioMenu
+                value={displayedAspectRatio}
+                busy={busy}
+                generatedAspectRatios={
+                  new Set(
+                    selectedThread.iterations.map(
+                      (iteration) => iteration.aspectRatio,
+                    ),
                   )
-                } finally {
-                  setDownloadingIterationId(null)
                 }
-              }}
-            >
-              {selectedIteration &&
-              downloadingIterationId === selectedIteration.id ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Download className="size-4" />
-              )}
-            </ToolBtn>
-            <span className="bg-border/60 mx-0.5 h-5 w-px" />
-            <ToolBtn
-              label={
-                canDeleteSelectedIteration
-                  ? 'Delete image'
-                  : 'Finish pending work before deleting'
-              }
-              destructive
-              disabled={
-                !canDeleteSelectedIteration || deleteIteration.isPending
-              }
-              onClick={() => {
-                if (!selectedIteration) return
-                setError(null)
-                setDeleteDescendants(false)
-                setPendingDeleteIterationId(selectedIteration.id)
-              }}
-            >
-              {deleteIteration.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Trash2 className="size-4" />
-              )}
-            </ToolBtn>
-          </ToolbarActions>
-        </Toolbar>
+                onChange={(aspectRatio) => {
+                  const existingIteration = latestIterationForAspectRatio(
+                    selectedThread,
+                    aspectRatio,
+                  )
+
+                  if (existingIteration) {
+                    setError(null)
+                    setSelectedIterationId(existingIteration.id)
+                    return
+                  }
+
+                  setAspectRatio.mutate({
+                    threadId: selectedThread.id,
+                    aspectRatio,
+                    baseIterationId: selectedIteration?.id,
+                    workspaceId,
+                  })
+                }}
+              />
+              <ToolBtn
+                label={
+                  removeBgStatusQuery.data?.available
+                    ? 'Remove background'
+                    : 'Add remove.bg key'
+                }
+                disabled={!selectedIteration || removeBackground.isPending}
+                onClick={handleRemoveBackground}
+              >
+                {removeBackground.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Eraser className="size-4" />
+                )}
+              </ToolBtn>
+              <ToolBtn
+                label="Remix image"
+                disabled={!selectedIteration}
+                onClick={() => remixIteration(selectedIteration)}
+              >
+                <Shuffle className="size-4" />
+              </ToolBtn>
+              <ToolBtn
+                label="Copy prompt"
+                disabled={!canCopyPrompt}
+                onClick={() => void handleCopyPrompt()}
+              >
+                {isPromptCopied ? (
+                  <Check className="size-4" />
+                ) : (
+                  <Copy className="size-4" />
+                )}
+              </ToolBtn>
+              <ToolBtn
+                label="Download image"
+                disabled={
+                  !selectedIteration ||
+                  downloadingIterationId === selectedIteration.id
+                }
+                onClick={() => void handleDownload()}
+              >
+                {selectedIteration &&
+                downloadingIterationId === selectedIteration.id ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Download className="size-4" />
+                )}
+              </ToolBtn>
+              <span className="bg-border/60 mx-0.5 h-5 w-px" />
+              <ToolBtn
+                label={
+                  canDeleteSelectedIteration
+                    ? 'Delete image'
+                    : 'Finish pending work before deleting'
+                }
+                destructive
+                disabled={
+                  !canDeleteSelectedIteration || deleteIteration.isPending
+                }
+                onClick={() => {
+                  if (!selectedIteration) return
+                  setError(null)
+                  setDeleteDescendants(false)
+                  setPendingDeleteIterationId(selectedIteration.id)
+                }}
+              >
+                {deleteIteration.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Trash2 className="size-4" />
+                )}
+              </ToolBtn>
+            </ToolbarActions>
+          </Toolbar>
+        </DesktopOnly>
 
         <div className="relative min-h-0 flex-1 overflow-visible">
-          <aside
-            className="absolute inset-y-0 right-0 z-30 min-h-0 w-[84px] overflow-visible"
-            onMouseLeave={closeThumbnailFlyout}
-          >
-            <div
-              ref={thumbnailScrollRef}
-              className="h-full overflow-y-auto overflow-x-visible px-2 py-4 pb-[calc(var(--chat-safe-padding,0px)+7rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              onScroll={updateThumbnailScrollState}
+          <DesktopOnly>
+            <aside
+              className="images-thumbnail-rail absolute inset-y-0 right-0 z-30 min-h-0 w-[84px] overflow-visible"
+              onMouseLeave={closeThumbnailFlyout}
             >
               <div
-                className="relative mx-auto w-[74px] rounded-xl"
-                style={{ height: thumbnailStackHeight }}
+                ref={thumbnailScrollRef}
+                className="h-full overflow-y-auto overflow-x-visible px-2 py-4 pb-[calc(var(--chat-safe-padding,0px)+7rem)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                onScroll={updateThumbnailScrollState}
               >
-                {thumbnailStack.map((item) => {
-                  return (
-                    <div
-                      key={item.id}
-                      className={cn(
-                        'group/thumbnail absolute overflow-visible',
-                        item.isSelected ? 'z-20' : 'z-0',
-                      )}
-                      style={{
-                        left: 6,
-                        top: item.offset,
-                        width: item.visualSize,
-                        height: item.visualSize,
-                      }}
-                      onMouseEnter={() => {
-                        if (item.type === 'image') openThumbnailFlyout(item.id)
-                      }}
-                      onFocus={() => {
-                        if (item.type === 'image') openThumbnailFlyout(item.id)
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className="focus-visible:ring-ring relative block size-full cursor-pointer select-none overflow-visible text-left focus-visible:outline-none focus-visible:ring-2"
-                        aria-label={item.label}
-                        aria-current={item.isSelected ? 'true' : undefined}
-                        data-selected-thumbnail={
-                          item.isSelected ? 'true' : undefined
-                        }
-                        onClick={() => {
-                          if (item.iteration)
-                            setSelectedIterationId(item.iteration.id)
-                          else setSelectedIterationId(item.id)
+                <div
+                  className="relative mx-auto w-[74px] rounded-xl"
+                  style={{ height: thumbnailStackHeight }}
+                >
+                  {thumbnailStack.map((item) => {
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          'group/thumbnail absolute overflow-visible',
+                          item.isSelected ? 'z-20' : 'z-0',
+                        )}
+                        style={{
+                          left: 6,
+                          top: item.offset,
+                          width: item.visualSize,
+                          height: item.visualSize,
+                        }}
+                        onMouseEnter={() => {
+                          if (item.type === 'image')
+                            openThumbnailFlyout(item.id)
+                        }}
+                        onFocus={() => {
+                          if (item.type === 'image')
+                            openThumbnailFlyout(item.id)
                         }}
                       >
-                        {item.type === 'image' && item.children.length > 0
-                          ? item.children
-                              .slice(-2)
-                              .map((child, stackIndex, ledges) => {
-                                const depth = ledges.length - stackIndex
-                                const ledgeOffset = 3 * depth
-                                return (
-                                  <span
-                                    key={child.id}
-                                    aria-hidden="true"
-                                    className="bg-muted ring-border/55 absolute inset-0 block overflow-hidden rounded-md shadow-sm ring-1 transition-[box-shadow,translate,scale] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
-                                    style={{
-                                      transform: `translate3d(${ledgeOffset}px, ${ledgeOffset}px, 0)`,
-                                      zIndex: stackIndex,
-                                    }}
-                                  >
-                                    <img
-                                      src={child.imageUrl}
-                                      alt=""
-                                      draggable="false"
-                                      className="size-full object-cover"
-                                    />
-                                  </span>
-                                )
-                              })
-                          : null}
-                        <span
-                          className={cn(
-                            'ring-border/55 relative z-10 block size-full overflow-hidden rounded-md shadow-sm ring-1 transition-[translate,scale,box-shadow] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform group-hover/thumbnail:-translate-x-0.5 group-hover/thumbnail:-translate-y-1 group-hover/thumbnail:scale-[1.035] group-hover/thumbnail:shadow-md group-focus-visible/thumbnail:-translate-x-0.5 group-focus-visible/thumbnail:-translate-y-1 group-focus-visible/thumbnail:scale-[1.035] motion-reduce:transition-none',
-                            item.isSelected && 'ring-ring ring-2',
-                          )}
+                        <button
+                          type="button"
+                          className="focus-visible:ring-ring relative block size-full cursor-pointer select-none overflow-visible text-left focus-visible:outline-none focus-visible:ring-2"
+                          aria-label={item.label}
+                          aria-current={item.isSelected ? 'true' : undefined}
+                          data-selected-thumbnail={
+                            item.isSelected ? 'true' : undefined
+                          }
+                          onClick={() => {
+                            if (item.iteration)
+                              setSelectedIterationId(item.iteration.id)
+                            else setSelectedIterationId(item.id)
+                          }}
                         >
-                          {item.type === 'pending' ? (
-                            <GenerationLoadingPreview
-                              aspectRatio={item.aspectRatio}
-                              className="size-full rounded-none"
-                              label={null}
-                            />
-                          ) : item.iteration ? (
-                            <img
-                              src={item.iteration.imageUrl}
-                              alt=""
-                              draggable="false"
-                              className="pointer-events-none size-full select-none object-cover"
+                          {item.type === 'image' && item.children.length > 0
+                            ? item.children
+                                .slice(-2)
+                                .map((child, stackIndex, ledges) => {
+                                  const depth = ledges.length - stackIndex
+                                  const ledgeOffset = 3 * depth
+                                  return (
+                                    <span
+                                      key={child.id}
+                                      aria-hidden="true"
+                                      className="bg-muted ring-border/55 absolute inset-0 block overflow-hidden rounded-md shadow-sm ring-1 transition-[box-shadow,translate,scale] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none"
+                                      style={{
+                                        transform: `translate3d(${ledgeOffset}px, ${ledgeOffset}px, 0)`,
+                                        zIndex: stackIndex,
+                                      }}
+                                    >
+                                      <img
+                                        src={child.imageUrl}
+                                        alt=""
+                                        draggable="false"
+                                        className="size-full object-cover"
+                                      />
+                                    </span>
+                                  )
+                                })
+                            : null}
+                          <span
+                            className={cn(
+                              'ring-border/55 relative z-10 block size-full overflow-hidden rounded-md shadow-sm ring-1 transition-[translate,scale,box-shadow] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform group-hover/thumbnail:-translate-x-0.5 group-hover/thumbnail:-translate-y-1 group-hover/thumbnail:scale-[1.035] group-hover/thumbnail:shadow-md group-focus-visible/thumbnail:-translate-x-0.5 group-focus-visible/thumbnail:-translate-y-1 group-focus-visible/thumbnail:scale-[1.035] motion-reduce:transition-none',
+                              item.isSelected && 'ring-ring ring-2',
+                            )}
+                          >
+                            {item.type === 'pending' ? (
+                              <GenerationLoadingPreview
+                                aspectRatio={item.aspectRatio}
+                                className="size-full rounded-none"
+                                label={null}
+                              />
+                            ) : item.iteration ? (
+                              <img
+                                src={item.iteration.imageUrl}
+                                alt=""
+                                draggable="false"
+                                className="pointer-events-none size-full select-none object-cover"
+                              />
+                            ) : null}
+                          </span>
+                          {item.type === 'image' && item.children.length > 0 ? (
+                            <StackCountBadge
+                              count={item.children.length}
+                              compact
                             />
                           ) : null}
-                        </span>
-                        {item.type === 'image' && item.children.length > 0 ? (
-                          <StackCountBadge
-                            count={item.children.length}
-                            compact
-                          />
-                        ) : null}
-                      </button>
-                    </div>
-                  )
-                })}
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
 
-            {hoveredThumbnail?.iteration ? (
-              <div
-                className={cn(
-                  'absolute z-40 origin-right motion-reduce:transition-none',
-                  isThumbnailFlyoutOpen
-                    ? 'pointer-events-auto'
-                    : 'pointer-events-none',
-                )}
-                style={{
-                  right: THUMBNAIL_RAIL_WIDTH - THUMBNAIL_RAIL_ITEM_LEFT,
-                  height: hoveredThumbnailVisualSize,
-                  top: 16 + hoveredThumbnail.offset - thumbnailScrollTop,
-                  width: hoveredFlyoutWidth,
-                }}
-                onMouseEnter={() => openThumbnailFlyout(hoveredThumbnail.id)}
-                onMouseLeave={closeThumbnailFlyout}
-              >
-                {hoveredThumbnail.children.map((child, index) => {
-                  const openX =
-                    THUMBNAIL_FLYOUT_GAP +
-                    index * (THUMBNAIL_SIZE + THUMBNAIL_GAP)
-                  const restingY =
-                    (hoveredThumbnailVisualSize - THUMBNAIL_SIZE) / 2
-                  const openY = restingY - Math.min(index * 1.5, 6)
-                  const closeDelay = Math.max(
-                    0,
-                    hoveredFlyoutItemCount - index - 1,
-                  )
-                  return (
-                    <button
-                      key={child.id}
-                      type="button"
-                      className="group/fan-item focus-visible:ring-ring absolute right-0 top-0 size-14 cursor-pointer overflow-visible rounded-md text-left transition-[opacity,transform] duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
-                      style={{
-                        opacity: isThumbnailFlyoutOpen ? 1 : 0,
-                        transform: isThumbnailFlyoutOpen
-                          ? `translate3d(${-openX}px, ${openY}px, 0) scale(1) rotate(0deg)`
-                          : `translate3d(0px, ${restingY}px, 0) scale(0.68) rotate(${10 - index * 2}deg)`,
-                        transformOrigin: 'right center',
-                        transitionDelay: isThumbnailFlyoutOpen
-                          ? `${Math.min(index * 26, 90)}ms`
-                          : `${Math.min(closeDelay * 18, 90)}ms`,
-                      }}
-                      aria-label="View variant"
-                      onClick={() => setSelectedIterationId(child.id)}
-                    >
-                      <span
-                        className={cn(
-                          'bg-muted ring-border/55 block size-full overflow-hidden rounded-md shadow-sm ring-1 transition-[box-shadow,translate,scale] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform group-hover/fan-item:-translate-y-0.5 group-hover/fan-item:scale-[1.07] group-hover/fan-item:shadow-md group-focus-visible/fan-item:-translate-y-0.5 group-focus-visible/fan-item:scale-[1.07] motion-reduce:transition-none',
-                          selectedIteration?.id === child.id &&
-                            'ring-ring ring-2',
-                        )}
+              {hoveredThumbnail?.iteration ? (
+                <div
+                  className={cn(
+                    'absolute z-40 origin-right motion-reduce:transition-none',
+                    isThumbnailFlyoutOpen
+                      ? 'pointer-events-auto'
+                      : 'pointer-events-none',
+                  )}
+                  style={{
+                    right: THUMBNAIL_RAIL_WIDTH - THUMBNAIL_RAIL_ITEM_LEFT,
+                    height: hoveredThumbnailVisualSize,
+                    top: 16 + hoveredThumbnail.offset - thumbnailScrollTop,
+                    width: hoveredFlyoutWidth,
+                  }}
+                  onMouseEnter={() => openThumbnailFlyout(hoveredThumbnail.id)}
+                  onMouseLeave={closeThumbnailFlyout}
+                >
+                  {hoveredThumbnail.children.map((child, index) => {
+                    const openX =
+                      THUMBNAIL_FLYOUT_GAP +
+                      index * (THUMBNAIL_SIZE + THUMBNAIL_GAP)
+                    const restingY =
+                      (hoveredThumbnailVisualSize - THUMBNAIL_SIZE) / 2
+                    const openY = restingY - Math.min(index * 1.5, 6)
+                    const closeDelay = Math.max(
+                      0,
+                      hoveredFlyoutItemCount - index - 1,
+                    )
+                    return (
+                      <button
+                        key={child.id}
+                        type="button"
+                        className="group/fan-item focus-visible:ring-ring absolute right-0 top-0 size-14 cursor-pointer overflow-visible rounded-md text-left transition-[opacity,transform] duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+                        style={{
+                          opacity: isThumbnailFlyoutOpen ? 1 : 0,
+                          transform: isThumbnailFlyoutOpen
+                            ? `translate3d(${-openX}px, ${openY}px, 0) scale(1) rotate(0deg)`
+                            : `translate3d(0px, ${restingY}px, 0) scale(0.68) rotate(${10 - index * 2}deg)`,
+                          transformOrigin: 'right center',
+                          transitionDelay: isThumbnailFlyoutOpen
+                            ? `${Math.min(index * 26, 90)}ms`
+                            : `${Math.min(closeDelay * 18, 90)}ms`,
+                        }}
+                        aria-label="View variant"
+                        onClick={() => setSelectedIterationId(child.id)}
                       >
-                        <img
-                          src={child.imageUrl}
-                          alt=""
-                          draggable="false"
-                          className="pointer-events-none size-full select-none object-cover"
-                        />
-                      </span>
-                    </button>
-                  )
-                })}
-                {(() => {
-                  const index = hoveredThumbnail.children.length
-                  const openX =
-                    THUMBNAIL_FLYOUT_GAP +
-                    index * (THUMBNAIL_SIZE + THUMBNAIL_GAP)
-                  const restingY =
-                    (hoveredThumbnailVisualSize - THUMBNAIL_SIZE) / 2
-                  return (
-                    <button
-                      type="button"
-                      className="group/fan-item focus-visible:ring-ring absolute right-0 top-0 size-14 cursor-pointer overflow-visible rounded-md transition-[opacity,transform] duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
-                      style={{
-                        opacity: isThumbnailFlyoutOpen ? 1 : 0,
-                        transform: isThumbnailFlyoutOpen
-                          ? `translate3d(${-openX}px, ${restingY - Math.min(index * 1.5, 6)}px, 0) scale(1) rotate(0deg)`
-                          : `translate3d(0px, ${restingY}px, 0) scale(0.68) rotate(${10 - index * 2}deg)`,
-                        transformOrigin: 'right center',
-                        transitionDelay: isThumbnailFlyoutOpen
-                          ? `${Math.min(index * 26, 100)}ms`
-                          : '0ms',
-                      }}
-                      aria-label="Remix image"
-                      title="Remix image"
-                      onClick={() => remixIteration(hoveredBranchTarget)}
-                    >
-                      <span className="border-border/70 bg-background/95 text-muted-foreground group-hover/fan-item:text-foreground group-hover/fan-item:bg-muted flex size-full items-center justify-center rounded-md border shadow-sm transition-[background-color,border-color,color,box-shadow,translate,scale] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform group-hover/fan-item:-translate-y-0.5 group-hover/fan-item:scale-[1.07] group-hover/fan-item:shadow-md group-focus-visible/fan-item:-translate-y-0.5 group-focus-visible/fan-item:scale-[1.07] motion-reduce:transition-none">
-                        <Plus className="size-4" />
-                      </span>
-                    </button>
-                  )
-                })()}
-              </div>
-            ) : null}
+                        <span
+                          className={cn(
+                            'bg-muted ring-border/55 block size-full overflow-hidden rounded-md shadow-sm ring-1 transition-[box-shadow,translate,scale] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform group-hover/fan-item:-translate-y-0.5 group-hover/fan-item:scale-[1.07] group-hover/fan-item:shadow-md group-focus-visible/fan-item:-translate-y-0.5 group-focus-visible/fan-item:scale-[1.07] motion-reduce:transition-none',
+                            selectedIteration?.id === child.id &&
+                              'ring-ring ring-2',
+                          )}
+                        >
+                          <img
+                            src={child.imageUrl}
+                            alt=""
+                            draggable="false"
+                            className="pointer-events-none size-full select-none object-cover"
+                          />
+                        </span>
+                      </button>
+                    )
+                  })}
+                  {(() => {
+                    const index = hoveredThumbnail.children.length
+                    const openX =
+                      THUMBNAIL_FLYOUT_GAP +
+                      index * (THUMBNAIL_SIZE + THUMBNAIL_GAP)
+                    const restingY =
+                      (hoveredThumbnailVisualSize - THUMBNAIL_SIZE) / 2
+                    return (
+                      <button
+                        type="button"
+                        className="group/fan-item focus-visible:ring-ring absolute right-0 top-0 size-14 cursor-pointer overflow-visible rounded-md transition-[opacity,transform] duration-[220ms] ease-out focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+                        style={{
+                          opacity: isThumbnailFlyoutOpen ? 1 : 0,
+                          transform: isThumbnailFlyoutOpen
+                            ? `translate3d(${-openX}px, ${restingY - Math.min(index * 1.5, 6)}px, 0) scale(1) rotate(0deg)`
+                            : `translate3d(0px, ${restingY}px, 0) scale(0.68) rotate(${10 - index * 2}deg)`,
+                          transformOrigin: 'right center',
+                          transitionDelay: isThumbnailFlyoutOpen
+                            ? `${Math.min(index * 26, 100)}ms`
+                            : '0ms',
+                        }}
+                        aria-label="Remix image"
+                        title="Remix image"
+                        onClick={() => remixIteration(hoveredBranchTarget)}
+                      >
+                        <span className="border-border/70 bg-background/95 text-muted-foreground group-hover/fan-item:text-foreground group-hover/fan-item:bg-muted flex size-full items-center justify-center rounded-md border shadow-sm transition-[background-color,border-color,color,box-shadow,translate,scale] duration-[260ms] ease-[cubic-bezier(0.16,1,0.3,1)] will-change-transform group-hover/fan-item:-translate-y-0.5 group-hover/fan-item:scale-[1.07] group-hover/fan-item:shadow-md group-focus-visible/fan-item:-translate-y-0.5 group-focus-visible/fan-item:scale-[1.07] motion-reduce:transition-none">
+                          <Plus className="size-4" />
+                        </span>
+                      </button>
+                    )
+                  })()}
+                </div>
+              ) : null}
 
-            {thumbnailScrollState.canScrollUp ? (
-              <div className="from-background via-background/80 to-background/0 pointer-events-none absolute inset-x-0 top-0 z-20 h-12 bg-gradient-to-b" />
-            ) : null}
-            {thumbnailScrollState.canScrollDown ? (
-              <div className="from-background via-background/80 to-background/0 pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 bg-gradient-to-t" />
-            ) : null}
-          </aside>
+              {thumbnailScrollState.canScrollUp ? (
+                <div className="from-background via-background/80 to-background/0 pointer-events-none absolute inset-x-0 top-0 z-20 h-12 bg-gradient-to-b" />
+              ) : null}
+              {thumbnailScrollState.canScrollDown ? (
+                <div className="from-background via-background/80 to-background/0 pointer-events-none absolute inset-x-0 bottom-0 z-20 h-16 bg-gradient-to-t" />
+              ) : null}
+            </aside>
+          </DesktopOnly>
 
           <section className="relative flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="min-h-0 flex-1 overflow-auto px-8 py-8 pb-[calc(var(--chat-safe-padding,0px)+1rem)]">
-              <div className="mx-auto flex min-h-full max-w-6xl flex-col items-center justify-center gap-5">
+            <div className="images-detail-content min-h-0 flex-1 overflow-auto px-8 py-8 pb-[calc(var(--chat-safe-padding,0px)+1rem)]">
+              <MobileOnly>
+                <nav
+                  className="images-mobile-version-strip"
+                  aria-label="Image versions"
+                >
+                  <div className="images-mobile-version-strip__heading">
+                    <span>Versions</span>
+                    <span>{selectedThread.iterations.length}</span>
+                  </div>
+                  <div className="images-mobile-version-strip__items">
+                    {[...selectedThread.iterations]
+                      .reverse()
+                      .map((iteration, index) => (
+                        <button
+                          key={iteration.id}
+                          type="button"
+                          className={cn(
+                            'images-mobile-version-strip__item',
+                            iteration.id === selectedIteration?.id &&
+                              'images-mobile-version-strip__item--selected',
+                          )}
+                          aria-label={`View version ${selectedThread.iterations.length - index}`}
+                          aria-pressed={iteration.id === selectedIteration?.id}
+                          onClick={() => setSelectedIterationId(iteration.id)}
+                        >
+                          <img
+                            src={iteration.imageUrl}
+                            alt=""
+                            draggable="false"
+                          />
+                        </button>
+                      ))}
+                  </div>
+                </nav>
+              </MobileOnly>
+              <div className="images-detail-image-stage mx-auto flex min-h-full max-w-6xl flex-col items-center justify-center gap-5">
                 {selectedPendingAspectRatio ? (
                   <>
                     <GenerationLoadingPreview
@@ -2482,14 +2563,17 @@ export function App() {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <Toolbar
-        position="top"
-        variant="plain"
-        material="none"
-        aria-label="Images toolbar"
-      />
+      <AppHeader title="Images" desktop={false} />
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          aria-label="Images toolbar"
+        />
+      </DesktopOnly>
 
-      <section className="relative min-h-0 flex-1 overflow-y-auto px-3 py-3 pb-[calc(var(--chat-safe-padding,0px)+8rem)] sm:px-4 sm:py-4">
+      <section className="images-library relative min-h-0 flex-1 overflow-y-auto px-3 py-3 pb-[calc(var(--chat-safe-padding,0px)+8rem)] sm:px-4 sm:py-4">
         {imagesQuery.isLoading ? (
           <div className="flex h-full items-center justify-center">
             <Loader2 className="text-muted-foreground size-4 animate-spin" />

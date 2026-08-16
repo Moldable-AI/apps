@@ -97,7 +97,7 @@ function StyleThumb({
           glyphClassName ?? 'text-4xl',
         )}
       >
-        {emoji}
+        <span className="rd-emoji">{emoji}</span>
       </span>
     </div>
   )
@@ -118,7 +118,7 @@ function TemplateForm({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="rd-no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+      <div className="redecorate-route-scroll rd-no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
         <div>
           <h3 className="rd-serif text-foreground text-2xl font-semibold tracking-tight">
             {template.name}
@@ -248,7 +248,7 @@ function StyleDetail({
         ) : null}
       </div>
 
-      <div className="rd-no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+      <div className="redecorate-route-scroll rd-no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
         <div className="bg-muted group relative aspect-[4/3] overflow-hidden rounded-2xl shadow-sm ring-1 ring-black/5">
           <StyleThumb preset={preset} emoji={emoji} glyphClassName="text-6xl" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent px-4 pb-3.5 pt-14">
@@ -538,7 +538,7 @@ function CreateStylePane({
         </button>
       </div>
 
-      <div className="rd-no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+      <div className="redecorate-route-scroll rd-no-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
         <div>
           <h3 className="rd-serif text-foreground text-2xl font-semibold tracking-tight">
             Create a style
@@ -772,7 +772,7 @@ function CustomPromptForm({
   const ready = value.trim().length > 0
   return (
     <div className="animate-rd-chrome-in flex min-h-0 flex-1 flex-col">
-      <div className="rd-no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
+      <div className="redecorate-route-scroll rd-no-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5">
         <div>
           <h3 className="rd-serif text-foreground text-2xl font-semibold tracking-tight">
             Custom prompt
@@ -1036,7 +1036,7 @@ export function StyleLibrary({
 
       <aside
         className={cn(
-          'bg-background border-border/70 absolute inset-y-0 right-0 flex w-[min(460px,100vw)] flex-col border-l shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          'redecorate-style-library bg-background border-border/70 absolute inset-y-0 right-0 flex w-[min(460px,100vw)] flex-col border-l shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
           open ? 'translate-x-0' : 'translate-x-full',
         )}
         role="dialog"
@@ -1241,7 +1241,9 @@ export function StyleLibrary({
                         : 'text-muted-foreground hover:bg-muted/60',
                     )}
                   >
-                    <span className="text-sm leading-none">{rc.emoji}</span>
+                    <span className="rd-emoji text-sm leading-none">
+                      {rc.emoji}
+                    </span>
                     {rc.label}
                   </button>
                 ))}

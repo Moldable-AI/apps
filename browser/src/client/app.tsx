@@ -59,7 +59,12 @@ import {
   browserShortcutFromEvent,
 } from './browser-shortcuts'
 import { BrowserToolbar } from './browser-toolbar'
-import { isSurfaceOccluded, sanitizeSurfaceId } from './web-surface'
+import {
+  hostChatPresentationFromMessage,
+  hostSurfaceOcclusionFromMessage,
+  isSurfaceOccluded,
+  sanitizeSurfaceId,
+} from './web-surface'
 import type {
   Bookmark,
   BrowserTab,
@@ -939,7 +944,7 @@ function PageSurface({
       ) : null}
       <div
         ref={contentSlot}
-        className="bg-background min-h-0 flex-1 overflow-auto"
+        className={`${surfaceOccluded ? 'bg-background' : 'bg-transparent'} min-h-0 flex-1 overflow-auto`}
       >
         {effectiveMode === 'live' ? (
           available ? null : (
@@ -1049,6 +1054,9 @@ export function App() {
   const [newTabOpen, setNewTabOpen] = useState(false)
   const [sidebarVisible, setSidebarVisible] = useState(true)
   const [hostOverlayOpen, setHostOverlayOpen] = useState(false)
+  const [hostChatExpanded, setHostChatExpanded] = useState(false)
+  const [hostNativeSurfaceLayered, setHostNativeSurfaceLayered] =
+    useState(false)
   const [spaceEditor, setSpaceEditor] = useState<'rename' | 'emoji' | null>(
     null,
   )
@@ -1059,7 +1067,8 @@ export function App() {
     spaceEditorOpen: spaceEditor !== null,
     deleteSpaceOpen,
     createSpaceOpen,
-    hostOverlayOpen,
+    hostOverlayOpen:
+      hostOverlayOpen || (hostChatExpanded && !hostNativeSurfaceLayered),
   })
 
   useEffect(() => {
@@ -1085,16 +1094,29 @@ export function App() {
 
   useEffect(() => {
     const handleHostMessage = (event: MessageEvent) => {
-      if (
-        event.source === window.parent &&
-        event.data?.type === 'moldable:host-overlay-changed'
-      ) {
-        setHostOverlayOpen(event.data.open === true)
+      if (event.source !== window.parent) return
+      const occluded = hostSurfaceOcclusionFromMessage(event.data)
+      if (occluded !== null) setHostOverlayOpen(occluded)
+      const chat = hostChatPresentationFromMessage(event.data)
+      if (chat) {
+        setHostChatExpanded(chat.expanded)
+        setHostNativeSurfaceLayered(chat.nativeSurfaceLayered)
       }
     }
     window.addEventListener('message', handleHostMessage)
     return () => window.removeEventListener('message', handleHostMessage)
   }, [])
+
+  useEffect(() => {
+    if (hostNativeSurfaceLayered) {
+      document.documentElement.dataset.browserNativeChat = 'layered'
+    } else {
+      delete document.documentElement.dataset.browserNativeChat
+    }
+    return () => {
+      delete document.documentElement.dataset.browserNativeChat
+    }
+  }, [hostNativeSurfaceLayered])
 
   const spacesQuery = useQuery({
     queryKey: ['spaces', workspaceId],
@@ -1423,7 +1445,9 @@ export function App() {
   }
 
   return (
-    <div className="bg-muted/45 text-foreground flex h-screen min-h-0 overflow-hidden">
+    <div
+      className={`${hostNativeSurfaceLayered ? 'bg-transparent' : 'bg-muted/45'} text-foreground flex h-screen min-h-0 overflow-hidden`}
+    >
       {sidebarVisible ? (
         <aside className="bg-muted/35 relative flex w-[15.5rem] shrink-0 flex-col">
           <Toolbar
@@ -1657,9 +1681,9 @@ export function App() {
       ) : null}
 
       <main
-        className={`border-border/70 bg-background m-2 min-w-0 flex-1 overflow-hidden rounded-xl border shadow-sm ${
-          sidebarVisible ? 'ml-0' : ''
-        }`}
+        className={`border-border/70 m-2 min-w-0 flex-1 overflow-hidden rounded-xl border shadow-sm ${
+          hostNativeSurfaceLayered ? 'bg-transparent' : 'bg-background'
+        } ${sidebarVisible ? 'ml-0' : ''}`}
       >
         {activeSpace ? (
           newTabOpen || !activeTab ? (

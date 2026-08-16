@@ -45,7 +45,7 @@ export function FolderCard({
       }}
       style={style}
       className={cn(
-        'animate-recipe-card-in group relative isolate flex aspect-[3/4] cursor-pointer flex-col overflow-hidden rounded-3xl',
+        'folder-card animate-recipe-card-in group relative isolate flex aspect-[4/3] cursor-pointer flex-col overflow-hidden rounded-3xl',
         'border-border/60 bg-card border shadow-sm transition-all duration-300 ease-out',
         'focus-visible:ring-primary/40 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2',
       )}

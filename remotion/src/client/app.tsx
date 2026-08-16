@@ -2,12 +2,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Film, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AppHeader,
   Button,
   Toolbar,
   popMoldableNavigation,
   pushMoldableNavigation,
   resetMoldableNavigation,
   useMoldableNavigationPop,
+  useMoldablePlatform,
   useWorkspace,
 } from '@moldable-ai/ui'
 import type { RemotionUiIntent } from '@/lib/ui-intent'
@@ -22,6 +24,8 @@ type AppApiChangedMessage = {
 }
 
 export default function App() {
+  const platform = useMoldablePlatform()
+  const isMobileWeb = platform === 'mobileWeb'
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(
@@ -42,8 +46,9 @@ export default function App() {
         title: title || 'Project',
       })
       setSelectedProjectId(projectId)
+      if (isMobileWeb) setIsSidebarOpen(false)
     },
-    [selectedProjectId],
+    [isMobileWeb, selectedProjectId],
   )
 
   const refreshUiIntent = useCallback(async () => {
@@ -105,14 +110,19 @@ export default function App() {
 
   return (
     <div className="bg-background text-foreground flex h-screen overflow-hidden">
+      {!selectedProjectId ? (
+        <AppHeader title="Remotion" desktop={false} />
+      ) : null}
       <div
         className={`border-border flex-shrink-0 border-r transition-[width,opacity] duration-300 ease-in-out ${
           isSidebarOpen
-            ? 'w-80 opacity-100'
+            ? isMobileWeb
+              ? 'w-full opacity-100'
+              : 'w-80 opacity-100'
             : 'w-0 overflow-hidden border-r-0 opacity-0'
         }`}
       >
-        <div className="h-full w-80">
+        <div className={isMobileWeb ? 'h-full w-full' : 'h-full w-80'}>
           <ProjectList
             selectedProjectId={selectedProjectId}
             onSelectProject={selectProject}
@@ -129,6 +139,7 @@ export default function App() {
             onBack={() => {
               popMoldableNavigation()
               setSelectedProjectId(null)
+              if (isMobileWeb) setIsSidebarOpen(true)
             }}
           />
         ) : (

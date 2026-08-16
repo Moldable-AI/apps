@@ -35,7 +35,9 @@ export function LanguagePicker({
             className,
           )}
         >
-          <span className="text-base">{currentLang.flag}</span>
+          <span className="bg-muted text-muted-foreground rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-wide">
+            {currentLang.code.toUpperCase()}
+          </span>
           <span>{currentLang.name}</span>
           <ChevronDown className="text-muted-foreground size-4" />
         </button>
@@ -67,7 +69,9 @@ export function LanguagePicker({
                       'bg-primary/10 ring-primary ring-1',
                   )}
                 >
-                  <span className="text-xl">{lang.flag}</span>
+                  <span className="bg-muted text-foreground rounded-md px-1.5 py-0.5 text-[10px] font-semibold tracking-wide">
+                    {lang.code.toUpperCase()}
+                  </span>
                   <span className="text-muted-foreground line-clamp-1 text-xs">
                     {lang.name}
                   </span>

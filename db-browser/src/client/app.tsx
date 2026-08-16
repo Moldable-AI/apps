@@ -23,6 +23,7 @@ import {
 } from 'react'
 import {
   type AppCommand,
+  AppHeader,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -40,6 +41,7 @@ import {
   resetMoldableNavigation,
   useMoldableAppCommands,
   useMoldableCommands,
+  useMoldablePlatform,
   useWorkspace,
 } from '@moldable-ai/ui'
 import { apiJson } from './lib/api'
@@ -202,6 +204,8 @@ function connectionFormFromSummary(
 }
 
 export function App() {
+  const platform = useMoldablePlatform()
+  const isMobileWeb = platform === 'mobileWeb'
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
   const seenIntentIds = useRef<Set<string>>(new Set())
@@ -249,8 +253,8 @@ export function App() {
   )
   const [resultMode, setResultMode] = useState<'query' | 'preview'>('query')
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
-  const [leftPanelOpen, setLeftPanelOpen] = useState(true)
-  const [rightPanelOpen, setRightPanelOpen] = useState(true)
+  const [leftPanelOpen, setLeftPanelOpen] = useState(!isMobileWeb)
+  const [rightPanelOpen, setRightPanelOpen] = useState(false)
   const [resultsPanelOpen, setResultsPanelOpen] = useState(true)
   const [, setActivityLog] = useState<ActivityEntry[]>([])
 
@@ -1619,12 +1623,52 @@ export function App() {
 
   return (
     <div className="bg-background text-foreground h-full min-h-0 overflow-hidden">
+      <AppHeader
+        title={
+          showingDashboard
+            ? (activeDashboard?.title ?? 'Dashboard')
+            : (selectedTable?.table ?? activeConnection?.name ?? 'Database')
+        }
+        actions={[
+          {
+            label: leftPanelOpen ? 'Hide browser' : 'Browse database',
+            icon: PanelLeft,
+            onPress: () => {
+              setLeftPanelOpen((open) => !open)
+              setRightPanelOpen(false)
+            },
+          },
+          {
+            label: 'New connection',
+            icon: Plus,
+            onPress: openNewConnectionDialog,
+            placement: 'overflow',
+          },
+          {
+            label: 'Settings',
+            icon: Settings,
+            onPress: () => setShowSettingsDialog(true),
+            placement: 'overflow',
+          },
+        ]}
+        desktop={false}
+      />
       <div className="flex h-full min-h-0 flex-col">
-        <Toolbar position="top" variant="panel" material="none">
+        <Toolbar
+          position="top"
+          variant="panel"
+          material="none"
+          className="db-browser-toolbar"
+        >
           <ToolbarGroup>
             <PanelToggleButton
               label={leftPanelOpen ? 'Hide sidebar' : 'Show sidebar'}
-              onClick={() => setLeftPanelOpen((open) => !open)}
+              onClick={() =>
+                setLeftPanelOpen((open) => {
+                  if (isMobileWeb && !open) setRightPanelOpen(false)
+                  return !open
+                })
+              }
             >
               {leftPanelOpen ? (
                 <PanelLeftClose className="size-4" />
@@ -1705,7 +1749,12 @@ export function App() {
             {!showingDashboard ? (
               <PanelToggleButton
                 label={rightPanelOpen ? 'Hide row details' : 'Show row details'}
-                onClick={() => setRightPanelOpen((open) => !open)}
+                onClick={() =>
+                  setRightPanelOpen((open) => {
+                    if (isMobileWeb && !open) setLeftPanelOpen(false)
+                    return !open
+                  })
+                }
               >
                 {rightPanelOpen ? (
                   <PanelRightClose className="size-4" />
@@ -1717,151 +1766,279 @@ export function App() {
           </ToolbarActions>
         </Toolbar>
 
-        <div className="min-h-0 flex-1">
-          <ResizablePanelGroup
-            key={`${leftPanelOpen ? 'with-left' : 'without-left'}-${rightPanelOpen ? 'with-right' : 'without-right'}`}
-            orientation="horizontal"
-          >
+        {isMobileWeb ? (
+          <div className="db-browser-mobile-pane min-h-0 flex-1 overflow-hidden pb-[var(--chat-safe-padding)]">
             {leftPanelOpen ? (
-              <>
-                <ResizablePanel
-                  defaultSize="280px"
-                  minSize="220px"
-                  maxSize="420px"
-                  groupResizeBehavior="preserve-pixel-size"
-                >
-                  <ConnectionSidebar
-                    mode={sidebarMode}
-                    activeConnection={activeConnection}
-                    schemas={schemas}
-                    selectedSchema={selectedSchema}
-                    objectSearch={objectSearch}
-                    objectsLoading={explorerQuery.isLoading}
-                    objectsFetching={explorerQuery.isFetching}
-                    objectsError={explorerQuery.error}
-                    selectedTable={selectedTable}
-                    dashboards={dashboards}
-                    activeDashboardId={activeDashboardId}
-                    sqlTabs={sqlTabs}
-                    activeSqlTabId={activeSqlTabId}
-                    dashboardsLoading={dashboardWorkspaceQuery.isLoading}
-                    sqlWorkspaceLoading={sqlWorkspaceQuery.isLoading}
-                    onModeChange={changeSidebarMode}
-                    onObjectSearchChange={setObjectSearch}
-                    onSchemaChange={setSelectedSchema}
-                    onRefreshObjects={() => void explorerQuery.refetch()}
-                    onSelectTable={handleSelectTable}
-                    onSelectDashboard={selectDashboard}
-                    onNewDashboard={openNewDashboard}
-                    onDeleteDashboard={deleteDashboard}
-                    onRenameDashboard={renameActiveDashboard}
-                    onReorderDashboards={reorderDashboards}
-                    onSelectSqlTab={selectSqlTab}
-                    onNewSqlTab={openNewSqlTab}
-                    onCloseSqlTab={closeSqlTab}
-                    onRenameSqlTab={renameActiveSqlTab}
-                    onReorderSqlTabs={reorderSqlTabs}
-                  />
-                </ResizablePanel>
-                <ResizableHandle />
-              </>
-            ) : null}
-            <ResizablePanel minSize="320px">
-              {showingDashboard ? (
-                <DashboardWorkspace
-                  activeConnection={activeConnection}
-                  dashboard={activeDashboard}
-                  loading={dashboardWorkspaceQuery.isLoading}
-                  onCreateDashboard={openNewDashboard}
-                  onRenameDashboard={(title) => {
-                    if (activeDashboardId)
-                      renameActiveDashboard(activeDashboardId, title)
-                  }}
-                  onUpdateDashboardDescription={
-                    updateActiveDashboardDescription
-                  }
-                  onAddChart={addChartToActiveDashboard}
-                  onUpdateChart={updateChartInActiveDashboard}
-                  onDeleteChart={deleteChartFromActiveDashboard}
-                  onReorderCharts={reorderChartsInActiveDashboard}
+              <ConnectionSidebar
+                mode={sidebarMode}
+                activeConnection={activeConnection}
+                schemas={schemas}
+                selectedSchema={selectedSchema}
+                objectSearch={objectSearch}
+                objectsLoading={explorerQuery.isLoading}
+                objectsFetching={explorerQuery.isFetching}
+                objectsError={explorerQuery.error}
+                selectedTable={selectedTable}
+                dashboards={dashboards}
+                activeDashboardId={activeDashboardId}
+                sqlTabs={sqlTabs}
+                activeSqlTabId={activeSqlTabId}
+                dashboardsLoading={dashboardWorkspaceQuery.isLoading}
+                sqlWorkspaceLoading={sqlWorkspaceQuery.isLoading}
+                onModeChange={changeSidebarMode}
+                onObjectSearchChange={setObjectSearch}
+                onSchemaChange={setSelectedSchema}
+                onRefreshObjects={() => void explorerQuery.refetch()}
+                onSelectTable={(schema, table) => {
+                  handleSelectTable(schema, table)
+                  setLeftPanelOpen(false)
+                }}
+                onSelectDashboard={(id) => {
+                  selectDashboard(id)
+                  setLeftPanelOpen(false)
+                }}
+                onNewDashboard={openNewDashboard}
+                onDeleteDashboard={deleteDashboard}
+                onRenameDashboard={renameActiveDashboard}
+                onReorderDashboards={reorderDashboards}
+                onSelectSqlTab={(id) => {
+                  selectSqlTab(id)
+                  setLeftPanelOpen(false)
+                }}
+                onNewSqlTab={openNewSqlTab}
+                onCloseSqlTab={closeSqlTab}
+                onRenameSqlTab={renameActiveSqlTab}
+                onReorderSqlTabs={reorderSqlTabs}
+              />
+            ) : rightPanelOpen && !showingDashboard ? (
+              selectedRow ? (
+                <RowDetails
+                  columns={currentColumns}
+                  row={selectedRow}
+                  onClose={() => setRightPanelOpen(false)}
                 />
               ) : (
-                <QueryWorkspace
-                  activeConnection={activeConnection}
-                  resultTitle={resultTitle}
-                  resultMeta={resultMeta}
-                  sql={sql}
-                  columns={currentColumns}
-                  rows={currentRows}
-                  queryResult={resultMode === 'query' ? queryResult : null}
-                  selectedRowIndex={selectedRowIndex}
-                  queryError={
-                    resultMode === 'query' ? runQueryMutation.error : null
-                  }
-                  previewError={
-                    resultMode === 'preview' ? previewQuery.error : null
-                  }
-                  errorSql={
-                    resultMode === 'query'
-                      ? (runQueryMutation.variables?.statement ?? sql)
-                      : sql
-                  }
-                  editorHeight={sqlEditorHeight}
-                  resultLoading={
-                    runQueryMutation.isPending ||
-                    (resultMode === 'preview' && previewQuery.isFetching)
-                  }
-                  refreshing={explorerQuery.isFetching}
-                  running={runQueryMutation.isPending}
-                  resultsPanelOpen={resultsPanelOpen}
-                  previewPagination={
-                    resultMode === 'preview'
-                      ? {
-                          offset: previewOffset,
-                          hasMore: Boolean(previewQuery.data?.hasMore),
-                          loading: previewQuery.isFetching,
-                          onPrevious: goToPreviousPreviewPage,
-                          onNext: goToNextPreviewPage,
-                        }
-                      : null
-                  }
-                  onSqlChange={updateActiveSql}
-                  onEditorHeightChange={handleSqlEditorHeightChange}
-                  onRunCurrent={handleRunCurrentQuery}
-                  onRunAll={handleRunAllQueries}
-                  onNewSqlTab={openNewSqlTab}
-                  onRefresh={() => void explorerQuery.refetch()}
-                  onOpenConnection={openNewConnectionDialog}
-                  onSelectRow={handleSelectResultRow}
-                  onToggleResultsPanel={() =>
-                    setResultsPanelOpen((open) => !open)
-                  }
-                />
-              )}
-            </ResizablePanel>
-            {rightPanelOpen && !showingDashboard ? (
-              <>
-                <ResizableHandle />
-                <ResizablePanel
-                  defaultSize="340px"
-                  minSize="260px"
-                  maxSize="560px"
-                  groupResizeBehavior="preserve-pixel-size"
-                >
-                  {selectedRow ? (
-                    <RowDetails
-                      columns={currentColumns}
-                      row={selectedRow}
-                      onClose={() => setRightPanelOpen(false)}
+                <RowDetailsEmpty onClose={() => setRightPanelOpen(false)} />
+              )
+            ) : showingDashboard ? (
+              <DashboardWorkspace
+                activeConnection={activeConnection}
+                dashboard={activeDashboard}
+                loading={dashboardWorkspaceQuery.isLoading}
+                onCreateDashboard={openNewDashboard}
+                onRenameDashboard={(title) => {
+                  if (activeDashboardId)
+                    renameActiveDashboard(activeDashboardId, title)
+                }}
+                onUpdateDashboardDescription={updateActiveDashboardDescription}
+                onAddChart={addChartToActiveDashboard}
+                onUpdateChart={updateChartInActiveDashboard}
+                onDeleteChart={deleteChartFromActiveDashboard}
+                onReorderCharts={reorderChartsInActiveDashboard}
+              />
+            ) : (
+              <QueryWorkspace
+                activeConnection={activeConnection}
+                resultTitle={resultTitle}
+                resultMeta={resultMeta}
+                sql={sql}
+                columns={currentColumns}
+                rows={currentRows}
+                queryResult={resultMode === 'query' ? queryResult : null}
+                selectedRowIndex={selectedRowIndex}
+                queryError={
+                  resultMode === 'query' ? runQueryMutation.error : null
+                }
+                previewError={
+                  resultMode === 'preview' ? previewQuery.error : null
+                }
+                errorSql={
+                  resultMode === 'query'
+                    ? (runQueryMutation.variables?.statement ?? sql)
+                    : sql
+                }
+                editorHeight={sqlEditorHeight}
+                resultLoading={
+                  runQueryMutation.isPending ||
+                  (resultMode === 'preview' && previewQuery.isFetching)
+                }
+                refreshing={explorerQuery.isFetching}
+                running={runQueryMutation.isPending}
+                resultsPanelOpen={resultsPanelOpen}
+                previewPagination={
+                  resultMode === 'preview'
+                    ? {
+                        offset: previewOffset,
+                        hasMore: Boolean(previewQuery.data?.hasMore),
+                        loading: previewQuery.isFetching,
+                        onPrevious: goToPreviousPreviewPage,
+                        onNext: goToNextPreviewPage,
+                      }
+                    : null
+                }
+                onSqlChange={updateActiveSql}
+                onEditorHeightChange={handleSqlEditorHeightChange}
+                onRunCurrent={handleRunCurrentQuery}
+                onRunAll={handleRunAllQueries}
+                onNewSqlTab={openNewSqlTab}
+                onRefresh={() => void explorerQuery.refetch()}
+                onOpenConnection={openNewConnectionDialog}
+                onSelectRow={handleSelectResultRow}
+                onToggleResultsPanel={() =>
+                  setResultsPanelOpen((open) => !open)
+                }
+              />
+            )}
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1">
+            <ResizablePanelGroup
+              key={`${leftPanelOpen ? 'with-left' : 'without-left'}-${rightPanelOpen ? 'with-right' : 'without-right'}`}
+              orientation="horizontal"
+            >
+              {leftPanelOpen ? (
+                <>
+                  <ResizablePanel
+                    defaultSize="280px"
+                    minSize="220px"
+                    maxSize="420px"
+                    groupResizeBehavior="preserve-pixel-size"
+                  >
+                    <ConnectionSidebar
+                      mode={sidebarMode}
+                      activeConnection={activeConnection}
+                      schemas={schemas}
+                      selectedSchema={selectedSchema}
+                      objectSearch={objectSearch}
+                      objectsLoading={explorerQuery.isLoading}
+                      objectsFetching={explorerQuery.isFetching}
+                      objectsError={explorerQuery.error}
+                      selectedTable={selectedTable}
+                      dashboards={dashboards}
+                      activeDashboardId={activeDashboardId}
+                      sqlTabs={sqlTabs}
+                      activeSqlTabId={activeSqlTabId}
+                      dashboardsLoading={dashboardWorkspaceQuery.isLoading}
+                      sqlWorkspaceLoading={sqlWorkspaceQuery.isLoading}
+                      onModeChange={changeSidebarMode}
+                      onObjectSearchChange={setObjectSearch}
+                      onSchemaChange={setSelectedSchema}
+                      onRefreshObjects={() => void explorerQuery.refetch()}
+                      onSelectTable={handleSelectTable}
+                      onSelectDashboard={selectDashboard}
+                      onNewDashboard={openNewDashboard}
+                      onDeleteDashboard={deleteDashboard}
+                      onRenameDashboard={renameActiveDashboard}
+                      onReorderDashboards={reorderDashboards}
+                      onSelectSqlTab={selectSqlTab}
+                      onNewSqlTab={openNewSqlTab}
+                      onCloseSqlTab={closeSqlTab}
+                      onRenameSqlTab={renameActiveSqlTab}
+                      onReorderSqlTabs={reorderSqlTabs}
                     />
-                  ) : (
-                    <RowDetailsEmpty onClose={() => setRightPanelOpen(false)} />
-                  )}
-                </ResizablePanel>
-              </>
-            ) : null}
-          </ResizablePanelGroup>
-        </div>
+                  </ResizablePanel>
+                  <ResizableHandle />
+                </>
+              ) : null}
+              <ResizablePanel minSize="320px">
+                {showingDashboard ? (
+                  <DashboardWorkspace
+                    activeConnection={activeConnection}
+                    dashboard={activeDashboard}
+                    loading={dashboardWorkspaceQuery.isLoading}
+                    onCreateDashboard={openNewDashboard}
+                    onRenameDashboard={(title) => {
+                      if (activeDashboardId)
+                        renameActiveDashboard(activeDashboardId, title)
+                    }}
+                    onUpdateDashboardDescription={
+                      updateActiveDashboardDescription
+                    }
+                    onAddChart={addChartToActiveDashboard}
+                    onUpdateChart={updateChartInActiveDashboard}
+                    onDeleteChart={deleteChartFromActiveDashboard}
+                    onReorderCharts={reorderChartsInActiveDashboard}
+                  />
+                ) : (
+                  <QueryWorkspace
+                    activeConnection={activeConnection}
+                    resultTitle={resultTitle}
+                    resultMeta={resultMeta}
+                    sql={sql}
+                    columns={currentColumns}
+                    rows={currentRows}
+                    queryResult={resultMode === 'query' ? queryResult : null}
+                    selectedRowIndex={selectedRowIndex}
+                    queryError={
+                      resultMode === 'query' ? runQueryMutation.error : null
+                    }
+                    previewError={
+                      resultMode === 'preview' ? previewQuery.error : null
+                    }
+                    errorSql={
+                      resultMode === 'query'
+                        ? (runQueryMutation.variables?.statement ?? sql)
+                        : sql
+                    }
+                    editorHeight={sqlEditorHeight}
+                    resultLoading={
+                      runQueryMutation.isPending ||
+                      (resultMode === 'preview' && previewQuery.isFetching)
+                    }
+                    refreshing={explorerQuery.isFetching}
+                    running={runQueryMutation.isPending}
+                    resultsPanelOpen={resultsPanelOpen}
+                    previewPagination={
+                      resultMode === 'preview'
+                        ? {
+                            offset: previewOffset,
+                            hasMore: Boolean(previewQuery.data?.hasMore),
+                            loading: previewQuery.isFetching,
+                            onPrevious: goToPreviousPreviewPage,
+                            onNext: goToNextPreviewPage,
+                          }
+                        : null
+                    }
+                    onSqlChange={updateActiveSql}
+                    onEditorHeightChange={handleSqlEditorHeightChange}
+                    onRunCurrent={handleRunCurrentQuery}
+                    onRunAll={handleRunAllQueries}
+                    onNewSqlTab={openNewSqlTab}
+                    onRefresh={() => void explorerQuery.refetch()}
+                    onOpenConnection={openNewConnectionDialog}
+                    onSelectRow={handleSelectResultRow}
+                    onToggleResultsPanel={() =>
+                      setResultsPanelOpen((open) => !open)
+                    }
+                  />
+                )}
+              </ResizablePanel>
+              {rightPanelOpen && !showingDashboard ? (
+                <>
+                  <ResizableHandle />
+                  <ResizablePanel
+                    defaultSize="340px"
+                    minSize="260px"
+                    maxSize="560px"
+                    groupResizeBehavior="preserve-pixel-size"
+                  >
+                    {selectedRow ? (
+                      <RowDetails
+                        columns={currentColumns}
+                        row={selectedRow}
+                        onClose={() => setRightPanelOpen(false)}
+                      />
+                    ) : (
+                      <RowDetailsEmpty
+                        onClose={() => setRightPanelOpen(false)}
+                      />
+                    )}
+                  </ResizablePanel>
+                </>
+              ) : null}
+            </ResizablePanelGroup>
+          </div>
+        )}
       </div>
 
       {showNewConnectionDialog ? (

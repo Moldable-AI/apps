@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Loader2,
+  Plus,
   Trash2,
   Volume2,
   VolumeX,
@@ -21,8 +22,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
+  AppHeader,
   Button,
   Input,
+  MoldableLoadingScreen,
   ScrollArea,
   Toolbar,
   ToolbarActions,
@@ -531,9 +534,7 @@ export default function Home() {
           material="none"
           className="border-0"
         />
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <Loader2 className="text-muted-foreground size-8 animate-spin" />
-        </div>
+        <MoldableLoadingScreen label="Loading Scribo" />
       </div>
     )
   }
@@ -542,11 +543,18 @@ export default function Home() {
   if (entries.length === 0) {
     return (
       <div className="bg-background flex h-screen w-full flex-col overflow-x-hidden">
+        <AppHeader
+          title="Scribo"
+          desktop={false}
+          actions={[
+            { label: 'New entry', icon: Plus, onPress: createNewEntry },
+          ]}
+        />
         <Toolbar
           position="top"
           variant="plain"
           material="none"
-          className="border-0"
+          className="scribo-web-toolbar border-0"
         >
           <ToolbarActions>
             <Button
@@ -558,14 +566,68 @@ export default function Home() {
             </Button>
           </ToolbarActions>
         </Toolbar>
-        <EmptyState onCreateEntry={createNewEntry} className="min-h-0 flex-1" />
+        <EmptyState
+          onCreateEntry={createNewEntry}
+          className="scribo-empty-state min-h-0 flex-1"
+        />
       </div>
     )
   }
 
   return (
     <div className="bg-background flex h-screen w-full flex-col overflow-x-hidden">
-      <Toolbar position="top" variant="plain" material="none">
+      <AppHeader
+        title={currentEntry?.title || 'Scribo'}
+        back={currentEntry ? closeEntry : undefined}
+        backLabel="Back to entries"
+        desktop={false}
+        actions={[
+          { label: 'New entry', icon: Plus, onPress: createNewEntry },
+          ...(currentEntry?.translation
+            ? [
+                {
+                  label: isSpeaking ? 'Stop speaking' : 'Listen',
+                  icon: isSpeaking ? VolumeX : Volume2,
+                  onPress: () =>
+                    isSpeaking
+                      ? stopTTS()
+                      : speakTTS(currentEntry.translation, targetLanguage),
+                  placement: 'overflow' as const,
+                },
+              ]
+            : []),
+        ]}
+        mobileControls={
+          currentEntry ? (
+            <div className="flex w-full items-center justify-center gap-2">
+              <LanguagePicker
+                value={sourceLanguage}
+                onChange={handleSourceLanguageChange}
+                excludeLanguage={targetLanguage}
+              />
+              <button
+                type="button"
+                onClick={handleSwapLanguages}
+                className="flex size-10 cursor-pointer items-center justify-center rounded-full"
+                aria-label="Swap languages"
+              >
+                <ArrowLeftRight className="size-4" />
+              </button>
+              <LanguagePicker
+                value={targetLanguage}
+                onChange={handleTargetLanguageChange}
+                excludeLanguage={sourceLanguage}
+              />
+            </div>
+          ) : undefined
+        }
+      />
+      <Toolbar
+        position="top"
+        variant="plain"
+        material="none"
+        className="scribo-web-toolbar max-sm:h-auto max-sm:flex-wrap max-sm:gap-2"
+      >
         {currentEntry ? (
           <>
             <button
@@ -589,7 +651,7 @@ export default function Home() {
           <div className="min-w-0 flex-1" />
         )}
 
-        <ToolbarActions className="gap-2">
+        <ToolbarActions className="gap-2 max-sm:w-full max-sm:justify-between">
           {currentEntry ? (
             <>
               <div className="flex items-center gap-1">
@@ -652,14 +714,23 @@ export default function Home() {
               </button>
             </>
           ) : null}
-          <Button size="sm" onClick={createNewEntry} className="cursor-pointer">
+          <Button
+            size="sm"
+            onClick={createNewEntry}
+            className={cn('cursor-pointer', currentEntry && 'max-sm:hidden')}
+          >
             New Entry
           </Button>
         </ToolbarActions>
       </Toolbar>
       <div className="flex min-h-0 flex-1 overflow-x-hidden">
         {/* Sidebar - Entry list */}
-        <aside className="border-border bg-sidebar flex min-h-0 w-72 shrink-0 flex-col border-r">
+        <aside
+          className={cn(
+            'scribo-entry-list border-border bg-sidebar min-h-0 shrink-0 flex-col border-r sm:flex sm:w-72',
+            currentEntry ? 'hidden' : 'flex w-full',
+          )}
+        >
           <ScrollArea className="min-h-0 flex-1">
             <div className="p-2">
               {entries.map((entry) => (
@@ -680,9 +751,9 @@ export default function Home() {
                       {entry.title || 'Untitled'}
                     </div>
                     <div className="text-muted-foreground flex items-center gap-2 text-xs">
-                      <span>
-                        {LANGUAGES[entry.sourceLanguage].flag} →{' '}
-                        {LANGUAGES[entry.targetLanguage].flag}
+                      <span className="font-medium tracking-wide">
+                        {entry.sourceLanguage.toUpperCase()} →{' '}
+                        {entry.targetLanguage.toUpperCase()}
                       </span>
                       <span>·</span>
                       <span>{entry.createdAt.toLocaleDateString()}</span>
@@ -727,13 +798,18 @@ export default function Home() {
         </aside>
 
         {/* Main editor area */}
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main
+          className={cn(
+            'min-w-0 flex-1 flex-col sm:flex',
+            currentEntry ? 'flex' : 'hidden',
+          )}
+        >
           {/* Split editor */}
           {currentEntry ? (
             <>
-              <div className="relative mx-auto flex w-full max-w-6xl flex-1 overflow-hidden">
+              <div className="scribo-editor-split relative mx-auto flex w-full max-w-6xl flex-1 overflow-hidden">
                 {/* Source text */}
-                <div className="border-border flex min-w-0 flex-1 flex-col border-r">
+                <div className="scribo-source-pane border-border flex min-w-0 flex-1 flex-col border-r">
                   <div
                     dir={isRTL(sourceLanguage) ? 'rtl' : 'ltr'}
                     className="min-w-0 flex-1 overflow-auto p-6 pb-[var(--chat-safe-padding)]"
@@ -752,7 +828,7 @@ export default function Home() {
                 </div>
 
                 {/* Translation */}
-                <div className="bg-primary/5 flex min-w-0 flex-1 flex-col">
+                <div className="scribo-translation-pane bg-primary/5 flex min-w-0 flex-1 flex-col">
                   {translationError ? (
                     <div className="min-w-0 flex-1 overflow-auto p-6 pb-[var(--chat-safe-padding)]">
                       <div className="border-warning bg-warning/10 rounded-lg border p-4">

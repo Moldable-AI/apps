@@ -55,7 +55,7 @@ export function TaskList({
         const Icon = STATUS_META[status].icon
         return (
           <section key={status}>
-            <div className="border-border/10 bg-background sticky top-0 z-10 mb-1 flex items-center gap-2 border-b py-1 pl-3 pr-1">
+            <div className="tasks-status-header border-border/10 bg-background sticky top-0 z-10 mb-1 flex items-center gap-2 border-b py-1 pl-3 pr-1">
               <Icon className={cn('size-4', STATUS_META[status].iconClass)} />
               <span className="text-muted-foreground text-sm font-medium">
                 {STATUS_LABELS[status]}

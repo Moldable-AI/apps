@@ -1,6 +1,6 @@
 'use client'
 
-import { Droplet, Heart, Sprout } from 'lucide-react'
+import { Droplet, Flower2, Heart, Sprout } from 'lucide-react'
 import { type JSX, type MouseEvent, useEffect, useState } from 'react'
 import { cn } from '@moldable-ai/ui'
 import { type Plant, dueState } from '../../lib/types'
@@ -57,7 +57,8 @@ export function PlantCard(props: {
   const state = dueState(plant)
   const label = waterStatusLabel(plant)
   const fav = Boolean(plant.isFavorite)
-  const needsWater = state === 'overdue' || state === 'today'
+  const isMemorial = plant.lifeStatus === 'deceased'
+  const needsWater = !isMemorial && (state === 'overdue' || state === 'today')
   const [from, to] = fallbackFor(plant.commonName)
   const showImage = Boolean(image && !imageBroken)
 
@@ -105,15 +106,19 @@ export function PlantCard(props: {
       {/* Bottom scrim + name + status. Non-interactive so taps fall through to
           the open target. */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/80 via-black/25 to-transparent px-3 pb-3 pt-12">
-        <h3 className="truncate text-[15px] font-semibold text-white drop-shadow-sm">
+        <h3 className="truncate text-[17px] font-semibold text-white drop-shadow-sm">
           {plant.commonName}
         </h3>
         <div className="mt-1 flex items-center gap-1.5">
-          <span
-            className={cn('size-1.5 shrink-0 rounded-full', dotTone(state))}
-          />
-          <span className="truncate text-xs font-medium text-white/85">
-            {label}
+          {isMemorial ? (
+            <Flower2 className="size-3.5 shrink-0 text-white/75" />
+          ) : (
+            <span
+              className={cn('size-1.5 shrink-0 rounded-full', dotTone(state))}
+            />
+          )}
+          <span className="truncate text-[14px] font-medium text-white/85">
+            {isMemorial ? 'Remembered' : label}
           </span>
         </div>
       </div>
@@ -132,7 +137,7 @@ export function PlantCard(props: {
         }
         aria-pressed={fav}
         className={cn(
-          'absolute right-2 top-2 z-30 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white backdrop-blur-sm transition',
+          'plant-card-action absolute right-2 top-2 z-30 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white backdrop-blur-sm transition',
           'bg-black/25 hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100',
           fav ? 'opacity-100' : 'opacity-0',
         )}
@@ -141,22 +146,24 @@ export function PlantCard(props: {
       </button>
 
       {/* Mark watered — bottom-right, always shown when due (high-frequency) */}
-      <button
-        type="button"
-        onClick={(e: MouseEvent) => {
-          e.stopPropagation()
-          onWater()
-        }}
-        aria-label={`Water ${plant.commonName}`}
-        title={label}
-        className={cn(
-          'absolute bottom-2.5 right-2.5 z-30 inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-white backdrop-blur-sm transition',
-          'hover:bg-black/50 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100',
-          needsWater ? 'bg-black/40 opacity-100' : 'bg-black/30 opacity-0',
-        )}
-      >
-        <Droplet className="size-4" />
-      </button>
+      {!isMemorial && (
+        <button
+          type="button"
+          onClick={(e: MouseEvent) => {
+            e.stopPropagation()
+            onWater()
+          }}
+          aria-label={`Water ${plant.commonName}`}
+          title={label}
+          className={cn(
+            'plant-card-action absolute bottom-2.5 right-2.5 z-30 inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-white backdrop-blur-sm transition',
+            'hover:bg-black/50 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100',
+            needsWater ? 'bg-black/40 opacity-100' : 'bg-black/30 opacity-0',
+          )}
+        >
+          <Droplet className="size-4" />
+        </button>
+      )}
     </div>
   )
 }

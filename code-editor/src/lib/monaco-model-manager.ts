@@ -17,6 +17,15 @@ class MonacoModelManager {
   private models = new Map<string, CachedModel>()
   private monaco: Monaco | null = null
 
+  private cachedModel(path: string): CachedModel | undefined {
+    const cached = this.models.get(path)
+    if (cached?.model.isDisposed()) {
+      this.models.delete(path)
+      return undefined
+    }
+    return cached
+  }
+
   /**
    * Set the Monaco instance (called once when editor mounts)
    */
@@ -36,7 +45,7 @@ class MonacoModelManager {
       throw new Error('Monaco not initialized. Call setMonaco first.')
     }
 
-    const cached = this.models.get(path)
+    const cached = this.cachedModel(path)
     if (cached) {
       return cached.model
     }
@@ -46,6 +55,9 @@ class MonacoModelManager {
 
     // Check if a model with this URI already exists (edge case)
     let model = this.monaco.editor.getModel(uri)
+    if (model?.isDisposed()) {
+      model = null
+    }
     if (!model) {
       model = this.monaco.editor.createModel(content, language, uri)
     }
@@ -62,28 +74,28 @@ class MonacoModelManager {
    * Get an existing model (returns undefined if not found)
    */
   getModel(path: string): editor.ITextModel | undefined {
-    return this.models.get(path)?.model
+    return this.cachedModel(path)?.model
   }
 
   /**
    * Check if a model exists for a path
    */
   hasModel(path: string): boolean {
-    return this.models.has(path)
+    return this.cachedModel(path) !== undefined
   }
 
   /**
    * Get the original content for dirty tracking
    */
   getOriginalContent(path: string): string | undefined {
-    return this.models.get(path)?.originalContent
+    return this.cachedModel(path)?.originalContent
   }
 
   /**
    * Update the original content (called after save)
    */
   markAsSaved(path: string, savedContent?: string): boolean {
-    const cached = this.models.get(path)
+    const cached = this.cachedModel(path)
     if (!cached) return false
 
     const currentContent = cached.model.getValue()
@@ -99,7 +111,7 @@ class MonacoModelManager {
    * Check if a file is dirty (has unsaved changes)
    */
   isDirty(path: string): boolean {
-    const cached = this.models.get(path)
+    const cached = this.cachedModel(path)
     if (!cached) return false
     return cached.model.getValue() !== cached.originalContent
   }
@@ -108,7 +120,7 @@ class MonacoModelManager {
    * Get current content of a model
    */
   getContent(path: string): string | undefined {
-    return this.models.get(path)?.model.getValue()
+    return this.cachedModel(path)?.model.getValue()
   }
 
   /**
@@ -116,7 +128,7 @@ class MonacoModelManager {
    * This resets the undo stack
    */
   updateContent(path: string, content: string, resetOriginal = false) {
-    const cached = this.models.get(path)
+    const cached = this.cachedModel(path)
     if (cached) {
       cached.model.setValue(content)
       if (resetOriginal) {
@@ -129,9 +141,11 @@ class MonacoModelManager {
    * Dispose a model (called when tab is closed)
    */
   disposeModel(path: string) {
-    const cached = this.models.get(path)
+    const cached = this.cachedModel(path)
     if (cached) {
-      cached.model.dispose()
+      if (!cached.model.isDisposed()) {
+        cached.model.dispose()
+      }
       this.models.delete(path)
     }
   }
@@ -142,12 +156,14 @@ class MonacoModelManager {
   renameModel(path: string, newPath: string, language: string) {
     if (!this.monaco || path === newPath) return
 
-    const cached = this.models.get(path)
+    const cached = this.cachedModel(path)
     if (!cached) return
 
     const content = cached.model.getValue()
     const originalContent = cached.originalContent
-    cached.model.dispose()
+    if (!cached.model.isDisposed()) {
+      cached.model.dispose()
+    }
     this.models.delete(path)
 
     const uri = this.monaco.Uri.parse(`file://${newPath}`)
@@ -169,7 +185,9 @@ class MonacoModelManager {
    */
   disposeAll() {
     for (const [, cached] of this.models) {
-      cached.model.dispose()
+      if (!cached.model.isDisposed()) {
+        cached.model.dispose()
+      }
     }
     this.models.clear()
   }

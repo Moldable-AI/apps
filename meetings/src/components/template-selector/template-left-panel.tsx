@@ -34,7 +34,7 @@ export function TemplateLeftPanel({
     : templates
 
   return (
-    <aside className="border-border h-full w-60 shrink-0 overflow-y-auto border-r pr-2">
+    <aside className="meetings-template-list border-border h-full w-60 shrink-0 overflow-y-auto border-r pr-2">
       <div className="space-y-6 py-2">
         <div className="relative px-2">
           <Search className="text-muted-foreground absolute left-5 top-1/2 size-4 -translate-y-1/2" />

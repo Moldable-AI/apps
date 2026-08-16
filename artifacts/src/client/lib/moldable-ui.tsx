@@ -15,8 +15,8 @@ import {
   useState,
 } from 'react'
 import {
-  AppFrame as SharedAppFrame,
   AppFrameContent as SharedAppFrameContent,
+  AppShell as SharedAppShell,
   ThemeProvider as SharedThemeProvider,
   installMoldableFrameLifecycle as installSharedMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
@@ -24,7 +24,7 @@ import {
 // Keep the shared frame implementation while presenting its native-element
 // props through this app's React type graph. The published package can be
 // resolved through a separate pnpm peer context in installed apps.
-export const AppFrame = SharedAppFrame as ComponentType<
+export const AppShell = SharedAppShell as ComponentType<
   ComponentPropsWithoutRef<'div'> & {
     mode?: 'auto' | 'embedded' | 'window'
     nativeMaterial?: {
@@ -46,6 +46,8 @@ export const installMoldableFrameLifecycle = installSharedMoldableFrameLifecycle
 export const ThemeProvider = SharedThemeProvider as ComponentType<{
   children: ReactNode
   sidebarStyle?: 'platform' | 'floating' | 'edge-to-edge'
+  platform?: 'ios' | 'macos' | 'windows' | 'web'
+  platformVersion?: string
 }>
 
 export const WORKSPACE_HEADER = 'x-moldable-workspace'

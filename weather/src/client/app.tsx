@@ -1,17 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  CalendarDays,
+  Cloud,
+  CloudDrizzle,
+  CloudFog,
+  CloudLightning,
+  CloudMoon,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
   Droplets,
   LocateFixed,
+  type LucideIcon,
   MapPin,
+  Moon,
   RefreshCw,
   Search,
+  Sun,
   Wind,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  AppFrame,
   AppFrameContent,
+  AppHeader,
+  AppShell,
   Button,
+  DesktopOnly,
   IconButton,
   SearchField,
   Skeleton,
@@ -25,7 +39,6 @@ import type {
   WeatherLocation,
   WeatherUiIntent,
 } from '../lib/types'
-import { weatherEmoji } from '../lib/wmo'
 import { AnimatedNumber } from './components/animated-number'
 import { formatDay, formatHour, readWeatherUrlParams } from './weather-utils'
 import {
@@ -59,6 +72,52 @@ function staggerContainer(stagger: number, delay = 0): Variants {
 const itemVariants: Variants = {
   hidden: { opacity: 0, y: 10 },
   show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } },
+}
+
+function weatherIcon(code: number, isDay = true): LucideIcon {
+  if (code === 0) return isDay ? Sun : Moon
+  if (code <= 2) return isDay ? CloudSun : CloudMoon
+  if (code === 3) return Cloud
+  if (code <= 48) return CloudFog
+  if (code <= 57) return CloudDrizzle
+  if (code <= 67) return CloudRain
+  if (code <= 77) return CloudSnow
+  if (code <= 82) return CloudRain
+  if (code <= 86) return CloudSnow
+  return CloudLightning
+}
+
+/**
+ * Weather conditions are information, not primary actions. A restrained,
+ * condition-led palette makes a forecast much easier to scan than blue icons
+ * for every state.
+ */
+function weatherToneClass(code: number, isDay = true): string {
+  if (code === 0) {
+    return isDay ? 'weather-condition-sun' : 'weather-condition-moon'
+  }
+  if (code <= 2) {
+    return isDay ? 'weather-condition-partly-cloudy' : 'weather-condition-moon'
+  }
+  if (code === 3) return 'weather-condition-cloud'
+  if (code <= 48) return 'weather-condition-fog'
+  if (code <= 57) return 'weather-condition-drizzle'
+  if (code <= 67 || code <= 82) return 'weather-condition-rain'
+  if (code <= 86) return 'weather-condition-snow'
+  return 'weather-condition-storm'
+}
+
+function WeatherIcon({
+  code,
+  isDay = true,
+  className,
+}: {
+  code: number
+  isDay?: boolean
+  className?: string
+}) {
+  const Icon = weatherIcon(code, isDay)
+  return <Icon className={className} aria-hidden />
 }
 
 function formatLocation(location?: WeatherLocation | null): string {
@@ -245,61 +304,88 @@ export function App() {
   const place = formatLocation(data?.location)
   const customPlace = formatLocation(locationPreference?.location)
   const isDeepLinkedLocation = coords !== ''
+  const forecastLow = data ? Math.min(...data.daily.map((day) => day.low)) : 0
+  const forecastHigh = data ? Math.max(...data.daily.map((day) => day.high)) : 1
+  const forecastSpan = Math.max(forecastHigh - forecastLow, 1)
 
   // Re-key the data block on location/unit so the cascade replays when the user
   // switches cities or flips the unit — not on every background refetch.
   const motionKey = `${place}|${data?.unit ?? ''}`
 
   return (
-    <AppFrame>
+    <AppShell title="Weather">
+      <AppHeader
+        title={place || 'Weather'}
+        desktop={false}
+        actions={[
+          ...(!isDeepLinkedLocation
+            ? [
+                {
+                  id: 'weather.search',
+                  icon: Search,
+                  label: 'Search location',
+                  onPress: () => setIsLocationSearchOpen((open) => !open),
+                },
+              ]
+            : []),
+          {
+            id: 'weather.refresh',
+            icon: RefreshCw,
+            label: 'Refresh weather',
+            onPress: () => void refetch(),
+          },
+        ]}
+      />
       <AppFrameContent>
         <div className="mx-auto w-full max-w-2xl px-5 pb-6 pt-6 sm:px-6">
-          <Toolbar
-            variant="plain"
-            material="none"
-            className="mb-6 items-start gap-4 px-0"
-          >
-            <div>
-              {place ? (
-                <h2 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight">
-                  <MapPin className="size-4" />
-                  {place}
-                </h2>
-              ) : (
-                <h2 className="text-xl font-semibold tracking-tight">
-                  Local forecast & conditions
-                </h2>
-              )}
-              <p className="text-muted-foreground mt-1 text-sm">
-                Current conditions & 7-day forecast
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {!isDeepLinkedLocation && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer gap-1.5"
-                  onClick={() => setIsLocationSearchOpen((open) => !open)}
+          <DesktopOnly>
+            <Toolbar
+              variant="plain"
+              material="none"
+              className="mb-6 items-start gap-4 px-0"
+            >
+              <div>
+                {place ? (
+                  <h2 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight">
+                    <MapPin className="size-4" />
+                    {place}
+                  </h2>
+                ) : (
+                  <h2 className="text-xl font-semibold tracking-tight">
+                    Local forecast & conditions
+                  </h2>
+                )}
+                <p className="text-muted-foreground mt-1 text-sm">
+                  Current conditions & 7-day forecast
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {!isDeepLinkedLocation && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="cursor-pointer gap-1.5"
+                    onClick={() => setIsLocationSearchOpen((open) => !open)}
+                  >
+                    <Search className="size-4" />
+                    Location
+                  </Button>
+                )}
+                <IconButton
+                  label="Refresh weather"
+                  tooltip
+                  variant="ghost"
+                  size="default"
+                  className="cursor-pointer"
+                  loading={isFetching}
+                  onClick={() => refetch()}
                 >
-                  <Search className="size-4" />
-                  Location
-                </Button>
-              )}
-              <IconButton
-                label="Refresh weather"
-                tooltip
-                variant="ghost"
-                size="default"
-                className="cursor-pointer"
-                loading={isFetching}
-                onClick={() => refetch()}
-              >
-                <RefreshCw />
-              </IconButton>
-            </div>
-          </Toolbar>
+                  <RefreshCw />
+                </IconButton>
+              </div>
+            </Toolbar>
+          </DesktopOnly>
 
           <AnimatePresence initial={false}>
             {isLocationSearchOpen && !isDeepLinkedLocation && (
@@ -453,7 +539,10 @@ export function App() {
               >
                 <div className="flex items-center gap-5">
                   <motion.div
-                    className="text-6xl leading-none"
+                    className={`shrink-0 ${weatherToneClass(
+                      data.current.code,
+                      data.current.isDay,
+                    )}`}
                     aria-hidden
                     animate={
                       reduceMotion
@@ -466,7 +555,11 @@ export function App() {
                       repeat: Infinity,
                     }}
                   >
-                    {weatherEmoji(data.current.code, data.current.isDay)}
+                    <WeatherIcon
+                      code={data.current.code}
+                      isDay={data.current.isDay}
+                      className="size-16 stroke-[1.35]"
+                    />
                   </motion.div>
                   <div className="flex-1">
                     <div className="flex items-baseline gap-1">
@@ -539,9 +632,14 @@ export function App() {
                         <span className="text-muted-foreground text-xs">
                           {formatHour(h.time)}
                         </span>
-                        <span className="text-xl" aria-hidden>
-                          {weatherEmoji(h.code, h.isDay ?? data.current.isDay)}
-                        </span>
+                        <WeatherIcon
+                          code={h.code}
+                          isDay={h.isDay ?? data.current.isDay}
+                          className={`size-5 stroke-[1.6] ${weatherToneClass(
+                            h.code,
+                            h.isDay ?? data.current.isDay,
+                          )}`}
+                        />
                         <span className="text-sm tabular-nums">
                           {h.temperature}°
                         </span>
@@ -556,44 +654,77 @@ export function App() {
                 <motion.section
                   id="weather-view-daily"
                   variants={cardVariants}
-                  className="border-border bg-card rounded-xl border p-4"
+                  className="weather-forecast-card border-border bg-card rounded-xl border p-4"
                 >
-                  <h2 className="text-muted-foreground mb-1 px-1 text-xs font-semibold uppercase tracking-wide">
+                  <h2 className="text-muted-foreground mb-2 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wide">
+                    <CalendarDays className="size-3.5 stroke-[1.8]" />
                     7-day forecast
                   </h2>
                   <motion.div
-                    className="divide-border divide-y"
+                    className="weather-forecast-list divide-border divide-y"
                     variants={staggerContainer(0.05)}
                     initial={reduceMotion ? false : 'hidden'}
                     animate="show"
                   >
-                    {data.daily.map((d, i) => (
-                      <motion.div
-                        key={d.date}
-                        variants={itemVariants}
-                        className="grid grid-cols-[1fr_auto_auto_auto] items-center gap-3 py-2.5"
-                      >
-                        <span className="truncate text-sm">
-                          {formatDay(d.date, i)}
-                        </span>
-                        <span className="text-lg" aria-hidden>
-                          {weatherEmoji(d.code, true)}
-                        </span>
-                        <span className="text-primary min-w-[2.25rem] text-right text-xs tabular-nums">
-                          {d.precipitationProbability > 0
-                            ? `${d.precipitationProbability}%`
-                            : ''}
-                        </span>
-                        <span className="flex justify-end gap-2.5 text-sm tabular-nums">
-                          <span className="text-muted-foreground">
+                    {data.daily.slice(0, 7).map((d, i) => {
+                      const rangeStart =
+                        ((d.low - forecastLow) / forecastSpan) * 100
+                      const rangeWidth = Math.max(
+                        ((d.high - d.low) / forecastSpan) * 100,
+                        7,
+                      )
+                      const currentPosition =
+                        ((data.current.temperature - forecastLow) /
+                          forecastSpan) *
+                        100
+
+                      return (
+                        <motion.div
+                          key={d.date}
+                          variants={itemVariants}
+                          className="weather-forecast-row"
+                        >
+                          <span className="weather-forecast-day truncate text-sm">
+                            {formatDay(d.date, i)}
+                          </span>
+                          <WeatherIcon
+                            code={d.code}
+                            className={`weather-forecast-icon size-5 stroke-[1.6] ${weatherToneClass(d.code)}`}
+                          />
+                          <span className="weather-forecast-precip text-xs tabular-nums">
+                            {d.precipitationProbability > 0
+                              ? `${d.precipitationProbability}%`
+                              : ''}
+                          </span>
+                          <span className="weather-forecast-low text-muted-foreground text-sm tabular-nums">
                             {d.low}°
                           </span>
-                          <span className="w-7 text-right font-medium">
+                          <span
+                            className="weather-temperature-track"
+                            aria-hidden
+                          >
+                            <span
+                              className="weather-temperature-range"
+                              style={{
+                                left: `${rangeStart}%`,
+                                width: `${rangeWidth}%`,
+                              }}
+                            />
+                            {i === 0 && (
+                              <span
+                                className="weather-current-temperature"
+                                style={{
+                                  left: `${Math.min(Math.max(currentPosition, 0), 100)}%`,
+                                }}
+                              />
+                            )}
+                          </span>
+                          <span className="weather-forecast-high text-sm font-medium tabular-nums">
                             {d.high}°
                           </span>
-                        </span>
-                      </motion.div>
-                    ))}
+                        </motion.div>
+                      )
+                    })}
                   </motion.div>
                 </motion.section>
               )}
@@ -610,6 +741,6 @@ export function App() {
           )}
         </div>
       </AppFrameContent>
-    </AppFrame>
+    </AppShell>
   )
 }

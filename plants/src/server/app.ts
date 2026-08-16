@@ -215,6 +215,7 @@ const UI_VIEW_IDS = [
   'favorites',
   'needswater',
   'wishlist',
+  'memorials',
   'unplaced',
   'room',
   'search',
@@ -267,6 +268,12 @@ const UI_VIEWS: {
     name: 'Future Plants',
     description:
       'Gallery of wishlist plants the user saved to maybe get later; they are not part of the watering schedule. Takes no entityId and no params.',
+  },
+  {
+    id: 'memorials',
+    name: 'In memory of…',
+    description:
+      'A gentle archive of deceased plants. They keep their photos, journal, notes, and care history but no longer receive watering reminders. Takes no entityId and no params.',
   },
   {
     id: 'unplaced',
@@ -400,11 +407,13 @@ const careSchema = z.object({
 })
 
 const ownershipStatusSchema = z.enum(['owned', 'wishlist'])
+const lifeStatusSchema = z.enum(['active', 'deceased'])
 
 const plantsListParamsSchema = z
   .object({
     room: z.string().optional(),
     status: ownershipStatusSchema.optional(),
+    lifeStatus: lifeStatusSchema.optional(),
     query: z.string().optional(),
     favoriteOnly: z.boolean().optional(),
     dueOnly: z.boolean().optional(),
@@ -456,6 +465,9 @@ const plantUpdateParamsSchema = z.object({
   id: z.string().min(1),
   commonName: z.string().min(1).optional(),
   ownershipStatus: ownershipStatusSchema.optional(),
+  lifeStatus: lifeStatusSchema.optional(),
+  deceasedAt: z.string().datetime().optional(),
+  memorialNote: z.string().max(2000).optional(),
   acquiredAt: z.string().datetime().optional(),
   scientificName: z.string().optional(),
   family: z.string().optional(),
@@ -565,6 +577,11 @@ function filterPlants(
       (plant) => (plant.ownershipStatus ?? 'owned') === params.status,
     )
   }
+  if (params?.lifeStatus) {
+    result = result.filter(
+      (plant) => (plant.lifeStatus ?? 'active') === params.lifeStatus,
+    )
+  }
   if (params?.room?.trim()) {
     const room = params.room.toLowerCase()
     result = result.filter((plant) => plant.room?.toLowerCase() === room)
@@ -603,8 +620,8 @@ function filterPlants(
 }
 
 function applyCareDefaults(plant: Plant): void {
-  // Wishlist plants keep care guidance but never enter the active watering queue.
-  if (plant.ownershipStatus === 'wishlist') {
+  // Wishlist and memorial plants keep care guidance but never enter the active watering queue.
+  if (plant.ownershipStatus === 'wishlist' || plant.lifeStatus === 'deceased') {
     plant.waterIntervalDays = 0
     return
   }
@@ -762,7 +779,9 @@ app.get('/api/moldable/today', async (c) => {
 
   try {
     const workspaceId = getWorkspaceFromRequest(c.req.raw)
-    const plants = (await loadPlants(workspaceId)).filter((p) => !p.isDeleted)
+    const plants = (await loadPlants(workspaceId)).filter(
+      (p) => !p.isDeleted && p.lifeStatus !== 'deceased',
+    )
     void syncPlantNotificationSchedules(plants, workspaceId).catch((error) => {
       console.warn('Failed to reconcile watering notifications:', error)
     })
@@ -909,6 +928,7 @@ app.post('/api/notifications/sync', async (c) => {
         (plant) =>
           !plant.isDeleted &&
           plant.ownershipStatus !== 'wishlist' &&
+          plant.lifeStatus !== 'deceased' &&
           Number.isInteger(plant.waterIntervalDays) &&
           (plant.waterIntervalDays ?? 0) > 0,
       ).length,
@@ -1176,6 +1196,11 @@ async function updatePlant(
       ...('ownershipStatus' in params
         ? { ownershipStatus: params.ownershipStatus }
         : {}),
+      ...('lifeStatus' in params ? { lifeStatus: params.lifeStatus } : {}),
+      ...('deceasedAt' in params ? { deceasedAt: params.deceasedAt } : {}),
+      ...('memorialNote' in params
+        ? { memorialNote: params.memorialNote }
+        : {}),
       ...('acquiredAt' in params ? { acquiredAt: params.acquiredAt } : {}),
       ...('scientificName' in params
         ? { scientificName: params.scientificName }
@@ -1202,6 +1227,19 @@ async function updatePlant(
       ...('isDeleted' in params ? { isDeleted: params.isDeleted } : {}),
       updatedAt: new Date().toISOString(),
     } as Plant
+
+    if (updated.lifeStatus === 'deceased') {
+      // Memorials keep their history and original care cadence, but reminders stop.
+      updated.deceasedAt = updated.deceasedAt ?? updated.updatedAt
+      updated.snoozeUntil = undefined
+    } else if (
+      existing.lifeStatus === 'deceased' &&
+      updated.lifeStatus === 'active'
+    ) {
+      // Restoring a plant makes it care-active again without losing its memorial history.
+      updated.deceasedAt = undefined
+      updated.memorialNote = undefined
+    }
 
     if (updated.ownershipStatus === 'wishlist') {
       // A future plant is reference material, not part of the active collection.
@@ -1253,7 +1291,11 @@ async function waterPlant(
     const index = plants.findIndex((p) => p.id === id)
     if (index === -1) return null
     const existing = plants[index]!
-    if (existing.ownershipStatus === 'wishlist') return null
+    if (
+      existing.ownershipStatus === 'wishlist' ||
+      existing.lifeStatus === 'deceased'
+    )
+      return null
     const wateredAt = at ?? new Date().toISOString()
     const history = [...(existing.waterHistory ?? []), { at: wateredAt }].slice(
       -WATER_HISTORY_CAP,
@@ -1380,6 +1422,9 @@ function needsWaterNow(plant: Plant, now: Date): boolean {
 }
 
 function speakableWateringStatus(plant: Plant, now: Date): string {
+  if (plant.lifeStatus === 'deceased') {
+    return 'It is remembered in the memorial collection, so watering reminders are paused.'
+  }
   if (plant.ownershipStatus === 'wishlist') {
     return 'It is on the future plants wishlist, so it has no watering schedule yet.'
   }
@@ -1438,7 +1483,9 @@ function plantSpeakableText(plant: Plant, now: Date): string {
   if (where.length > 0) intro += `, located in ${where.join(', ')}`
   sentences.push(`${intro}.`)
 
-  if (plant.ownershipStatus === 'wishlist') {
+  if (plant.lifeStatus === 'deceased') {
+    sentences.push('It is preserved in the In memory of collection.')
+  } else if (plant.ownershipStatus === 'wishlist') {
     sentences.push(
       'It is saved on the future plants wishlist and not in the collection yet.',
     )
@@ -1457,8 +1504,10 @@ function collectionSpeakableText(live: Plant[], now: Date): string {
     return 'The plant collection is empty. Add a plant to get started.'
   }
 
-  const owned = live.filter((p) => p.ownershipStatus !== 'wishlist')
-  const wishlist = live.filter((p) => p.ownershipStatus === 'wishlist')
+  const active = live.filter((p) => p.lifeStatus !== 'deceased')
+  const memorials = live.filter((p) => p.lifeStatus === 'deceased')
+  const owned = active.filter((p) => p.ownershipStatus !== 'wishlist')
+  const wishlist = active.filter((p) => p.ownershipStatus === 'wishlist')
   const sentences: string[] = []
 
   if (owned.length > 0) {
@@ -1504,6 +1553,11 @@ function collectionSpeakableText(live: Plant[], now: Date): string {
       `The future plants wishlist has ${countPhrase(wishlist.length, 'plant')}.`,
     )
   }
+  if (memorials.length > 0) {
+    sentences.push(
+      `The In memory of collection remembers ${countPhrase(memorials.length, 'plant')}.`,
+    )
+  }
 
   return sentences.join(' ')
 }
@@ -1514,7 +1568,8 @@ function viewSpeakableText(
   entityId: string | undefined,
   now: Date,
 ): string {
-  const owned = live.filter((p) => p.ownershipStatus !== 'wishlist')
+  const active = live.filter((p) => p.lifeStatus !== 'deceased')
+  const owned = active.filter((p) => p.ownershipStatus !== 'wishlist')
 
   switch (view) {
     case 'favorites': {
@@ -1531,9 +1586,14 @@ function viewSpeakableText(
       } water now: ${joinSpeakableList(due.map(speakableName))}.`
     }
     case 'wishlist': {
-      const wishlist = live.filter((p) => p.ownershipStatus === 'wishlist')
+      const wishlist = active.filter((p) => p.ownershipStatus === 'wishlist')
       if (wishlist.length === 0) return 'The future plants wishlist is empty.'
       return `The future plants wishlist has ${countPhrase(wishlist.length, 'plant')}: ${joinSpeakableList(wishlist.map(speakableName))}.`
+    }
+    case 'memorials': {
+      const memorials = live.filter((p) => p.lifeStatus === 'deceased')
+      if (memorials.length === 0) return 'The In memory of collection is empty.'
+      return `The In memory of collection remembers ${countPhrase(memorials.length, 'plant')}: ${joinSpeakableList(memorials.map(speakableName))}.`
     }
     case 'unplaced': {
       const unplaced = owned.filter((p) => !p.room?.trim())
@@ -1616,11 +1676,31 @@ app.post('/api/moldable/rpc', async (c) => {
       const plant =
         params.action === 'water'
           ? await waterPlant(params.id, params.at, workspaceId)
-          : await updatePlant(
-              { id: params.id, isFavorite: params.isFavorite },
-              workspaceId,
-            )
+          : params.action === 'favorite'
+            ? await updatePlant(
+                { id: params.id, isFavorite: params.isFavorite },
+                workspaceId,
+              )
+            : (await loadPlants(workspaceId)).find(
+                (candidate) =>
+                  candidate.id === params.id && !candidate.isDeleted,
+              )
       if (!plant) return notFound(c, params.id)
+      if (params.action === 'refreshMemorialEulogy') {
+        if (plant.lifeStatus !== 'deceased') {
+          return c.json(
+            {
+              ok: false,
+              error: {
+                code: 'not_a_memorial',
+                message: 'Only memorial plants have epitaphs.',
+              },
+            },
+            400,
+          )
+        }
+        return c.json({ ok: true, result: { id: plant.id } })
+      }
       if (params.action === 'water') {
         return c.json({
           ok: true,

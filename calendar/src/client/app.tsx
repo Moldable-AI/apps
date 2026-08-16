@@ -20,11 +20,13 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AppFrame,
   AppFrameContent,
+  AppHeader,
+  AppShell,
   Avatar,
   AvatarFallback,
   Button,
+  DesktopOnly,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -32,13 +34,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   IconButton,
+  MoldableLoadingScreen,
   Popover,
   PopoverContent,
   PopoverTrigger,
   ScrollArea,
   SearchField,
-  Separator,
-  Skeleton,
   Toolbar,
   ToolbarActions,
   useWorkspace,
@@ -557,12 +558,12 @@ export default function FullPage() {
   }
 
   if (loading) {
-    return <CalendarSkeleton />
+    return <CalendarLoadingScreen />
   }
 
   if (showConnectScreen) {
     return (
-      <AppFrame>
+      <AppShell title="Calendar">
         <AppFrameContent
           className="flex flex-col items-center justify-center p-8 text-center"
           style={{
@@ -637,111 +638,174 @@ export default function FullPage() {
             </a>
           </p>
         </AppFrameContent>
-      </AppFrame>
+      </AppShell>
     )
   }
 
   return (
-    <AppFrame>
-      <Toolbar
-        position="top"
-        density="default"
-        className="relative h-14 gap-4 px-4"
-      >
-        {isFetching && !loading && (
-          <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden">
-            <div className="bg-primary/70 h-full w-1/4 animate-[cal-progress_1s_ease-in-out_infinite]" />
-          </div>
-        )}
-
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <SearchField
-            value={search}
-            onValueChange={setSearch}
-            placeholder="Search events"
-            aria-label="Search events"
-            density="compact"
-            className="max-w-64"
-          />
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={prevMonth}
-            className="size-8"
-            aria-label="Previous month"
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <h2 className="min-w-36 text-center text-sm font-semibold tracking-tight">
-            {format(currentMonth, 'MMMM yyyy')}
-          </h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={nextMonth}
-            className="size-8"
-            aria-label="Next month"
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={goToToday}
-            className="ml-1 h-8 px-3 text-xs font-medium"
-          >
-            Today
-          </Button>
-        </div>
-
-        <ToolbarActions className="flex-1 justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+    <AppShell title="Calendar">
+      <AppHeader
+        title="Calendar"
+        description={format(currentMonth, 'MMMM yyyy')}
+        desktop={false}
+        actions={[
+          {
+            id: 'calendar.today',
+            label: 'Today',
+            icon: CalendarIcon,
+            onPress: goToToday,
+          },
+          {
+            id: 'calendar.refresh',
+            label: 'Refresh',
+            icon: RotateCw,
+            onPress: () => void refetch(),
+            placement: 'overflow',
+          },
+        ]}
+        mobileControls={
+          <div className="calendar-mobile-controls flex w-full flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
               <Button
-                type="button"
                 variant="ghost"
                 size="icon"
-                className="size-8 cursor-pointer rounded-full p-0"
-                aria-label="Account menu"
+                onClick={prevMonth}
+                aria-label="Previous month"
               >
-                <Avatar size="sm" className="size-8">
-                  <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                    {accountEmail ? initials(null, accountEmail) : 'GC'}
-                  </AvatarFallback>
-                </Avatar>
+                <ChevronLeft className="size-4" />
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="flex flex-col gap-0.5">
-                <span className="text-muted-foreground text-xs font-normal">
-                  Connected account
-                </span>
-                <span className="truncate text-sm font-medium">
-                  {accountEmail ?? 'Google Calendar'}
-                </span>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => openExternalLink('https://calendar.google.com')}
-                className="cursor-pointer"
+              <Button
+                variant="ghost"
+                onClick={goToToday}
+                className="min-w-0 flex-1"
               >
-                <ExternalLink className="size-3.5" />
-                Open Google Calendar
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={handleDisconnect}
-                className="text-destructive focus:text-destructive cursor-pointer"
+                <span className="truncate">
+                  {format(currentMonth, 'MMMM yyyy')}
+                </span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={nextMonth}
+                aria-label="Next month"
               >
-                <LogOut className="size-3.5" />
-                Disconnect
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </ToolbarActions>
-      </Toolbar>
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+            <SearchField
+              value={search}
+              onValueChange={setSearch}
+              placeholder="Search events"
+              aria-label="Search events"
+              density="compact"
+              className="w-full max-w-none"
+            />
+          </div>
+        }
+      />
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          density="default"
+          className="calendar-toolbar relative h-14 gap-4 px-4"
+        >
+          {isFetching && !loading && (
+            <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden">
+              <div className="bg-primary/70 h-full w-1/4 animate-[cal-progress_1s_ease-in-out_infinite]" />
+            </div>
+          )}
+
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <SearchField
+              value={search}
+              onValueChange={setSearch}
+              placeholder="Search events"
+              aria-label="Search events"
+              density="compact"
+              className="max-w-64"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={prevMonth}
+              className="size-8"
+              aria-label="Previous month"
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <h2 className="min-w-36 text-center text-sm font-semibold tracking-tight">
+              {format(currentMonth, 'MMMM yyyy')}
+            </h2>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={nextMonth}
+              className="size-8"
+              aria-label="Next month"
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={goToToday}
+              className="ml-1 h-8 px-3 text-xs font-medium"
+            >
+              Today
+            </Button>
+          </div>
+
+          <ToolbarActions className="flex-1 justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 cursor-pointer rounded-full p-0"
+                  aria-label="Account menu"
+                >
+                  <Avatar size="sm" className="size-8">
+                    <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                      {accountEmail ? initials(null, accountEmail) : 'GC'}
+                    </AvatarFallback>
+                  </Avatar>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="flex flex-col gap-0.5">
+                  <span className="text-muted-foreground text-xs font-normal">
+                    Connected account
+                  </span>
+                  <span className="truncate text-sm font-medium">
+                    {accountEmail ?? 'Google Calendar'}
+                  </span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() =>
+                    openExternalLink('https://calendar.google.com')
+                  }
+                  className="cursor-pointer"
+                >
+                  <ExternalLink className="size-3.5" />
+                  Open Google Calendar
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={handleDisconnect}
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                >
+                  <LogOut className="size-3.5" />
+                  Disconnect
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
       <AppFrameContent
         scrollable={false}
         chatSafe={false}
@@ -749,7 +813,7 @@ export default function FullPage() {
       >
         {/* Agenda sidebar — the product. Borrows the meetings app's "Coming up"
           editorial language: a big serif date, a today dot, and dashed rules. */}
-        <aside className="border-border bg-card/30 flex min-h-0 w-72 flex-col border-r">
+        <aside className="calendar-agenda border-border bg-card/30 flex min-h-0 w-72 flex-col border-r">
           <div
             className="cal-dashed-separator flex items-start gap-3 px-5 pb-4 pt-5"
             style={{ '--cal-dash-inset': '1.25rem' } as React.CSSProperties}
@@ -907,7 +971,7 @@ export default function FullPage() {
         </aside>
 
         {/* Grid column */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="calendar-grid-column flex min-w-0 flex-1 flex-col overflow-hidden">
           {/* Error banner — honest failure state with retry. */}
           {showErrorBanner && (
             <div className="border-destructive/50 bg-destructive/10 text-destructive flex items-center gap-3 border-b px-4 py-2.5 text-sm">
@@ -1101,7 +1165,7 @@ export default function FullPage() {
           </main>
         </div>
       </AppFrameContent>
-    </AppFrame>
+    </AppShell>
   )
 }
 
@@ -1382,67 +1446,19 @@ function EmptyAgenda({
   )
 }
 
-function CalendarSkeleton() {
+function CalendarLoadingScreen() {
   return (
-    <AppFrame>
-      <Toolbar
-        position="top"
-        density="default"
-        className="h-14 justify-between px-4"
-      >
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="size-8 rounded-full" />
-      </Toolbar>
-      <AppFrameContent
-        scrollable={false}
-        chatSafe={false}
-        className="flex flex-row"
-      >
-        <aside className="border-border bg-card/30 flex w-72 flex-col border-r">
-          <div className="space-y-2 px-5 pb-3 pt-5">
-            <Skeleton className="h-7 w-28" />
-            <Skeleton className="h-4 w-36" />
-          </div>
-          <Separator />
-          <div className="space-y-4 p-5">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="flex gap-3">
-                <Skeleton className="h-8 w-12 shrink-0" />
-                <div className="flex-1 space-y-1.5">
-                  <Skeleton className="h-4 w-full" />
-                  <Skeleton className="h-3 w-2/3" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </aside>
-
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="border-border bg-muted/20 grid grid-cols-7 border-b">
-            {WEEKDAYS.map((day) => (
-              <div
-                key={day}
-                className="text-muted-foreground py-2 text-center text-[11px] font-semibold uppercase tracking-widest"
-              >
-                {day}
-              </div>
-            ))}
-          </div>
-          <div className="grid flex-1 auto-rows-fr grid-cols-7">
-            {Array.from({ length: 42 }).map((_, i) => (
-              <div
-                key={i}
-                className="border-border flex min-h-[100px] flex-col gap-2 border-b border-r p-2"
-              >
-                <Skeleton className="size-7 rounded-full" />
-                {i % 3 === 0 && <Skeleton className="h-3 w-3/4" />}
-                {i % 4 === 0 && <Skeleton className="h-3 w-1/2" />}
-              </div>
-            ))}
-          </div>
-        </div>
+    <AppShell title="Calendar">
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          density="default"
+          className="calendar-toolbar h-14 justify-between px-4"
+        />
+      </DesktopOnly>
+      <AppFrameContent scrollable={false} chatSafe={false} className="flex">
+        <MoldableLoadingScreen label="Loading calendar" />
       </AppFrameContent>
-    </AppFrame>
+    </AppShell>
   )
 }

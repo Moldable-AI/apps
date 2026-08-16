@@ -46,7 +46,11 @@ type DatePreset =
   | 'last-month'
   | 'custom'
 
-export function ExportDialog() {
+export function ExportDialog({
+  compactTrigger = false,
+}: {
+  compactTrigger?: boolean
+}) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const [isOpen, setIsOpen] = useState(false)
   const [preset, setPreset] = useState<DatePreset>('this-week')
@@ -163,9 +167,14 @@ export function ExportDialog() {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="gap-2">
+        <Button
+          variant="outline"
+          size={compactTrigger ? 'icon' : 'default'}
+          className="shrink-0 gap-2"
+          aria-label={compactTrigger ? 'Export time entries' : undefined}
+        >
           <Download className="size-4" />
-          Export
+          {compactTrigger ? <span className="sr-only">Export</span> : 'Export'}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">

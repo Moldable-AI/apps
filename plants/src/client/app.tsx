@@ -1,16 +1,7 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  ArrowLeft,
-  Bookmark,
-  Heart,
-  Inbox,
-  LayoutGrid,
-  MapPin,
-  Plus,
-  Sprout,
-} from 'lucide-react'
+import { Plus, Search, Sprout } from 'lucide-react'
 import {
   type DragEvent,
   type JSX,
@@ -23,10 +14,16 @@ import {
   useState,
 } from 'react'
 import {
+  AppHeader,
+  DesktopOnly,
   IconButton,
+  MoldableLoadingScreen,
   SearchField,
   Toolbar,
   ToolbarActions,
+  ToolbarBackButton,
+  ToolbarContent,
+  ToolbarTitle,
   cn,
   isInMoldable,
   popMoldableNavigation,
@@ -42,8 +39,8 @@ import { dueState } from '../lib/types'
 import { AddPlant } from './components/add-plant'
 import { AlertsHeader } from './components/alerts-header'
 import { EmptyState } from './components/empty-state'
-import { FolderCard } from './components/folder-card'
 import { NotificationPermissionBanner } from './components/notification-permission-banner'
+import { PlantCard } from './components/plant-card'
 import { PlantDetail } from './components/plant-detail'
 import { PlantGallery } from './components/plant-gallery'
 import { usePlantMedia } from './use-plant-media'
@@ -67,6 +64,7 @@ type FolderKey =
   | { kind: 'favorites' }
   | { kind: 'needswater' }
   | { kind: 'wishlist' }
+  | { kind: 'memorials' }
   | { kind: 'unplaced' }
   | { kind: 'room'; room: string }
 
@@ -97,6 +95,8 @@ function folderTitle(folder: FolderKey): string {
       return 'Needs water'
     case 'wishlist':
       return 'Future Plants'
+    case 'memorials':
+      return 'In memory of…'
     case 'unplaced':
       return 'Unplaced'
     case 'room':
@@ -106,7 +106,7 @@ function folderTitle(folder: FolderKey): string {
 
 function emptyVariant(
   folder: FolderKey,
-): 'all' | 'room' | 'favorites' | 'today' | 'wishlist' {
+): 'all' | 'room' | 'favorites' | 'today' | 'wishlist' | 'memorials' {
   switch (folder.kind) {
     case 'room':
       return 'room'
@@ -116,6 +116,8 @@ function emptyVariant(
       return 'today'
     case 'wishlist':
       return 'wishlist'
+    case 'memorials':
+      return 'memorials'
     default:
       return 'all'
   }
@@ -169,13 +171,6 @@ function fileUrlToPath(value: string): string {
   }
 }
 
-function folderSubtitle(plants: Plant[]): string {
-  const n = plants.length
-  const due = plants.filter(needsWaterNow).length
-  const base = `${n} plant${n === 1 ? '' : 's'}`
-  return due > 0 ? `${base} · ${due} need water` : base
-}
-
 // ---------------------------------------------------------------------------
 // Chat context: both the Add-plant dialog and gallery drops identify plants
 // in-app via the vision endpoint (no chat handoff). We still give the desktop
@@ -188,7 +183,7 @@ function buildChatInstructions(selected: Plant | null): string {
     'To add a plant from a photo, call the Plants RPC plants.identifyAndCreate with',
     '{ commonName, scientificName?, confidence?, candidates?, heroImagePath?, ownershipStatus?, room?, location? }.',
     'To create without identification, use plants.create. Other methods: plants.list,',
-    'plants.get, plants.update, plants.water, plants.generateCare, plants.favorite, plants.delete.',
+    'plants.get, plants.update, plants.water, plants.generateCare, plants.favorite, plants.delete. To preserve a dead plant as a memorial, use plants.update with lifeStatus: "deceased", deceasedAt, and optional memorialNote.',
   ]
   if (selected) {
     const sci = selected.scientificName ? ` (${selected.scientificName})` : ''
@@ -220,12 +215,14 @@ export default function PlantsPage(): JSX.Element {
   const [folder, setFolder] = useState<FolderKey | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const deferredSearch = useDeferredValue(search)
   const [addOpen, setAddOpen] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [dropError, setDropError] = useState<string | null>(null)
   const [pendingIntent, setPendingIntent] = useState<UiIntent | null>(null)
   const [photoFocus, setPhotoFocus] = useState(false)
+  const [nativeDeleteRequestID, setNativeDeleteRequestID] = useState(0)
   const seenIntentIds = useRef<Set<string>>(new Set())
 
   const mediaUrl = useCallback(
@@ -279,13 +276,21 @@ export default function PlantsPage(): JSX.Element {
     [plantsQuery.data],
   )
 
-  const ownedPlants = useMemo(
-    () => livePlants.filter((p) => p.ownershipStatus !== 'wishlist'),
+  const memorialPlants = useMemo(
+    () => livePlants.filter((p) => p.lifeStatus === 'deceased'),
     [livePlants],
   )
-  const wishlistPlants = useMemo(
-    () => livePlants.filter((p) => p.ownershipStatus === 'wishlist'),
+  const activePlants = useMemo(
+    () => livePlants.filter((p) => p.lifeStatus !== 'deceased'),
     [livePlants],
+  )
+  const ownedPlants = useMemo(
+    () => activePlants.filter((p) => p.ownershipStatus !== 'wishlist'),
+    [activePlants],
+  )
+  const wishlistPlants = useMemo(
+    () => activePlants.filter((p) => p.ownershipStatus === 'wishlist'),
+    [activePlants],
   )
   const hasWateringSchedules = useMemo(
     () =>
@@ -326,21 +331,19 @@ export default function PlantsPage(): JSX.Element {
       .map(([room, plants]) => ({ room, plants }))
   }, [ownedPlants])
 
-  // Folder tiles shown on the home view.
-  const homeFolders = useMemo(() => {
+  // Keep groups visible in the main collection. A plant can deliberately
+  // appear in “All plants” and in its room, making every grouping immediately
+  // scannable without a second navigation step.
+  const homeSections = useMemo(() => {
     const list: {
       key: FolderKey
       title: string
-      subtitle: string
-      icon: ReactNode
       plants: Plant[]
     }[] = []
     if (ownedPlants.length > 0) {
       list.push({
         key: { kind: 'all' },
         title: 'All plants',
-        subtitle: folderSubtitle(ownedPlants),
-        icon: <LayoutGrid />,
         plants: ownedPlants,
       })
     }
@@ -348,8 +351,6 @@ export default function PlantsPage(): JSX.Element {
       list.push({
         key: { kind: 'wishlist' },
         title: 'Future Plants',
-        subtitle: `${wishlistPlants.length} saved for later`,
-        icon: <Bookmark />,
         plants: wishlistPlants,
       })
     }
@@ -357,17 +358,20 @@ export default function PlantsPage(): JSX.Element {
       list.push({
         key: { kind: 'favorites' },
         title: 'Favorites',
-        subtitle: folderSubtitle(favorites),
-        icon: <Heart />,
         plants: favorites,
+      })
+    }
+    if (memorialPlants.length > 0) {
+      list.push({
+        key: { kind: 'memorials' },
+        title: 'In memory of…',
+        plants: memorialPlants,
       })
     }
     for (const { room, plants } of rooms) {
       list.push({
         key: { kind: 'room', room },
         title: room,
-        subtitle: folderSubtitle(plants),
-        icon: <MapPin />,
         plants,
       })
     }
@@ -375,13 +379,11 @@ export default function PlantsPage(): JSX.Element {
       list.push({
         key: { kind: 'unplaced' },
         title: 'Unplaced',
-        subtitle: folderSubtitle(unplaced),
-        icon: <Inbox />,
         plants: unplaced,
       })
     }
     return list
-  }, [ownedPlants, wishlistPlants, favorites, rooms, unplaced])
+  }, [ownedPlants, wishlistPlants, favorites, memorialPlants, rooms, unplaced])
 
   const matchesQuery = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase()
@@ -412,6 +414,8 @@ export default function PlantsPage(): JSX.Element {
         return ownedPlants
       case 'wishlist':
         return wishlistPlants
+      case 'memorials':
+        return memorialPlants
       case 'favorites':
         return favorites
       case 'needswater':
@@ -421,7 +425,15 @@ export default function PlantsPage(): JSX.Element {
       case 'room':
         return ownedPlants.filter((p) => p.room?.trim() === folder.room)
     }
-  }, [folder, ownedPlants, wishlistPlants, favorites, waterNow, unplaced])
+  }, [
+    folder,
+    ownedPlants,
+    wishlistPlants,
+    memorialPlants,
+    favorites,
+    waterNow,
+    unplaced,
+  ])
 
   const searchResults = useMemo(
     () => (hasQuery ? livePlants.filter(matchesQuery) : []),
@@ -794,14 +806,19 @@ export default function PlantsPage(): JSX.Element {
 
   // --- Navigation helpers ---
   const openFolder = useCallback((key: FolderKey) => {
+    pushMoldableNavigation({
+      id: `folder:${folderKeyId(key)}`,
+      title: folderTitle(key),
+    })
     setFolder(key)
     setSelectedId(null)
   }, [])
 
   const goHome = useCallback(() => {
+    if (folder) popMoldableNavigation()
     setFolder(null)
     setSelectedId(null)
-  }, [])
+  }, [folder])
 
   // Opening a plant pushes a desktop nav entry so the host's back button (and
   // our hero back chip) both return to the gallery. Close paths pop it to keep
@@ -821,7 +838,16 @@ export default function PlantsPage(): JSX.Element {
 
   // Desktop header back button — it has already popped its own stack.
   useMoldableNavigationPop(() => {
-    setSelectedId((cur) => (cur ? null : cur))
+    if (selectedId) {
+      setSelectedId(null)
+      return
+    }
+    if (hasQuery || mobileSearchOpen) {
+      setSearch('')
+      setMobileSearchOpen(false)
+      return
+    }
+    if (folder) setFolder(null)
   })
 
   // --- Drive contract: apply a queued navigation intent so the UI visibly
@@ -874,6 +900,7 @@ export default function PlantsPage(): JSX.Element {
         favorites: { kind: 'favorites' },
         needswater: { kind: 'needswater' },
         wishlist: { kind: 'wishlist' },
+        memorials: { kind: 'memorials' },
         unplaced: { kind: 'unplaced' },
       }
       setSearch('')
@@ -993,137 +1020,217 @@ export default function PlantsPage(): JSX.Element {
                 generateCare.variables === selectedPlant.id
               }
               onFavorite={(next) => handleFavorite(selectedPlant.id, next)}
+              onMarkDeceased={() => {
+                void updatePlant
+                  .mutateAsync({
+                    id: selectedPlant.id,
+                    lifeStatus: 'deceased',
+                    deceasedAt: new Date().toISOString(),
+                  })
+                  .catch(() => undefined)
+              }}
+              onRestore={() => {
+                void updatePlant
+                  .mutateAsync({ id: selectedPlant.id, lifeStatus: 'active' })
+                  .catch(() => undefined)
+              }}
               onDelete={() => handleDelete(selectedPlant.id)}
               onAddPhoto={(file) => handleAddPhoto(selectedPlant.id, file)}
               onSetHero={(path) => handleSetHero(selectedPlant.id, path)}
               addingPhoto={uploading || addPhoto.isPending}
+              deleteRequestID={nativeDeleteRequestID}
             />
           </div>
         ) : (
           <>
-            {/* Top rail: back + scope title, then search + add */}
-            <Toolbar
-              position="top"
-              variant="plain"
-              material="none"
-              className="shrink-0 gap-2 border-b"
-            >
-              <div className="flex min-w-0 flex-1 items-center">
-                {folder && !hasQuery && (
-                  <button
-                    type="button"
-                    onClick={goHome}
-                    className="text-foreground hover:text-foreground -ml-1.5 flex min-w-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-sm font-semibold"
-                  >
-                    <ArrowLeft className="text-muted-foreground size-4 shrink-0" />
-                    <span className="truncate">{folderTitle(folder)}</span>
-                    <span className="text-muted-foreground shrink-0 font-normal tabular-nums">
-                      {openPlants.length}
-                    </span>
-                  </button>
-                )}
-              </div>
-
-              <ToolbarActions>
-                <SearchField
-                  id="plants-search"
-                  value={search}
-                  onValueChange={setSearch}
-                  placeholder="Search"
-                  aria-label="Search plants"
-                  variant="filled"
-                  className="ml-1 hidden w-44 shrink-0 sm:flex"
-                  inputClassName="rounded-full border-0"
-                />
-                <IconButton
-                  label="Add plant"
-                  tooltip
-                  shape="circle"
-                  onClick={() => setAddOpen(true)}
-                  className="size-9 shrink-0 cursor-pointer rounded-full"
-                >
-                  <Plus className="size-4" />
-                </IconButton>
-              </ToolbarActions>
-            </Toolbar>
-
-            <NotificationPermissionBanner
-              enabled={hasWateringSchedules}
-              onGranted={syncNotificationSchedules}
-            />
-
-            {/* Watering alert bar */}
-            {showAlert && (
-              <AlertsHeader
-                count={waterNow.length}
-                overdueCount={overdueCount}
-                onWaterAll={waterAllNow}
-                onReview={() => openFolder({ kind: 'needswater' })}
-              />
-            )}
-
-            {/* Surface: search results · folder grid (home) · plant gallery */}
-            {hasQuery ? (
-              searchResults.length > 0 ? (
-                <PlantGallery
-                  key="search"
-                  plants={searchResults}
-                  mediaUrl={mediaUrl}
-                  onOpen={openPlant}
-                  onWater={(p) => handleWater(p.id)}
-                  onToggleFavorite={handleToggleFavorite}
-                  emptyAction={() => setAddOpen(true)}
-                />
-              ) : (
-                <NoMatches query={deferredSearch.trim()} />
-              )
-            ) : folder ? (
-              openPlants.length > 0 ? (
-                <PlantGallery
-                  key={folderKeyId(folder)}
-                  plants={openPlants}
-                  mediaUrl={mediaUrl}
-                  onOpen={openPlant}
-                  onWater={(p) => handleWater(p.id)}
-                  onToggleFavorite={handleToggleFavorite}
-                  emptyAction={() => setAddOpen(true)}
-                />
-              ) : (
-                <CenteredEmpty>
-                  <EmptyState
-                    onAdd={() => setAddOpen(true)}
-                    variant={emptyVariant(folder)}
+            <AppHeader
+              title={folder && !hasQuery ? folderTitle(folder) : 'Plants'}
+              back={
+                folder || hasQuery || mobileSearchOpen
+                  ? () => {
+                      if (hasQuery || mobileSearchOpen) {
+                        setSearch('')
+                        setMobileSearchOpen(false)
+                      } else {
+                        goHome()
+                      }
+                    }
+                  : undefined
+              }
+              desktop={false}
+              actions={
+                mobileSearchOpen
+                  ? []
+                  : [
+                      {
+                        id: 'plants.search',
+                        icon: Search,
+                        label: 'Search plants',
+                        onPress: () => {
+                          pushMoldableNavigation({
+                            id: 'search',
+                            title: 'Search plants',
+                          })
+                          setMobileSearchOpen(true)
+                          requestAnimationFrame(() => {
+                            document
+                              .querySelector<HTMLInputElement>('#plants-search')
+                              ?.focus()
+                          })
+                        },
+                      },
+                      {
+                        id: 'plants.add',
+                        icon: Plus,
+                        label: 'Add plant',
+                        onPress: () => setAddOpen(true),
+                      },
+                    ]
+              }
+              mobileControls={
+                mobileSearchOpen ? (
+                  <SearchField
+                    id="plants-search-mobile"
+                    value={search}
+                    onValueChange={setSearch}
+                    placeholder="Search plants"
+                    aria-label="Search plants"
+                    autoFocus
+                    className="w-full"
                   />
-                </CenteredEmpty>
-              )
-            ) : homeFolders.length > 0 ? (
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                <div
-                  className="grid gap-3 px-4 pb-[calc(var(--chat-safe-padding,0px)+6rem)] pt-1"
-                  style={{
-                    gridTemplateColumns:
-                      'repeat(auto-fill, minmax(200px, 1fr))',
-                  }}
-                >
-                  {homeFolders.map((f, i) => (
-                    <FolderCard
-                      key={folderKeyId(f.key)}
-                      index={i}
-                      title={f.title}
-                      subtitle={f.subtitle}
-                      icon={f.icon}
-                      plants={f.plants}
+                ) : undefined
+              }
+            />
+            {/* Top rail: back + scope title, then search + add */}
+            <DesktopOnly>
+              <Toolbar
+                data-position="top"
+                material="none"
+                className={cn(
+                  'plants-collection-toolbar moldable-mobile-web-native-toolbar sticky top-0 shrink-0 gap-2 border-b bg-transparent',
+                  mobileSearchOpen && 'plants-mobile-search-open',
+                )}
+              >
+                {folder && !hasQuery ? (
+                  <ToolbarBackButton
+                    onClick={goHome}
+                    label="Back to plant spaces"
+                    tooltip={false}
+                  />
+                ) : null}
+                <ToolbarContent>
+                  {folder && !hasQuery ? (
+                    <ToolbarTitle>
+                      {folderTitle(folder)}
+                      <span className="text-muted-foreground ml-1.5 font-normal tabular-nums">
+                        {openPlants.length}
+                      </span>
+                    </ToolbarTitle>
+                  ) : null}
+                </ToolbarContent>
+
+                <ToolbarActions>
+                  <SearchField
+                    id="plants-search"
+                    value={search}
+                    onValueChange={setSearch}
+                    placeholder="Search"
+                    aria-label="Search plants"
+                    className="plants-search-field bg-muted/70 ml-1 flex w-36 shrink border-transparent shadow-none sm:w-44 sm:shrink-0"
+                    inputClassName="rounded-full border-0"
+                  />
+                  <IconButton
+                    label="Add plant"
+                    tooltip
+                    shape="circle"
+                    onClick={() => setAddOpen(true)}
+                    className="size-10 shrink-0 cursor-pointer rounded-full"
+                  >
+                    <Plus className="size-4" />
+                  </IconButton>
+                </ToolbarActions>
+              </Toolbar>
+            </DesktopOnly>
+
+            <div className="plants-collection-scroll min-h-0 flex-1 overflow-y-auto">
+              <NotificationPermissionBanner
+                enabled={hasWateringSchedules}
+                onGranted={syncNotificationSchedules}
+              />
+
+              {/* Watering alert bar */}
+              {showAlert && (
+                <AlertsHeader
+                  count={waterNow.length}
+                  overdueCount={overdueCount}
+                  onWaterAll={waterAllNow}
+                  onReview={() => openFolder({ kind: 'needswater' })}
+                />
+              )}
+
+              {/* Keep the first render on the shared loading treatment until the
+                  workspace-scoped collection arrives. `data ?? []` below is
+                  intentionally useful after a completed response, but must not
+                  masquerade as a real empty collection while it is pending. */}
+              {plantsQuery.isPending ? (
+                <MoldableLoadingScreen
+                  className="min-h-full"
+                  label="Loading plants"
+                />
+              ) : hasQuery ? (
+                searchResults.length > 0 ? (
+                  <PlantGallery
+                    key="search"
+                    plants={searchResults}
+                    mediaUrl={mediaUrl}
+                    onOpen={openPlant}
+                    onWater={(p) => handleWater(p.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                    emptyAction={() => setAddOpen(true)}
+                  />
+                ) : (
+                  <NoMatches query={deferredSearch.trim()} />
+                )
+              ) : folder ? (
+                openPlants.length > 0 ? (
+                  <PlantGallery
+                    key={folderKeyId(folder)}
+                    plants={openPlants}
+                    mediaUrl={mediaUrl}
+                    onOpen={openPlant}
+                    onWater={(p) => handleWater(p.id)}
+                    onToggleFavorite={handleToggleFavorite}
+                    emptyAction={() => setAddOpen(true)}
+                  />
+                ) : (
+                  <CenteredEmpty>
+                    <EmptyState
+                      onAdd={() => setAddOpen(true)}
+                      variant={emptyVariant(folder)}
+                    />
+                  </CenteredEmpty>
+                )
+              ) : homeSections.length > 0 ? (
+                <div className="space-y-7 pb-[calc(var(--chat-safe-padding,0px)+6rem)]">
+                  {homeSections.map((section, sectionIndex) => (
+                    <PlantSection
+                      key={folderKeyId(section.key)}
+                      title={section.title}
+                      plants={section.plants}
+                      indexOffset={sectionIndex * 2}
                       mediaUrl={mediaUrl}
-                      onOpen={() => openFolder(f.key)}
+                      onOpen={openPlant}
+                      onWater={(plant) => handleWater(plant.id)}
+                      onToggleFavorite={handleToggleFavorite}
                     />
                   ))}
                 </div>
-              </div>
-            ) : (
-              <CenteredEmpty>
-                <EmptyState onAdd={() => setAddOpen(true)} variant="all" />
-              </CenteredEmpty>
-            )}
+              ) : (
+                <CenteredEmpty>
+                  <EmptyState onAdd={() => setAddOpen(true)} variant="all" />
+                </CenteredEmpty>
+              )}
+            </div>
           </>
         )}
       </div>
@@ -1215,11 +1322,55 @@ export default function PlantsPage(): JSX.Element {
 
 function CenteredEmpty({ children }: { children: ReactNode }): JSX.Element {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="plants-collection-scroll min-h-0 flex-1 overflow-y-auto">
       <div className="flex h-full items-center justify-center pb-[calc(var(--chat-safe-padding,0px)+6rem)]">
         {children}
       </div>
     </div>
+  )
+}
+
+function PlantSection({
+  title,
+  plants,
+  indexOffset,
+  mediaUrl,
+  onOpen,
+  onWater,
+  onToggleFavorite,
+}: {
+  title: string
+  plants: Plant[]
+  indexOffset: number
+  mediaUrl: (path?: string) => string | undefined
+  onOpen: (plant: Plant) => void
+  onWater: (plant: Plant) => void
+  onToggleFavorite: (plant: Plant) => void
+}): JSX.Element {
+  return (
+    <section aria-label={title}>
+      <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-5">
+        <h2 className="text-foreground text-[22px] font-semibold tracking-tight">
+          {title}
+        </h2>
+        <span className="text-muted-foreground text-[15px] font-medium tabular-nums">
+          {plants.length} {plants.length === 1 ? 'plant' : 'plants'}
+        </span>
+      </div>
+      <div className="plant-mobile-grid grid gap-3 px-4 pt-1">
+        {plants.map((plant, index) => (
+          <PlantCard
+            key={plant.id}
+            index={indexOffset + index}
+            plant={plant}
+            mediaUrl={mediaUrl}
+            onOpen={() => onOpen(plant)}
+            onWater={() => onWater(plant)}
+            onToggleFavorite={() => onToggleFavorite(plant)}
+          />
+        ))}
+      </div>
+    </section>
   )
 }
 

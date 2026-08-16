@@ -30,7 +30,7 @@ describe('composeDeckHtml', () => {
     expect(html.startsWith('<!DOCTYPE html>')).toBe(true)
     expect(html).toContain('Content-Security-Policy')
     expect(html).toContain("connect-src 'none'")
-    expect(html).toContain('img-src http: https: data: blob:')
+    expect(html).toContain('img-src http: https: data: blob: moldable-app:')
     expect(html).toContain('media-src http: https: data: blob:')
     expect(html).toContain('<script nonce="')
     expect(html).toContain('class="deck-stage"')

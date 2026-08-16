@@ -13,12 +13,13 @@ import {
   Trash2,
   Users,
   UtensilsCrossed,
-  X,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
+  AppHeader,
   Badge,
   Button,
+  DesktopOnly,
   Markdown,
   Toolbar,
   ToolbarActions,
@@ -141,55 +142,93 @@ export function RecipeDetail({
       return next
     })
 
+  if (cooking && steps.length > 0) {
+    return (
+      <CookMode
+        recipe={recipe}
+        steps={steps}
+        onClose={() => setCooking(false)}
+      />
+    )
+  }
+
   return (
-    <div className="bg-background flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
-      <Toolbar position="top">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="cursor-pointer"
-          aria-label="Back to recipes"
-          onClick={onClose}
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <ToolbarContent>
-          <ToolbarTitle>{recipe.title}</ToolbarTitle>
-        </ToolbarContent>
-        <ToolbarActions>
+    <div className="recipe-detail-scroll bg-background flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
+      <AppHeader
+        title={recipe.title}
+        back={onClose}
+        desktop={false}
+        actions={[
+          {
+            id: 'recipe.favorite',
+            label: recipe.isFavorite ? 'Unfavorite' : 'Favorite',
+            icon: Heart,
+            onPress: onToggleFavorite,
+          },
+          {
+            id: 'recipe.edit',
+            label: 'Edit recipe',
+            icon: Pencil,
+            onPress: onEdit,
+          },
+          {
+            id: 'recipe.delete',
+            label: 'Delete recipe',
+            icon: Trash2,
+            onPress: onDelete,
+            placement: 'overflow',
+          },
+        ]}
+      />
+      <DesktopOnly>
+        <Toolbar position="top">
           <Button
             type="button"
             variant="ghost"
             size="icon"
             className="cursor-pointer"
-            onClick={onToggleFavorite}
-            aria-label={recipe.isFavorite ? 'Unfavorite' : 'Favorite'}
+            aria-label="Back to recipes"
+            onClick={onClose}
           >
-            <Heart
-              className={cn('size-4', recipe.isFavorite && 'fill-current')}
-            />
+            <ArrowLeft className="size-4" />
           </Button>
-          <MoveToMenu
-            folders={folders}
-            currentFolderId={currentFolderId}
-            onMove={onMove}
-            onNewFolder={onNewFolder}
-            onDelete={onDelete}
-            trigger={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="cursor-pointer"
-                aria-label="Move to folder or delete"
-              >
-                <MoreVertical className="size-4" />
-              </Button>
-            }
-          />
-        </ToolbarActions>
-      </Toolbar>
+          <ToolbarContent>
+            <ToolbarTitle>{recipe.title}</ToolbarTitle>
+          </ToolbarContent>
+          <ToolbarActions>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="cursor-pointer"
+              onClick={onToggleFavorite}
+              aria-label={recipe.isFavorite ? 'Unfavorite' : 'Favorite'}
+            >
+              <Heart
+                className={cn('size-4', recipe.isFavorite && 'fill-current')}
+              />
+            </Button>
+            <MoveToMenu
+              folders={folders}
+              currentFolderId={currentFolderId}
+              onMove={onMove}
+              onNewFolder={onNewFolder}
+              onDelete={onDelete}
+              trigger={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="cursor-pointer"
+                  aria-label="Move to folder or delete"
+                >
+                  <MoreVertical className="size-4" />
+                </Button>
+              }
+            />
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
 
       {/* Hero */}
       <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden">
@@ -353,14 +392,6 @@ export function RecipeDetail({
           </div>
         </div>
       </div>
-
-      {cooking && (
-        <CookMode
-          recipe={recipe}
-          steps={steps}
-          onClose={() => setCooking(false)}
-        />
-      )}
     </div>
   )
 }
@@ -388,7 +419,7 @@ function CookMode({
 
   return (
     <div
-      className="bg-background animate-recipe-fade-in fixed inset-0 z-50 flex flex-col"
+      className="recipe-cook-mode bg-background animate-recipe-fade-in flex h-full min-h-0 flex-col"
       role="dialog"
       aria-label="Cook mode"
       onKeyDown={(e) => {
@@ -399,32 +430,22 @@ function CookMode({
       tabIndex={-1}
       ref={(el) => el?.focus()}
     >
-      <div className="border-border flex shrink-0 items-center justify-between gap-4 border-b px-6 py-4">
-        <div className="min-w-0">
-          <p className="text-muted-foreground text-[11px] font-medium uppercase tracking-wide">
-            Cook mode
-          </p>
-          <h2 className="truncate text-lg font-semibold">{recipe.title}</h2>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-9 items-center justify-center rounded-full transition-colors"
-          aria-label="Exit cook mode"
-        >
-          <X className="size-5" />
-        </button>
-      </div>
+      <AppHeader
+        title={recipe.title}
+        nativeTitle={`Cook · ${recipe.title}`}
+        back={onClose}
+        desktop={false}
+      />
 
       {/* Progress */}
-      <div className="bg-muted h-1 w-full shrink-0">
+      <div className="recipe-cook-progress bg-muted h-1 w-full shrink-0">
         <div
           className="bg-primary h-full transition-all duration-300"
           style={{ width: `${((index + 1) / steps.length) * 100}%` }}
         />
       </div>
 
-      <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-10">
+      <div className="recipe-cook-step flex min-h-0 flex-1 overflow-y-auto px-6 py-8">
         <div className="w-full max-w-2xl">
           <p className="text-muted-foreground mb-4 text-sm font-medium">
             Step {index + 1} of {steps.length}
@@ -438,7 +459,7 @@ function CookMode({
       </div>
 
       {/* Footer nav */}
-      <div className="border-border flex shrink-0 items-center justify-between gap-3 border-t px-6 py-4">
+      <div className="recipe-cook-footer border-border flex shrink-0 items-center justify-between gap-3 border-t px-6 py-4">
         <Button
           variant="outline"
           className="rounded-full"

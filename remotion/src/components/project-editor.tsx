@@ -14,12 +14,14 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AppHeader,
   Button,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
   ToolbarContent,
@@ -220,9 +222,7 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
           inset={sidebarOpen ? 'none' : 'auto'}
           className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
         />
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div className="text-muted-foreground">Loading project...</div>
-        </div>
+        <MoldableLoadingScreen label="Loading project" />
       </div>
     )
   }
@@ -258,58 +258,83 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
 
   return (
     <div className="flex h-full flex-col">
-      <Toolbar
-        position="top"
-        inset={sidebarOpen ? 'none' : 'auto'}
-        className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
-      >
-        <Button
-          variant="ghost"
-          size="icon"
-          className="cursor-pointer"
-          onClick={onBack}
-          aria-label="Back to projects"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="cursor-pointer"
-          onClick={onToggleSidebar}
-          aria-label={sidebarOpen ? 'Hide projects list' : 'Show projects list'}
-        >
-          {sidebarOpen ? (
-            <PanelLeftClose className="size-4" />
-          ) : (
-            <PanelLeftOpen className="size-4" />
-          )}
-        </Button>
-        <ToolbarContent>
-          <ToolbarTitle>{project.name}</ToolbarTitle>
-          <ToolbarDescription>
-            {project.width}×{project.height} • {project.fps} fps • {duration}s
-          </ToolbarDescription>
-        </ToolbarContent>
-
-        <ToolbarActions className="gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExport}
-            disabled={renderProject.isPending}
+      <AppHeader
+        title={project.name}
+        description={`${project.width}×${project.height} · ${project.fps} fps · ${duration}s`}
+        back={onBack}
+        backLabel="Back to projects"
+        actions={[
+          {
+            label: 'Export',
+            icon: Download,
+            onPress: () => void handleExport(),
+            disabled: renderProject.isPending,
+          },
+          {
+            label: 'Project settings',
+            icon: Settings,
+            onPress: openSettings,
+            placement: 'overflow',
+          },
+        ]}
+        desktop={
+          <Toolbar
+            position="top"
+            inset={sidebarOpen ? 'none' : 'auto'}
+            className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
           >
-            <Download className="mr-1.5 h-4 w-4" />
-            Export
-          </Button>
-          <Button variant="ghost" size="icon" onClick={openSettings}>
-            <Settings className="h-4 w-4" />
-          </Button>
-        </ToolbarActions>
-      </Toolbar>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="cursor-pointer"
+              onClick={onBack}
+              aria-label="Back to projects"
+            >
+              <ArrowLeft className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="cursor-pointer"
+              onClick={onToggleSidebar}
+              aria-label={
+                sidebarOpen ? 'Hide projects list' : 'Show projects list'
+              }
+            >
+              {sidebarOpen ? (
+                <PanelLeftClose className="size-4" />
+              ) : (
+                <PanelLeftOpen className="size-4" />
+              )}
+            </Button>
+            <ToolbarContent>
+              <ToolbarTitle>{project.name}</ToolbarTitle>
+              <ToolbarDescription>
+                {project.width}×{project.height} • {project.fps} fps •{' '}
+                {duration}s
+              </ToolbarDescription>
+            </ToolbarContent>
+
+            <ToolbarActions className="gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExport}
+                disabled={renderProject.isPending}
+              >
+                <Download className="mr-1.5 h-4 w-4" />
+                Export
+              </Button>
+              <Button variant="ghost" size="icon" onClick={openSettings}>
+                <Settings className="h-4 w-4" />
+              </Button>
+            </ToolbarActions>
+          </Toolbar>
+        }
+      />
 
       {/* Main content - Video Preview */}
-      <div className="flex-1 overflow-auto p-6">
+      <div className="remotion-preview flex-1 overflow-auto p-6 pb-[var(--chat-safe-padding)]">
         <div className="mx-auto max-w-4xl">
           {/* Video player */}
           <RemotionPlayer

@@ -1,11 +1,4 @@
-import {
-  ArrowLeft,
-  Check,
-  Circle,
-  Loader2,
-  Play,
-  RotateCcw,
-} from 'lucide-react'
+import { ArrowLeft, Check, Circle, Play, RotateCcw } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { useMemo, useState } from 'react'
 import {
@@ -17,7 +10,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
+  DesktopOnly,
+  MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
   ToolbarContent,
@@ -68,8 +64,8 @@ export function CourseView({
 
   if (courseQuery.isLoading) {
     return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="text-muted-foreground size-5 animate-spin" />
+      <div className="flex h-full">
+        <MoldableLoadingScreen label="Loading course" />
       </div>
     )
   }
@@ -98,27 +94,30 @@ export function CourseView({
 
   return (
     <div className="animate-guitar-view-forward relative flex h-full min-h-0 flex-col overflow-hidden">
-      <Toolbar
-        position="top"
-        variant="plain"
-        material="none"
-        className="border-border/40 border-b"
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onBack}
-          aria-label="Back to library"
-          className="size-8 shrink-0 cursor-pointer rounded-full"
+      <AppHeader title={course.title} back={onBack} desktop={false} />
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="border-border/40 border-b"
         >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <ToolbarContent>
-          <ToolbarTitle className="guitar-serif">{course.title}</ToolbarTitle>
-        </ToolbarContent>
-        <ToolbarActions />
-      </Toolbar>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onBack}
+            aria-label="Back to library"
+            className="size-8 shrink-0 cursor-pointer rounded-full"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+          <ToolbarContent>
+            <ToolbarTitle className="guitar-serif">{course.title}</ToolbarTitle>
+          </ToolbarContent>
+          <ToolbarActions />
+        </Toolbar>
+      </DesktopOnly>
       <div className="guitar-no-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div
           className="mx-auto w-full max-w-3xl px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-8"

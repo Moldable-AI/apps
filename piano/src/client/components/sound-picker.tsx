@@ -65,7 +65,7 @@ export function SoundPicker({
         <ToolbarButton
           type="button"
           material="ultra-thin"
-          className="max-w-[180px] cursor-pointer"
+          className="max-w-[180px] shrink-0 cursor-pointer"
           aria-label="Piano sound"
         >
           <Music2 className="size-3 shrink-0" />

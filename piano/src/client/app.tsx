@@ -13,6 +13,7 @@ import {
   useMoldableAppCommands,
   useMoldableCommands,
   useMoldableNavigationPop,
+  useMoldablePlatform,
   useWorkspace,
 } from '@moldable-ai/ui'
 import { CourseView } from './components/course-view'
@@ -42,6 +43,7 @@ import {
   PIANO_PLAYBACK_HEARTBEAT_MS,
   type PianoPlaybackStatus,
   type PianoUiIntent,
+  isExpiredPianoPlaybackFailure,
   isTerminalPianoPlayback,
 } from '../shared/ui-intent'
 import { PIANO_PRESETS, type PianoPresetId } from './audio-presets'
@@ -109,6 +111,8 @@ function songCommandDescription(song: SongSummary) {
 }
 
 export function App() {
+  const platform = useMoldablePlatform()
+  const isMobileWeb = platform === 'mobileWeb'
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
   const { folders, isLoading: foldersLoading } = useFolders()
@@ -166,15 +170,21 @@ export function App() {
   )
 
   const audioOptionsQuery = useAudioOptions()
-  const instrumentPacks = useMemo(
-    () => audioOptionsQuery.data?.instrumentPacks ?? [],
-    [audioOptionsQuery.data?.instrumentPacks],
-  )
+  const instrumentPacks = useMemo(() => {
+    const packs = audioOptionsQuery.data?.instrumentPacks ?? []
+    return isMobileWeb
+      ? packs.filter((pack) => pack.id === SPLENDID_GRAND_SAMPLE_SET_ID)
+      : packs
+  }, [audioOptionsQuery.data?.instrumentPacks, isMobileWeb])
   const [activePackId, setActivePackId] = useState<string | null>(
-    cachedAudioSettings?.instrumentPackId ?? SPLENDID_GRAND_SAMPLE_SET_ID,
+    isMobileWeb
+      ? SPLENDID_GRAND_SAMPLE_SET_ID
+      : (cachedAudioSettings?.instrumentPackId ?? SPLENDID_GRAND_SAMPLE_SET_ID),
   )
   const [activeInstrumentId, setActiveInstrumentId] = useState<string | null>(
-    cachedAudioSettings?.instrumentId ?? SPLENDID_GRAND_SAMPLE_SET_ID,
+    isMobileWeb
+      ? SPLENDID_GRAND_SAMPLE_SET_ID
+      : (cachedAudioSettings?.instrumentId ?? SPLENDID_GRAND_SAMPLE_SET_ID),
   )
   const [installingPackIds, setInstallingPackIds] = useState<Set<string>>(
     () => new Set(),
@@ -261,11 +271,17 @@ export function App() {
     setPresetId(
       isPianoPresetId(settings?.presetId) ? settings.presetId : 'classic-grand',
     )
-    setActivePackId(settings?.instrumentPackId ?? SPLENDID_GRAND_SAMPLE_SET_ID)
-    setActiveInstrumentId(
-      settings?.instrumentId ?? SPLENDID_GRAND_SAMPLE_SET_ID,
+    setActivePackId(
+      isMobileWeb
+        ? SPLENDID_GRAND_SAMPLE_SET_ID
+        : (settings?.instrumentPackId ?? SPLENDID_GRAND_SAMPLE_SET_ID),
     )
-  }, [queryClient, workspaceId])
+    setActiveInstrumentId(
+      isMobileWeb
+        ? SPLENDID_GRAND_SAMPLE_SET_ID
+        : (settings?.instrumentId ?? SPLENDID_GRAND_SAMPLE_SET_ID),
+    )
+  }, [isMobileWeb, queryClient, workspaceId])
 
   const persistSongSoundSettings = useCallback(
     async (
@@ -326,16 +342,19 @@ export function App() {
     if (isPianoPresetId(settings.presetId)) {
       setPresetId(settings.presetId)
     }
-    setActiveInstrumentChoice(
-      settings.instrumentPackId,
-      settings.instrumentId,
-      {
-        persist: false,
-      },
-    )
+    if (!isMobileWeb) {
+      setActiveInstrumentChoice(
+        settings.instrumentPackId,
+        settings.instrumentId,
+        {
+          persist: false,
+        },
+      )
+    }
   }, [
     activeSongId,
     audioSettingsQuery.data?.settings,
+    isMobileWeb,
     setActiveInstrumentChoice,
   ])
 
@@ -1984,7 +2003,10 @@ If the user asks to install a piano instrument pack, do not use shell curl/wget.
       if (playbackRecoveryIntentIdRef.current === intent.id) {
         playbackRecoveryIntentIdRef.current = null
       }
-      if (intent.playback.status === 'failed') {
+      if (
+        intent.playback.status === 'failed' &&
+        !isExpiredPianoPlaybackFailure(intent.playback)
+      ) {
         setPlaybackNotice(
           intent.playback.message ?? 'Piano could not start playback.',
         )

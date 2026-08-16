@@ -2046,10 +2046,11 @@ function ChartEditorDialog({
       rows: previewRows,
       mode,
     })
+    const text = chartChatPrompt(dashboard, draft, mode)
     window.parent.postMessage(
       {
         type: 'moldable:set-chat-input',
-        text: chartChatPrompt(dashboard, draft, mode),
+        text,
       },
       '*',
     )

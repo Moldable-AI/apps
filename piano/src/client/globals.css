@@ -86,6 +86,18 @@
   }
 }
 
+/* App-owned desktop windows publish the traffic-light clearance through the
+   shared frame contract. Keep this local guard so Piano's animated/absolute
+   top bars cannot regress underneath the native controls if their positioning
+   classes change. The shared Toolbar rule remains the primary implementation. */
+:root[data-moldable-display-mode='window'][data-moldable-window-titlebar='app']
+  [data-slot='toolbar'][data-position='top']:not([data-window-inset='none']) {
+  padding-inline-start: max(
+    var(--density-control-padding-inline, 0.625rem),
+    var(--window-control-inset-inline-start, 0px)
+  );
+}
+
 @keyframes piano-view-forward {
   from {
     opacity: 0;

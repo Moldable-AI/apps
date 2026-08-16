@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Plus } from 'lucide-react'
 import {
   Suspense,
   lazy,
@@ -8,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { AppHeader } from '@moldable-ai/ui'
 import { createApi } from './lib/api'
 import {
   isInMoldable,
@@ -309,8 +311,9 @@ export function App() {
   // same text — the effect only fires when the instruction string truly changes.
   useEffect(() => {
     let active = true
-    void import('./lib/chat-context').then((context) => {
-      void (async () => {
+    void (async () => {
+      try {
+        const context = await import('./lib/chat-context')
         if (!active) return
         const text =
           openId && currentDeck
@@ -324,8 +327,11 @@ export function App() {
           },
           '*',
         )
-      })()
-    })
+      } catch {
+        // Context enrichment is optional; keep Slides usable if a lazy chunk
+        // or its backing API is temporarily unavailable.
+      }
+    })()
     return () => {
       active = false
     }
@@ -343,28 +349,49 @@ export function App() {
 
   if (openId && currentDeck) {
     return (
-      <Suspense fallback={<FullScreenLoading />}>
-        <DeckEditor
-          deck={currentDeck}
-          workspaceId={workspaceId}
-          api={api}
-          publishState={
-            publishStates[openId] ?? { publishing: currentDeck.publishPending }
-          }
-          onBack={closeDeck}
-          onChanged={invalidate}
-          onDeckUpdated={updateCachedDeck}
-          onPublish={publishDeck}
-          onUnpublish={unpublishDeck}
-          uiIntent={pendingUiIntent}
-          onUiIntentApplied={acknowledgeUiIntent}
+      <>
+        <AppHeader
+          title={currentDeck.title}
+          back={closeDeck}
+          backLabel="Back to decks"
+          desktop={false}
         />
-      </Suspense>
+        <Suspense fallback={<FullScreenLoading />}>
+          <DeckEditor
+            deck={currentDeck}
+            workspaceId={workspaceId}
+            api={api}
+            publishState={
+              publishStates[openId] ?? {
+                publishing: currentDeck.publishPending,
+              }
+            }
+            onBack={closeDeck}
+            onChanged={invalidate}
+            onDeckUpdated={updateCachedDeck}
+            onPublish={publishDeck}
+            onUnpublish={unpublishDeck}
+            uiIntent={pendingUiIntent}
+            onUiIntentApplied={acknowledgeUiIntent}
+          />
+        </Suspense>
+      </>
     )
   }
 
   return (
-    <main className="bg-background text-foreground h-full overflow-y-auto">
+    <main className="slides-library-scroll bg-background text-foreground h-full overflow-y-auto">
+      <AppHeader
+        title="Slides"
+        desktop={false}
+        actions={[
+          {
+            label: 'New deck',
+            icon: Plus,
+            onPress: () => setPicking(true),
+          },
+        ]}
+      />
       <DeckGrid
         decks={decks}
         workspaceId={workspaceId}
@@ -372,6 +399,7 @@ export function App() {
         onNew={() => setPicking(true)}
         onDelete={deleteDeck}
         creating={creating}
+        loading={decksQuery.isLoading}
       />
       {picking ? (
         <Suspense fallback={null}>

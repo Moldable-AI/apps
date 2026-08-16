@@ -22,4 +22,12 @@
   body {
     @apply bg-background text-foreground text-sm;
   }
+
+  html[data-browser-native-chat='layered'] body,
+  html[data-browser-native-chat='layered'] #root,
+  html[data-browser-native-chat='layered'] [data-slot='app-frame'],
+  html[data-browser-native-chat='layered'] [data-slot='app-frame-content'] {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
 }

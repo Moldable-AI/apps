@@ -572,6 +572,7 @@
             "plant-water-info-panels",
             "plant-water-success-panels",
             "plant-water-actions",
+            "plant-memorial-eulogy-toolbar",
             "plant-snooze-actions",
             "plant-favorite-actions",
             "plant-acquire-actions",
@@ -722,6 +723,29 @@
               }
             }
           }
+        },
+        {
+          "id": "plant-memorial-eulogy-toolbar",
+          "component": "ActionToolbar",
+          "catalogId": "https://moldable.sh/a2ui/catalogs/native-v1.json",
+          "actions": [
+            {
+              "label": "Show another epitaph",
+              "icon": "arrow.clockwise",
+              "visible": { "path": "/data/isMemorial" },
+              "action": {
+                "event": {
+                  "name": "moldableAppAction",
+                  "context": {
+                    "moldableAppActionId": "refresh-memorial-eulogy",
+                    "plantId": { "path": "/data/id" },
+                    "displayLabel": "Show another epitaph"
+                  }
+                }
+              }
+            }
+          ],
+          "alignment": "trailing"
         },
         {
           "id": "plant-favorite-actions",
@@ -1521,6 +1545,16 @@
     }
   ],
   "actions": [
+    {
+      "id": "refresh-memorial-eulogy",
+      "method": "plants.native.mutate",
+      "params": {
+        "action": "refreshMemorialEulogy",
+        "id": { "$context": "plantId" }
+      },
+      "risk": "low",
+      "refreshRoute": "plant"
+    },
     {
       "id": "favorite-collection",
       "method": "plants.native.mutate",

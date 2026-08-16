@@ -1,8 +1,10 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
+import { FolderOpen } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  AppHeader,
   popMoldableNavigation,
   pushMoldableNavigation,
   resetMoldableNavigation,
@@ -238,6 +240,17 @@ export default function App() {
   if (!rootPath) {
     return (
       <div className="h-full w-full">
+        <AppHeader
+          title="Code"
+          desktop={false}
+          actions={[
+            {
+              label: 'Open folder',
+              icon: FolderOpen,
+              onPress: () => void openFolderPicker(),
+            },
+          ]}
+        />
         <ProjectSelector
           recentProjects={recentProjects}
           isLoading={isLoading}

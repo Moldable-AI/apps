@@ -81,7 +81,7 @@ interface MeetingsListProps {
     isPaused: boolean
     isStarting: boolean
   }
-  onStartEvent: (event: CalendarEvent) => void
+  onStartEvent?: (event: CalendarEvent) => void
   onGrantCalendarAccess: () => void
   onSelectMeeting: (meeting: Meeting) => void
   onSelectActiveMeeting?: () => void
@@ -283,8 +283,8 @@ export function MeetingsList({
   )
 
   return (
-    <ScrollArea className="h-full px-5 pt-3">
-      <div className="mx-auto w-full max-w-[44rem] space-y-8 pb-[calc(var(--chat-safe-padding,0px)+10rem)]">
+    <ScrollArea className="h-full min-w-0 px-5 pt-3">
+      <div className="meetings-list-content mx-auto w-full max-w-[44rem] space-y-8 pb-[calc(var(--chat-safe-padding,0px)+10rem)]">
         <div className="space-y-3">
           {activeMeeting && activeMeetingStatus && onSelectActiveMeeting ? (
             <ActiveMeetingBanner
@@ -388,7 +388,7 @@ function UpcomingEvents({
   onGrantCalendarAccess,
 }: {
   state: CalendarEventsState
-  onStartEvent: (event: CalendarEvent) => void
+  onStartEvent?: (event: CalendarEvent) => void
   onGrantCalendarAccess: () => void
 }) {
   const today = new Date()
@@ -396,7 +396,7 @@ function UpcomingEvents({
   const todayLabel = formatUpcomingDay(today)
 
   return (
-    <section className="space-y-3">
+    <section className="w-full min-w-0 space-y-3">
       <h2 className="text-foreground pl-4 font-serif text-2xl tracking-normal">
         Coming up
       </h2>
@@ -477,12 +477,14 @@ function UpcomingStatusRow({
   onAction?: () => void
 }) {
   return (
-    <div className="grid grid-cols-[132px_1fr]">
+    <div className="meetings-upcoming-status-row grid w-full max-w-full grid-cols-[132px_minmax(0,1fr)]">
       <UpcomingDateCell label={label} isToday={Boolean(today)} />
-      <div className="text-muted-foreground flex items-center gap-5 px-7 py-4 text-xs">
+      <div className="meetings-upcoming-status-content text-muted-foreground flex min-w-0 items-center gap-5 px-7 py-4 text-xs">
         <span className="bg-muted-foreground/40 h-6 w-[3px] rounded-full" />
         {Icon ? <Icon className="size-3.5" /> : null}
-        <span className="min-w-0 flex-1">{message}</span>
+        <span className="meetings-upcoming-status-message min-w-0 flex-1">
+          {message}
+        </span>
         {action === 'grant-calendar-access' && onAction ? (
           <Button
             type="button"
@@ -504,7 +506,7 @@ function UpcomingDay({
   onStartEvent,
 }: {
   day: CalendarEventDay
-  onStartEvent: (event: CalendarEvent) => void
+  onStartEvent?: (event: CalendarEvent) => void
 }) {
   const label = formatUpcomingDay(day.date)
   const today = isToday(day.date)
@@ -524,8 +526,14 @@ function UpcomingDay({
               <button
                 key={`${event.id ?? day.key}-${event.start ?? index}`}
                 type="button"
-                onClick={() => onStartEvent(event)}
-                className="hover:bg-background/90 dark:hover:bg-background/25 group grid w-full cursor-pointer grid-cols-[3px_1fr_auto] items-center gap-6 rounded-xl px-3 py-2.5 text-left transition-colors"
+                onClick={() => onStartEvent?.(event)}
+                disabled={!onStartEvent}
+                className={cn(
+                  'group grid w-full grid-cols-[3px_1fr_auto] items-center gap-6 rounded-xl px-3 py-2.5 text-left transition-colors',
+                  onStartEvent
+                    ? 'hover:bg-background/90 dark:hover:bg-background/25 cursor-pointer'
+                    : 'cursor-default',
+                )}
               >
                 <span className="bg-primary/45 group-hover:bg-primary/75 h-8 w-[3px] rounded-full transition-colors" />
                 <span className="min-w-0">
@@ -537,9 +545,11 @@ function UpcomingDay({
                     {event.location ? ` - ${event.location}` : null}
                   </span>
                 </span>
-                <span className="text-muted-foreground pr-2 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-70">
-                  Start meeting
-                </span>
+                {onStartEvent ? (
+                  <span className="text-muted-foreground pr-2 text-xs font-medium opacity-0 transition-opacity group-hover:opacity-70">
+                    Start meeting
+                  </span>
+                ) : null}
               </button>
             ))}
           </div>

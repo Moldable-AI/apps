@@ -22,6 +22,7 @@ import {
   getSongDuration,
 } from '../shared/song'
 import {
+  PIANO_PLAYBACK_EXPIRED_MESSAGE,
   PIANO_PLAYBACK_LEASE_MS,
   PIANO_PLAYBACK_STATUSES,
   PIANO_UI_VIEW_IDS,
@@ -2186,7 +2187,7 @@ function expiredPlaybackIntent(intent: PianoUiIntent): PianoUiIntent {
       status: 'failed',
       requestedAt: intent.playback.requestedAt,
       updatedAt: now,
-      message: 'Playback request expired before Piano could complete it.',
+      message: PIANO_PLAYBACK_EXPIRED_MESSAGE,
     },
   }
 }

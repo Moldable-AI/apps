@@ -13,6 +13,7 @@ import {
   AlertDialogOverlay,
   AlertDialogPortal,
   AlertDialogTitle,
+  useMoldablePlatform,
   useWorkspace,
 } from '@moldable-ai/ui'
 import { useEditorState } from '@/hooks/use-editor-state'
@@ -72,10 +73,12 @@ export function IDELayout({
   onPreviewUrlChange,
   onTabsChange,
 }: IDELayoutProps) {
+  const platform = useMoldablePlatform()
+  const isMobileWeb = platform === 'mobileWeb'
   const { fetchWithWorkspace, workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
-  const [isBrowserCollapsed, setIsBrowserCollapsed] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(isMobileWeb)
+  const [isBrowserCollapsed, setIsBrowserCollapsed] = useState(true)
   const [fileToDelete, setFileToDelete] = useState<FileItem | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const restoredRootPath = useRef<string | null>(null)
@@ -242,12 +245,27 @@ export function IDELayout({
   }, [activeFilePath, closeFile])
 
   const handleToggleSidebar = useCallback(() => {
-    setIsSidebarCollapsed((prev) => !prev)
-  }, [])
+    setIsSidebarCollapsed((prev) => {
+      if (isMobileWeb && prev) setIsBrowserCollapsed(true)
+      return !prev
+    })
+  }, [isMobileWeb])
 
   const handleToggleBrowser = useCallback(() => {
-    setIsBrowserCollapsed((prev) => !prev)
-  }, [])
+    setIsBrowserCollapsed((prev) => {
+      if (isMobileWeb && prev) setIsSidebarCollapsed(true)
+      return !prev
+    })
+  }, [isMobileWeb])
+
+  const handleMobileFileSelect = useCallback(
+    async (path: string) => {
+      await openFile(path)
+      setIsSidebarCollapsed(true)
+      setIsBrowserCollapsed(true)
+    },
+    [openFile],
+  )
 
   // Wrap onSelectProject to pass current tabs
   const handleSelectProject = useCallback(
@@ -344,23 +362,12 @@ export function IDELayout({
           onBack={handleCloseProject}
         />
 
-        {/* Main content */}
-        <div className="min-h-0 flex-1">
-          <PanelGroup
-            orientation="horizontal"
-            storageKey="code-editor-layout"
-            style={{ height: '100%', width: '100%' }}
-          >
-            {/* Sidebar */}
-            <Panel
-              id="sidebar"
-              defaultSize={20}
-              minSize={10}
-              maxSize={40}
-              collapsible
-              collapsed={isSidebarCollapsed}
-              onCollapsedChange={setIsSidebarCollapsed}
-            >
+        {/* On iPhone, the editor, file browser, and preview are three focused
+            panes selected from the native header. Keeping the desktop
+            resizable triptych would only make each pane unusably narrow. */}
+        {isMobileWeb ? (
+          <div className="code-editor-mobile-pane min-h-0 flex-1 overflow-hidden pb-[var(--chat-safe-padding)]">
+            {!isSidebarCollapsed ? (
               <div className="bg-card flex h-full flex-col overflow-hidden">
                 <SidebarHeader
                   projectName={projectName}
@@ -372,7 +379,7 @@ export function IDELayout({
                 <div className="min-h-0 flex-1 overflow-auto">
                   <FileTree
                     rootPath={rootPath}
-                    onFileSelect={openFile}
+                    onFileSelect={handleMobileFileSelect}
                     selectedPath={activeFilePath}
                     onDeleteRequest={handleDeleteRequest}
                     onRenameSuccess={handleRenameSuccess}
@@ -380,11 +387,12 @@ export function IDELayout({
                   />
                 </div>
               </div>
-            </Panel>
-            <PanelResizeHandle />
-
-            {/* Editor */}
-            <Panel id="editor" defaultSize={50} minSize={20}>
+            ) : !isBrowserCollapsed ? (
+              <BrowserPanel
+                defaultUrl={previewUrl}
+                onUrlChange={onPreviewUrlChange}
+              />
+            ) : (
               <EditorPanel
                 openFiles={openFiles}
                 activeFile={activeFile}
@@ -395,26 +403,80 @@ export function IDELayout({
                 onContentChange={updateFileContent}
                 onSave={saveActiveFile}
               />
-            </Panel>
-
-            {/* Browser preview */}
-            <PanelResizeHandle />
-            <Panel
-              id="browser"
-              defaultSize={30}
-              minSize={15}
-              maxSize={80}
-              collapsible
-              collapsed={isBrowserCollapsed}
-              onCollapsedChange={setIsBrowserCollapsed}
+            )}
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1">
+            <PanelGroup
+              orientation="horizontal"
+              storageKey="code-editor-layout"
+              style={{ height: '100%', width: '100%' }}
             >
-              <BrowserPanel
-                defaultUrl={previewUrl}
-                onUrlChange={onPreviewUrlChange}
-              />
-            </Panel>
-          </PanelGroup>
-        </div>
+              {/* Sidebar */}
+              <Panel
+                id="sidebar"
+                defaultSize={20}
+                minSize={10}
+                maxSize={40}
+                collapsible
+                collapsed={isSidebarCollapsed}
+                onCollapsedChange={setIsSidebarCollapsed}
+              >
+                <div className="bg-card flex h-full flex-col overflow-hidden">
+                  <SidebarHeader
+                    projectName={projectName}
+                    recentProjects={recentProjects}
+                    onSelectProject={handleSelectProject}
+                    onOpenFolder={handleOpenFolder}
+                    onCloseProject={handleCloseProject}
+                  />
+                  <div className="min-h-0 flex-1 overflow-auto">
+                    <FileTree
+                      rootPath={rootPath}
+                      onFileSelect={openFile}
+                      selectedPath={activeFilePath}
+                      onDeleteRequest={handleDeleteRequest}
+                      onRenameSuccess={handleRenameSuccess}
+                      onError={handleFileTreeError}
+                    />
+                  </div>
+                </div>
+              </Panel>
+              <PanelResizeHandle />
+
+              {/* Editor */}
+              <Panel id="editor" defaultSize={50} minSize={20}>
+                <EditorPanel
+                  openFiles={openFiles}
+                  activeFile={activeFile}
+                  activeFilePath={activeFilePath}
+                  isDirty={isDirty}
+                  onTabSelect={setActiveFilePath}
+                  onTabClose={closeFile}
+                  onContentChange={updateFileContent}
+                  onSave={saveActiveFile}
+                />
+              </Panel>
+
+              {/* Browser preview */}
+              <PanelResizeHandle />
+              <Panel
+                id="browser"
+                defaultSize={30}
+                minSize={15}
+                maxSize={80}
+                collapsible
+                collapsed={isBrowserCollapsed}
+                onCollapsedChange={setIsBrowserCollapsed}
+              >
+                <BrowserPanel
+                  defaultUrl={previewUrl}
+                  onUrlChange={onPreviewUrlChange}
+                />
+              </Panel>
+            </PanelGroup>
+          </div>
+        )}
 
         {/* Command palette */}
         <CommandPalette rootPath={rootPath} onFileSelect={openFile} />

@@ -179,8 +179,8 @@
             "path": "/actionResult/results",
             "componentId": "library-recipe-tile"
           },
-          "columns": 2,
-          "spacing": 14
+          "columns": 1,
+          "spacing": 12
         },
         {
           "id": "library-folder-create",
@@ -365,8 +365,8 @@
             "path": "/data/recipes",
             "componentId": "library-recipe-tile"
           },
-          "columns": 2,
-          "spacing": 14
+          "columns": 1,
+          "spacing": 12
         },
         {
           "id": "library-recipe-tile",
@@ -385,7 +385,7 @@
             "path": "title"
           },
           "placeholderIcon": "fork.knife",
-          "aspectRatio": 1,
+          "aspectRatio": 1.8,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -607,8 +607,8 @@
             "path": "/data/recipes",
             "componentId": "collection-media-tile"
           },
-          "columns": 2,
-          "spacing": 14
+          "columns": 1,
+          "spacing": 12
         },
         {
           "id": "collection-media-tile",
@@ -627,7 +627,7 @@
             "path": "title"
           },
           "placeholderIcon": "fork.knife",
-          "aspectRatio": 1,
+          "aspectRatio": 1.8,
           "action": {
             "event": {
               "name": "moldableAppNavigate",
@@ -1976,8 +1976,8 @@
             "path": "/actionResult/results",
             "componentId": "search-result-tile"
           },
-          "columns": 2,
-          "spacing": 14
+          "columns": 1,
+          "spacing": 12
         },
         {
           "id": "search-result-tile",
@@ -1988,7 +1988,7 @@
           "subtitle": { "path": "subtitle" },
           "description": { "path": "title" },
           "placeholderIcon": "fork.knife",
-          "aspectRatio": 1,
+          "aspectRatio": 1.8,
           "action": {
             "event": {
               "name": "moldableAppNavigate",

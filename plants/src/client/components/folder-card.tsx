@@ -96,11 +96,11 @@ export function FolderCard(props: {
           {icon && (
             <span className="text-white/85 [&>svg]:size-3.5">{icon}</span>
           )}
-          <h3 className="truncate text-[15px] font-semibold text-white drop-shadow-sm">
+          <h3 className="truncate text-[17px] font-semibold text-white drop-shadow-sm">
             {title}
           </h3>
         </div>
-        <p className="mt-0.5 truncate text-xs font-medium text-white/80">
+        <p className="mt-0.5 truncate text-[14px] font-medium text-white/80">
           {subtitle}
         </p>
       </div>

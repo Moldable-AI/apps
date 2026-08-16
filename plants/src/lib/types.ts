@@ -61,12 +61,17 @@ export type PlantIdentification = {
 }
 
 export type PlantOwnershipStatus = 'owned' | 'wishlist'
+export type PlantLifeStatus = 'active' | 'deceased'
 
 export type Plant = {
   id: string
   commonName: string // required
   /** Whether this is in the user's collection or saved for the future. */
   ownershipStatus?: PlantOwnershipStatus // missing means "owned" for backwards compatibility
+  /** Active plants receive care reminders; deceased plants remain as memorials. */
+  lifeStatus?: PlantLifeStatus // missing means "active" for backwards compatibility
+  deceasedAt?: string // ISO — when the plant was moved into the memorial collection
+  memorialNote?: string // optional remembrance shown with the archived plant
   acquiredAt?: string // ISO — set when a wishlist plant moves into the collection
   scientificName?: string
   family?: string
@@ -122,7 +127,8 @@ export function currentWaterIntervalDays(
   p: Plant,
   now: Date = new Date(),
 ): number | null {
-  if (p.ownershipStatus === 'wishlist') return null
+  if (p.ownershipStatus === 'wishlist' || p.lifeStatus === 'deceased')
+    return null
   const active = p.waterIntervalDays ?? p.care?.water?.intervalDays
   if (!active || active <= 0) return null
   const winter = p.care?.water?.winterIntervalDays

@@ -33,6 +33,11 @@
     letter-spacing: -0.012em;
   }
 
+  .rd-emoji {
+    font-family: 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif;
+    font-variant-emoji: emoji;
+  }
+
   .rd-mono {
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum';

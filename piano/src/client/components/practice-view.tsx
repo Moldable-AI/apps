@@ -22,7 +22,9 @@ import {
   useState,
 } from 'react'
 import {
+  AppHeader,
   Button,
+  DesktopOnly,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -37,6 +39,7 @@ import {
   ToolbarContent,
   ToolbarTitle,
   cn,
+  useMoldablePlatform,
 } from '@moldable-ai/ui'
 import type { PianoInstrumentPack } from '../../shared/audio'
 import {
@@ -898,7 +901,7 @@ function PlaybackControls({
   return (
     <div
       className={cn(
-        'pointer-events-none fixed left-0 z-30 flex justify-center px-4 transition-all duration-300 ease-out',
+        'piano-playback-controls pointer-events-none fixed left-0 z-30 flex justify-center px-4 transition-all duration-300 ease-out',
         controlsVisible
           ? 'translate-y-0 opacity-100'
           : 'pointer-events-none translate-y-2 opacity-0',
@@ -909,7 +912,7 @@ function PlaybackControls({
           'calc(var(--piano-action-dock-safe-padding, var(--chat-safe-padding, 0px)) + 0.75rem)',
       }}
     >
-      <div className="bg-background/90 border-border/60 pointer-events-auto flex h-12 items-center gap-2 rounded-full border px-2 shadow-2xl shadow-black/15 backdrop-blur-xl">
+      <div className="piano-playback-dock bg-background/90 border-border/60 pointer-events-auto flex h-12 items-center gap-2 rounded-full border px-2 shadow-2xl shadow-black/15 backdrop-blur-xl">
         <Button
           type="button"
           variant="ghost"
@@ -918,6 +921,7 @@ function PlaybackControls({
           onClick={onRestart}
           aria-label="Restart"
           title="Restart"
+          data-piano-control="restart"
         >
           <SkipBack className="size-3.5" fill="currentColor" />
         </Button>
@@ -926,6 +930,7 @@ function PlaybackControls({
           onClick={() => onSeek(Math.max(0, timeline.getCursor() - 10))}
           aria-label="Back 10 seconds"
           title="Back 10 seconds"
+          data-piano-control="back-10"
           className={cn(
             'text-muted-foreground hover:text-foreground inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-full px-2 transition-colors',
             'hover:bg-muted/70',
@@ -944,6 +949,7 @@ function PlaybackControls({
             'transition-transform hover:scale-[1.02] active:scale-95',
           )}
           aria-label={isPlaying ? 'Pause' : 'Play'}
+          data-piano-control="play"
         >
           {isPlaying ? (
             <Pause className="size-3.5" />
@@ -953,7 +959,7 @@ function PlaybackControls({
           {isPlaying ? 'Pause' : 'Play'}
         </button>
 
-        <div className="relative mx-1 flex h-8 w-28 items-center sm:w-40">
+        <div className="piano-playback-scrubber relative mx-1 flex h-8 w-28 items-center sm:w-40">
           <div className="bg-muted/45 absolute inset-x-0 h-1 rounded-full" />
           <div
             className={cn(
@@ -993,15 +999,20 @@ function PlaybackControls({
           />
         </div>
 
-        <div className="piano-mono text-muted-foreground/90 flex min-w-[78px] items-center justify-center gap-1 px-1.5 text-[11px]">
+        <div className="piano-playback-time piano-mono text-muted-foreground/90 flex min-w-[78px] items-center justify-center gap-1 px-1.5 text-[11px]">
           <span className="text-foreground">{formatDuration(cursor)}</span>
           <span>/</span>
           <span>{formatDuration(duration)}</span>
         </div>
 
-        <div className="bg-border/60 mx-0.5 h-5 w-px" />
+        <div className="piano-playback-separator bg-border/60 mx-0.5 h-5 w-px" />
 
-        <SpeedControl speed={playbackSpeed} onChange={onPlaybackSpeedChange} />
+        <div className="piano-playback-speed">
+          <SpeedControl
+            speed={playbackSpeed}
+            onChange={onPlaybackSpeedChange}
+          />
+        </div>
       </div>
     </div>
   )
@@ -1157,6 +1168,7 @@ export function PracticeView({
   isAudioOptionsLoading,
   courseContext,
 }: PracticeViewProps) {
+  const isMobileWeb = useMoldablePlatform() === 'mobileWeb'
   const stageRef = useRef<HTMLDivElement | null>(null)
   const wrapRef = useRef<HTMLDivElement | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -1179,6 +1191,7 @@ export function PracticeView({
   useLayoutEffect(() => {
     if (!wrapRef.current) return
     const el = wrapRef.current
+    let frameId: number | null = null
     const measure = () => {
       const available = el.clientHeight - KEYBOARD_HEIGHT - 100
       const next = Math.max(
@@ -1187,10 +1200,20 @@ export function PracticeView({
       )
       setStageHeight((current) => (current === next ? current : next))
     }
+    const scheduleMeasure = () => {
+      if (frameId !== null) return
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null
+        measure()
+      })
+    }
     measure()
-    const observer = new ResizeObserver(measure)
+    const observer = new ResizeObserver(scheduleMeasure)
     observer.observe(el)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      if (frameId !== null) window.cancelAnimationFrame(frameId)
+    }
   }, [])
 
   // Netflix-style: auto-hide controls 2s after playback starts; show on activity
@@ -1278,76 +1301,124 @@ export function PracticeView({
       : `Loading piano samples · ${loadingSamples}%`
 
   const hasTutorial = Boolean(song.tutorial)
+  const showTutorialPanel = hasTutorial && !isMobileWeb
 
   return (
     <div
       ref={rootRef}
-      className="animate-piano-view-forward relative flex h-full min-h-0 flex-col overflow-hidden"
+      className="piano-practice-root animate-piano-view-forward relative flex h-full min-h-0 flex-col overflow-hidden"
     >
+      <AppHeader
+        title={song.title}
+        back={onBack}
+        desktop={false}
+        presentation="immersive"
+        hostControls="auto-hide"
+        mobileControls={
+          <div className="piano-practice-mobile-controls flex min-w-max shrink-0 items-center gap-3">
+            <PartPicker
+              value={practicePart}
+              splitMidi={splitMidi}
+              suggestedSplitMidi={suggestedSplitMidi}
+              onChange={onPracticePartChange}
+              onSplitMidiChange={onSplitMidiChange}
+            />
+            <SoundPicker
+              packs={instrumentPacks}
+              activePackId={activePackId}
+              activeInstrumentId={activeInstrumentId}
+              onActiveInstrumentChange={onActiveInstrumentChange}
+              onInstallPack={onInstallPack}
+              installingPackIds={installingPackIds}
+              isLoading={isAudioOptionsLoading}
+            />
+            <div className="piano-practice-presets border-border/50 bg-muted/15 flex shrink-0 items-center rounded-full border p-0.5">
+              {PIANO_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={cn(
+                    'h-8 cursor-pointer rounded-full px-3 text-[12px] font-medium transition-colors',
+                    preset.id === presetId
+                      ? 'bg-foreground text-background'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                  title={preset.description}
+                  onClick={() => onPresetChange(preset.id)}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        }
+      />
       {/* Top chrome */}
-      <Toolbar
-        position="top"
-        variant="plain"
-        material="none"
-        className="animate-piano-chrome-in border-border/40 bg-background/85 gap-3 border-b backdrop-blur-xl"
-      >
-        <ToolbarBackButton
-          onClick={onBack}
-          label={courseContext ? 'Back to course' : 'Back to library'}
-          className="shrink-0"
-        />
-        <ToolbarContent>
-          <ToolbarTitle className="piano-serif font-semibold tracking-tight">
-            {song.title}
-          </ToolbarTitle>
-        </ToolbarContent>
-        <ToolbarActions className="gap-3">
-          <div className="text-muted-foreground/80 piano-mono hidden text-[11px] sm:block">
-            {practicePart === 'all'
-              ? `${song.notes.length} notes`
-              : `${practiceNotes.length}/${song.notes.length} notes`}{' '}
-            · {getTempoLabel(song)} · {getMeterLabel(song)}
-          </div>
-          <PartPicker
-            value={practicePart}
-            splitMidi={splitMidi}
-            suggestedSplitMidi={suggestedSplitMidi}
-            onChange={onPracticePartChange}
-            onSplitMidiChange={onSplitMidiChange}
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="piano-practice-toolbar animate-piano-chrome-in border-border/40 bg-background/85 gap-3 border-b backdrop-blur-xl"
+        >
+          <ToolbarBackButton
+            onClick={onBack}
+            label={courseContext ? 'Back to course' : 'Back to library'}
+            className="moldable-mobile-web-native-navigation shrink-0"
           />
-          <SoundPicker
-            packs={instrumentPacks}
-            activePackId={activePackId}
-            activeInstrumentId={activeInstrumentId}
-            onActiveInstrumentChange={onActiveInstrumentChange}
-            onInstallPack={onInstallPack}
-            installingPackIds={installingPackIds}
-            isLoading={isAudioOptionsLoading}
-          />
-          <div className="border-border/50 bg-muted/15 flex shrink-0 items-center rounded-full border p-0.5">
-            {PIANO_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                className={cn(
-                  'h-6 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition-colors',
-                  preset.id === presetId
-                    ? 'bg-foreground text-background'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-                title={preset.description}
-                onClick={() => onPresetChange(preset.id)}
-              >
-                {preset.name}
-              </button>
-            ))}
-          </div>
-        </ToolbarActions>
-      </Toolbar>
+          <ToolbarContent className="moldable-mobile-web-native-navigation">
+            <ToolbarTitle className="piano-serif font-semibold tracking-tight">
+              {song.title}
+            </ToolbarTitle>
+          </ToolbarContent>
+          <ToolbarActions className="gap-3">
+            <div className="piano-practice-secondary text-muted-foreground/80 piano-mono hidden text-[11px] sm:block">
+              {practicePart === 'all'
+                ? `${song.notes.length} notes`
+                : `${practiceNotes.length}/${song.notes.length} notes`}{' '}
+              · {getTempoLabel(song)} · {getMeterLabel(song)}
+            </div>
+            <PartPicker
+              value={practicePart}
+              splitMidi={splitMidi}
+              suggestedSplitMidi={suggestedSplitMidi}
+              onChange={onPracticePartChange}
+              onSplitMidiChange={onSplitMidiChange}
+            />
+            <SoundPicker
+              packs={instrumentPacks}
+              activePackId={activePackId}
+              activeInstrumentId={activeInstrumentId}
+              onActiveInstrumentChange={onActiveInstrumentChange}
+              onInstallPack={onInstallPack}
+              installingPackIds={installingPackIds}
+              isLoading={isAudioOptionsLoading}
+            />
+            <div className="piano-practice-presets border-border/50 bg-muted/15 flex shrink-0 items-center rounded-full border p-0.5">
+              {PIANO_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className={cn(
+                    'h-6 cursor-pointer rounded-full px-2.5 text-[11px] font-medium transition-colors',
+                    preset.id === presetId
+                      ? 'bg-foreground text-background'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                  title={preset.description}
+                  onClick={() => onPresetChange(preset.id)}
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
 
       {/* Overlay toasts — absolute so they don't shift the stage layout */}
       {soundLoadingLabel || loadState.status === 'loading' ? (
-        <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
+        <div className="piano-practice-notice pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
           <div className="border-border/50 bg-background/90 text-muted-foreground pointer-events-auto inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] shadow-sm backdrop-blur">
             <Loader2 className="size-3 animate-spin" />
             {soundLoadingLabel ?? loadingSamplesLabel}
@@ -1356,7 +1427,7 @@ export function PracticeView({
       ) : null}
 
       {loadState.status === 'error' ? (
-        <div className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
+        <div className="piano-practice-notice pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4">
           <div className="border-destructive/40 bg-destructive/10 text-destructive pointer-events-auto inline-flex max-w-[28rem] items-center gap-2 rounded-md border px-3 py-1.5 text-[11px] shadow-sm backdrop-blur">
             {loadState.error}
           </div>
@@ -1368,7 +1439,7 @@ export function PracticeView({
       loadState.status !== 'loading' &&
       loadState.status !== 'error' ? (
         <div
-          className="pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4"
+          className="piano-practice-notice pointer-events-none absolute inset-x-0 top-14 z-30 flex justify-center px-4"
           aria-live="polite"
         >
           <div className="border-border/50 bg-background/90 text-foreground pointer-events-auto inline-flex max-w-[32rem] items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] shadow-sm backdrop-blur">
@@ -1398,7 +1469,7 @@ export function PracticeView({
               </div>
             ) : (
               <div
-                className="relative mx-auto flex h-full flex-col pb-[calc(var(--chat-safe-padding,0px)+4.5rem)]"
+                className="relative mx-auto flex h-full flex-col pb-[calc(var(--piano-action-dock-safe-padding,var(--chat-safe-padding,0px))+4.5rem)]"
                 style={{ width: KEYBOARD_WIDTH }}
               >
                 <div className="flex-1" />
@@ -1419,7 +1490,7 @@ export function PracticeView({
             )}
           </div>
         </div>
-        {hasTutorial ? (
+        {showTutorialPanel ? (
           <PlaybackTutorialPanel
             song={song}
             timeline={timeline}
@@ -1436,7 +1507,7 @@ export function PracticeView({
         isPlaying={isPlaying}
         isScrubbing={isScrubbing}
         controlsVisible={controlsVisible}
-        hasTutorial={hasTutorial}
+        hasTutorial={showTutorialPanel}
         onTogglePlay={onTogglePlay}
         onRestart={onRestart}
         onSeek={onSeek}

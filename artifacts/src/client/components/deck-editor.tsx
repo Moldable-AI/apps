@@ -7,6 +7,8 @@ import {
   Loader2,
   MessageSquarePlus,
   Palette,
+  PanelsTopLeft,
+  Play,
   Plus,
   RotateCcw,
   Trash2,
@@ -28,6 +30,7 @@ import {
   ToolbarOverflowMenu,
   ToolbarSidebarToggle,
   ToolbarTitleField,
+  useMoldablePlatform,
   useSidebar,
 } from '@moldable-ai/ui'
 import type { Api } from '../lib/api'
@@ -198,6 +201,8 @@ export function DeckEditor({
   onPublish,
   onUnpublish,
 }: DeckEditorProps) {
+  const platform = useMoldablePlatform()
+  const isMobileWeb = platform === 'mobileWeb'
   const [selected, setSelected] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [presenting, setPresenting] = useState(false)
@@ -384,11 +389,18 @@ export function DeckEditor({
     return withBusy(() => api.move(deck.id, slides[index].id, target))
   }
 
+  const openSlideAssets = (slide: Slide, index: number) => {
+    const src = findPrimaryImageSrc(slide.bodyHtml)
+    setSelected(index)
+    setSwapTarget(src ? { slideId: slide.id, src } : null)
+    setAssetsOpen(true)
+  }
+
   return (
     <SidebarProvider
       open={sidebarOpen}
       onOpenChange={setSidebarOpen}
-      className="relative h-screen !min-h-0 flex-col bg-transparent pb-[var(--chat-safe-padding)]"
+      className="artifact-deck-editor-shell relative h-screen !min-h-0 flex-col bg-transparent pb-[var(--chat-safe-padding)]"
       style={
         {
           '--sidebar-width': '15rem',
@@ -397,7 +409,8 @@ export function DeckEditor({
     >
       <ArtifactEditorTitlebar
         onBack={onBack}
-        leading={<DeckSidebarToggle />}
+        leading={isMobileWeb ? undefined : <DeckSidebarToggle />}
+        className="artifact-deck-titlebar"
         title={
           <ToolbarTitleField
             value={title}
@@ -484,150 +497,163 @@ export function DeckEditor({
         </div>
       ) : null}
 
-      {/* Body: floating object-browser sidebar + canvas */}
-      <div className="relative flex min-h-0 flex-1">
-        <Sidebar
-          sidebarStyle="floating"
-          collapsible="offcanvas"
-          aria-label="Slides"
-          className="!absolute !inset-y-0 !h-full [&_[data-slot=sidebar-inner]]:overflow-hidden"
-          style={
-            {
-              '--sidebar': 'var(--material-thin-fill)',
-            } as React.CSSProperties
-          }
-        >
-          <SidebarContent className="scrollbar-hide pb-[calc(var(--chat-safe-padding,0px)+0.5rem)]">
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-2">
-                  {slides.map((slide, i) => (
-                    <SidebarMenuItem key={slide.id}>
-                      <div
-                        className={`bg-card group relative overflow-hidden rounded-lg border transition-all ${
-                          i === clampedSelected
-                            ? 'border-primary ring-primary/30 ring-2'
-                            : 'border-border hover:border-primary/40'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          aria-current={
-                            i === clampedSelected ? 'true' : undefined
-                          }
-                          onClick={() => setSelected(i)}
-                          className="block w-full cursor-pointer text-left"
+      {isMobileWeb ? (
+        <MobileDeckOverview
+          deck={deck}
+          workspaceId={workspaceId}
+          busy={busy}
+          onOpenAssets={openSlideAssets}
+          onAddSlide={addSlide}
+          onPresent={() => setPresenting(true)}
+          onMoveSlide={moveSlide}
+          onDeleteSlide={setConfirmDeleteSlideId}
+        />
+      ) : (
+        /* Body: floating object-browser sidebar + canvas */
+        <div className="relative flex min-h-0 flex-1">
+          <Sidebar
+            sidebarStyle="floating"
+            collapsible="offcanvas"
+            aria-label="Slides"
+            className="!absolute !inset-y-0 !h-full [&_[data-slot=sidebar-inner]]:overflow-hidden"
+            style={
+              {
+                '--sidebar': 'var(--material-thin-fill)',
+              } as React.CSSProperties
+            }
+          >
+            <SidebarContent className="scrollbar-hide pb-[calc(var(--chat-safe-padding,0px)+0.5rem)]">
+              <SidebarGroup>
+                <SidebarGroupContent>
+                  <SidebarMenu className="gap-2">
+                    {slides.map((slide, i) => (
+                      <SidebarMenuItem key={slide.id}>
+                        <div
+                          className={`bg-card group relative overflow-hidden rounded-lg border transition-all ${
+                            i === clampedSelected
+                              ? 'border-primary ring-primary/30 ring-2'
+                              : 'border-border hover:border-primary/40'
+                          }`}
                         >
-                          <div className="relative aspect-[16/9] w-full">
-                            <SlideFrame
-                              workspaceId={workspaceId}
-                              deckId={deck.id}
-                              version={slideVersion(slide)}
-                              active={i}
-                              thumb
-                              className="pointer-events-none h-full w-full border-0"
-                              title={`Slide ${i + 1}`}
-                            />
-                            <span className="bg-background/80 text-foreground absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums">
-                              {i + 1}
-                            </span>
+                          <button
+                            type="button"
+                            aria-current={
+                              i === clampedSelected ? 'true' : undefined
+                            }
+                            onClick={() => setSelected(i)}
+                            className="block w-full cursor-pointer text-left"
+                          >
+                            <div className="relative aspect-[16/9] w-full">
+                              <SlideFrame
+                                workspaceId={workspaceId}
+                                deckId={deck.id}
+                                version={slideVersion(slide)}
+                                active={i}
+                                thumb
+                                className="pointer-events-none h-full w-full border-0"
+                                title={`Slide ${i + 1}`}
+                              />
+                              <span className="bg-background/80 text-foreground absolute bottom-1 left-1 rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums">
+                                {i + 1}
+                              </span>
+                            </div>
+                            <div className="text-foreground truncate px-2 py-1.5 text-xs font-medium">
+                              {slide.name}
+                            </div>
+                          </button>
+                          <div className="artifact-slide-actions absolute right-1 top-1 hidden gap-0.5 group-focus-within:flex group-hover:flex">
+                            <RailIconButton
+                              title="Move up"
+                              disabled={i === 0 || busy}
+                              onClick={() => moveSlide(i, -1)}
+                            >
+                              <ChevronUp className="size-3.5" />
+                            </RailIconButton>
+                            <RailIconButton
+                              title="Move down"
+                              disabled={i === slides.length - 1 || busy}
+                              onClick={() => moveSlide(i, 1)}
+                            >
+                              <ChevronDown className="size-3.5" />
+                            </RailIconButton>
+                            <RailIconButton
+                              title="Delete slide"
+                              disabled={busy}
+                              onClick={() => setConfirmDeleteSlideId(slide.id)}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </RailIconButton>
                           </div>
-                          <div className="text-foreground truncate px-2 py-1.5 text-xs font-medium">
-                            {slide.name}
-                          </div>
-                        </button>
-                        <div className="absolute right-1 top-1 hidden gap-0.5 group-focus-within:flex group-hover:flex">
-                          <RailIconButton
-                            title="Move up"
-                            disabled={i === 0 || busy}
-                            onClick={() => moveSlide(i, -1)}
-                          >
-                            <ChevronUp className="size-3.5" />
-                          </RailIconButton>
-                          <RailIconButton
-                            title="Move down"
-                            disabled={i === slides.length - 1 || busy}
-                            onClick={() => moveSlide(i, 1)}
-                          >
-                            <ChevronDown className="size-3.5" />
-                          </RailIconButton>
-                          <RailIconButton
-                            title="Delete slide"
-                            disabled={busy}
-                            onClick={() => setConfirmDeleteSlideId(slide.id)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </RailIconButton>
                         </div>
-                      </div>
+                      </SidebarMenuItem>
+                    ))}
+                    <SidebarMenuItem>
+                      <button
+                        type="button"
+                        onClick={addSlide}
+                        disabled={busy}
+                        className="border-border text-muted-foreground hover:border-primary/50 hover:text-foreground flex aspect-[16/9] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Plus className="size-4" /> Add slide
+                      </button>
                     </SidebarMenuItem>
-                  ))}
-                  <SidebarMenuItem>
-                    <button
-                      type="button"
-                      onClick={addSlide}
-                      disabled={busy}
-                      className="border-border text-muted-foreground hover:border-primary/50 hover:text-foreground flex aspect-[16/9] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <Plus className="size-4" /> Add slide
-                    </button>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </SidebarContent>
-        </Sidebar>
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </SidebarGroup>
+            </SidebarContent>
+          </Sidebar>
 
-        <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-transparent">
-          <section className="bg-muted/20 relative min-h-0 min-w-0 flex-1 overflow-auto p-6">
-            {slides.length === 0 ? (
-              <EmptyCanvas
-                onAdd={addSlide}
-                onChat={() =>
-                  postToMoldable({
-                    type: 'moldable:set-chat-input',
-                    text: `Add slides to the "${deck.title}" deck: `,
-                  })
-                }
-              />
-            ) : (
-              <div className="ring-border mx-auto aspect-[16/9] w-full max-w-5xl overflow-hidden rounded-xl bg-black shadow-2xl ring-1">
-                <SlideFrame
-                  workspaceId={workspaceId}
-                  deckId={deck.id}
-                  version={canvasVersion}
-                  active={clampedSelected}
-                  interactive
-                  edit
-                  slidePatch={canvasPatch}
-                  onSlideChange={setSelected}
-                  className="h-full w-full border-0"
-                  title="Artifact canvas"
-                />
-              </div>
-            )}
-            {slides.length > 0 ? (
-              <div className="text-muted-foreground mt-3 flex items-center justify-center gap-3 text-xs">
-                <span className="tabular-nums">
-                  Slide {clampedSelected + 1} of {slides.length}
-                </span>
-                <span aria-hidden>·</span>
-                <button
-                  className="hover:text-foreground inline-flex cursor-pointer items-center gap-1"
-                  onClick={() =>
+          <SidebarInset className="min-h-0 min-w-0 overflow-hidden bg-transparent">
+            <section className="artifact-canvas bg-muted/20 relative min-h-0 min-w-0 flex-1 overflow-auto p-6">
+              {slides.length === 0 ? (
+                <EmptyCanvas
+                  onAdd={addSlide}
+                  onChat={() =>
                     postToMoldable({
                       type: 'moldable:set-chat-input',
-                      text: `Generate an AI image for slide ${clampedSelected + 1} of the "${deck.title}" deck: `,
+                      text: `Add slides to the "${deck.title}" deck: `,
                     })
                   }
-                >
-                  <ImageIcon className="size-3.5" /> Add image
-                </button>
-              </div>
-            ) : null}
-          </section>
-        </SidebarInset>
-      </div>
+                />
+              ) : (
+                <div className="ring-border mx-auto aspect-[16/9] w-full max-w-5xl overflow-hidden rounded-xl bg-black shadow-2xl ring-1">
+                  <SlideFrame
+                    workspaceId={workspaceId}
+                    deckId={deck.id}
+                    version={canvasVersion}
+                    active={clampedSelected}
+                    interactive
+                    edit
+                    slidePatch={canvasPatch}
+                    onSlideChange={setSelected}
+                    className="h-full w-full border-0"
+                    title="Artifact canvas"
+                  />
+                </div>
+              )}
+              {slides.length > 0 ? (
+                <div className="text-muted-foreground mt-3 flex items-center justify-center gap-3 text-xs">
+                  <span className="tabular-nums">
+                    Slide {clampedSelected + 1} of {slides.length}
+                  </span>
+                  <span aria-hidden>·</span>
+                  <button
+                    className="hover:text-foreground inline-flex cursor-pointer items-center gap-1"
+                    onClick={() =>
+                      postToMoldable({
+                        type: 'moldable:set-chat-input',
+                        text: `Generate an AI image for slide ${clampedSelected + 1} of the "${deck.title}" deck: `,
+                      })
+                    }
+                  >
+                    <ImageIcon className="size-3.5" /> Add image
+                  </button>
+                </div>
+              ) : null}
+            </section>
+          </SidebarInset>
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmDeleteSlideId !== null}
@@ -699,6 +725,137 @@ export function DeckEditor({
   )
 }
 
+function MobileDeckOverview({
+  deck,
+  workspaceId,
+  busy,
+  onOpenAssets,
+  onAddSlide,
+  onPresent,
+  onMoveSlide,
+  onDeleteSlide,
+}: {
+  deck: Artifact
+  workspaceId?: string
+  busy: boolean
+  onOpenAssets: (slide: Slide, index: number) => void
+  onAddSlide: () => void
+  onPresent: () => void
+  onMoveSlide: (index: number, direction: -1 | 1) => void
+  onDeleteSlide: (slideId: string) => void
+}) {
+  return (
+    <main className="artifact-mobile-deck-overview min-h-0 flex-1 overflow-y-auto px-4">
+      <div className="mx-auto w-full max-w-3xl">
+        <div className="mb-4 flex items-end justify-between gap-3">
+          <div>
+            <p className="text-foreground text-lg font-semibold">All slides</p>
+            <p className="text-muted-foreground text-sm tabular-nums">
+              {deck.slides.length} slide{deck.slides.length === 1 ? '' : 's'}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={onAddSlide}
+              className="cursor-pointer rounded-full"
+            >
+              <Plus className="size-4" /> Add slide
+            </Button>
+            <Button
+              type="button"
+              disabled={deck.slides.length === 0}
+              onClick={onPresent}
+              className="cursor-pointer rounded-full"
+            >
+              <Play className="size-4" /> Present
+            </Button>
+          </div>
+        </div>
+
+        {deck.slides.length === 0 ? (
+          <div className="border-border bg-card rounded-2xl border p-8 text-center">
+            <p className="font-medium">This deck is empty</p>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Add a slide or ask the assistant to build the deck.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-6">
+            {deck.slides.map((slide, index) => {
+              const imageSrc = findPrimaryImageSrc(slide.bodyHtml)
+              const imageAction = imageSrc ? 'Replace image' : 'Add image'
+              return (
+                <article key={slide.id} className="min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAssets(slide, index)}
+                    className="ring-border bg-card relative block aspect-[16/9] w-full cursor-pointer overflow-hidden rounded-2xl shadow-lg ring-1"
+                    aria-label={`${imageAction} on slide ${index + 1}: ${slide.name}`}
+                  >
+                    <SlideFrame
+                      workspaceId={workspaceId}
+                      deckId={deck.id}
+                      version={slideVersion(slide)}
+                      active={index}
+                      thumb
+                      className="pointer-events-none h-full w-full border-0"
+                      title={`Slide ${index + 1}: ${slide.name}`}
+                    />
+                    <span className="bg-background/75 text-foreground absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums backdrop-blur-xl">
+                      {index + 1}
+                    </span>
+                  </button>
+
+                  <div className="mt-2 flex min-w-0 items-center gap-2 px-1">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-foreground truncate font-medium">
+                        {slide.name}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAssets(slide, index)}
+                        className="text-muted-foreground hover:text-foreground mt-0.5 inline-flex cursor-pointer items-center gap-1.5 text-sm"
+                      >
+                        <ImageIcon className="size-4" /> {imageAction}
+                      </button>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <RailIconButton
+                        title="Move slide up"
+                        disabled={index === 0 || busy}
+                        onClick={() => onMoveSlide(index, -1)}
+                      >
+                        <ChevronUp className="size-4" />
+                      </RailIconButton>
+                      <RailIconButton
+                        title="Move slide down"
+                        disabled={index === deck.slides.length - 1 || busy}
+                        onClick={() => onMoveSlide(index, 1)}
+                      >
+                        <ChevronDown className="size-4" />
+                      </RailIconButton>
+                      <RailIconButton
+                        title="Delete slide"
+                        disabled={busy}
+                        onClick={() => onDeleteSlide(slide.id)}
+                      >
+                        <Trash2 className="size-4" />
+                      </RailIconButton>
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </main>
+  )
+}
+
 function DeckSidebarToggle() {
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar()
   const expanded = isMobile ? openMobile : open
@@ -746,7 +903,9 @@ function EmptyCanvas({
 }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
-      <div className="text-5xl">🎞️</div>
+      <div className="bg-muted text-muted-foreground flex size-14 items-center justify-center rounded-2xl">
+        <PanelsTopLeft className="size-7" />
+      </div>
       <div>
         <p className="text-foreground font-medium">This deck is empty</p>
         <p className="text-muted-foreground mt-1 text-sm">
@@ -1007,11 +1166,11 @@ function AssetsPanel({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/30"
+      className="artifact-assets-overlay fixed inset-0 z-50 flex justify-end bg-black/30"
       onClick={onClose}
     >
       <div
-        className="border-border bg-background flex h-full w-96 flex-col border-l shadow-xl"
+        className="artifact-assets-drawer border-border bg-background flex h-full w-96 flex-col border-l shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="border-border flex items-center justify-between border-b px-4 py-3">
@@ -1387,7 +1546,7 @@ function AssetsPanel({
       {/* Larger preview */}
       {preview ? (
         <div
-          className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black/80 p-8 pb-[calc(var(--chat-safe-padding,0px)+2rem)]"
+          className="artifact-image-preview fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black/80 p-8 pb-[calc(var(--chat-safe-padding,0px)+2rem)]"
           onClick={(e) => {
             e.stopPropagation()
             setPreview(null)

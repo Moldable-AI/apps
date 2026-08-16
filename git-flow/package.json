@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node scripts/moldable-dev.mjs",
     "build": "vite build",
+    "build:mobile": "vite build --config vite.mobile.config.ts",
     "start": "NODE_ENV=production tsx src/server/index.ts",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write . --ignore-path ../../.prettierignore",
@@ -18,8 +19,8 @@
   "author": "",
   "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
-    "@moldable-ai/storage": "^0.1.6",
-    "@moldable-ai/ui": "^0.2.41",
+    "@moldable-ai/storage": "^0.1.7",
+    "@moldable-ai/ui": "^0.2.53",
     "@radix-ui/react-checkbox": "^1.3.3",
     "@radix-ui/react-select": "^2.2.6",
     "@tanstack/react-query": "^5.99.2",
@@ -36,7 +37,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@moldable-ai/typescript-config": "0.1.4",
+    "@moldable-ai/typescript-config": "0.1.5",
     "@tailwindcss/typography": "^0.5.19",
     "@tailwindcss/vite": "^4.2.2",
     "@types/node": "^25.6.0",
@@ -47,7 +48,8 @@
     "tsx": "^4.21.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.4",
-    "@moldable-ai/eslint-config": "0.1.5",
+    "@moldable-ai/eslint-config": "0.1.6",
     "eslint": "^9.39.2"
-  }
+  },
+  "packageManager": "pnpm@10.28.0"
 }

@@ -28,9 +28,15 @@ const EDIT_METHODS =
   'slides.decks.applyTemplate, and slides.deck.publish/unpublish'
 
 async function fetchJson<T>(url: string): Promise<T | null> {
-  const res = await fetch(url)
-  if (!res.ok) return null
-  return res.json() as Promise<T>
+  try {
+    const res = await fetch(url)
+    if (!res.ok) return null
+    return res.json() as Promise<T>
+  } catch {
+    // Chat guidance is an enhancement. A temporary API failure must not turn
+    // into an unhandled rejection that takes down the editor or library.
+    return null
+  }
 }
 
 function templateCatalogSummary(templates: TemplateMeta[]): string {

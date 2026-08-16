@@ -2,8 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
-  AppFrame,
   AppFrameContent,
+  AppShell,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
@@ -14,17 +14,22 @@ import { QueryProvider } from './query-provider'
 
 installMoldableFrameLifecycle()
 
+const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary appName="Plants">
-      <ThemeProvider>
+      <ThemeProvider
+        platform={isMobileWeb ? 'ios' : 'macos'}
+        platformVersion={isMobileWeb ? '26' : '27'}
+      >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppFrame>
+            <AppShell title="Plants">
               <AppFrameContent scrollable={false} chatSafe={false}>
                 <PlantsPage />
               </AppFrameContent>
-            </AppFrame>
+            </AppShell>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

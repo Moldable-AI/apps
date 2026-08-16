@@ -169,7 +169,7 @@ async function main() {
   vite = await createDevServer(server)
 
   server.listen(port, host, () => {
-    console.log(`Daily Affirmations ready at http://${host}:${port}`)
+    console.log(`Affirmations ready at http://${host}:${port}`)
   })
 }
 

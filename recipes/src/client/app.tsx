@@ -9,7 +9,6 @@ import {
   Plus,
   Search,
   Sparkles,
-  Utensils,
   X,
 } from 'lucide-react'
 import {
@@ -29,8 +28,11 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
+  DesktopOnly,
   Input,
+  MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
   ToolbarContent,
@@ -395,15 +397,11 @@ export default function RecipesPage() {
   if (isLoading) {
     return (
       <div className="bg-background flex min-h-screen flex-col">
-        <Toolbar position="top" variant="plain" material="none" />
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div className="flex flex-col items-center gap-4">
-            <Utensils className="text-primary size-10 animate-pulse" />
-            <p className="text-muted-foreground animate-pulse text-sm font-medium">
-              Opening cookbook…
-            </p>
-          </div>
-        </div>
+        <AppHeader
+          title="Recipes"
+          desktop={<Toolbar position="top" variant="plain" material="none" />}
+        />
+        <MoldableLoadingScreen label="Opening cookbook" />
       </div>
     )
   }
@@ -412,36 +410,76 @@ export default function RecipesPage() {
 
   return (
     <div className="bg-background text-foreground flex min-h-0 min-h-screen w-full flex-col">
-      <Toolbar position="top" className="animate-recipe-chrome-in">
-        {openFolder ? (
-          <>
+      <AppHeader
+        title={openFolder?.name ?? 'Recipes'}
+        back={openFolder ? exitFolder : undefined}
+        desktop={false}
+        actions={[
+          {
+            id: 'recipes.new',
+            label: 'New recipe',
+            icon: Plus,
+            onPress: () => openEditor(),
+          },
+          {
+            id: 'recipes.favorites',
+            label: 'Favorites',
+            icon: Heart,
+            onPress: () => {
+              setScope('favorites')
+              setOpenFolderId(null)
+            },
+            placement: 'overflow',
+          },
+          {
+            id: 'recipes.new-folder',
+            label: 'New folder',
+            icon: FolderPlus,
+            onPress: () => setNewFolderOpen(true),
+            placement: 'overflow',
+          },
+        ]}
+        mobileControls={
+          <Input
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder="Search recipes"
+            className="w-full"
+          />
+        }
+      />
+      <DesktopOnly>
+        <Toolbar position="top" className="animate-recipe-chrome-in">
+          {openFolder ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="cursor-pointer"
+                aria-label="Back to all recipes"
+                onClick={exitFolder}
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+              <ToolbarContent>
+                <ToolbarTitle>{openFolder.name}</ToolbarTitle>
+              </ToolbarContent>
+            </>
+          ) : null}
+          <ToolbarActions>
             <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="cursor-pointer"
-              aria-label="Back to all recipes"
-              onClick={exitFolder}
+              onClick={() => openEditor()}
+              className="cursor-pointer rounded-full px-5"
             >
-              <ArrowLeft className="size-4" />
+              <Plus className="mr-1.5 size-4" />
+              New recipe
             </Button>
-            <ToolbarContent>
-              <ToolbarTitle>{openFolder.name}</ToolbarTitle>
-            </ToolbarContent>
-          </>
-        ) : null}
-        <ToolbarActions>
-          <Button
-            onClick={() => openEditor()}
-            className="cursor-pointer rounded-full px-5"
-          >
-            <Plus className="mr-1.5 size-4" />
-            New recipe
-          </Button>
-        </ToolbarActions>
-      </Toolbar>
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
 
-      <div className="border-border/70 bg-background/80 z-10 border-b backdrop-blur-xl">
+      <div className="recipes-filter-bar border-border/70 bg-background/80 z-10 border-b backdrop-blur-xl">
         <div className="animate-recipe-chrome-in mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-6 py-3">
           <div className="relative min-w-[200px] flex-1">
             <Search className="text-muted-foreground pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2" />
@@ -515,8 +553,22 @@ export default function RecipesPage() {
       </div>
 
       {/* Body */}
-      <main className="min-h-0 flex-1">
+      <main className="recipes-library-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-6xl px-6 pb-[var(--chat-safe-padding)] pt-8">
+          {!openFolder && !emptyLibrary && (
+            <div className="recipes-library-intro animate-recipe-chrome-in mb-7 flex items-end justify-between gap-6">
+              <div>
+                <p className="text-muted-foreground text-sm">Your cookbook</p>
+                <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+                  {scope === 'favorites' ? 'Favorites' : 'All recipes'}
+                </h1>
+              </div>
+              <p className="text-muted-foreground mb-0.5 text-sm">
+                {scope === 'favorites' ? favoritesCount : liveRecipes.length}{' '}
+                {scope === 'favorites' ? 'saved' : 'recipes'}
+              </p>
+            </div>
+          )}
           {/* Folder context */}
           {openFolder && (
             <div className="animate-recipe-chrome-in mb-6">
@@ -564,7 +616,7 @@ export default function RecipesPage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="recipe-grid grid">
               {showFolders &&
                 folders.map((folder, i) => (
                   <FolderCard

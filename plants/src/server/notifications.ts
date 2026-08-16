@@ -18,6 +18,7 @@ export function plantNotificationSchedules(
       (plant) =>
         !plant.isDeleted &&
         plant.ownershipStatus !== 'wishlist' &&
+        plant.lifeStatus !== 'deceased' &&
         Number.isInteger(plant.waterIntervalDays) &&
         (plant.waterIntervalDays ?? 0) > 0,
     )

@@ -27,6 +27,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
+  AppHeader,
   Button,
   Command,
   CommandEmpty,
@@ -34,6 +35,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  DesktopOnly,
   Dialog,
   DialogClose,
   DialogContent,
@@ -182,35 +184,52 @@ export function EmailView({
         closing ? 'emails-reader-pop-out' : 'emails-reader-pop-in',
       )}
     >
-      <Toolbar position="top" variant="plain" material="none" className="px-4">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onBack}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs"
-          title="Back to inbox"
-        >
-          <ArrowLeft className="size-3.5" />
-          <span>{folder.label}</span>
-        </Button>
-        <ToolbarActions className="gap-2">
-          <div className="flex items-center gap-1">
-            <ReaderNavButton
-              label="Previous email"
-              icon={ChevronLeft}
-              disabled={!canGoPrevious}
-              onClick={onPrevious}
-            />
-            <ReaderNavButton
-              label="Next email"
-              icon={ChevronRight}
-              disabled={!canGoNext}
-              onClick={onNext}
-            />
-          </div>
-          {hasHtml ? (
-            <div className="bg-muted flex h-9 items-center gap-0.5 rounded-full p-0.5">
+      <AppHeader
+        title={display.subject || 'Message'}
+        back={onBack}
+        desktop={false}
+        presentation="document"
+        actions={[
+          {
+            id: 'mail.star',
+            icon: Star,
+            label: display.starred ? 'Unstar' : 'Star',
+            onPress: onToggleStar,
+          },
+          {
+            id: 'mail.previous',
+            icon: ChevronLeft,
+            label: 'Previous email',
+            placement: 'overflow',
+            disabled: !canGoPrevious,
+            onPress: onPrevious,
+          },
+          {
+            id: 'mail.next',
+            icon: ChevronRight,
+            label: 'Next email',
+            placement: 'overflow',
+            disabled: !canGoNext,
+            onPress: onNext,
+          },
+          {
+            id: 'mail.read',
+            icon: Mail,
+            label: display.unread ? 'Mark as read' : 'Mark as unread',
+            placement: 'overflow',
+            onPress: onToggleRead,
+          },
+          {
+            id: 'mail.trash',
+            icon: Trash2,
+            label: 'Move to trash',
+            placement: 'overflow',
+            onPress: onTrash,
+          },
+        ]}
+        mobileControls={
+          hasHtml ? (
+            <div className="bg-muted flex items-center gap-1 rounded-full p-1">
               <ChromeButton
                 active={mode === 'rendered'}
                 icon={Sparkle}
@@ -224,75 +243,127 @@ export function EmailView({
                 onClick={() => setMode('plain')}
               />
             </div>
-          ) : null}
-
-          <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
-                    aria-label="More actions"
-                  >
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                <p>More actions</p>
-              </TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuItem
-                className="cursor-pointer"
-                onClick={onToggleRead}
-              >
-                <Mail className="mr-2 size-4" />
-                {display.unread ? 'Mark as read' : 'Mark as unread'}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="cursor-pointer"
-                onClick={onToggleStar}
-              >
-                <Star
-                  className={cn(
-                    'mr-2 size-4',
-                    display.starred && 'text-warning fill-current',
-                  )}
+          ) : undefined
+        }
+      />
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="px-4"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onBack}
+            className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs"
+            title="Back to inbox"
+          >
+            <ArrowLeft className="size-3.5" />
+            <span>{folder.label}</span>
+          </Button>
+          <ToolbarActions className="gap-2">
+            <div className="flex items-center gap-1">
+              <ReaderNavButton
+                label="Previous email"
+                icon={ChevronLeft}
+                disabled={!canGoPrevious}
+                onClick={onPrevious}
+              />
+              <ReaderNavButton
+                label="Next email"
+                icon={ChevronRight}
+                disabled={!canGoNext}
+                onClick={onNext}
+              />
+            </div>
+            {hasHtml ? (
+              <div className="bg-muted flex h-9 items-center gap-0.5 rounded-full p-0.5">
+                <ChromeButton
+                  active={mode === 'rendered'}
+                  icon={Sparkle}
+                  label="Rendered"
+                  onClick={() => setMode('rendered')}
                 />
-                {display.starred ? 'Unstar' : 'Star'}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="cursor-pointer"
-                onClick={onMarkImportant}
-              >
-                <Sparkle className="mr-2 size-4" />
-                {display.important ? 'Remove importance' : 'Mark important'}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                className="cursor-pointer"
-                onClick={onToggleSpam}
-              >
-                <Ban className="mr-2 size-4" />
-                {isSpam ? 'Mark as not spam' : 'Mark as spam'}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive cursor-pointer"
-                onClick={onTrash}
-              >
-                <Trash2 className="mr-2 size-4" />
-                Move to trash
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </ToolbarActions>
-      </Toolbar>
+                <ChromeButton
+                  active={mode === 'plain'}
+                  icon={Type}
+                  label="Plain"
+                  onClick={() => setMode('plain')}
+                />
+              </div>
+            ) : null}
 
-      <ScrollArea className="min-h-0 flex-1">
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
+                      aria-label="More actions"
+                    >
+                      <MoreHorizontal className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  <p>More actions</p>
+                </TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={onToggleRead}
+                >
+                  <Mail className="mr-2 size-4" />
+                  {display.unread ? 'Mark as read' : 'Mark as unread'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={onToggleStar}
+                >
+                  <Star
+                    className={cn(
+                      'mr-2 size-4',
+                      display.starred && 'text-warning fill-current',
+                    )}
+                  />
+                  {display.starred ? 'Unstar' : 'Star'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={onMarkImportant}
+                >
+                  <Sparkle className="mr-2 size-4" />
+                  {display.important ? 'Remove importance' : 'Mark important'}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={onToggleSpam}
+                >
+                  <Ban className="mr-2 size-4" />
+                  {isSpam ? 'Mark as not spam' : 'Mark as spam'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-destructive focus:text-destructive cursor-pointer"
+                  onClick={onTrash}
+                >
+                  <Trash2 className="mr-2 size-4" />
+                  Move to trash
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
+
+      <ScrollArea className="emails-reader-scroll min-h-0 flex-1">
         <div className="px-6 pb-[calc(var(--chat-safe-padding,0px)+8rem)] pt-8 sm:px-10 lg:px-16">
           <div className="mx-auto min-h-full w-full max-w-[44rem]">
             <h1 className="emails-serif text-foreground text-3xl leading-tight sm:text-[2.4rem]">

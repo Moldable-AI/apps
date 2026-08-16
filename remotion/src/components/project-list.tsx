@@ -11,6 +11,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
   Card,
   CardContent,
@@ -107,19 +108,31 @@ export function ProjectList({
 
   return (
     <div className="flex h-full flex-col">
-      <Toolbar position="top">
-        <ToolbarContent>
-          <ToolbarTitle>Projects</ToolbarTitle>
-        </ToolbarContent>
-        <ToolbarActions>
-          <Button size="sm" onClick={() => setShowCreateDialog(true)}>
-            <Plus className="mr-1 h-4 w-4" />
-            New
-          </Button>
-        </ToolbarActions>
-      </Toolbar>
+      <AppHeader
+        title="Projects"
+        actions={[
+          {
+            label: 'New project',
+            icon: Plus,
+            onPress: () => setShowCreateDialog(true),
+          },
+        ]}
+        desktop={
+          <Toolbar position="top">
+            <ToolbarContent>
+              <ToolbarTitle>Projects</ToolbarTitle>
+            </ToolbarContent>
+            <ToolbarActions>
+              <Button size="sm" onClick={() => setShowCreateDialog(true)}>
+                <Plus className="mr-1 h-4 w-4" />
+                New
+              </Button>
+            </ToolbarActions>
+          </Toolbar>
+        }
+      />
 
-      <div className="flex-1 space-y-2 overflow-y-auto p-4">
+      <div className="remotion-project-list flex-1 space-y-2 overflow-y-auto p-4">
         {isLoading ? (
           <div className="text-muted-foreground py-8 text-center text-sm">
             Loading projects...

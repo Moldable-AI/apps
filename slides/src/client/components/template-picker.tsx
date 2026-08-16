@@ -152,7 +152,7 @@ export function TemplatePicker({
       onClick={onClose}
     >
       <div
-        className="bg-background border-border flex max-h-[calc(100dvh-var(--chat-safe-padding,0px)-3rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
+        className="bg-background border-border flex h-[calc(100dvh-var(--chat-safe-padding,0px)-3rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {previewTemplate ? (

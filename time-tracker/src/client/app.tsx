@@ -4,9 +4,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, ChevronLeft, ChevronRight, List } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AppFrame,
   AppFrameContent,
+  AppHeader,
+  AppShell,
   Button,
+  ResponsiveLayout,
   ScrollArea,
   SegmentedControl,
   SegmentedControlItem,
@@ -208,20 +210,38 @@ export default function HomePage() {
   }, [queryClient, workspaceId, consumeUiIntent])
 
   return (
-    <AppFrame>
+    <AppShell title="Time Tracker">
       {/* Unified native titlebar with the primary timer controls. */}
-      <Toolbar position="top" className="gap-4 px-6">
-        <ToolbarGroup className="min-w-0 flex-[0_1_48rem] gap-4">
-          <Timer
-            onNewProject={() => setShowNewProject(true)}
-            onManageProjects={openProjectManager}
-          />
-        </ToolbarGroup>
-        <div className="min-w-8 flex-1" aria-hidden="true" />
-        <ToolbarActions>
-          <ExportDialog />
-        </ToolbarActions>
-      </Toolbar>
+      <AppHeader
+        title="Time Tracker"
+        desktop={
+          <Toolbar
+            position="top"
+            className="time-tracker-primary-toolbar gap-4 px-6"
+          >
+            <ToolbarGroup className="min-w-0 flex-[0_1_48rem] gap-4">
+              <Timer
+                onNewProject={() => setShowNewProject(true)}
+                onManageProjects={openProjectManager}
+              />
+            </ToolbarGroup>
+            <div className="min-w-8 flex-1" aria-hidden="true" />
+            <ToolbarActions>
+              <ExportDialog />
+            </ToolbarActions>
+          </Toolbar>
+        }
+        mobileControls={
+          <div className="time-tracker-mobile-primary-controls flex w-full items-center gap-2">
+            <Timer
+              compact
+              onNewProject={() => setShowNewProject(true)}
+              onManageProjects={openProjectManager}
+            />
+            <ExportDialog compactTrigger />
+          </div>
+        }
+      />
 
       {/* New Project Dialog */}
       <NewProjectDialog
@@ -253,44 +273,81 @@ export default function HomePage() {
           {/* Main area */}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {/* View controls */}
-            <Toolbar className="justify-between px-6 py-3">
-              <div className="flex items-center gap-2">
-                {/* Week navigation */}
-                <Button variant="ghost" size="icon" onClick={goToPrevWeek}>
-                  <ChevronLeft className="size-4" />
-                </Button>
-                <span className="min-w-[180px] text-center text-sm font-medium">
-                  {format(currentWeek, 'MMM d')} –{' '}
-                  {format(weekEnd, 'MMM d, yyyy')}
-                </span>
-                <Button variant="ghost" size="icon" onClick={goToNextWeek}>
-                  <ChevronRight className="size-4" />
-                </Button>
-                <Button variant="outline" size="sm" onClick={goToToday}>
-                  Today
-                </Button>
-              </div>
+            <ResponsiveLayout
+              desktop={
+                <Toolbar className="time-tracker-view-toolbar justify-between px-6 py-3">
+                  <div className="flex items-center gap-2">
+                    {/* Week navigation */}
+                    <Button variant="ghost" size="icon" onClick={goToPrevWeek}>
+                      <ChevronLeft className="size-4" />
+                    </Button>
+                    <span className="min-w-[180px] text-center text-sm font-medium">
+                      {format(currentWeek, 'MMM d')} –{' '}
+                      {format(weekEnd, 'MMM d, yyyy')}
+                    </span>
+                    <Button variant="ghost" size="icon" onClick={goToNextWeek}>
+                      <ChevronRight className="size-4" />
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={goToToday}>
+                      Today
+                    </Button>
+                  </div>
 
-              {/* View toggle */}
-              <SegmentedControl
-                aria-label="Time entry view"
-                value={viewMode}
-                onValueChange={(value) => selectViewMode(value as ViewMode)}
-              >
-                <SegmentedControlItem value="list">
-                  <List className="size-4" />
-                  List
-                </SegmentedControlItem>
-                <SegmentedControlItem value="calendar">
-                  <CalendarDays className="size-4" />
-                  Week
-                </SegmentedControlItem>
-              </SegmentedControl>
-            </Toolbar>
+                  {/* View toggle */}
+                  <SegmentedControl
+                    aria-label="Time entry view"
+                    value={viewMode}
+                    onValueChange={(value) => selectViewMode(value as ViewMode)}
+                  >
+                    <SegmentedControlItem value="list">
+                      <List className="size-4" />
+                      List
+                    </SegmentedControlItem>
+                    <SegmentedControlItem value="calendar">
+                      <CalendarDays className="size-4" />
+                      Week
+                    </SegmentedControlItem>
+                  </SegmentedControl>
+                </Toolbar>
+              }
+              mobile={
+                <div className="time-tracker-view-toolbar flex flex-col gap-3 px-4 py-3">
+                  <div className="flex items-center justify-between gap-1">
+                    <Button variant="ghost" size="icon" onClick={goToPrevWeek}>
+                      <ChevronLeft className="size-4" />
+                    </Button>
+                    <span className="min-w-0 text-center text-sm font-medium">
+                      {format(currentWeek, 'MMM d')} –{' '}
+                      {format(weekEnd, 'MMM d, yyyy')}
+                    </span>
+                    <Button variant="ghost" size="icon" onClick={goToNextWeek}>
+                      <ChevronRight className="size-4" />
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={goToToday}>
+                      Today
+                    </Button>
+                  </div>
+                  <SegmentedControl
+                    aria-label="Time entry view"
+                    value={viewMode}
+                    onValueChange={(value) => selectViewMode(value as ViewMode)}
+                  >
+                    <SegmentedControlItem value="list">
+                      <List className="size-4" />
+                      List
+                    </SegmentedControlItem>
+                    <SegmentedControlItem value="calendar">
+                      <CalendarDays className="size-4" />
+                      Week
+                    </SegmentedControlItem>
+                  </SegmentedControl>
+                </div>
+              }
+            />
 
             {/* Content area */}
             <ScrollArea className="min-h-0 flex-1">
-              <div className="p-6 pb-[var(--chat-safe-padding)]">
+              <div className="time-tracker-content p-6 pb-[var(--chat-safe-padding)]">
                 {viewMode === 'calendar' && (
                   <div className="mb-6">
                     <WeekCalendar
@@ -318,6 +375,6 @@ export default function HomePage() {
           </div>
         </div>
       </AppFrameContent>
-    </AppFrame>
+    </AppShell>
   )
 }

@@ -41,6 +41,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   type AppCommand,
+  AppHeader,
   Button,
   Dialog,
   DialogContent,
@@ -63,6 +64,7 @@ import {
   useMoldableAppCommands,
   useMoldableCommands,
   useMoldableNavigationPop,
+  useMoldablePlatform,
   useWorkspace,
 } from '@moldable-ai/ui'
 import { parseJson } from './lib/api'
@@ -657,7 +659,7 @@ function WorldsView({
   const recentGenerated = generated.slice(0, 6)
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-8">
+    <div className="microscope-mobile-scroll min-h-0 flex-1 overflow-y-auto px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-8">
       <div className="mx-auto w-full max-w-5xl">
         <div className="mb-7 flex items-center gap-2">
           <div className="bg-muted/40 focus-within:bg-muted/60 relative flex-1 rounded-full transition-colors">
@@ -826,7 +828,7 @@ function WorldView({
         </ToolbarActions>
       </Toolbar>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-6">
+      <div className="microscope-mobile-scroll min-h-0 flex-1 overflow-y-auto px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-6">
         <div className="mx-auto w-full max-w-5xl">
           {inWorld.length === 0 ? (
             <div className="border-border/60 mt-6 rounded-xl border border-dashed p-10 text-center">
@@ -933,8 +935,9 @@ function SpecimenView({
   deleting?: boolean
   canceling?: boolean
 }) {
+  const isMobileWeb = useMoldablePlatform() === 'mobileWeb'
   const [viewMode, setViewMode] = useState<'2d' | '3d'>('3d')
-  const [inspectorOpen, setInspectorOpen] = useState(true)
+  const [inspectorOpen, setInspectorOpen] = useState(!isMobileWeb)
   const [lightingOpen, setLightingOpen] = useState(false)
   const [lighting, setLighting] = useState<SceneLighting>(
     DEFAULT_SCENE_LIGHTING,
@@ -1000,9 +1003,9 @@ function SpecimenView({
   }, [viewMode])
 
   useEffect(() => {
-    setInspectorOpen(true)
+    setInspectorOpen(!isMobileWeb)
     setLightingOpen(false)
-  }, [exploration.id])
+  }, [exploration.id, isMobileWeb])
 
   useEffect(() => {
     if (!generatedId) {
@@ -1397,7 +1400,7 @@ function SpecimenView({
 
       <div
         className={cn(
-          'border-border/45 bg-background/58 shadow-foreground/10 absolute right-0 top-0 z-30 flex h-full flex-col border-l shadow-2xl backdrop-blur-2xl backdrop-saturate-150 transition-transform duration-300 ease-out',
+          'microscope-inspector border-border/45 bg-background/58 shadow-foreground/10 absolute right-0 top-0 z-30 flex h-full flex-col border-l shadow-2xl backdrop-blur-2xl backdrop-saturate-150 transition-transform duration-300 ease-out',
           sidePanelOpen ? 'translate-x-0' : 'translate-x-full',
         )}
         style={{ width: INSPECTOR_WIDTH }}
@@ -1496,7 +1499,7 @@ function LightingPanel({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-5">
+      <div className="microscope-mobile-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-5">
         <div className="space-y-5">
           <LightingSlider
             label="Brightness"
@@ -1900,7 +1903,7 @@ function Inspector({
       </div>
       {generated ? (
         <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
-          <DialogContent className="top-[calc((100dvh-var(--chat-safe-padding,0px))/2)] flex h-[min(32rem,calc(100dvh-var(--chat-safe-padding,0px)-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-sm">
+          <DialogContent className="flex h-[min(32rem,calc(100dvh-var(--chat-safe-padding,0px)-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-sm">
             <DialogHeader className="shrink-0 px-5 pb-3 pt-5">
               <DialogTitle>Move exploration</DialogTitle>
             </DialogHeader>
@@ -1967,7 +1970,7 @@ function Inspector({
           </AlertDialogContent>
         </AlertDialog>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-2">
+      <div className="microscope-mobile-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-2">
         <p className="text-foreground/90 text-[13px] leading-6">
           {exploration.description}
         </p>
@@ -2098,7 +2101,7 @@ function GenerateDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-[calc((100dvh-var(--chat-safe-padding,0px))/2)] flex max-h-[calc(100dvh-var(--chat-safe-padding,0px)-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+      <DialogContent className="flex max-h-[calc(100dvh-var(--chat-safe-padding,0px)-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="px-5 pb-3 pr-12 pt-5">
           <DialogTitle className="text-base font-semibold">
             Generate exploration
@@ -3361,6 +3364,41 @@ export function App() {
 
   return (
     <div className="bg-background text-foreground flex h-full min-h-0 overflow-hidden">
+      <AppHeader
+        title={
+          view === 'specimen' && selected
+            ? selected.title
+            : view === 'world' && activeCategory
+              ? activeCategory.name
+              : 'Microscope'
+        }
+        back={
+          view === 'specimen'
+            ? () =>
+                activeCategoryId
+                  ? goWorld(activeCategoryId, 'pop')
+                  : goWorlds('pop')
+            : view === 'world'
+              ? () => goWorlds('pop')
+              : undefined
+        }
+        desktop={false}
+        actions={[
+          {
+            id: 'microscope.generate',
+            label: 'Generate exploration',
+            icon: Plus,
+            onPress: openGenerate,
+          },
+          {
+            id: 'microscope.settings',
+            label: 'Settings',
+            icon: Settings,
+            onPress: () => setSettingsOpen(true),
+            placement: 'overflow',
+          },
+        ]}
+      />
       {view === 'worlds' ? (
         <ViewShell direction={direction} keyId="worlds">
           <WorldsView
@@ -3481,7 +3519,9 @@ export function App() {
         providerPending={settingsMutation.isPending}
       />
       {view !== 'specimen' ? (
-        <FloatingSettingsButton onClick={() => setSettingsOpen(true)} />
+        <div className="microscope-floating-settings">
+          <FloatingSettingsButton onClick={() => setSettingsOpen(true)} />
+        </div>
       ) : null}
       <GenerationsDock
         items={visibleDockExplorations}

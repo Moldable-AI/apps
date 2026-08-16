@@ -1,7 +1,7 @@
 /* eslint-disable react/no-unknown-property */
 import { OrbitControls, RoundedBox, useGLTF } from '@react-three/drei'
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber'
-import { ImageOff, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
+import { ImageOff, Loader2, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import {
   Component,
   type ReactNode,
@@ -50,6 +50,7 @@ type ModelLoadBoundaryProps = {
   children: ReactNode
   fallback: ReactNode
   resetKey: string
+  onError?: () => void
 }
 
 type ModelLoadBoundaryState = {
@@ -78,6 +79,10 @@ class ModelLoadBoundary extends Component<
       return { hasError: false, resetKey: props.resetKey }
     }
     return null
+  }
+
+  componentDidCatch() {
+    this.props.onError?.()
   }
 
   render() {
@@ -756,7 +761,8 @@ function SceneContents({
   showGround = true,
   viewMode,
   lighting,
-}: SceneViewerProps) {
+  onModelReady,
+}: SceneViewerProps & { onModelReady?: () => void }) {
   const modelUrl =
     exploration.source === 'generated' &&
     exploration.status === 'ready' &&
@@ -764,6 +770,10 @@ function SceneContents({
       ? exploration.modelUrl
       : null
   const hasRealModel = viewMode === '3d' && modelUrl
+
+  useEffect(() => {
+    if (hasRealModel) onModelReady?.()
+  }, [hasRealModel, modelUrl, onModelReady])
   const brightness = clamp(lighting?.brightness ?? 1.15, 0.45, 2.4)
   const direction = clamp(lighting?.direction ?? 0.2, -1, 1)
   const height = clamp(lighting?.height ?? 0.65, 0, 1)
@@ -1089,6 +1099,15 @@ export function SceneViewer(props: SceneViewerProps) {
     props.viewMode,
     modelUrl ?? imageUrl ?? props.exploration.model.kind,
   ].join(':')
+  const [modelReady, setModelReady] = useState(false)
+
+  useEffect(() => {
+    setModelReady(false)
+  }, [sceneKey])
+
+  const handleModelReady = useCallback(() => {
+    setModelReady(true)
+  }, [])
 
   if (props.viewMode === '2d' && imageUrl) {
     return <ZoomableImage imageUrl={imageUrl} fallbackUrl={fallbackImageUrl} />
@@ -1104,39 +1123,50 @@ export function SceneViewer(props: SceneViewerProps) {
   }
 
   return (
-    <ModelLoadBoundary
-      resetKey={sceneKey}
-      fallback={
-        imageUrl ? (
-          <ZoomableImage imageUrl={imageUrl} fallbackUrl={fallbackImageUrl} />
-        ) : (
-          <GeneratingAsciiScene />
-        )
-      }
-    >
-      <Canvas
-        key={sceneKey}
-        camera={{
-          position: props.cameraPosition ?? [0, 0.35, 5.2],
-          fov: props.cameraFov ?? 42,
-          near: 0.02,
-        }}
-        dpr={[1, 2]}
-        gl={{
-          antialias: true,
-          alpha: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: clamp(
-            props.lighting?.brightness ?? 1.15,
-            0.8,
-            1.8,
-          ),
-        }}
+    <div className="relative h-full w-full">
+      <ModelLoadBoundary
+        resetKey={sceneKey}
+        onError={handleModelReady}
+        fallback={
+          imageUrl ? (
+            <ZoomableImage imageUrl={imageUrl} fallbackUrl={fallbackImageUrl} />
+          ) : (
+            <GeneratingAsciiScene />
+          )
+        }
       >
-        <Suspense fallback={null}>
-          <SceneContents {...props} />
-        </Suspense>
-      </Canvas>
-    </ModelLoadBoundary>
+        <Canvas
+          key={sceneKey}
+          camera={{
+            position: props.cameraPosition ?? [0, 0.35, 5.2],
+            fov: props.cameraFov ?? 42,
+            near: 0.02,
+          }}
+          dpr={[1, 2]}
+          gl={{
+            antialias: true,
+            alpha: true,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: clamp(
+              props.lighting?.brightness ?? 1.15,
+              0.8,
+              1.8,
+            ),
+          }}
+        >
+          <Suspense fallback={null}>
+            <SceneContents {...props} onModelReady={handleModelReady} />
+          </Suspense>
+        </Canvas>
+      </ModelLoadBoundary>
+      {!modelReady ? (
+        <div className="bg-background/35 pointer-events-none absolute inset-0 flex items-center justify-center backdrop-blur-[2px]">
+          <div className="border-border/70 bg-background/90 text-foreground flex items-center gap-3 rounded-full border px-4 py-2.5 text-sm shadow-xl backdrop-blur-xl">
+            <Loader2 className="text-primary size-5 animate-spin" />
+            <span>Downloading 3D model…</span>
+          </div>
+        </div>
+      ) : null}
+    </div>
   )
 }

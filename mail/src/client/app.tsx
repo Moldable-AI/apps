@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import {
-  FormEvent,
+  type FormEvent,
   useCallback,
   useEffect,
   useMemo,
@@ -26,8 +26,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   type AppCommand,
+  AppHeader,
   Button,
+  DesktopOnly,
   Input,
+  MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
   ToolbarContent,
@@ -1345,8 +1348,8 @@ export function App() {
 
   if (statusQuery.isLoading) {
     return (
-      <div className="bg-background text-foreground flex h-full min-h-0 items-center justify-center">
-        <Loader2 className="text-muted-foreground size-5 animate-spin" />
+      <div className="bg-background text-foreground flex h-full min-h-0">
+        <MoldableLoadingScreen label="Loading Mail" />
       </div>
     )
   }
@@ -1670,63 +1673,100 @@ function InboxHeader({
   onClearSearch,
 }: InboxHeaderProps) {
   return (
-    <div className="shrink-0">
-      <Toolbar position="top" variant="plain" material="none" className="px-5">
-        <div className="mx-auto flex w-full max-w-[44rem] items-center gap-4">
-          <ToolbarContent>
-            <ToolbarTitle className="emails-serif text-xl">Inbox</ToolbarTitle>
-            <ToolbarDescription>{account}</ToolbarDescription>
-          </ToolbarContent>
-          <ToolbarActions>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
-                  onClick={onRefresh}
-                  aria-label="Refresh"
-                >
-                  <RefreshCcw
-                    className={cn('size-4', refreshing && 'animate-spin')}
-                  />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                <p>Refresh</p>
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
-                  disabled={disconnecting}
-                  onClick={onDisconnect}
-                  aria-label="Disconnect Gmail"
-                >
-                  <LogOut className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                <p>Disconnect Gmail</p>
-              </TooltipContent>
-            </Tooltip>
-            <Button
-              type="button"
-              size="sm"
-              className="ml-1 h-9 cursor-pointer gap-1.5 rounded-full px-3.5 text-sm font-medium"
-              onClick={onCompose}
-            >
-              <PenLine className="size-4" />
-              <span className="hidden sm:inline">Compose</span>
-            </Button>
-          </ToolbarActions>
-        </div>
-      </Toolbar>
+    <div className="emails-inbox-header shrink-0">
+      <AppHeader
+        title="Inbox"
+        description={account}
+        desktop={false}
+        actions={[
+          {
+            id: 'mail.compose',
+            icon: PenLine,
+            label: 'Compose',
+            onPress: onCompose,
+          },
+          {
+            id: 'mail.refresh',
+            icon: RefreshCcw,
+            label: 'Refresh',
+            placement: 'overflow',
+            onPress: onRefresh,
+          },
+          {
+            id: 'mail.disconnect',
+            icon: LogOut,
+            label: 'Disconnect Gmail',
+            placement: 'overflow',
+            disabled: disconnecting,
+            onPress: onDisconnect,
+          },
+        ]}
+      />
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="px-5"
+        >
+          <div className="mx-auto flex w-full max-w-[44rem] items-center gap-4">
+            <ToolbarContent>
+              <ToolbarTitle className="emails-serif text-xl">
+                Inbox
+              </ToolbarTitle>
+              <ToolbarDescription>{account}</ToolbarDescription>
+            </ToolbarContent>
+            <ToolbarActions>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
+                    onClick={onRefresh}
+                    aria-label="Refresh"
+                  >
+                    <RefreshCcw
+                      className={cn('size-4', refreshing && 'animate-spin')}
+                    />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  <p>Refresh</p>
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
+                    disabled={disconnecting}
+                    onClick={onDisconnect}
+                    aria-label="Disconnect Gmail"
+                  >
+                    <LogOut className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  <p>Disconnect Gmail</p>
+                </TooltipContent>
+              </Tooltip>
+              <Button
+                type="button"
+                size="sm"
+                className="ml-1 h-9 cursor-pointer gap-1.5 rounded-full px-3.5 text-sm font-medium"
+                onClick={onCompose}
+              >
+                <PenLine className="size-4" />
+                <span className="hidden sm:inline">Compose</span>
+              </Button>
+            </ToolbarActions>
+          </div>
+        </Toolbar>
+      </DesktopOnly>
 
       <div className="px-5 pb-2 pt-3">
         <div className="mx-auto w-full max-w-[44rem]">

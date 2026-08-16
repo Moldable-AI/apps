@@ -10,6 +10,9 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AppHeader,
+  DesktopOnly,
+  MoldableLoadingScreen,
   Progress,
   Spinner,
   Toolbar,
@@ -1655,9 +1658,7 @@ export function ReaderView({
         style={{ backgroundColor: theme.bg, color: theme.fg }}
       >
         <Toolbar position="top" variant="plain" material="none" />
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <Spinner className="size-6" />
-        </div>
+        <MoldableLoadingScreen label="Loading book" />
       </div>
     )
   }
@@ -1711,81 +1712,122 @@ export function ReaderView({
         className="flex h-full min-h-0 flex-col overflow-hidden"
         style={{ backgroundColor: theme.bg, color: theme.fg }}
       >
+        <AppHeader
+          title={book.title}
+          nativeTitle={book.title}
+          description={chapter?.title ?? chapters[chapterIndex]?.title ?? ''}
+          back={onClose}
+          desktop={false}
+          actions={[
+            {
+              id: 'reader.contents',
+              label: 'Contents',
+              icon: List,
+              onPress: () => setTocOpen(true),
+            },
+            {
+              id: 'reader.search',
+              label: 'Search book',
+              icon: SearchIcon,
+              onPress: () => setSearchOpen(true),
+            },
+            {
+              id: 'reader.typography',
+              label: 'Typography',
+              icon: Type,
+              onPress: () => setTypoOpen(true),
+              placement: 'overflow',
+            },
+            {
+              id: 'reader.speed',
+              label: 'Speed read',
+              icon: Zap,
+              onPress: handleOpenSpeedReader,
+              placement: 'overflow',
+            },
+          ]}
+        />
         {/* Top bar */}
-        <Toolbar
-          position="top"
-          variant="plain"
-          material="none"
-          className="gap-3"
-          style={{ borderBottom: `1px solid ${theme.muted}22` }}
-        >
-          <ChromeButton label="Back to library" theme={theme} onClick={onClose}>
-            <ChevronLeft className="size-5" aria-hidden />
-          </ChromeButton>
-          <ToolbarContent>
-            <ToolbarTitle>{book.title}</ToolbarTitle>
-            <ToolbarDescription style={{ color: theme.muted }}>
-              {chapter?.title ?? chapters[chapterIndex]?.title ?? ''}
-            </ToolbarDescription>
-          </ToolbarContent>
-          <ToolbarActions>
-            {searchHistory.length > 0 ? (
+        <DesktopOnly>
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            className="gap-3"
+            style={{ borderBottom: `1px solid ${theme.muted}22` }}
+          >
+            <ChromeButton
+              label="Back to library"
+              theme={theme}
+              onClick={onClose}
+            >
+              <ChevronLeft className="size-5" aria-hidden />
+            </ChromeButton>
+            <ToolbarContent>
+              <ToolbarTitle>{book.title}</ToolbarTitle>
+              <ToolbarDescription style={{ color: theme.muted }}>
+                {chapter?.title ?? chapters[chapterIndex]?.title ?? ''}
+              </ToolbarDescription>
+            </ToolbarContent>
+            <ToolbarActions>
+              {searchHistory.length > 0 ? (
+                <ChromeButton
+                  label={
+                    searchHistory.length === 1
+                      ? 'Back to previous spot'
+                      : `Back ${searchHistory.length} search jumps`
+                  }
+                  theme={theme}
+                  onClick={restoreSearchReturnPoint}
+                >
+                  <span className="relative flex size-5 items-center justify-center">
+                    <Undo2 className="size-5" aria-hidden />
+                    {searchHistory.length > 1 ? (
+                      <span
+                        className="absolute -right-1.5 -top-1.5 flex size-3.5 items-center justify-center rounded-full text-[9px] font-medium leading-none"
+                        style={{
+                          color: theme.bg,
+                          backgroundColor: theme.fg,
+                        }}
+                        aria-hidden
+                      >
+                        {Math.min(9, searchHistory.length)}
+                      </span>
+                    ) : null}
+                  </span>
+                </ChromeButton>
+              ) : null}
               <ChromeButton
-                label={
-                  searchHistory.length === 1
-                    ? 'Back to previous spot'
-                    : `Back ${searchHistory.length} search jumps`
-                }
+                label="Contents"
                 theme={theme}
-                onClick={restoreSearchReturnPoint}
+                onClick={() => setTocOpen(true)}
               >
-                <span className="relative flex size-5 items-center justify-center">
-                  <Undo2 className="size-5" aria-hidden />
-                  {searchHistory.length > 1 ? (
-                    <span
-                      className="absolute -right-1.5 -top-1.5 flex size-3.5 items-center justify-center rounded-full text-[9px] font-medium leading-none"
-                      style={{
-                        color: theme.bg,
-                        backgroundColor: theme.fg,
-                      }}
-                      aria-hidden
-                    >
-                      {Math.min(9, searchHistory.length)}
-                    </span>
-                  ) : null}
-                </span>
+                <List className="size-5" aria-hidden />
               </ChromeButton>
-            ) : null}
-            <ChromeButton
-              label="Contents"
-              theme={theme}
-              onClick={() => setTocOpen(true)}
-            >
-              <List className="size-5" aria-hidden />
-            </ChromeButton>
-            <ChromeButton
-              label="Search book"
-              theme={theme}
-              onClick={() => setSearchOpen(true)}
-            >
-              <SearchIcon className="size-5" aria-hidden />
-            </ChromeButton>
-            <ChromeButton
-              label="Typography"
-              theme={theme}
-              onClick={() => setTypoOpen(true)}
-            >
-              <Type className="size-5" aria-hidden />
-            </ChromeButton>
-            <ChromeButton
-              label="Speed read"
-              theme={theme}
-              onClick={handleOpenSpeedReader}
-            >
-              <Zap className="size-5" aria-hidden />
-            </ChromeButton>
-          </ToolbarActions>
-        </Toolbar>
+              <ChromeButton
+                label="Search book"
+                theme={theme}
+                onClick={() => setSearchOpen(true)}
+              >
+                <SearchIcon className="size-5" aria-hidden />
+              </ChromeButton>
+              <ChromeButton
+                label="Typography"
+                theme={theme}
+                onClick={() => setTypoOpen(true)}
+              >
+                <Type className="size-5" aria-hidden />
+              </ChromeButton>
+              <ChromeButton
+                label="Speed read"
+                theme={theme}
+                onClick={handleOpenSpeedReader}
+              >
+                <Zap className="size-5" aria-hidden />
+              </ChromeButton>
+            </ToolbarActions>
+          </Toolbar>
+        </DesktopOnly>
 
         {/* Reading surface */}
         <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -1803,7 +1845,7 @@ export function ReaderView({
               }}
             >
               <div
-                className="mx-auto h-full"
+                className="reader-page-frame mx-auto h-full"
                 style={{
                   maxWidth: `${settings.contentWidth + PAGE_PADDING_X * 2}px`,
                   padding: `${PAGE_PADDING_Y}px ${PAGE_PADDING_X}px`,
@@ -1869,7 +1911,7 @@ export function ReaderView({
             >
               <div
                 ref={scrollContentRef}
-                className="mx-auto"
+                className="reader-scroll-content mx-auto"
                 style={{
                   ...columnStyle,
                   maxWidth: `${settings.contentWidth}px`,

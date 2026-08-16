@@ -91,6 +91,19 @@
   display: none;
 }
 
+/* The library is a browsing surface, not a wall of oversized posters. Keep
+   enough image for recognition while reserving space for names and metadata. */
+.recipe-grid {
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 1.25rem;
+}
+
+@media (min-width: 1280px) {
+  .recipe-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 /* Rendered markdown (recipe instructions): inline step images sit nicely. */
 .recipe-rich-markdown :where(img) {
   display: block;

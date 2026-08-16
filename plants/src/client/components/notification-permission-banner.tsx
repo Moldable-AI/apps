@@ -16,16 +16,24 @@ interface NotificationPermissionBannerProps {
   onGranted: () => Promise<void>
 }
 
+function isMobileWebHost(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    'moldableMobile' in (window as Window & { moldableMobile?: unknown })
+  )
+}
+
 export function NotificationPermissionBanner({
   enabled,
   onGranted,
 }: NotificationPermissionBannerProps) {
+  const mobileWebHost = isMobileWebHost()
   const [permission, setPermission] = useState<PermissionState>('unknown')
   const [requesting, setRequesting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!enabled || !isInMoldable()) return
+    if (!enabled || mobileWebHost || !isInMoldable()) return
     let active = true
     void getMoldableNotificationPermission()
       .then((result) => {
@@ -37,7 +45,7 @@ export function NotificationPermissionBanner({
     return () => {
       active = false
     }
-  }, [enabled])
+  }, [enabled, mobileWebHost])
 
   const requestPermission = useCallback(async () => {
     setRequesting(true)
@@ -63,6 +71,7 @@ export function NotificationPermissionBanner({
 
   if (
     !enabled ||
+    mobileWebHost ||
     !isInMoldable() ||
     permission === 'unknown' ||
     permission === 'granted'

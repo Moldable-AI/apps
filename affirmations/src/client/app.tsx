@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AppHeader,
   cn,
   popMoldableNavigation,
   pushMoldableNavigation,
@@ -412,13 +413,45 @@ export default function DailyAffirmations() {
     [favorites],
   )
 
+  const selectedCategoryTitle = selectedCategory
+    ? selectedCategory === DAILY_CATEGORY_ID
+      ? "Today's affirmation"
+      : (categories.find((category) => category.id === selectedCategory)
+          ?.name ?? 'Affirmation')
+    : 'Affirmations'
+
   return (
     <div className="bg-background text-foreground flex min-h-screen flex-col overflow-hidden font-sans antialiased">
+      <AppHeader
+        title={selectedCategoryTitle}
+        back={selectedCategory ? () => closeCategory('pop') : undefined}
+        backLabel="Back to affirmations"
+        desktop={false}
+        actions={
+          selectedCategory
+            ? [
+                {
+                  label: fav(currentAffirmation)
+                    ? 'Remove favorite'
+                    : 'Add favorite',
+                  icon: Heart,
+                  onPress: () => toggleFavorite(currentAffirmation),
+                },
+              ]
+            : [
+                {
+                  label: 'Favorites',
+                  icon: Heart,
+                  onPress: openFavorites,
+                },
+              ]
+        }
+      />
       <AnimatePresence mode="wait">
         {!selectedCategory ? (
-          <div key="dashboard" className="flex flex-1 flex-col overflow-y-auto">
+          <div key="dashboard" className="flex flex-1 flex-col">
             {/* Minimal top bar — just a quiet way back to saved affirmations */}
-            <header className="bg-background/80 sticky top-0 z-20 backdrop-blur-md">
+            <header className="affirmations-web-header bg-background/80 sticky top-0 z-20 backdrop-blur-md">
               <div className="mx-auto flex w-full max-w-4xl items-center justify-end px-5 pt-4 sm:px-6">
                 <FavoritesButton
                   count={favorites.length}
@@ -479,9 +512,10 @@ export default function DailyAffirmations() {
             deckPosition={deckPosition}
             deckSize={deckRef.current.length}
             reduceMotion={!!reduceMotion}
-            onBack={() => closeCategory('pop')}
             onToggleFavorite={() => toggleFavorite(currentAffirmation)}
             onRefresh={randomAffirmation}
+            onPrevious={prevAffirmation}
+            onNext={nextAffirmation}
           />
         )}
       </AnimatePresence>
@@ -573,7 +607,8 @@ function DailyHero({
       initial={reduceMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-      className="bg-card border-border relative overflow-hidden rounded-3xl border p-6 shadow-sm sm:p-8"
+      className="bg-card border-border relative isolate overflow-hidden rounded-3xl border p-6 shadow-sm sm:p-8"
+      style={{ clipPath: 'inset(0 round 1.5rem)' }}
     >
       <div
         aria-hidden
@@ -727,9 +762,10 @@ function Viewer({
   deckPosition,
   deckSize,
   reduceMotion,
-  onBack,
   onToggleFavorite,
   onRefresh,
+  onPrevious,
+  onNext,
 }: {
   text: string
   accent?: string
@@ -738,9 +774,10 @@ function Viewer({
   deckPosition: number
   deckSize: number
   reduceMotion: boolean
-  onBack: () => void
   onToggleFavorite: () => void
   onRefresh: () => void
+  onPrevious: () => void
+  onNext: () => void
 }) {
   return (
     <motion.div
@@ -764,13 +801,7 @@ function Viewer({
       )}
 
       <header className="relative flex items-center justify-between p-4 sm:p-6">
-        <IconButton
-          label="Go back"
-          onClick={onBack}
-          reduceMotion={reduceMotion}
-        >
-          <ArrowLeft className="size-5" />
-        </IconButton>
+        <div aria-hidden="true" className="size-11" />
         <div className="flex gap-2.5">
           <IconButton
             label={isFavorite ? 'Remove from favorites' : 'Save to favorites'}
@@ -785,15 +816,6 @@ function Viewer({
               )}
             />
           </IconButton>
-          {canRefresh && (
-            <IconButton
-              label="Show another affirmation"
-              onClick={onRefresh}
-              reduceMotion={reduceMotion}
-            >
-              <RotateCw className="size-5" />
-            </IconButton>
-          )}
         </div>
       </header>
 
@@ -817,9 +839,39 @@ function Viewer({
 
       <footer className="relative flex flex-col items-center gap-3 px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-4 sm:px-6 sm:pt-6">
         {canRefresh && deckSize > 1 && (
-          <span className="text-muted-foreground text-xs font-medium tabular-nums">
-            {(deckPosition % deckSize) + 1} of {deckSize}
-          </span>
+          <div className="relative flex w-full items-center justify-center">
+            <div className="flex items-center gap-3">
+              <IconButton
+                label="Show previous affirmation"
+                onClick={onPrevious}
+                reduceMotion={reduceMotion}
+              >
+                <ArrowLeft className="size-5" />
+              </IconButton>
+              <span
+                aria-live="polite"
+                className="text-muted-foreground min-w-12 text-center text-xs font-medium tabular-nums"
+              >
+                {(deckPosition % deckSize) + 1} of {deckSize}
+              </span>
+              <IconButton
+                label="Show next affirmation"
+                onClick={onNext}
+                reduceMotion={reduceMotion}
+              >
+                <ChevronRight className="size-5" />
+              </IconButton>
+            </div>
+            <div className="absolute right-0">
+              <IconButton
+                label="Show a random affirmation"
+                onClick={onRefresh}
+                reduceMotion={reduceMotion}
+              >
+                <RotateCw className="size-5" />
+              </IconButton>
+            </div>
+          </div>
         )}
       </footer>
     </motion.div>

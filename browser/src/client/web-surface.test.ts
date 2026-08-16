@@ -1,4 +1,9 @@
-import { isSurfaceOccluded, sanitizeSurfaceId } from './web-surface'
+import {
+  hostChatPresentationFromMessage,
+  hostSurfaceOcclusionFromMessage,
+  isSurfaceOccluded,
+  sanitizeSurfaceId,
+} from './web-surface'
 import { describe, expect, it } from 'vitest'
 
 describe('sanitizeSurfaceId', () => {
@@ -47,5 +52,43 @@ describe('isSurfaceOccluded', () => {
         hostOverlayOpen: true,
       }),
     ).toBe(true)
+  })
+})
+
+describe('hostChatPresentationFromMessage', () => {
+  it('reports whether expanded chat has native layering available', () => {
+    expect(
+      hostChatPresentationFromMessage({
+        type: 'moldable:chat-state',
+        expanded: true,
+        minimized: false,
+        nativeSurfaceLayered: true,
+      }),
+    ).toEqual({ expanded: true, nativeSurfaceLayered: true })
+    expect(
+      hostChatPresentationFromMessage({
+        type: 'moldable:chat-state',
+        expanded: false,
+        minimized: true,
+      }),
+    ).toEqual({ expanded: false, nativeSurfaceLayered: false })
+  })
+})
+
+describe('hostSurfaceOcclusionFromMessage', () => {
+  it('preserves command-palette occlusion and ignores unrelated messages', () => {
+    expect(
+      hostSurfaceOcclusionFromMessage({
+        type: 'moldable:host-overlay-changed',
+        open: true,
+      }),
+    ).toBe(true)
+    expect(
+      hostSurfaceOcclusionFromMessage({
+        type: 'moldable:chat-state',
+        expanded: true,
+      }),
+    ).toBeNull()
+    expect(hostSurfaceOcclusionFromMessage({ type: 'unrelated' })).toBeNull()
   })
 })

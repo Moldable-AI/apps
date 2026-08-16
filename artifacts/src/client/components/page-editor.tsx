@@ -110,7 +110,7 @@ export function PageEditor({
   const width = DEVICE_WIDTH[device]
 
   return (
-    <div className="flex h-screen flex-col bg-transparent pb-[var(--chat-safe-padding)]">
+    <div className="artifact-page-editor flex h-screen flex-col bg-transparent pb-[var(--chat-safe-padding)]">
       <ArtifactEditorTitlebar
         onBack={onBack}
         title={
@@ -201,7 +201,7 @@ export function PageEditor({
       ) : null}
 
       {/* Device sub-bar */}
-      <div className="border-border bg-muted/20 flex items-center justify-center gap-1 border-b py-1.5">
+      <div className="artifact-device-tabs border-border bg-muted/20 flex items-center justify-center gap-1 border-b py-1.5">
         <DeviceTab
           label="Desktop"
           active={device === 'desktop'}
@@ -223,7 +223,7 @@ export function PageEditor({
       </div>
 
       {/* Canvas — near full-bleed (a hair of gap so the rounded corners read). */}
-      <main className="bg-muted/30 min-h-0 flex-1 overflow-y-auto p-1">
+      <main className="artifact-page-canvas bg-muted/30 min-h-0 flex-1 overflow-y-auto p-1">
         {!canPublish ? (
           <EmptyCanvas
             title={artifact.title}

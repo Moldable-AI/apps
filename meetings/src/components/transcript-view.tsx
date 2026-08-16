@@ -173,7 +173,7 @@ export function TranscriptView({
       className={cn('relative', className)}
     >
       {hasControls ? (
-        <div className="bg-background/95 sticky top-0 z-10 mb-4 flex max-w-full justify-start py-2 pr-28 backdrop-blur-sm sm:pr-36">
+        <div className="meetings-transcript-controls bg-background/95 sticky top-0 z-10 mb-4 flex max-w-full justify-start py-2 pr-28 backdrop-blur-sm sm:pr-36">
           <div className="border-border bg-muted/55 flex items-center gap-1.5 rounded-full border p-1">
             {isLive ? (
               <Button

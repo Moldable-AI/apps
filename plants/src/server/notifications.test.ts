@@ -43,6 +43,18 @@ describe('watering notification schedules', () => {
     ).toEqual([])
   })
 
+  it('does not schedule memorial plants', () => {
+    expect(
+      plantNotificationSchedules([
+        {
+          ...plant,
+          lifeStatus: 'deceased',
+          deceasedAt: '2026-08-04T12:00:00.000Z',
+        },
+      ]),
+    ).toEqual([])
+  })
+
   it('reconciles through the app-authenticated host API', async () => {
     const fetchImplementation = vi.fn(async () => Response.json({ ok: true }))
     await syncPlantNotificationSchedules([plant], 'personal', {

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { AlarmClock } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AppHeader,
   Button,
   SegmentedControl,
   SegmentedControlItem,
@@ -155,39 +156,61 @@ export function App() {
   })
 
   return (
-    <div className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
-      <Toolbar
-        position="top"
-        variant="plain"
-        material="none"
-        density="default"
-        className="grid shrink-0 grid-cols-[1fr_auto_1fr]"
-      >
-        <div className="text-muted-foreground hidden min-w-0 sm:block">
-          <span className="truncate text-xs">
-            {LOCAL_ZONE.replace(/_/g, ' ')}
-          </span>
-        </div>
-        <SegmentedControl
-          aria-label="Clock mode"
-          value={tab}
-          onValueChange={(value) => setTab(value as Tab)}
-          density="compact"
-          className="col-start-2"
-        >
-          <SegmentedControlItem value="clock">World Clock</SegmentedControlItem>
-          <SegmentedControlItem value="alarms">Alarms</SegmentedControlItem>
-          <SegmentedControlItem value="timers">Timers</SegmentedControlItem>
-          <SegmentedControlItem value="stopwatch">
-            Stopwatch
-          </SegmentedControlItem>
-        </SegmentedControl>
-        <ToolbarActions className="col-start-3">
-          <LocalTime />
-        </ToolbarActions>
-      </Toolbar>
+    <div className="clock-app bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
+      <AppHeader
+        title="Clock"
+        desktop={
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            density="default"
+            className="grid shrink-0 grid-cols-[1fr_auto_1fr]"
+          >
+            <div className="text-muted-foreground hidden min-w-0 sm:block">
+              <span className="truncate text-xs">
+                {LOCAL_ZONE.replace(/_/g, ' ')}
+              </span>
+            </div>
+            <SegmentedControl
+              aria-label="Clock mode"
+              value={tab}
+              onValueChange={(value) => setTab(value as Tab)}
+              density="compact"
+              className="col-start-2"
+            >
+              <SegmentedControlItem value="clock">
+                World Clock
+              </SegmentedControlItem>
+              <SegmentedControlItem value="alarms">Alarms</SegmentedControlItem>
+              <SegmentedControlItem value="timers">Timers</SegmentedControlItem>
+              <SegmentedControlItem value="stopwatch">
+                Stopwatch
+              </SegmentedControlItem>
+            </SegmentedControl>
+            <ToolbarActions className="col-start-3">
+              <LocalTime />
+            </ToolbarActions>
+          </Toolbar>
+        }
+        mobileControls={
+          <SegmentedControl
+            aria-label="Clock mode"
+            value={tab}
+            onValueChange={(value) => setTab(value as Tab)}
+            density="compact"
+          >
+            <SegmentedControlItem value="clock">World</SegmentedControlItem>
+            <SegmentedControlItem value="alarms">Alarms</SegmentedControlItem>
+            <SegmentedControlItem value="timers">Timers</SegmentedControlItem>
+            <SegmentedControlItem value="stopwatch">
+              Stopwatch
+            </SegmentedControlItem>
+          </SegmentedControl>
+        }
+      />
 
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="clock-content min-h-0 flex-1 overflow-hidden">
         {tab === 'clock' && <WorldClockPane openAddSignal={addCity} />}
         {tab === 'alarms' && <AlarmsPane openAddSignal={addAlarm} />}
         {tab === 'timers' && <TimersPane openAddSignal={addTimer} />}

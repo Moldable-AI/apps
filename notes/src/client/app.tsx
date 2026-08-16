@@ -29,14 +29,17 @@ import React, {
 } from 'react'
 import { MarkdownEditor } from '@moldable-ai/editor'
 import {
-  AppFrame,
   AppFrameContent,
+  AppHeader,
+  AppShell,
   Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  DesktopOnly,
   Markdown,
+  MobileOnly,
   ScrollArea,
   SearchField,
   Toolbar,
@@ -434,103 +437,183 @@ export default function NotesPage() {
 
   if (isLoading) {
     return (
-      <AppFrame>
+      <AppShell title="Notes">
         <AppFrameContent className="flex items-center justify-center">
           <div className="text-muted-foreground animate-pulse">Loading...</div>
         </AppFrameContent>
-      </AppFrame>
+      </AppShell>
     )
   }
 
   return (
-    <AppFrame>
+    <AppShell title="Notes">
       <AppFrameContent
         scrollable={false}
         chatSafe={false}
         className="flex w-full"
       >
-        {/* Sidebar */}
-        <aside className="bg-sidebar flex min-h-0 w-64 shrink-0 flex-col border-r">
-          <ScrollArea className="min-h-0 flex-1 px-3 pt-4">
-            <nav className="space-y-1">
-              <SidebarItem
-                icon={<Inbox className="size-4" />}
-                label="Notes"
-                active={currentView === 'all'}
-                onClick={() => setCurrentView('all')}
-              />
-              {/* Labels section */}
-              <div className="mt-6 px-3">
-                <h2 className="text-muted-foreground/70 mb-2 text-xs font-semibold uppercase tracking-wider">
-                  Labels
-                </h2>
-                {allLabels.length > 0 ? (
-                  allLabels.map((label) => (
-                    <SidebarItem
-                      key={label}
-                      icon={<Tag className="size-4" />}
-                      label={label}
-                      active={currentView === `label:${label}`}
-                      onClick={() => setCurrentView(`label:${label}`)}
-                    />
-                  ))
-                ) : (
-                  <div className="text-muted-foreground/50 px-3 py-2 text-xs italic">
-                    No labels yet
-                  </div>
-                )}
-              </div>
-            </nav>
-          </ScrollArea>
+        {/* Desktop keeps the library sidebar. iPhone uses the compact filter
+          strip below the search bar so the note canvas retains full width. */}
+        <DesktopOnly>
+          <aside className="bg-sidebar flex min-h-0 w-64 shrink-0 flex-col border-r">
+            <ScrollArea className="min-h-0 flex-1 px-3 pt-4">
+              <nav className="space-y-1">
+                <SidebarItem
+                  icon={<Inbox className="size-4" />}
+                  label="Notes"
+                  active={currentView === 'all'}
+                  onClick={() => setCurrentView('all')}
+                />
+                {/* Labels section */}
+                <div className="mt-6 px-3">
+                  <h2 className="text-muted-foreground/70 mb-2 text-xs font-semibold uppercase tracking-wider">
+                    Labels
+                  </h2>
+                  {allLabels.length > 0 ? (
+                    allLabels.map((label) => (
+                      <SidebarItem
+                        key={label}
+                        icon={<Tag className="size-4" />}
+                        label={label}
+                        active={currentView === `label:${label}`}
+                        onClick={() => setCurrentView(`label:${label}`)}
+                      />
+                    ))
+                  ) : (
+                    <div className="text-muted-foreground/50 px-3 py-2 text-xs italic">
+                      No labels yet
+                    </div>
+                  )}
+                </div>
+              </nav>
+            </ScrollArea>
 
-          {/* Sidebar Footer */}
-          <div className="space-y-1 border-t p-3">
-            <SidebarItem
-              icon={<Archive className="size-4" />}
-              label="Archive"
-              active={currentView === 'archive'}
-              onClick={() => setCurrentView('archive')}
-            />
-            <SidebarItem
-              icon={<Trash2 className="size-4" />}
-              label="Trash"
-              active={currentView === 'trash'}
-              onClick={() => setCurrentView('trash')}
-            />
-          </div>
-        </aside>
+            {/* Sidebar Footer */}
+            <div className="space-y-1 border-t p-3">
+              <SidebarItem
+                icon={<Archive className="size-4" />}
+                label="Archive"
+                active={currentView === 'archive'}
+                onClick={() => setCurrentView('archive')}
+              />
+              <SidebarItem
+                icon={<Trash2 className="size-4" />}
+                label="Trash"
+                active={currentView === 'trash'}
+                onClick={() => setCurrentView('trash')}
+              />
+            </div>
+          </aside>
+        </DesktopOnly>
 
         {/* Main Content */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {/* Header / Search */}
-          <Toolbar density="default" className="h-16 justify-between px-6">
-            <div className="flex flex-1 items-center gap-4">
+          <AppHeader
+            title={viewTitle}
+            desktop={false}
+            actions={[
+              {
+                id: 'notes.new',
+                label: 'New note',
+                icon: Plus,
+                onPress: openCreateNote,
+              },
+              ...(currentView === 'trash' &&
+              notes.some((note) => note.isDeleted)
+                ? [
+                    {
+                      id: 'notes.empty-trash',
+                      label: 'Empty trash',
+                      icon: Trash2,
+                      onPress: handleEmptyTrash,
+                      placement: 'overflow' as const,
+                    },
+                  ]
+                : []),
+            ]}
+            mobileControls={
               <SearchField
-                placeholder="Search all notes..."
-                aria-label="Search all notes"
+                placeholder="Search notes"
+                aria-label="Search notes"
                 value={searchQuery}
                 onValueChange={setSearchQuery}
                 variant="filled"
-                className="max-w-md"
+                className="w-full max-w-none"
               />
-            </div>
-            <div className="flex items-center gap-3">
-              {currentView === 'trash' && notes.some((n) => n.isDeleted) && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={handleEmptyTrash}
-                >
-                  Empty Trash
+            }
+          />
+          {/* Header / Search */}
+          <DesktopOnly>
+            <Toolbar density="default" className="h-16 justify-between px-6">
+              <div className="flex flex-1 items-center gap-4">
+                <SearchField
+                  placeholder="Search all notes..."
+                  aria-label="Search all notes"
+                  value={searchQuery}
+                  onValueChange={setSearchQuery}
+                  variant="filled"
+                  className="max-w-md"
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                {currentView === 'trash' && notes.some((n) => n.isDeleted) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={handleEmptyTrash}
+                  >
+                    Empty Trash
+                  </Button>
+                )}
+                <Button size="sm" onClick={openCreateNote} className="gap-2">
+                  <Plus className="size-4" />
+                  New Note
                 </Button>
-              )}
-              <Button size="sm" onClick={openCreateNote} className="gap-2">
-                <Plus className="size-4" />
-                New Note
+              </div>
+            </Toolbar>
+          </DesktopOnly>
+
+          <MobileOnly>
+            <nav
+              className="notes-mobile-collections flex shrink-0 gap-2 overflow-x-auto px-4 py-3"
+              aria-label="Note collections"
+            >
+              <Button
+                size="sm"
+                variant={currentView === 'all' ? 'default' : 'secondary'}
+                onClick={() => setCurrentView('all')}
+              >
+                Notes
               </Button>
-            </div>
-          </Toolbar>
+              {allLabels.map((label) => (
+                <Button
+                  key={label}
+                  size="sm"
+                  variant={
+                    currentView === `label:${label}` ? 'default' : 'secondary'
+                  }
+                  onClick={() => setCurrentView(`label:${label}`)}
+                >
+                  {label}
+                </Button>
+              ))}
+              <Button
+                size="sm"
+                variant={currentView === 'archive' ? 'default' : 'secondary'}
+                onClick={() => setCurrentView('archive')}
+              >
+                Archive
+              </Button>
+              <Button
+                size="sm"
+                variant={currentView === 'trash' ? 'default' : 'secondary'}
+                onClick={() => setCurrentView('trash')}
+              >
+                Trash
+              </Button>
+            </nav>
+          </MobileOnly>
 
           {/* Notes Grid */}
           <MasonryNotesGrid
@@ -560,7 +643,7 @@ export default function NotesPage() {
           />
         )}
       </AppFrameContent>
-    </AppFrame>
+    </AppShell>
   )
 }
 
@@ -746,7 +829,7 @@ function MasonryNotesGrid({
     const emptyStateProps = getEmptyStateProps()
 
     return (
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="notes-grid-empty flex flex-1 flex-col overflow-hidden">
         <div className="mx-auto w-full max-w-6xl px-6 pt-6 md:px-8 md:pt-8">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="text-2xl font-bold">
@@ -765,7 +848,7 @@ function MasonryNotesGrid({
   // Masonic needs DOM measurements - wait for client-side mount
   if (!isMounted) {
     return (
-      <div className="flex-1 overflow-auto">
+      <div className="notes-grid-scroll flex-1 overflow-auto">
         <div className="mx-auto max-w-6xl px-6 pb-[var(--chat-safe-padding)] pt-6 md:px-8 md:pt-8">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="text-2xl font-bold">
@@ -784,7 +867,7 @@ function MasonryNotesGrid({
   // Render grouped search results
   if (isSearching && groupedItems) {
     return (
-      <div className="flex-1 overflow-auto">
+      <div className="notes-grid-scroll flex-1 overflow-auto">
         <div className="mx-auto max-w-6xl px-6 pb-[var(--chat-safe-padding)] pt-6 md:px-8 md:pt-8">
           <div className="mb-6 flex items-center justify-between">
             <h2 className="text-2xl font-bold">Search Results</h2>
@@ -837,7 +920,7 @@ function MasonryNotesGrid({
 
   // Normal view (not searching)
   return (
-    <div className="flex-1 overflow-auto">
+    <div className="notes-grid-scroll flex-1 overflow-auto">
       <div className="mx-auto max-w-6xl px-6 pb-[var(--chat-safe-padding)] pt-6 md:px-8 md:pt-8">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-2xl font-bold">{viewTitle}</h2>

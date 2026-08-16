@@ -35,6 +35,8 @@ export type PianoPlaybackStatus = (typeof PIANO_PLAYBACK_STATUSES)[number]
 export const PIANO_PLAYBACK_LEASE_MS = 15_000
 export const PIANO_PLAYBACK_HEARTBEAT_MS = 4_000
 export const PIANO_PLAYBACK_INTENT_TTL_MS = 2 * 60_000
+export const PIANO_PLAYBACK_EXPIRED_MESSAGE =
+  'Playback request expired before Piano could complete it.'
 
 export interface PianoPlaybackIntent {
   type: 'play'
@@ -71,5 +73,18 @@ export function isExpiredPianoPlayback(
   return (
     !Number.isFinite(requestedAt) ||
     requestedAt + PIANO_PLAYBACK_INTENT_TTL_MS <= now
+  )
+}
+
+/**
+ * An expired request is retained as a terminal state for callers that poll
+ * playback status. It is not actionable inside a newly opened player view.
+ */
+export function isExpiredPianoPlaybackFailure(
+  playback: PianoPlaybackIntent,
+): boolean {
+  return (
+    playback.status === 'failed' &&
+    playback.message === PIANO_PLAYBACK_EXPIRED_MESSAGE
   )
 }

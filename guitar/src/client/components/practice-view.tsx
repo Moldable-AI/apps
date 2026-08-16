@@ -20,7 +20,9 @@ import {
   useState,
 } from 'react'
 import {
+  AppHeader,
   Button,
+  DesktopOnly,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -48,7 +50,9 @@ import {
   positionCenterX,
 } from '../guitar-utils'
 import type { FretPosition } from '../guitar-utils'
+import type { PlaybackTimeline } from '../playback-timeline'
 import type { AudioLoadState } from '../use-guitar-audio'
+import { usePlaybackMidiState } from '../use-playback-midi-state'
 import { FallingNotes } from './falling-notes'
 import { GuitarFretboard } from './guitar-fretboard'
 import { SoundPicker } from './sound-picker'
@@ -61,8 +65,7 @@ interface PracticeViewProps {
   song: GuitarSong
   practiceNotes: GuitarNote[]
   duration: number
-  cursor: number
-  visualCursor: number
+  timeline: PlaybackTimeline
   isPlaying: boolean
   loadState: AudioLoadState
   soundLoadingLabel?: string | null
@@ -330,7 +333,7 @@ function TutorialPanel({
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-4">
+      <div className="guitar-practice-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-4">
         <div key={song.id} className="animate-guitar-tutorial-swap space-y-5">
           <section>
             <h3 className="guitar-serif text-foreground text-base font-semibold leading-tight tracking-tight">
@@ -532,12 +535,32 @@ function clampScrollTarget(
   return Math.max(0, Math.min(totalWidth - visibleWidth, target))
 }
 
+function usePlaybackCursor(
+  timeline: PlaybackTimeline,
+  isPlaying: boolean,
+  isVisible: boolean,
+) {
+  const [cursor, setCursor] = useState(() => timeline.getCursor())
+
+  useEffect(() => {
+    let lastUpdate = 0
+    return timeline.subscribe((nextCursor) => {
+      if (isPlaying && !isVisible) return
+      const now = performance.now()
+      if (isPlaying && now - lastUpdate < 1000 / 30) return
+      lastUpdate = now
+      setCursor((current) => (current === nextCursor ? current : nextCursor))
+    })
+  }, [isPlaying, isVisible, timeline])
+
+  return cursor
+}
+
 export function PracticeView({
   song,
   practiceNotes,
   duration,
-  cursor,
-  visualCursor,
+  timeline,
   isPlaying,
   loadState,
   soundLoadingLabel,
@@ -568,6 +591,12 @@ export function PracticeView({
   const [stageHeight, setStageHeight] = useState<number | null>(null)
   const [controlsVisible, setControlsVisible] = useState(true)
   const [isScrubbing, setIsScrubbing] = useState(false)
+  const cursor = usePlaybackCursor(timeline, isPlaying, controlsVisible)
+  const { activeMidi, activeNoteIds, upcomingMidi } = usePlaybackMidiState(
+    practiceNotes,
+    timeline,
+    1.5,
+  )
 
   const noteTones = useMemo(() => {
     const map = new Map<number, string>()
@@ -589,28 +618,21 @@ export function PracticeView({
   // within ~1.5s. Both mapped to their real (string, fret) via the fingerings.
   const activePositions = useMemo<FretboardDot[]>(() => {
     return practiceNotes
-      .filter(
-        (n) => visualCursor >= n.start && visualCursor < n.start + n.duration,
-      )
+      .filter((note) => activeNoteIds.has(note.id))
       .map((n) => ({
         ...(fingerings.get(n.id) ?? midiToFretPosition(n.midi)),
         tone: noteTones.get(n.midi) ?? midiToTone(n.midi),
       }))
-  }, [practiceNotes, visualCursor, fingerings, noteTones])
+  }, [activeNoteIds, practiceNotes, fingerings, noteTones])
 
   const upcomingPositions = useMemo<FretboardDot[]>(() => {
     return practiceNotes
-      .filter(
-        (n) =>
-          n.start > visualCursor &&
-          n.start <= visualCursor + 1.5 &&
-          !(visualCursor >= n.start && visualCursor < n.start + n.duration),
-      )
+      .filter((note) => upcomingMidi.has(note.midi))
       .map((n) => ({
         ...(fingerings.get(n.id) ?? midiToFretPosition(n.midi)),
         tone: noteTones.get(n.midi) ?? midiToTone(n.midi),
       }))
-  }, [practiceNotes, visualCursor, fingerings, noteTones])
+  }, [upcomingMidi, practiceNotes, fingerings, noteTones])
 
   // Measure available falling-notes height (reserves space for keyboard + bottom dock)
   // useLayoutEffect + synchronous initial measure so the first paint is correct
@@ -618,6 +640,7 @@ export function PracticeView({
   useLayoutEffect(() => {
     if (!wrapRef.current) return
     const el = wrapRef.current
+    let frameId: number | null = null
     const measure = () => {
       const available = el.clientHeight - KEYBOARD_HEIGHT - 100
       const next = Math.max(
@@ -626,10 +649,20 @@ export function PracticeView({
       )
       setStageHeight((current) => (current === next ? current : next))
     }
+    const scheduleMeasure = () => {
+      if (frameId !== null) return
+      frameId = window.requestAnimationFrame(() => {
+        frameId = null
+        measure()
+      })
+    }
     measure()
-    const observer = new ResizeObserver(measure)
+    const observer = new ResizeObserver(scheduleMeasure)
     observer.observe(el)
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      if (frameId !== null) window.cancelAnimationFrame(frameId)
+    }
   }, [])
 
   // Auto-scroll horizontally only when the played range nears the visible edge.
@@ -785,33 +818,27 @@ export function PracticeView({
       ref={rootRef}
       className="animate-guitar-view-forward relative flex h-full min-h-0 flex-col overflow-hidden"
     >
-      {/* Top chrome */}
-      <Toolbar
-        position="top"
-        variant="plain"
-        material="none"
-        className="animate-guitar-chrome-in border-border/40 bg-background/85 gap-3 border-b backdrop-blur-xl"
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onBack}
-          aria-label={courseContext ? 'Back to course' : 'Back to library'}
-          className="size-8 shrink-0 cursor-pointer rounded-full"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <ToolbarContent>
-          <ToolbarTitle className="guitar-serif font-semibold tracking-tight">
-            {song.title}
-          </ToolbarTitle>
-        </ToolbarContent>
-        <ToolbarActions className="gap-3">
-          <div className="text-muted-foreground/80 guitar-mono hidden text-[11px] sm:block">
-            {song.notes.length} notes · {getTempoLabel(song)} ·{' '}
-            {getMeterLabel(song)}
-          </div>
+      <AppHeader
+        title={song.title}
+        back={onBack}
+        presentation="immersive"
+        desktop={false}
+        actions={[
+          {
+            id: 'guitar.play',
+            label: isPlaying ? 'Pause' : 'Play',
+            icon: isPlaying ? Pause : Play,
+            onPress: onTogglePlay,
+          },
+          {
+            id: 'guitar.restart',
+            label: 'Restart',
+            icon: RotateCcw,
+            onPress: onRestart,
+            placement: 'overflow',
+          },
+        ]}
+        mobileControls={
           <SoundPicker
             packs={instrumentPacks}
             activePackId={activePackId}
@@ -821,8 +848,48 @@ export function PracticeView({
             installingPackIds={installingPackIds}
             isLoading={isAudioOptionsLoading}
           />
-        </ToolbarActions>
-      </Toolbar>
+        }
+      />
+      {/* Top chrome */}
+      <DesktopOnly>
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="animate-guitar-chrome-in border-border/40 bg-background/85 gap-3 border-b backdrop-blur-xl"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onBack}
+            aria-label={courseContext ? 'Back to course' : 'Back to library'}
+            className="size-8 shrink-0 cursor-pointer rounded-full"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+          <ToolbarContent>
+            <ToolbarTitle className="guitar-serif font-semibold tracking-tight">
+              {song.title}
+            </ToolbarTitle>
+          </ToolbarContent>
+          <ToolbarActions className="gap-3">
+            <div className="text-muted-foreground/80 guitar-mono hidden text-[11px] sm:block">
+              {song.notes.length} notes · {getTempoLabel(song)} ·{' '}
+              {getMeterLabel(song)}
+            </div>
+            <SoundPicker
+              packs={instrumentPacks}
+              activePackId={activePackId}
+              activeInstrumentId={activeInstrumentId}
+              onActiveInstrumentChange={onActiveInstrumentChange}
+              onInstallPack={onInstallPack}
+              installingPackIds={installingPackIds}
+              isLoading={isAudioOptionsLoading}
+            />
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
 
       {/* Overlay toasts — absolute so they don't shift the stage layout */}
       {soundLoadingLabel || loadState.status === 'loading' ? (
@@ -870,8 +937,11 @@ export function PracticeView({
                 {stageHeight !== null ? (
                   <FallingNotes
                     notes={practiceNotes}
-                    cursor={visualCursor}
+                    timeline={timeline}
+                    activeNoteIds={activeNoteIds}
                     fingerings={fingerings}
+                    isPlaying={isPlaying}
+                    playbackSpeed={playbackSpeed}
                     height={stageHeight}
                     revealKey={song.id}
                   />
@@ -901,7 +971,7 @@ export function PracticeView({
       {/* Floating control dock — fixed, chat-aware, auto-hide while playing */}
       <div
         className={cn(
-          'pointer-events-none fixed left-0 z-30 flex justify-center px-4 transition-all duration-300 ease-out',
+          'guitar-practice-controls pointer-events-none fixed left-0 z-30 flex justify-center px-2 transition-all duration-300 ease-out',
           controlsVisible
             ? 'translate-y-0 opacity-100'
             : 'pointer-events-none translate-y-2 opacity-0',
@@ -912,7 +982,7 @@ export function PracticeView({
             'calc(var(--guitar-action-dock-safe-padding, var(--chat-safe-padding, 0px)) + 0.75rem)',
         }}
       >
-        <div className="bg-background/90 border-border/60 pointer-events-auto flex h-12 items-center gap-2 rounded-full border px-2 shadow-2xl shadow-black/15 backdrop-blur-xl">
+        <div className="guitar-transport bg-background/90 border-border/60 pointer-events-auto flex h-12 items-center gap-2 rounded-full border px-2 shadow-2xl shadow-black/15 backdrop-blur-xl">
           <Button
             type="button"
             variant="ghost"
@@ -930,6 +1000,7 @@ export function PracticeView({
             aria-label="Back 10 seconds"
             title="Back 10 seconds"
             className={cn(
+              'guitar-transport-secondary',
               'text-muted-foreground hover:text-foreground inline-flex h-8 cursor-pointer items-center gap-0.5 rounded-full px-2 transition-colors',
               'hover:bg-muted/70',
             )}
@@ -957,7 +1028,7 @@ export function PracticeView({
           </button>
 
           {/* Inline scrubber */}
-          <div className="relative mx-1 flex h-8 w-28 items-center sm:w-40">
+          <div className="guitar-transport-range relative mx-1 flex h-8 w-28 items-center sm:w-40">
             <div className="bg-muted/45 absolute inset-x-0 h-1 rounded-full" />
             <div
               className={cn(
@@ -1001,18 +1072,20 @@ export function PracticeView({
             />
           </div>
 
-          <div className="guitar-mono text-muted-foreground/90 flex min-w-[78px] items-center justify-center gap-1 px-1.5 text-[11px]">
+          <div className="guitar-transport-time guitar-mono text-muted-foreground/90 flex min-w-[78px] items-center justify-center gap-1 px-1.5 text-[11px]">
             <span className="text-foreground">{formatDuration(cursor)}</span>
             <span>/</span>
             <span>{formatDuration(duration)}</span>
           </div>
 
-          <div className="bg-border/60 mx-0.5 h-5 w-px" />
+          <div className="guitar-transport-separator bg-border/60 mx-0.5 h-5 w-px" />
 
-          <SpeedControl
-            speed={playbackSpeed}
-            onChange={onPlaybackSpeedChange}
-          />
+          <div className="guitar-transport-speed">
+            <SpeedControl
+              speed={playbackSpeed}
+              onChange={onPlaybackSpeedChange}
+            />
+          </div>
         </div>
       </div>
     </div>

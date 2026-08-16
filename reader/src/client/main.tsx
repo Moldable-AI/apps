@@ -3,8 +3,8 @@ import { type Root, createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
   type AppErrorSource,
-  AppFrame,
   AppFrameContent,
+  AppShell,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
@@ -12,6 +12,8 @@ import {
 import './globals.css'
 import { installMoldableDeliveryLifecycle } from './moldable-delivery-lifecycle'
 import { QueryProvider } from './query-provider'
+
+const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
 
 installMoldableFrameLifecycle()
 installMoldableDeliveryLifecycle()
@@ -54,14 +56,17 @@ async function startReader() {
     root.render(
       <StrictMode>
         <AppErrorBoundary appName="Reader">
-          <ThemeProvider>
+          <ThemeProvider
+            platform={isMobileWeb ? 'ios' : 'macos'}
+            platformVersion={isMobileWeb ? '26' : '27'}
+          >
             <WorkspaceProvider>
               <QueryProvider>
-                <AppFrame>
+                <AppShell title="Reader">
                   <AppFrameContent scrollable={false} chatSafe={false}>
                     <App />
                   </AppFrameContent>
-                </AppFrame>
+                </AppShell>
               </QueryProvider>
             </WorkspaceProvider>
           </ThemeProvider>

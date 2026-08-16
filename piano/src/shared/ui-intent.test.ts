@@ -1,7 +1,9 @@
 import {
+  PIANO_PLAYBACK_EXPIRED_MESSAGE,
   PIANO_PLAYBACK_INTENT_TTL_MS,
   type PianoPlaybackIntent,
   isExpiredPianoPlayback,
+  isExpiredPianoPlaybackFailure,
   isTerminalPianoPlayback,
 } from './ui-intent'
 import { describe, expect, it } from 'vitest'
@@ -43,5 +45,15 @@ describe('Piano playback intent lifetime', () => {
         Date.parse(requestedAt) + PIANO_PLAYBACK_INTENT_TTL_MS * 10,
       ),
     ).toBe(false)
+  })
+
+  it('identifies the retained terminal record for an expired request', () => {
+    expect(
+      isExpiredPianoPlaybackFailure({
+        ...playback('failed'),
+        message: PIANO_PLAYBACK_EXPIRED_MESSAGE,
+      }),
+    ).toBe(true)
+    expect(isExpiredPianoPlaybackFailure(playback('failed'))).toBe(false)
   })
 })

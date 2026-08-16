@@ -22,6 +22,13 @@ export {
   AppFrameContent,
 } from '../../node_modules/@moldable-ai/ui/dist/components/ui/app-frame.js'
 export {
+  AppHeader,
+  AppShell,
+  DesktopOnly,
+  MobileOnly,
+  ResponsiveLayout,
+} from '../../node_modules/@moldable-ai/ui/dist/components/ui/app-shell.js'
+export {
   isInMoldable,
   popMoldableNavigation,
   pushMoldableNavigation,

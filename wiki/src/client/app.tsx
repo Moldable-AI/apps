@@ -60,6 +60,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   type AppCommand,
+  AppHeader,
   Badge,
   Button,
   Calendar,
@@ -112,6 +113,7 @@ import {
   useMoldableAppCommands,
   useMoldableCommands,
   useMoldableNavigationPop,
+  useMoldablePlatform,
   useWorkspace,
 } from '@moldable-ai/ui'
 import type {
@@ -1216,6 +1218,7 @@ function preprocessRichWikiMarkdown(
 }
 
 export function App() {
+  const isMobileWeb = useMoldablePlatform() === 'mobileWeb'
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
@@ -1353,6 +1356,7 @@ export function App() {
 
   useEffect(() => {
     if (
+      !isMobileWeb &&
       !selectedPath &&
       treeQuery.data?.root &&
       autoSelectedVaultId !== activeVaultId
@@ -1360,7 +1364,13 @@ export function App() {
       setSelectedPath(firstNote(treeQuery.data.root))
       setAutoSelectedVaultId(activeVaultId)
     }
-  }, [activeVaultId, autoSelectedVaultId, selectedPath, treeQuery.data])
+  }, [
+    activeVaultId,
+    autoSelectedVaultId,
+    isMobileWeb,
+    selectedPath,
+    treeQuery.data,
+  ])
 
   useEffect(() => {
     if (selectedFileQuery.data) {
@@ -1703,8 +1713,12 @@ export function App() {
         })
       }
       setSelectedPath(path)
+      if (isMobileWeb) {
+        setLeftPanelOpen(false)
+        setRightPanelOpen(false)
+      }
     },
-    [entryTitleByPath, selectedPath],
+    [entryTitleByPath, isMobileWeb, selectedPath],
   )
 
   useEffect(() => {
@@ -2679,12 +2693,91 @@ export function App() {
 
   return (
     <main
-      className="bg-background text-foreground relative h-screen min-h-0 overflow-hidden"
+      className={cn(
+        'bg-background text-foreground relative h-screen min-h-0 overflow-hidden',
+        isMobileWeb && 'wiki-mobile-layout',
+        isMobileWeb && leftPanelOpen && 'wiki-mobile-show-left',
+        isMobileWeb && rightPanelOpen && 'wiki-mobile-show-right',
+      )}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <AppHeader
+        title={
+          rightPanelOpen
+            ? 'Properties'
+            : leftPanelOpen
+              ? (activeVault?.name ?? 'Wiki')
+              : (selectedDraftTitle ?? 'Wiki')
+        }
+        back={
+          rightPanelOpen
+            ? () => setRightPanelOpen(false)
+            : !leftPanelOpen && selectedPath
+              ? () => setLeftPanelOpen(true)
+              : undefined
+        }
+        desktop={false}
+        actions={[
+          {
+            id: 'wiki.search',
+            label: 'Search wiki',
+            icon: Search,
+            onPress: () => {
+              setRightPanelOpen(false)
+              setLeftPanelOpen(true)
+              setSearchOpen(true)
+            },
+          },
+          {
+            id: 'wiki.new-note',
+            label: 'New note',
+            icon: Plus,
+            onPress: createUntitledNote,
+          },
+          ...(selectedPath && !leftPanelOpen
+            ? [
+                {
+                  id: 'wiki.toggle-edit',
+                  label: viewMode === 'edit' ? 'Read' : 'Edit',
+                  icon: PencilLine,
+                  onPress: () =>
+                    setViewMode((mode) => (mode === 'edit' ? 'read' : 'edit')),
+                  placement: 'overflow' as const,
+                },
+              ]
+            : []),
+        ]}
+        mobileControls={
+          selectedPath && !leftPanelOpen ? (
+            <div className="flex w-full gap-2">
+              <Button
+                size="sm"
+                variant={viewMode === 'read' ? 'default' : 'secondary'}
+                onClick={() => setViewMode('read')}
+              >
+                Read
+              </Button>
+              <Button
+                size="sm"
+                variant={viewMode === 'edit' ? 'default' : 'secondary'}
+                onClick={() => setViewMode('edit')}
+              >
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setRightPanelOpen(true)}
+              >
+                Properties
+              </Button>
+            </div>
+          ) : undefined
+        }
+      />
       <ResizablePanelGroup
         key={`${leftPanelOpen ? 'with-left' : 'without-left'}-${rightPanelOpen ? 'with-right' : 'without-right'}`}
         orientation="horizontal"
@@ -2693,9 +2786,10 @@ export function App() {
         {leftPanelOpen ? (
           <>
             <ResizablePanel
-              defaultSize="300px"
-              minSize="240px"
-              maxSize="420px"
+              className="wiki-left-panel"
+              defaultSize={isMobileWeb ? '100%' : '300px'}
+              minSize={isMobileWeb ? '100%' : '240px'}
+              maxSize={isMobileWeb ? '100%' : '420px'}
               groupResizeBehavior="preserve-pixel-size"
             >
               <WikiSidebar
@@ -2767,20 +2861,30 @@ export function App() {
                 }
               />
             </ResizablePanel>
-            <ResizableHandle />
+            {!isMobileWeb ? <ResizableHandle /> : null}
           </>
         ) : null}
 
-        <ResizablePanel minSize="420px">
+        <ResizablePanel className="wiki-main-panel" minSize="420px">
           <section className="flex h-full min-h-0 flex-col">
             <FileTabs
               paths={openPaths}
               activePath={selectedPath}
               titleByPath={entryTitleByPath}
               leftPanelOpen={leftPanelOpen}
-              onToggleLeftPanel={() => setLeftPanelOpen((open) => !open)}
+              onToggleLeftPanel={() =>
+                setLeftPanelOpen((open) => {
+                  if (isMobileWeb && !open) setRightPanelOpen(false)
+                  return !open
+                })
+              }
               rightPanelOpen={rightPanelOpen}
-              onToggleRightPanel={() => setRightPanelOpen((open) => !open)}
+              onToggleRightPanel={() =>
+                setRightPanelOpen((open) => {
+                  if (isMobileWeb && !open) setLeftPanelOpen(false)
+                  return !open
+                })
+              }
               onSelect={navigateToPath}
               onClose={closeTab}
               onNewNote={createUntitledNote}
@@ -2913,11 +3017,12 @@ export function App() {
 
         {rightPanelOpen ? (
           <>
-            <ResizableHandle />
+            {!isMobileWeb ? <ResizableHandle /> : null}
             <ResizablePanel
-              defaultSize="340px"
-              minSize="280px"
-              maxSize="520px"
+              className="wiki-right-panel"
+              defaultSize={isMobileWeb ? '100%' : '340px'}
+              minSize={isMobileWeb ? '100%' : '280px'}
+              maxSize={isMobileWeb ? '100%' : '520px'}
               groupResizeBehavior="preserve-pixel-size"
             >
               <InspectorPanel
@@ -4146,7 +4251,7 @@ function FileTabs({
       variant="plain"
       material="none"
       inset={leftPanelOpen ? 'none' : 'auto'}
-      className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))] items-stretch gap-0 p-0"
+      className="wiki-file-tabs min-h-[max(3.25rem,var(--window-titlebar-height,0px))] items-stretch gap-0 p-0"
     >
       <TabBarIconButton
         label={leftPanelOpen ? 'Hide folders' : 'Show folders'}
@@ -4246,7 +4351,7 @@ function AppToolbar({
   const parts = breadcrumbParts(selectedPath, currentTitle)
 
   return (
-    <header className="bg-background relative flex h-11 shrink-0 items-center px-3">
+    <header className="wiki-app-toolbar bg-background relative flex h-11 shrink-0 items-center px-3">
       <div className="flex min-w-0 flex-1 items-center justify-start gap-1">
         <IconButton
           label="Back"
@@ -4477,7 +4582,12 @@ function WikiSidebar({
 
   return (
     <aside className="bg-background flex h-full min-h-0 flex-col overflow-hidden">
-      <Toolbar position="top" variant="plain" material="none">
+      <Toolbar
+        className="wiki-sidebar-toolbar"
+        position="top"
+        variant="plain"
+        material="none"
+      >
         <ToolbarContent>
           <ToolbarTitle>{activeVault?.name ?? 'Wiki'}</ToolbarTitle>
         </ToolbarContent>
@@ -4619,6 +4729,8 @@ function VaultSwitcher({
   onNoteFontChange: (font: WikiNoteFont) => void
 }) {
   type VaultSettingsTab = 'general' | 'properties' | 'trash' | 'danger'
+
+  const isMobileWeb = useMoldablePlatform() === 'mobileWeb'
 
   const [name, setName] = useState('')
   const [createOpen, setCreateOpen] = useState(false)
@@ -4806,8 +4918,15 @@ function VaultSwitcher({
       </Dialog>
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="border-border/80 bg-background top-[calc(50%_-_var(--chat-safe-padding,0px)/2)] !flex h-[min(720px,calc(100dvh_-_var(--chat-safe-padding,0px)_-_2rem))] !w-[min(880px,calc(100vw_-_2rem))] !max-w-[min(880px,calc(100vw_-_2rem))] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:!max-w-[min(880px,calc(100vw_-_2rem))]">
-          <DialogHeader className="border-border/80 border-b px-6 py-5">
+        <DialogContent
+          className={cn(
+            'wiki-vault-settings border-border/80 bg-background !flex flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl',
+            isMobileWeb
+              ? 'wiki-vault-settings-mobile h-full'
+              : 'top-[calc(50%_-_var(--chat-safe-padding,0px)/2)] h-[min(720px,calc(100dvh_-_var(--chat-safe-padding,0px)_-_2rem))] !w-[min(880px,calc(100vw_-_2rem))] !max-w-[min(880px,calc(100vw_-_2rem))] sm:!max-w-[min(880px,calc(100vw_-_2rem))]',
+          )}
+        >
+          <DialogHeader className="wiki-vault-settings-header border-border/80 border-b px-6 py-5">
             <DialogTitle className="font-serif text-2xl font-normal leading-none tracking-normal">
               Vault settings
             </DialogTitle>
@@ -4816,8 +4935,8 @@ function VaultSwitcher({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex min-h-0 flex-1">
-            <nav className="border-border/70 bg-muted/15 flex w-44 shrink-0 flex-col gap-1 border-r p-3">
+          <div className="wiki-vault-settings-body flex min-h-0 flex-1">
+            <nav className="wiki-vault-settings-nav border-border/70 bg-muted/15 flex w-44 shrink-0 flex-col gap-1 border-r p-3">
               <VaultSettingsNavButton
                 active={settingsTab === 'general'}
                 icon={<PencilLine className="size-3.5" />}
@@ -4846,7 +4965,7 @@ function VaultSwitcher({
                   ) : null
                 }
               />
-              <div className="mt-auto">
+              <div className="wiki-vault-settings-danger mt-auto">
                 <VaultSettingsNavButton
                   active={settingsTab === 'danger'}
                   icon={<AlertTriangle className="size-3.5" />}
@@ -4857,7 +4976,7 @@ function VaultSwitcher({
             </nav>
 
             <div className="flex min-h-0 flex-1 flex-col">
-              <div className="wiki-hide-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+              <div className="wiki-vault-settings-pane wiki-hide-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
                 {settingsTab === 'general' ? (
                   <div className="space-y-5">
                     <VaultSettingsPaneHeader
@@ -5229,7 +5348,7 @@ function VaultSettingsNavButton({
     <button
       type="button"
       className={cn(
-        'flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors',
+        'wiki-vault-settings-nav-button flex h-9 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors',
         active
           ? 'bg-muted text-foreground font-medium'
           : 'text-muted-foreground hover:bg-muted/55 hover:text-foreground',
@@ -5272,7 +5391,7 @@ function VaultSettingsRow({
   children: ReactNode
 }) {
   return (
-    <div className="flex min-h-20 items-start gap-4 px-4 py-4">
+    <div className="wiki-vault-settings-row flex min-h-20 items-start gap-4 px-4 py-4">
       <div className="bg-muted/70 text-muted-foreground dark:bg-muted/50 mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg">
         {icon}
       </div>
@@ -5284,7 +5403,9 @@ function VaultSettingsRow({
           {description}
         </div>
       </div>
-      <div className="flex shrink-0 items-start">{children}</div>
+      <div className="wiki-vault-settings-control flex shrink-0 items-start">
+        {children}
+      </div>
     </div>
   )
 }

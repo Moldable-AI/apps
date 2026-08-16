@@ -11,7 +11,9 @@ import {
 } from 'react'
 import { MarkdownEditor } from '@moldable-ai/editor'
 import {
+  AppHeader,
   Button,
+  DesktopOnly,
   Input,
   Label,
   Toolbar,
@@ -299,29 +301,45 @@ export function RecipeEditor({ recipe, onSave, onCancel }: RecipeEditorProps) {
 
   return (
     <div className="bg-background flex min-h-0 flex-1 flex-col">
-      <Toolbar position="top">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="cursor-pointer"
-          onClick={onCancel}
-          aria-label="Back to recipes"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <ToolbarContent>
-          <ToolbarTitle>
-            {recipe ? `Edit ${recipe.title}` : 'New recipe'}
-          </ToolbarTitle>
-          <ToolbarDescription>
-            Capture the dish, then make it beautiful.
-          </ToolbarDescription>
-        </ToolbarContent>
-        <ToolbarActions />
-      </Toolbar>
+      <AppHeader
+        title={recipe ? `Edit ${recipe.title}` : 'New recipe'}
+        back={onCancel}
+        desktop={false}
+        actions={[
+          {
+            id: 'recipe.save',
+            label: recipe ? 'Save changes' : 'Add recipe',
+            icon: Sparkles,
+            onPress: () => void handleSubmit(),
+            disabled: isSaving,
+          },
+        ]}
+      />
+      <DesktopOnly>
+        <Toolbar position="top">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="cursor-pointer"
+            onClick={onCancel}
+            aria-label="Back to recipes"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+          <ToolbarContent>
+            <ToolbarTitle>
+              {recipe ? `Edit ${recipe.title}` : 'New recipe'}
+            </ToolbarTitle>
+            <ToolbarDescription>
+              Capture the dish, then make it beautiful.
+            </ToolbarDescription>
+          </ToolbarContent>
+          <ToolbarActions />
+        </Toolbar>
+      </DesktopOnly>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="recipe-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <form
           onSubmit={(e) => {
             e.preventDefault()

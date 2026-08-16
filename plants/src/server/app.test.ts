@@ -150,6 +150,120 @@ describe('Plants server mutations', () => {
     expect(acquired.location).toBeUndefined()
   })
 
+  it('returns a fresh epitaph for memorials without changing plant data', async () => {
+    const plant = await json<Plant>(
+      await app.fetch(
+        request('/api/plants', {
+          method: 'POST',
+          body: JSON.stringify({ commonName: 'Aloe' }),
+        }),
+      ),
+    )
+
+    const memorial = await json<Plant>(
+      await app.fetch(
+        request(`/api/plants/${plant.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            lifeStatus: 'deceased',
+            deceasedAt: '2026-08-01T12:00:00.000Z',
+          }),
+        }),
+      ),
+    )
+
+    const response = await app.fetch(
+      request('/api/moldable/rpc', {
+        method: 'POST',
+        body: JSON.stringify({
+          method: 'plants.native.mutate',
+          params: { action: 'refreshMemorialEulogy', id: plant.id },
+        }),
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(
+      await json<{ ok: boolean; result: { id: string } }>(response),
+    ).toEqual({
+      ok: true,
+      result: { id: plant.id },
+    })
+
+    const detail = projectNativeDetail(
+      memorial,
+      new Date('2026-08-02T12:01:00.000Z'),
+      'plant',
+    ) as {
+      isMemorial: boolean
+      memorialEulogyActions: Array<{ plantId: string; label: string }>
+    }
+    expect(detail.isMemorial).toBe(true)
+    expect(detail.memorialEulogyActions).toEqual([
+      { plantId: memorial.id, label: 'Show another epitaph' },
+    ])
+  })
+
+  it('moves deceased plants into a reversible memorial state and stops care prompts', async () => {
+    const created = await json<Plant>(
+      await app.fetch(
+        request('/api/plants', {
+          method: 'POST',
+          body: JSON.stringify({
+            commonName: 'Sweet basil',
+            room: 'Kitchen',
+            waterIntervalDays: 3,
+            care: {},
+          }),
+        }),
+      ),
+    )
+
+    const deceasedAt = '2026-08-04T12:00:00.000Z'
+    const memorial = await json<Plant>(
+      await app.fetch(
+        request(`/api/plants/${created.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            lifeStatus: 'deceased',
+            deceasedAt,
+            memorialNote: 'A valiant little pesto plant.',
+          }),
+        }),
+      ),
+    )
+
+    expect(memorial).toMatchObject({
+      lifeStatus: 'deceased',
+      deceasedAt,
+      memorialNote: 'A valiant little pesto plant.',
+      waterIntervalDays: 3,
+    })
+    const today = await json<{ items: unknown[] }>(
+      await app.fetch(request('/api/moldable/today')),
+    )
+    expect(today.items).toEqual([])
+    expect(
+      (
+        await app.fetch(
+          request(`/api/plants/${created.id}/water`, { method: 'POST' }),
+        )
+      ).status,
+    ).toBe(404)
+
+    const restored = await json<Plant>(
+      await app.fetch(
+        request(`/api/plants/${created.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ lifeStatus: 'active' }),
+        }),
+      ),
+    )
+    expect(restored.lifeStatus).toBe('active')
+    expect(restored.deceasedAt).toBeUndefined()
+    expect(restored.memorialNote).toBeUndefined()
+    expect(restored.waterIntervalDays).toBe(3)
+  })
+
   it('resyncs watering schedules after notification access is granted', async () => {
     await json<Plant>(
       await app.fetch(
@@ -604,6 +718,7 @@ describe('Plants drive contract', () => {
       waterInfoPanels: unknown[]
       waterSuccessPanels: Array<{ title: string; message: string }>
       waterActions: unknown[]
+      memorialEulogyActions: unknown[]
       waterHistorySections: Array<{ items: Array<{ timestamp: string }> }>
     }
     expect(detail.waterInfoPanels).toEqual([])
@@ -614,6 +729,7 @@ describe('Plants drive contract', () => {
       }),
     ])
     expect(detail.waterActions).toEqual([])
+    expect(detail.memorialEulogyActions).toEqual([])
     expect(detail.waterHistorySections[0]?.items[0]?.timestamp).toBe('Today')
 
     const favorite = await json<{

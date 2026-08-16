@@ -30,7 +30,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AppHeader,
   Button,
+  DesktopOnly,
+  MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
   ToolbarContent,
@@ -1132,61 +1135,101 @@ export function LibraryView({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <AppHeader
+        title={openFolder?.name ?? 'Guitar'}
+        back={
+          openFolder
+            ? () => {
+                setFilter('')
+                onCloseFolder()
+              }
+            : undefined
+        }
+        desktop={false}
+        actions={[
+          {
+            id: 'guitar.search',
+            label: 'Find guitar pieces',
+            icon: Search,
+            onPress: () => setCatalogOpen(true),
+          },
+          {
+            id: 'guitar.new-folder',
+            label: 'New folder',
+            icon: FolderPlus,
+            onPress: () => setNewFolderOpen(true),
+            placement: 'overflow',
+          },
+          ...(openFolder
+            ? [
+                {
+                  id: 'guitar.delete-folder',
+                  label: 'Delete folder',
+                  icon: Trash2,
+                  onPress: () => setFolderPendingDelete(openFolder),
+                  placement: 'overflow' as const,
+                },
+              ]
+            : []),
+        ]}
+      />
       {openFolder ? (
-        <Toolbar
-          position="top"
-          variant="plain"
-          material="none"
-          className="animate-guitar-chrome-in border-border/40 border-b"
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              setFilter('')
-              onCloseFolder()
-            }}
-            aria-label="Back to library"
-            className="size-8 shrink-0 cursor-pointer rounded-full"
+        <DesktopOnly>
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            className="animate-guitar-chrome-in border-border/40 border-b"
           >
-            <ArrowLeft className="size-4" />
-          </Button>
-          <ToolbarContent>
-            <EditableFolderTitle
-              compact
-              folder={openFolder}
-              onRename={(name) => {
-                void renameFolder(openFolder.id, name)
-              }}
-            />
-          </ToolbarContent>
-          <ToolbarActions className="gap-2">
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-destructive cursor-pointer gap-1.5 rounded-full px-3 text-[12px]"
-              onClick={() => setFolderPendingDelete(openFolder)}
+              size="icon"
+              onClick={() => {
+                setFilter('')
+                onCloseFolder()
+              }}
+              aria-label="Back to library"
+              className="size-8 shrink-0 cursor-pointer rounded-full"
             >
-              <Trash2 className="size-3.5" />
-              Delete
+              <ArrowLeft className="size-4" />
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
-              onClick={() => setCatalogOpen(true)}
-            >
-              <Search className="size-3.5" />
-              Find guitar pieces
-            </Button>
-          </ToolbarActions>
-        </Toolbar>
+            <ToolbarContent>
+              <EditableFolderTitle
+                compact
+                folder={openFolder}
+                onRename={(name) => {
+                  void renameFolder(openFolder.id, name)
+                }}
+              />
+            </ToolbarContent>
+            <ToolbarActions className="gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground hover:text-destructive cursor-pointer gap-1.5 rounded-full px-3 text-[12px]"
+                onClick={() => setFolderPendingDelete(openFolder)}
+              >
+                <Trash2 className="size-3.5" />
+                Delete
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
+                onClick={() => setCatalogOpen(true)}
+              >
+                <Search className="size-3.5" />
+                Find guitar pieces
+              </Button>
+            </ToolbarActions>
+          </Toolbar>
+        </DesktopOnly>
       ) : null}
       <div className="guitar-no-scrollbar min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-5xl px-6 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-10">
+        <div className="mx-auto min-h-full w-full max-w-5xl px-4 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-10 sm:px-6">
           {!openFolder && courseSummaries.length > 0 ? (
             <div className="animate-guitar-chrome-in mb-8 flex items-center gap-1">
               <button
@@ -1235,21 +1278,10 @@ export function LibraryView({
             />
           ) : null}
 
-          {!openFolder && view === 'courses' ? null : openFolder ? (
-            <section className="animate-guitar-chrome-in mb-6">
-              <p
-                className="text-[10px] font-medium uppercase tracking-[0.18em]"
-                style={{ color: openFolder.tone }}
-              >
-                {totalSongsInScope === 1
-                  ? '1 song'
-                  : `${totalSongsInScope} songs`}
-              </p>
-            </section>
-          ) : (
-            <section className="animate-guitar-chrome-in mb-10 flex items-end justify-between gap-4">
-              <div className="min-w-0">
-                <h2 className="guitar-serif text-foreground text-3xl font-semibold tracking-tight">
+          {!openFolder && view !== 'courses' ? (
+            <section className="animate-guitar-chrome-in mb-10 flex flex-col items-start gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+              <div className="w-full min-w-0">
+                <h2 className="guitar-serif text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">
                   Tap a song to play it.
                 </h2>
                 <p className="text-muted-foreground mt-2 max-w-xl text-sm leading-6">
@@ -1257,7 +1289,7 @@ export function LibraryView({
                   Project or drop MIDI files here to convert them automatically.
                 </p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:flex-nowrap">
                 <Button
                   type="button"
                   variant="outline"
@@ -1280,7 +1312,7 @@ export function LibraryView({
                 </Button>
               </div>
             </section>
-          )}
+          ) : null}
 
           {!openFolder && view === 'courses' ? null : (
             <>
@@ -1322,14 +1354,10 @@ export function LibraryView({
               ) : null}
 
               {isLoading ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {[0, 1, 2].map((i) => (
-                    <div
-                      key={i}
-                      className="bg-muted/30 h-52 animate-pulse rounded-2xl"
-                    />
-                  ))}
-                </div>
+                <MoldableLoadingScreen
+                  className="min-h-full"
+                  label="Loading guitar library"
+                />
               ) : isError ? (
                 <div className="border-destructive/30 bg-destructive/5 text-destructive rounded-xl border p-6 text-sm">
                   Could not load songs.

@@ -52,18 +52,20 @@ export function ArtifactEditorTitlebar({
   onBack,
   actions,
   leading,
+  className,
 }: {
   title: React.ReactNode
   onBack: () => void
   actions: React.ReactNode
   leading?: React.ReactNode
+  className?: string
 }) {
   return (
     <Toolbar
       position="top"
       variant="plain"
       material="none"
-      className="border-border gap-2 border-b"
+      className={`border-border gap-2 border-b ${className ?? ''}`}
     >
       {leading ? (
         <ToolbarControlGroup aria-label="Navigation" className="rounded-pill">

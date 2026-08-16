@@ -2,8 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
-  AppFrame,
   AppFrameContent,
+  AppShell,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
@@ -12,19 +12,24 @@ import GitFlowPage from './app'
 import './globals.css'
 import { QueryProvider } from './query-provider'
 
+const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
+
 installMoldableFrameLifecycle()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary appName="Git">
-      <ThemeProvider>
+      <ThemeProvider
+        platform={isMobileWeb ? 'ios' : 'macos'}
+        platformVersion={isMobileWeb ? '26' : '27'}
+      >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppFrame>
+            <AppShell title="Git">
               <AppFrameContent scrollable={false} chatSafe={false}>
                 <GitFlowPage />
               </AppFrameContent>
-            </AppFrame>
+            </AppShell>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

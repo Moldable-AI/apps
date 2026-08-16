@@ -1,0 +1,37 @@
+.calendar-mobile-controls {
+  min-width: 0;
+}
+
+.calendar-toolbar {
+  display: none;
+}
+
+.calendar-agenda {
+  width: 100%;
+  min-width: 0;
+  border-right: 0;
+  background: transparent;
+}
+
+.calendar-agenda > :first-child {
+  padding-inline: var(--moldable-page-inline);
+}
+
+.calendar-agenda [data-slot='scroll-area-viewport'] > div {
+  display: block !important;
+}
+
+.calendar-agenda [data-slot='scroll-area-viewport'] > div > div {
+  padding-inline: var(--moldable-page-inline);
+  padding-top: var(--moldable-top-clearance);
+  padding-bottom: var(--moldable-bottom-clearance);
+}
+
+.calendar-agenda [data-slot='scroll-area-viewport'] {
+  scroll-padding-top: var(--moldable-top-clearance);
+  scroll-padding-bottom: var(--moldable-bottom-clearance);
+}
+
+.calendar-grid-column {
+  display: none;
+}

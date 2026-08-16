@@ -1,6 +1,6 @@
 {
   "name": "Wiki",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "runtime": "vite_hono",
   "window": {
     "titlebar": "app"
@@ -12,12 +12,16 @@
   "icon": "📚",
   "iconPath": "public/icon.png",
   "nativeUI": "native-ui.json",
+  "mobile": {
+    "type": "mobile-web",
+    "path": "dist-mobile"
+  },
   "category": "reference",
   "tags": ["markdown", "notes", "wiki", "knowledge-base"],
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.39",
-    "@moldable-ai/ui": "^0.2.41",
-    "@moldable-ai/storage": "^0.1.6"
+    "@moldable-ai/editor": "^0.1.51",
+    "@moldable-ai/ui": "^0.2.53",
+    "@moldable-ai/storage": "^0.1.7"
   },
   "appApi": {
     "version": 1,

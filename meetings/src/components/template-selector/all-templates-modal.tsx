@@ -116,14 +116,14 @@ export function AllTemplatesModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="md:min-w-3xl max-h-[80vh] w-full min-w-0 max-w-5xl gap-0 overflow-hidden px-0 py-4 sm:max-w-4xl">
+      <DialogContent className="meetings-templates-dialog md:min-w-3xl max-h-[80vh] w-full min-w-0 max-w-5xl gap-0 overflow-hidden px-0 py-4 sm:max-w-4xl">
         <DialogHeader className="border-border border-b px-4 pb-4">
           <DialogTitle className="text-base font-semibold">
             Templates
           </DialogTitle>
         </DialogHeader>
 
-        <div className="flex h-[60vh] min-h-0">
+        <div className="meetings-templates-body flex h-[60vh] min-h-0">
           <TemplateLeftPanel
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -133,7 +133,7 @@ export function AllTemplatesModal({
             onNewTemplate={handleCreateTemplate}
           />
 
-          <main className="min-w-0 flex-1 overflow-y-auto">
+          <main className="meetings-templates-preview min-w-0 flex-1 overflow-y-auto">
             {previewTemplate ? (
               <div className="pt-6">
                 <TemplateHeader

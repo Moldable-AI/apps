@@ -30,7 +30,7 @@ export function EmptyState({ className, onStart }: EmptyStateProps) {
   return (
     <div
       className={cn(
-        'flex flex-1 flex-col items-center justify-center py-16',
+        'meetings-empty-state flex flex-1 flex-col items-center justify-center py-16',
         className,
       )}
     >
@@ -59,8 +59,10 @@ export function EmptyState({ className, onStart }: EmptyStateProps) {
       </div>
 
       <div className="flex flex-col items-center gap-4 text-center">
-        <p className="text-muted-foreground text-sm">
-          No meetings yet. Start your first meeting to get going.
+        <p className="text-muted-foreground max-w-sm px-4 text-sm">
+          {onStart
+            ? 'No meetings yet. Start your first meeting to get going.'
+            : 'No meetings yet. Meeting recordings only work in Meetings on desktop.'}
         </p>
         {onStart && (
           <Button onClick={onStart} className="cursor-pointer">

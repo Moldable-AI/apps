@@ -854,7 +854,7 @@ export function composeDeckHtml(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: https:; script-src 'nonce-${nonce}'; connect-src ${connectPolicy}; frame-src ${framePolicy}; style-src 'self' 'unsafe-inline' https:; img-src http: https: data: blob:; font-src data: https:; media-src http: https: data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob: https: moldable-app:; script-src 'nonce-${nonce}'; connect-src ${connectPolicy}; frame-src ${framePolicy}; style-src 'self' 'unsafe-inline' https: moldable-app:; img-src http: https: data: blob: moldable-app:; font-src data: https: moldable-app:; media-src http: https: data: blob: moldable-app:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>${escapeHtml(deck.title || 'Presentation')}</title>
 ${fontLinks}
   <style>

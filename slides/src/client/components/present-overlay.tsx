@@ -139,7 +139,7 @@ export function PresentOverlay({
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 z-[60] bg-black"
+      className="slides-present-overlay fixed inset-0 z-[60] bg-black"
       role="dialog"
       aria-modal="true"
     >
@@ -151,6 +151,7 @@ export function PresentOverlay({
           active={startIndex}
           interactive
           autoFocusFrame
+          scrollable
           onSlideChange={onSlideChange}
           className="h-full w-full border-0"
           title="Presentation"

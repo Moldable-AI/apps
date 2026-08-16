@@ -97,7 +97,7 @@ export const TodoItem = forwardRef<TodoItemHandle, TodoItemProps>(
         <Checkbox
           checked={todo.completed}
           onCheckedChange={() => onToggle(todo.id)}
-          className="cursor-pointer"
+          className="todo-checkbox size-5 min-h-0 min-w-0 shrink-0 cursor-pointer"
         />
 
         <input
@@ -141,13 +141,13 @@ export const TodoItem = forwardRef<TodoItemHandle, TodoItemProps>(
             }
           }}
           className={cn(
-            'placeholder:text-muted-foreground flex-1 bg-transparent text-sm outline-none',
+            'placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none',
             todo.completed && 'text-muted-foreground line-through',
           )}
           placeholder="Todo title..."
         />
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {todo.dueDate && (
             <span
               className={cn(

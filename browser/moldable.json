@@ -1,6 +1,6 @@
 {
   "name": "Browser",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "A browser with Arc-style spaces the Moldable agent can drive.",
@@ -9,18 +9,32 @@
   "icon": "🧭",
   "iconPath": "public/app-icon=browser.png",
   "category": "productivity",
-  "tags": ["browser", "web", "tabs", "spaces"],
-  "aliases": ["browser", "web", "arc", "browse", "surf", "internet"],
+  "tags": [
+    "browser",
+    "web",
+    "tabs",
+    "spaces"
+  ],
+  "aliases": [
+    "browser",
+    "web",
+    "arc",
+    "browse",
+    "surf",
+    "internet"
+  ],
   "routeName": "browser",
   "tagline": "Browse in calm, focused spaces",
   "env": [],
   "window": {
     "titlebar": "app"
   },
-  "nativeCapabilities": ["webSurface"],
+  "nativeCapabilities": [
+    "webSurface"
+  ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.41",
-    "@moldable-ai/storage": "^0.1.3"
+    "@moldable-ai/ui": "^0.2.53",
+    "@moldable-ai/storage": "^0.1.7"
   },
   "vault": [
     {
@@ -29,7 +43,9 @@
       "description": "Used to read pages as markdown for reader view and agent summaries.",
       "url": "https://firecrawl.dev",
       "required": false,
-      "capabilities": ["firecrawl/scrape"]
+      "capabilities": [
+        "firecrawl/scrape"
+      ]
     }
   ],
   "appApi": {
@@ -43,7 +59,9 @@
           {
             "id": "browser.spaces.list",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "List spaces",
             "description": "List all browser spaces in display order.",
             "inputSchema": {
@@ -55,7 +73,9 @@
           {
             "id": "browser.spaces.create",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Create space",
             "description": "Create a browser space with a name and optional emoji.",
             "inputSchema": {
@@ -72,14 +92,18 @@
                   "maxLength": 8
                 }
               },
-              "required": ["name"],
+              "required": [
+                "name"
+              ],
               "additionalProperties": false
             }
           },
           {
             "id": "browser.spaces.update",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Update space",
             "description": "Rename a browser space or change its emoji.",
             "inputSchema": {
@@ -100,13 +124,19 @@
                   "maxLength": 8
                 }
               },
-              "required": ["spaceId"],
+              "required": [
+                "spaceId"
+              ],
               "anyOf": [
                 {
-                  "required": ["name"]
+                  "required": [
+                    "name"
+                  ]
                 },
                 {
-                  "required": ["emoji"]
+                  "required": [
+                    "emoji"
+                  ]
                 }
               ],
               "additionalProperties": false
@@ -115,7 +145,9 @@
           {
             "id": "browser.spaces.delete",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Delete space",
             "description": "Delete a non-default space and move its tabs and bookmarks to the default space.",
             "inputSchema": {
@@ -126,14 +158,18 @@
                   "minLength": 1
                 }
               },
-              "required": ["spaceId"],
+              "required": [
+                "spaceId"
+              ],
               "additionalProperties": false
             }
           },
           {
             "id": "browser.tabs.list",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "List tabs",
             "description": "List open tabs, optionally filtered to one space.",
             "inputSchema": {
@@ -150,7 +186,9 @@
           {
             "id": "browser.tabs.open",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Open tab",
             "description": "Normalize a URL or search, open it in a space, and optionally activate it.",
             "inputSchema": {
@@ -170,14 +208,18 @@
                   "default": true
                 }
               },
-              "required": ["url"],
+              "required": [
+                "url"
+              ],
               "additionalProperties": false
             }
           },
           {
             "id": "browser.tabs.close",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Close tab",
             "description": "Close an open browser tab.",
             "inputSchema": {
@@ -188,14 +230,18 @@
                   "minLength": 1
                 }
               },
-              "required": ["tabId"],
+              "required": [
+                "tabId"
+              ],
               "additionalProperties": false
             }
           },
           {
             "id": "browser.tabs.activate",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Activate tab",
             "description": "Make a browser tab active in its space.",
             "inputSchema": {
@@ -206,14 +252,18 @@
                   "minLength": 1
                 }
               },
-              "required": ["tabId"],
+              "required": [
+                "tabId"
+              ],
               "additionalProperties": false
             }
           },
           {
             "id": "browser.tabs.refresh",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Refresh tab",
             "description": "Increment a tab reload token so the visible page reloads.",
             "inputSchema": {
@@ -224,14 +274,18 @@
                   "minLength": 1
                 }
               },
-              "required": ["tabId"],
+              "required": [
+                "tabId"
+              ],
               "additionalProperties": false
             }
           },
           {
             "id": "browser.bookmarks.list",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "List bookmarks",
             "description": "List saved pages, optionally filtered to one space.",
             "inputSchema": {
@@ -248,7 +302,9 @@
           {
             "id": "browser.bookmarks.save",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Save bookmark",
             "description": "Save a tab or URL to a space, deduplicating by space and normalized URL.",
             "inputSchema": {
@@ -275,10 +331,14 @@
               },
               "anyOf": [
                 {
-                  "required": ["tabId"]
+                  "required": [
+                    "tabId"
+                  ]
                 },
                 {
-                  "required": ["url"]
+                  "required": [
+                    "url"
+                  ]
                 }
               ],
               "additionalProperties": false
@@ -287,7 +347,9 @@
           {
             "id": "browser.bookmarks.remove",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Remove bookmark",
             "description": "Remove a saved page by bookmark ID or normalized URL.",
             "inputSchema": {
@@ -305,10 +367,14 @@
               },
               "anyOf": [
                 {
-                  "required": ["bookmarkId"]
+                  "required": [
+                    "bookmarkId"
+                  ]
                 },
                 {
-                  "required": ["url"]
+                  "required": [
+                    "url"
+                  ]
                 }
               ],
               "additionalProperties": false
@@ -317,7 +383,9 @@
           {
             "id": "browser.pages.read",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Read page",
             "description": "Read a tab or URL as cached Firecrawl markdown, optionally bypassing the cache.",
             "inputSchema": {
@@ -339,10 +407,14 @@
               },
               "anyOf": [
                 {
-                  "required": ["tabId"]
+                  "required": [
+                    "tabId"
+                  ]
                 },
                 {
-                  "required": ["url"]
+                  "required": [
+                    "url"
+                  ]
                 }
               ],
               "additionalProperties": false
@@ -358,7 +430,9 @@
           {
             "id": "browser.ui.describe",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Describe views",
             "description": "List every navigable Browser view (space, tab) with a description of what each shows and which entityId browser.ui.navigate needs for it.",
             "inputSchema": {
@@ -370,7 +444,9 @@
           {
             "id": "browser.ui.navigate",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Navigate the UI",
             "description": "Visibly navigate the Browser UI: view \"space\" with entityId set to a space id (from browser.spaces.list) switches the visible space; view \"tab\" with entityId set to a tab id (from browser.tabs.list) switches to that tab's space and makes the tab active. Returns 404-style errors when the space or tab does not exist.",
             "inputSchema": {
@@ -378,7 +454,10 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["space", "tab"],
+                  "enum": [
+                    "space",
+                    "tab"
+                  ],
                   "description": "The view to navigate to."
                 },
                 "entityId": {
@@ -391,14 +470,19 @@
                   "description": "Reserved for view-specific options; none are currently defined."
                 }
               },
-              "required": ["view", "entityId"],
+              "required": [
+                "view",
+                "entityId"
+              ],
               "additionalProperties": false
             }
           },
           {
             "id": "browser.ui.read",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Read the visible content",
             "description": "Read the content behind a Browser view as clean machine-readable JSON. With no arguments it reads the currently active tab: tab metadata plus the page as scraped reader-view markdown (page is null with a pageError when the page body cannot be scraped). view \"tab\" with entityId reads a specific tab the same way; view \"space\" (entityId optional, defaults to the first space) returns the space with its open tabs, saved bookmarks, and active tab id.",
             "inputSchema": {
@@ -406,7 +490,10 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["space", "tab"],
+                  "enum": [
+                    "space",
+                    "tab"
+                  ],
                   "description": "Which view to read. Omit to read the currently active tab."
                 },
                 "entityId": {
