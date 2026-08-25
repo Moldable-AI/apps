@@ -1,7 +1,7 @@
 {
   "$schema": "https://moldable.sh/schemas/manifest.json",
   "version": "1",
-  "generatedAt": "2026-08-17T02:04:57.600Z",
+  "generatedAt": "2026-08-25T20:02:37.846Z",
   "registry": "moldable-ai/apps",
   "apps": [
     {
@@ -24,10 +24,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "artifacts",
@@ -56,10 +56,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "browser",
@@ -84,10 +84,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "calculator",
@@ -114,10 +114,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/storage": "^0.1.7",
-        "@moldable-ai/ui": "^0.2.53"
+        "@moldable-ai/storage": "^0.1.8",
+        "@moldable-ai/ui": "^0.2.57"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "calendar",
@@ -144,10 +144,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "clock",
@@ -174,10 +174,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/storage": "^0.1.7",
-        "@moldable-ai/ui": "^0.2.53"
+        "@moldable-ai/storage": "^0.1.8",
+        "@moldable-ai/ui": "^0.2.57"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "code-editor",
@@ -199,10 +199,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "db-browser",
@@ -224,10 +224,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "git-flow",
@@ -254,10 +254,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "guitar",
@@ -277,10 +277,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "hello-moldables",
@@ -306,7 +306,7 @@
       "moldableDependencies": {
         "@moldable-ai/ui": "^0.2.19"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "images",
@@ -340,17 +340,17 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "mail",
       "name": "Mail",
       "version": "0.2.13",
-      "description": "Fast Gmail client for triage, search, reading, and sending email",
-      "tagline": "A fast, keyboard-driven Gmail client that triages itself",
+      "description": "Fast multi-account Gmail client for search, reading, replies, forwarding, and sending email",
+      "tagline": "A fast, keyboard-driven Gmail client for all your accounts",
       "author": "Moldable",
       "official": true,
       "icon": "✉️",
@@ -370,10 +370,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "meetings",
@@ -409,11 +409,11 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/editor": "^0.1.51",
-        "@moldable-ai/storage": "^0.1.7",
-        "@moldable-ai/ui": "^0.2.53"
+        "@moldable-ai/editor": "^0.1.55",
+        "@moldable-ai/storage": "^0.1.8",
+        "@moldable-ai/ui": "^0.2.57"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "microscope",
@@ -439,10 +439,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "notes",
@@ -469,11 +469,11 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/editor": "^0.1.51",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/editor": "^0.1.55",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "piano",
@@ -493,10 +493,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "plants",
@@ -516,10 +516,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "reader",
@@ -544,10 +544,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "recipes",
@@ -567,9 +567,9 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53"
+        "@moldable-ai/ui": "^0.2.57"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "redecorate",
@@ -607,11 +607,11 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/editor": "^0.1.51",
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/editor": "^0.1.55",
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "remotion",
@@ -633,10 +633,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "scribo",
@@ -672,11 +672,11 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/editor": "^0.1.51",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/editor": "^0.1.55",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "slides",
@@ -703,10 +703,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "tasks",
@@ -726,10 +726,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "time-tracker",
@@ -751,10 +751,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "todo",
@@ -781,10 +781,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "translate",
@@ -818,10 +818,10 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "weather",
@@ -845,10 +845,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     },
     {
       "id": "wiki",
@@ -873,11 +873,11 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/editor": "^0.1.51",
-        "@moldable-ai/ui": "^0.2.53",
-        "@moldable-ai/storage": "^0.1.7"
+        "@moldable-ai/editor": "^0.1.55",
+        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "76b4e05721bcc46dfc18423beececf63fd75cc3f"
+      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
     }
   ],
   "categories": [
