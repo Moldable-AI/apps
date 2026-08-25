@@ -6,10 +6,7 @@
   },
   "name": "Recipes",
   "version": "0.1.12",
-  "aliases": [
-    "cooking",
-    "meals"
-  ],
+  "aliases": ["cooking", "meals"],
   "runtime": "vite_hono",
   "window": {
     "titlebar": "app"
@@ -23,7 +20,7 @@
   "category": "lifestyle",
   "tags": [],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.53"
+    "@moldable-ai/ui": "^0.2.57"
   },
   "appApi": {
     "version": 1,
@@ -57,10 +54,7 @@
                 },
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "favorites",
-                    "folder"
-                  ]
+                  "enum": ["favorites", "folder"]
                 },
                 "stepIndex": {
                   "type": "number",
@@ -73,34 +67,24 @@
                   "maximum": 16
                 }
               },
-              "required": [
-                "route"
-              ],
+              "required": ["route"],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "recipes.native.mutate",
             "name": "Update a mobile recipe preference",
             "description": "Set favorite state for one recipe and return a bounded mutation receipt.",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "favorite"
-                  ]
+                  "enum": ["favorite"]
                 },
                 "id": {
                   "type": "string"
@@ -109,11 +93,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "action",
-                "id",
-                "favorite"
-              ],
+              "required": ["action", "id", "favorite"],
               "additionalProperties": false
             }
           },
@@ -122,9 +102,7 @@
             "name": "Search mobile recipes",
             "description": "Search live recipes by title, ingredients, category, and tags.",
             "risk": "low",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -134,9 +112,7 @@
                   "maxLength": 100
                 }
               },
-              "required": [
-                "query"
-              ],
+              "required": ["query"],
               "additionalProperties": false
             }
           },
@@ -145,36 +121,25 @@
             "name": "Organize mobile recipes",
             "description": "Create or rename a collection, or move one recipe.",
             "risk": "important",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "create-folder",
-                    "rename-folder",
-                    "move-recipe"
-                  ]
+                  "enum": ["create-folder", "rename-folder", "move-recipe"]
                 },
                 "name": {
                   "type": "string"
                 },
                 "folderId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "action"
-              ],
+              "required": ["action"],
               "additionalProperties": false
             }
           },
@@ -183,9 +148,7 @@
             "name": "Edit a mobile recipe",
             "description": "Update bounded editable recipe fields while preserving its verified photo.",
             "risk": "important",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -212,11 +175,7 @@
                 },
                 "difficulty": {
                   "type": "string",
-                  "enum": [
-                    "Easy",
-                    "Medium",
-                    "Hard"
-                  ]
+                  "enum": ["Easy", "Medium", "Hard"]
                 },
                 "ingredientsText": {
                   "type": "string"
@@ -253,9 +212,7 @@
             "name": "Create a mobile recipe",
             "description": "Create a text recipe in the authoritative workspace library.",
             "risk": "important",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -279,11 +236,7 @@
                 },
                 "difficulty": {
                   "type": "string",
-                  "enum": [
-                    "Easy",
-                    "Medium",
-                    "Hard"
-                  ]
+                  "enum": ["Easy", "Medium", "Hard"]
                 },
                 "ingredientsText": {
                   "type": "string"
@@ -319,18 +272,13 @@
             "name": "Delete a mobile recipe item",
             "description": "Delete one recipe or collection after host confirmation.",
             "risk": "destructive",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "delete-recipe",
-                    "delete-folder"
-                  ]
+                  "enum": ["delete-recipe", "delete-folder"]
                 },
                 "id": {
                   "type": "string"
@@ -339,9 +287,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "action"
-              ],
+              "required": ["action"],
               "additionalProperties": false
             }
           },
@@ -350,9 +296,7 @@
             "name": "List recipes",
             "description": "List recipes with optional filters for text, category, difficulty, favorites, and deleted state. Locally stored or bundled recipe photos include imageAssetPath; on iOS the trusted host projects them as safe nativeUIAssets aliases.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -364,11 +308,7 @@
                 },
                 "difficulty": {
                   "type": "string",
-                  "enum": [
-                    "Easy",
-                    "Medium",
-                    "Hard"
-                  ]
+                  "enum": ["Easy", "Medium", "Hard"]
                 },
                 "favoriteOnly": {
                   "type": "boolean"
@@ -389,9 +329,7 @@
             "name": "Search recipes",
             "description": "Search recipe titles, descriptions, categories, ingredients, and instructions.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -411,9 +349,7 @@
             "name": "Get recipe",
             "description": "Get one recipe by ID, including imageAssetPath when its photo can be securely exported; on iOS the trusted host returns a safe nativeUIAssets alias.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -421,9 +357,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
@@ -431,9 +365,7 @@
             "name": "Create recipe",
             "description": "Create a new recipe. `instructions` accepts Markdown (use a numbered list for steps — each item becomes a Cook Mode step); `ingredients` is one item per array entry; `servings`, `prepTime`, `cookingTime`, `sourceUrl`, and `tags` are optional.",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -478,19 +410,13 @@
                 },
                 "difficulty": {
                   "type": "string",
-                  "enum": [
-                    "Easy",
-                    "Medium",
-                    "Hard"
-                  ]
+                  "enum": ["Easy", "Medium", "Hard"]
                 },
                 "isFavorite": {
                   "type": "boolean"
                 }
               },
-              "required": [
-                "title"
-              ]
+              "required": ["title"]
             }
           },
           {
@@ -498,9 +424,7 @@
             "name": "Update recipe",
             "description": "Update recipe fields.",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -548,11 +472,7 @@
                 },
                 "difficulty": {
                   "type": "string",
-                  "enum": [
-                    "Easy",
-                    "Medium",
-                    "Hard"
-                  ]
+                  "enum": ["Easy", "Medium", "Hard"]
                 },
                 "isFavorite": {
                   "type": "boolean"
@@ -561,9 +481,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
@@ -571,9 +489,7 @@
             "name": "Favorite recipe",
             "description": "Set a recipe favorite state.",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -584,10 +500,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id",
-                "isFavorite"
-              ]
+              "required": ["id", "isFavorite"]
             }
           },
           {
@@ -595,9 +508,7 @@
             "name": "Delete recipe",
             "description": "Move one recipe to deleted state.",
             "risk": "destructive",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -605,9 +516,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           }
         ]
@@ -622,9 +531,7 @@
             "name": "Describe Recipes views",
             "description": "List Recipes' navigable views, required entity ids, and supported navigation parameters.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {},
@@ -636,20 +543,13 @@
             "name": "Navigate Recipes",
             "description": "Show the recipe library, favorites, a saved folder, or a saved recipe, optionally in cook mode.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "favorites",
-                    "folder",
-                    "recipe"
-                  ]
+                  "enum": ["library", "favorites", "folder", "recipe"]
                 },
                 "entityId": {
                   "type": "string",
@@ -666,9 +566,7 @@
                   "additionalProperties": false
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           },
@@ -677,20 +575,13 @@
             "name": "Read Recipes content",
             "description": "Return faithful structured content for a recipe view, including its shareable imageAssetPath, clean ingredients, and numbered cooking steps, or data for a library, favorites, or folder view. On iOS the trusted host projects imageAssetPath as a safe nativeUIAssets alias.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "favorites",
-                    "folder",
-                    "recipe"
-                  ]
+                  "enum": ["library", "favorites", "folder", "recipe"]
                 },
                 "entityId": {
                   "type": "string",
@@ -705,9 +596,7 @@
             "name": "Open a recipe",
             "description": "Open a saved recipe and optionally enter its hands-free cook mode.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -718,9 +607,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "recipeId"
-              ],
+              "required": ["recipeId"],
               "additionalProperties": false
             }
           }

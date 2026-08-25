@@ -302,6 +302,7 @@ export function emptyComposer(): ComposerState {
 export function replyComposer(message: MailMessageDetail): ComposerState {
   return {
     mode: 'reply',
+    replyToMessageId: message.id,
     to: emailAddress(message.from),
     cc: '',
     bcc: '',

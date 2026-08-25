@@ -5,7 +5,7 @@ import {
   writeJson,
 } from '@moldable-ai/storage'
 import { execFile, spawn } from 'child_process'
-import { createHash } from 'crypto'
+import { createHash, randomUUID } from 'crypto'
 import { existsSync, readdirSync } from 'fs'
 import {
   appendFile,
@@ -67,6 +67,19 @@ const RepoPreferencesSchema = z.object({
   preferredCommitAction: PreferredCommitActionSchema.optional(),
 })
 
+const RepoSortModeSchema = z.enum(['name', 'changes'])
+export type RepoSortMode = z.infer<typeof RepoSortModeSchema>
+
+const RepoSectionSchema = z.object({
+  id: z.string().min(1).max(128),
+  name: z.string().trim().min(1).max(60),
+  collapsed: z.boolean().default(false),
+  position: z.number().int().nonnegative(),
+  sortMode: RepoSortModeSchema.default('name'),
+})
+
+export type RepoSection = z.infer<typeof RepoSectionSchema>
+
 const SettingsSchema = z.object({
   currentRepoPath: z.string().default(''),
   recentRepos: z.array(RepoEntrySchema).default([]),
@@ -75,6 +88,9 @@ const SettingsSchema = z.object({
   // Per-repo overrides keyed by absolute repo path. Falls back to the global
   // preferredCommitAction when a repo has no explicit preference.
   repoPreferences: z.record(z.string(), RepoPreferencesSchema).default({}),
+  repoSections: z.array(RepoSectionSchema).default([]),
+  repoSectionAssignments: z.record(z.string(), z.string()).default({}),
+  unorganizedRepoSort: RepoSortModeSchema.default('name'),
 })
 
 type Settings = z.infer<typeof SettingsSchema>
@@ -85,6 +101,9 @@ const DEFAULT_SETTINGS: Settings = {
   preferredEditorId: undefined,
   preferredCommitAction: 'commit',
   repoPreferences: {},
+  repoSections: [],
+  repoSectionAssignments: {},
+  unorganizedRepoSort: 'name',
 }
 
 function createDefaultSettings(): Settings {
@@ -92,6 +111,9 @@ function createDefaultSettings(): Settings {
     ...DEFAULT_SETTINGS,
     recentRepos: [...DEFAULT_SETTINGS.recentRepos],
     repoPreferences: {},
+    repoSections: [],
+    repoSectionAssignments: {},
+    unorganizedRepoSort: 'name',
   }
 }
 
@@ -99,6 +121,11 @@ const MAX_GIT_OUTPUT_CHARS = 16000
 const MAX_UNTRACKED_DIFF_BYTES = 350000
 const MAX_IMAGE_PREVIEW_BYTES = 25 * 1024 * 1024
 const GITHUB_AVATAR_CACHE_TTL_MS = 5 * 60 * 1000
+const INDEX_LOCK_STABILITY_DELAY_MS = 100
+const LSOF_EXECUTABLE =
+  ['/usr/sbin/lsof', '/usr/bin/lsof'].find((candidate) =>
+    existsSync(candidate),
+  ) ?? 'lsof'
 const IMAGE_MIME_TYPES: Record<string, string> = {
   '.apng': 'image/apng',
   '.avif': 'image/avif',
@@ -343,6 +370,134 @@ function isStalePathspecError(error: unknown) {
   return (
     message.includes('pathspec') && message.includes('did not match any files')
   )
+}
+
+function getErrorCode(error: unknown) {
+  if (typeof error !== 'object' || error === null || !('code' in error)) {
+    return undefined
+  }
+
+  const code = (error as { code?: unknown }).code
+  return typeof code === 'string' || typeof code === 'number' ? code : undefined
+}
+
+function getReportedIndexLockPath(error: unknown, cwd: string) {
+  const message = error instanceof Error ? error.message : String(error)
+  const match = message.match(
+    /Unable to create ['"](.+?index\.lock)['"]:\s*File exists\b/,
+  )
+  if (!match?.[1]) return undefined
+
+  return path.normalize(
+    path.isAbsolute(match[1]) ? match[1] : path.resolve(cwd, match[1]),
+  )
+}
+
+async function getGitIndexLockPath(cwd: string) {
+  try {
+    const { stdout } = await execFileAsync(
+      'git',
+      ['rev-parse', '--path-format=absolute', '--git-path', 'index.lock'],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: getGitHookEnv(),
+        timeout: 2000,
+      },
+    )
+    const lockPath = path.normalize(stdout.trim())
+    if (
+      !path.isAbsolute(lockPath) ||
+      path.basename(lockPath) !== 'index.lock'
+    ) {
+      return undefined
+    }
+
+    return lockPath
+  } catch {
+    return undefined
+  }
+}
+
+type LsofMatchState = 'clear' | 'busy' | 'unknown'
+
+async function getLsofMatchState(args: string[]): Promise<LsofMatchState> {
+  try {
+    const { stdout } = await execFileAsync(LSOF_EXECUTABLE, args, {
+      encoding: 'utf8',
+      env: getSafeChildEnv(),
+      timeout: 2000,
+    })
+    return stdout.trim() ? 'busy' : 'clear'
+  } catch (error) {
+    return getErrorCode(error) === 1 ? 'clear' : 'unknown'
+  }
+}
+
+async function isIndexLockUnused(lockPath: string, repoPath: string) {
+  const [openLockState, repoGitProcessState] = await Promise.all([
+    getLsofMatchState(['-t', '--', lockPath]),
+    getLsofMatchState(['-a', '-t', '-d', 'cwd', '-c', 'git', '--', repoPath]),
+  ])
+
+  return openLockState === 'clear' && repoGitProcessState === 'clear'
+}
+
+function isSameIndexLock(
+  first: Awaited<ReturnType<typeof lstat>>,
+  second: Awaited<ReturnType<typeof lstat>>,
+) {
+  return (
+    first.dev === second.dev &&
+    first.ino === second.ino &&
+    first.size === second.size &&
+    first.mtimeMs === second.mtimeMs &&
+    first.ctimeMs === second.ctimeMs
+  )
+}
+
+async function recoverStaleIndexLock(error: unknown, cwd: string) {
+  const reportedLockPath = getReportedIndexLockPath(error, cwd)
+  if (!reportedLockPath) return undefined
+
+  const lockPath = await getGitIndexLockPath(cwd)
+  if (!lockPath || reportedLockPath !== lockPath) return undefined
+
+  let firstSnapshot: Awaited<ReturnType<typeof lstat>>
+  try {
+    firstSnapshot = await lstat(lockPath)
+  } catch (snapshotError) {
+    return getErrorCode(snapshotError) === 'ENOENT' ? lockPath : undefined
+  }
+  if (!firstSnapshot.isFile()) return undefined
+
+  const repoPath = await realpath(cwd).catch(() => path.resolve(cwd))
+  if (!(await isIndexLockUnused(lockPath, repoPath))) return undefined
+
+  await new Promise((resolve) =>
+    setTimeout(resolve, INDEX_LOCK_STABILITY_DELAY_MS),
+  )
+
+  let secondSnapshot: Awaited<ReturnType<typeof lstat>>
+  try {
+    secondSnapshot = await lstat(lockPath)
+  } catch (snapshotError) {
+    return getErrorCode(snapshotError) === 'ENOENT' ? lockPath : undefined
+  }
+  if (
+    !secondSnapshot.isFile() ||
+    !isSameIndexLock(firstSnapshot, secondSnapshot) ||
+    !(await isIndexLockUnused(lockPath, repoPath))
+  ) {
+    return undefined
+  }
+
+  try {
+    await rm(lockPath)
+    return lockPath
+  } catch (removeError) {
+    return getErrorCode(removeError) === 'ENOENT' ? lockPath : undefined
+  }
 }
 
 function getImageMimeType(filePath: string) {
@@ -959,7 +1114,7 @@ async function resolveCommitPaths(paths: string[], repoPath: string) {
   return Array.from(activePaths)
 }
 
-async function runGit(
+function runGitOnce(
   args: string[],
   cwd: string,
   timeoutMs: number | null = 120_000,
@@ -1023,6 +1178,24 @@ async function runGit(
   })
 }
 
+async function runGit(
+  args: string[],
+  cwd: string,
+  timeoutMs: number | null = 120_000,
+) {
+  try {
+    return await runGitOnce(args, cwd, timeoutMs)
+  } catch (error) {
+    const removedLockPath = await recoverStaleIndexLock(error, cwd)
+    if (!removedLockPath) throw error
+
+    console.info(
+      `[git-flow] Removed stale Git index lock at ${removedLockPath}; retrying git ${args.join(' ')}.`,
+    )
+    return runGitOnce(args, cwd, timeoutMs)
+  }
+}
+
 async function getSettings(workspaceId?: string): Promise<Settings> {
   const configPath = safePath(getAppDataDir(workspaceId), 'settings.json')
   try {
@@ -1078,12 +1251,42 @@ export async function resolveKnownRepoPath(
   return normalizedPath
 }
 
+export async function getRepoSections(workspaceId?: string) {
+  const settings = await getSettings(workspaceId)
+  return [...settings.repoSections].sort(
+    (left, right) => left.position - right.position,
+  )
+}
+
+export async function getUnorganizedRepoSort(workspaceId?: string) {
+  const settings = await getSettings(workspaceId)
+  return settings.unorganizedRepoSort
+}
+
+export async function updateUnorganizedRepoSort(
+  sortMode: RepoSortMode,
+  workspaceId?: string,
+) {
+  const settings = await getSettings(workspaceId)
+  settings.unorganizedRepoSort = RepoSortModeSchema.parse(sortMode)
+  await saveSettings(settings, workspaceId)
+  return { ok: true, sortMode: settings.unorganizedRepoSort }
+}
+
 export async function getRecentRepos(workspaceId?: string) {
   const settings = await getSettings(workspaceId)
+  const validSectionIds = new Set(
+    settings.repoSections.map((section) => section.id),
+  )
 
   const repos = await Promise.all(
     settings.recentRepos.map(async (repo) => {
       const preferredCommitAction = resolveRepoCommitAction(settings, repo.path)
+      const assignedSectionId = settings.repoSectionAssignments[repo.path]
+      const sectionId =
+        assignedSectionId && validSectionIds.has(assignedSectionId)
+          ? assignedSectionId
+          : undefined
       try {
         const status = await simpleGit(repo.path).status()
         return {
@@ -1093,6 +1296,7 @@ export async function getRecentRepos(workspaceId?: string) {
           branch: status.current ?? '',
           ahead: status.ahead ?? 0,
           preferredCommitAction,
+          sectionId,
         }
       } catch {
         return {
@@ -1102,12 +1306,134 @@ export async function getRecentRepos(workspaceId?: string) {
           branch: '',
           ahead: 0,
           preferredCommitAction,
+          sectionId,
         }
       }
     }),
   )
 
   return repos
+}
+
+function requireRepoSectionName(name: string) {
+  const trimmed = name.trim()
+  if (!trimmed) throw new Error('Section name is required.')
+  if (trimmed.length > 60) {
+    throw new Error('Section names must be 60 characters or fewer.')
+  }
+  return trimmed
+}
+
+function requireUniqueRepoSectionName(
+  settings: Settings,
+  name: string,
+  exceptSectionId?: string,
+) {
+  const normalizedName = name.toLocaleLowerCase()
+  const duplicate = settings.repoSections.some(
+    (section) =>
+      section.id !== exceptSectionId &&
+      section.name.toLocaleLowerCase() === normalizedName,
+  )
+  if (duplicate) throw new Error('A section with that name already exists.')
+}
+
+export async function createRepoSection(name: string, workspaceId?: string) {
+  const settings = await getSettings(workspaceId)
+  const nextName = requireRepoSectionName(name)
+  requireUniqueRepoSectionName(settings, nextName)
+
+  const section: RepoSection = {
+    id: randomUUID(),
+    name: nextName,
+    collapsed: false,
+    position: settings.repoSections.length,
+    sortMode: 'name',
+  }
+  settings.repoSections.push(section)
+  await saveSettings(settings, workspaceId)
+  return section
+}
+
+export async function updateRepoSection(
+  sectionId: string,
+  update: {
+    name?: string
+    collapsed?: boolean
+    sortMode?: RepoSortMode
+  },
+  workspaceId?: string,
+) {
+  const settings = await getSettings(workspaceId)
+  const section = settings.repoSections.find((item) => item.id === sectionId)
+  if (!section) throw new Error('Repository section was not found.')
+
+  if (update.name !== undefined) {
+    const nextName = requireRepoSectionName(update.name)
+    requireUniqueRepoSectionName(settings, nextName, sectionId)
+    section.name = nextName
+  }
+  if (update.collapsed !== undefined) section.collapsed = update.collapsed
+  if (update.sortMode !== undefined) {
+    section.sortMode = RepoSortModeSchema.parse(update.sortMode)
+  }
+
+  await saveSettings(settings, workspaceId)
+  return section
+}
+
+export async function deleteRepoSection(
+  sectionId: string,
+  workspaceId?: string,
+) {
+  const settings = await getSettings(workspaceId)
+  const sectionIndex = settings.repoSections.findIndex(
+    (section) => section.id === sectionId,
+  )
+  if (sectionIndex === -1) {
+    throw new Error('Repository section was not found.')
+  }
+
+  settings.repoSections.splice(sectionIndex, 1)
+  settings.repoSections.forEach((section, position) => {
+    section.position = position
+  })
+  for (const [repoPath, assignedSectionId] of Object.entries(
+    settings.repoSectionAssignments,
+  )) {
+    if (assignedSectionId === sectionId) {
+      delete settings.repoSectionAssignments[repoPath]
+    }
+  }
+
+  await saveSettings(settings, workspaceId)
+  return { ok: true, sectionId }
+}
+
+export async function assignRepoToSection(
+  repoPath: string,
+  sectionId: string | null,
+  workspaceId?: string,
+) {
+  const settings = await getSettings(workspaceId)
+  const normalizedPath = normalizeRepoPath(repoPath)
+  const tracked = settings.recentRepos.some(
+    (repo) => normalizeRepoPath(repo.path) === normalizedPath,
+  )
+  if (!tracked) throw new Error('Repository is not tracked by Git.')
+
+  if (sectionId === null) {
+    delete settings.repoSectionAssignments[normalizedPath]
+  } else {
+    const sectionExists = settings.repoSections.some(
+      (section) => section.id === sectionId,
+    )
+    if (!sectionExists) throw new Error('Repository section was not found.')
+    settings.repoSectionAssignments[normalizedPath] = sectionId
+  }
+
+  await saveSettings(settings, workspaceId)
+  return { ok: true, repoPath: normalizedPath, sectionId }
 }
 
 export async function addRepo(repoPath: string, workspaceId?: string) {
@@ -1148,6 +1474,7 @@ export async function removeRepo(repoPath: string, workspaceId?: string) {
 
   settings.recentRepos.splice(repoIndex, 1)
   delete settings.repoPreferences[normalizedPath]
+  delete settings.repoSectionAssignments[normalizedPath]
 
   if (
     settings.currentRepoPath &&
@@ -1158,12 +1485,13 @@ export async function removeRepo(repoPath: string, workspaceId?: string) {
 
   await saveSettings(settings, workspaceId)
 
-  const [status, recentRepos] = await Promise.all([
+  const [status, recentRepos, repoSections] = await Promise.all([
     getStatus(settings.currentRepoPath, workspaceId),
     getRecentRepos(workspaceId),
+    getRepoSections(workspaceId),
   ])
 
-  return { ...status, recentRepos, removedPath: normalizedPath }
+  return { ...status, recentRepos, repoSections, removedPath: normalizedPath }
 }
 
 export async function getStatus(repoPath?: string, workspaceId?: string) {

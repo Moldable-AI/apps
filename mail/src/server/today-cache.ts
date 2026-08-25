@@ -1,10 +1,5 @@
-import {
-  ensureDir,
-  getAppDataDir,
-  readJson,
-  safePath,
-  writeJson,
-} from '@moldable-ai/storage'
+import { ensureDir, readJson, safePath, writeJson } from '@moldable-ai/storage'
+import { getMailAccountDataDir } from './mail-account-context'
 
 const TODAY_CACHE_FILENAME = 'today.json'
 
@@ -15,7 +10,7 @@ export interface CachedTodayPayload {
 }
 
 function todayCachePath(workspaceId?: string) {
-  return safePath(getAppDataDir(workspaceId), TODAY_CACHE_FILENAME)
+  return safePath(getMailAccountDataDir(workspaceId), TODAY_CACHE_FILENAME)
 }
 
 export async function readCachedToday(workspaceId?: string) {
@@ -26,6 +21,6 @@ export async function writeCachedToday(
   workspaceId: string | undefined,
   payload: CachedTodayPayload,
 ) {
-  await ensureDir(getAppDataDir(workspaceId))
+  await ensureDir(getMailAccountDataDir(workspaceId))
   await writeJson(todayCachePath(workspaceId), payload)
 }

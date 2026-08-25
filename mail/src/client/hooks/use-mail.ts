@@ -8,7 +8,6 @@ import {
 import { useEffect, useMemo, useRef } from 'react'
 import { useWorkspace } from '@moldable-ai/ui'
 import type {
-  ActionSuggestionsResponse,
   ComposerState,
   GeneratedMailSearchQuery,
   MailContact,
@@ -18,7 +17,6 @@ import type {
   MailMessageSummary,
   MailStatus,
   MailThreadDetail,
-  MailTriageSignalInput,
   MessageAction,
   MessagesResponse,
 } from '../types'
@@ -210,139 +208,6 @@ export function useGenerateMailSearchQuery() {
         throw new Error(data.error ?? 'Failed to translate search')
       }
       return (await res.json()) as GeneratedMailSearchQuery
-    },
-  })
-}
-
-function actionSuggestionsKey({
-  messages,
-  labels,
-  account,
-}: {
-  messages: MailMessageSummary[]
-  labels: MailLabel[]
-  account?: string | null
-}) {
-  const messagePart = messages
-    .map(
-      (message) =>
-        `${message.id}:${message.unread ? '1' : '0'}:${message.labelIds.join(',')}`,
-    )
-    .join('|')
-  const labelPart = labels
-    .filter((label) => label.type === 'user')
-    .map((label) => `${label.id}:${label.name}`)
-    .join('|')
-  return `${account ?? ''}::${messagePart}::${labelPart}`
-}
-
-export function useActionSuggestions({
-  messages,
-  labels,
-  account,
-  enabled,
-}: {
-  messages: MailMessageSummary[]
-  labels: MailLabel[]
-  account?: string | null
-  enabled: boolean
-}) {
-  const { workspaceId, fetchWithWorkspace } = useWorkspace()
-  const key = actionSuggestionsKey({ messages, labels, account })
-
-  const query = useQuery({
-    queryKey: ['mail-action-suggestions', workspaceId, key],
-    enabled: enabled && messages.length > 0,
-    staleTime: 60_000,
-    placeholderData: (previousData) => previousData,
-    queryFn: async () => {
-      const res = await fetchWithWorkspace('/api/action-suggestions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages, labels, account }),
-      })
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(data.error ?? 'Failed to suggest actions')
-      }
-      return (await res.json()) as ActionSuggestionsResponse
-    },
-  })
-
-  const refetchSuggestions = query.refetch
-
-  useEffect(() => {
-    if (!query.data?.syncing) return
-
-    const timeout = window.setTimeout(() => {
-      void refetchSuggestions()
-    }, 2_500)
-
-    return () => window.clearTimeout(timeout)
-  }, [query.data?.syncing, refetchSuggestions])
-
-  return query
-}
-
-export function useRetriageActionSuggestions() {
-  const queryClient = useQueryClient()
-  const { workspaceId, fetchWithWorkspace } = useWorkspace()
-
-  return useMutation({
-    mutationFn: async ({
-      messages,
-      labels,
-      account,
-    }: {
-      messages: MailMessageSummary[]
-      labels: MailLabel[]
-      account?: string | null
-    }) => {
-      const res = await fetchWithWorkspace('/api/action-suggestions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages, labels, account, force: true }),
-      })
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(data.error ?? 'Failed to re-triage messages')
-      }
-      return (await res.json()) as ActionSuggestionsResponse
-    },
-    onSuccess: (data, variables) => {
-      queryClient.setQueryData(
-        [
-          'mail-action-suggestions',
-          workspaceId,
-          actionSuggestionsKey({
-            messages: variables.messages,
-            labels: variables.labels,
-            account: variables.account,
-          }),
-        ],
-        data,
-      )
-      void queryClient.invalidateQueries({
-        queryKey: ['mail-action-suggestions', workspaceId],
-      })
-    },
-  })
-}
-
-export function useRecordActionSuggestionSignal() {
-  const { fetchWithWorkspace } = useWorkspace()
-
-  return useMutation({
-    mutationFn: async (signal: MailTriageSignalInput) => {
-      const res = await fetchWithWorkspace('/api/action-suggestions/signals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(signal),
-      })
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(data.error ?? 'Failed to record triage signal')
-      }
     },
   })
 }
@@ -1077,9 +942,6 @@ export function useUpdateMessageLabels() {
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['mail-action-suggestions', workspaceId],
-        }),
-        queryClient.invalidateQueries({
           queryKey: ['mail-message', workspaceId, variables.id],
         }),
       ])
@@ -1152,9 +1014,6 @@ export function useMessageAction({
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['mail-action-suggestions', workspaceId],
-        }),
-        queryClient.invalidateQueries({
           queryKey: ['mail-message', workspaceId, variables.id],
         }),
       ])
@@ -1219,9 +1078,6 @@ export function useUnsubscribeAndArchive({
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['mail-action-suggestions', workspaceId],
-        }),
-        queryClient.invalidateQueries({
           queryKey: ['mail-message', workspaceId, id],
         }),
       ])
@@ -1268,6 +1124,33 @@ export function useDisconnectGmail() {
       queryClient.removeQueries({ queryKey: ['mail-messages', workspaceId] })
       queryClient.removeQueries({ queryKey: ['mail-message', workspaceId] })
       queryClient.removeQueries({ queryKey: ['mail-contacts', workspaceId] })
+      await queryClient.invalidateQueries({
+        queryKey: ['mail-status', workspaceId],
+      })
+    },
+  })
+}
+
+export function useSwitchMailAccount() {
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (accountId: string) => {
+      const res = await fetchWithWorkspace('/api/accounts/active', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accountId }),
+      })
+      if (!res.ok) throw new Error('Failed to switch Gmail account')
+    },
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: ['mail-messages', workspaceId] })
+      queryClient.removeQueries({ queryKey: ['mail-message', workspaceId] })
+      queryClient.removeQueries({ queryKey: ['mail-thread', workspaceId] })
+      queryClient.removeQueries({ queryKey: ['mail-contacts', workspaceId] })
+      queryClient.removeQueries({ queryKey: ['mail-drafts', workspaceId] })
+      queryClient.removeQueries({ queryKey: ['mail-labels', workspaceId] })
       await queryClient.invalidateQueries({
         queryKey: ['mail-status', workspaceId],
       })

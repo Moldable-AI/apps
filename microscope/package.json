@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.14",
-    "@moldable-ai/storage": "^0.1.7",
-    "@moldable-ai/ui": "^0.2.53",
+    "@moldable-ai/storage": "^0.1.8",
+    "@moldable-ai/ui": "^0.2.57",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
     "@tanstack/react-query": "^5.100.10",
@@ -31,8 +31,8 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@moldable-ai/eslint-config": "0.1.6",
-    "@moldable-ai/typescript-config": "0.1.5",
+    "@moldable-ai/eslint-config": "0.1.7",
+    "@moldable-ai/typescript-config": "0.1.6",
     "@tailwindcss/typography": "^0.5.19",
     "@tailwindcss/vite": "^4.2.2",
     "@types/node": "^25.6.0",

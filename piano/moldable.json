@@ -17,8 +17,8 @@
     }
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.53",
-    "@moldable-ai/storage": "^0.1.7"
+    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/storage": "^0.1.8"
   },
   "env": [],
   "nativeUI": "native-ui.json",
@@ -37,9 +37,7 @@
           {
             "id": "piano.songs.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List songs",
             "description": "List installed Piano songs with summary metadata.",
             "inputSchema": {
@@ -50,9 +48,7 @@
           {
             "id": "piano.songs.get",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get song",
             "description": "Read one complete Piano song JSON document, including notes and tempo/meter maps.",
             "inputSchema": {
@@ -63,17 +59,13 @@
                   "pattern": "^[a-z0-9-]+$"
                 }
               },
-              "required": [
-                "songId"
-              ]
+              "required": ["songId"]
             }
           },
           {
             "id": "piano.songs.getSoundSettings",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get song sound settings",
             "description": "Get a song's suggested/default sound, user override, and effective sound choice.",
             "inputSchema": {
@@ -84,17 +76,13 @@
                   "pattern": "^[a-z0-9-]+$"
                 }
               },
-              "required": [
-                "songId"
-              ]
+              "required": ["songId"]
             }
           },
           {
             "id": "piano.songs.setSoundSettings",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Set song sound settings",
             "description": "Set or clear a song's suggested/default sound and user override sound choice.",
             "inputSchema": {
@@ -105,10 +93,7 @@
                   "pattern": "^[a-z0-9-]+$"
                 },
                 "suggested": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
+                  "type": ["object", "null"],
                   "properties": {
                     "presetId": {
                       "type": "string"
@@ -122,10 +107,7 @@
                   }
                 },
                 "override": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
+                  "type": ["object", "null"],
                   "properties": {
                     "presetId": {
                       "type": "string"
@@ -139,17 +121,13 @@
                   }
                 }
               },
-              "required": [
-                "songId"
-              ]
+              "required": ["songId"]
             }
           },
           {
             "id": "piano.songs.importMidiFile",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Import MIDI file",
             "description": "Import an existing local .mid or .midi file as a deterministic Piano song JSON document.",
             "inputSchema": {
@@ -206,17 +184,13 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "filePath"
-              ]
+              "required": ["filePath"]
             }
           },
           {
             "id": "piano.songs.upsert",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Create or replace song",
             "description": "Create or replace a complete Piano song JSON document and optionally place it in a folder. Use this for chat-created lessons and manual song/note edits instead of writing files directly.",
             "inputSchema": {
@@ -251,17 +225,13 @@
                   "description": "Optional suggested/override sound settings for the song."
                 }
               },
-              "required": [
-                "song"
-              ]
+              "required": ["song"]
             }
           },
           {
             "id": "piano.songs.upsertFromFile",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Create or replace song from JSON file",
             "description": "Read a local JSON file containing either a complete PianoSong object or a { song, ...options } envelope, validate it, persist it as a Piano song, and optionally place it in a folder. Use this for large chat-generated songs to avoid sending thousands of notes through RPC payloads.",
             "inputSchema": {
@@ -300,17 +270,13 @@
                   "description": "Optional suggested/override sound settings. Overrides the file envelope."
                 }
               },
-              "required": [
-                "filePath"
-              ]
+              "required": ["filePath"]
             }
           },
           {
             "id": "piano.songs.patch",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Patch song notes",
             "description": "Apply surgical note operations to an existing song: append notes, replace all notes, upsert notes by id, delete notes by id/time range, or replace a time range. Use this for piece-by-piece manual song creation/editing without resending the full song.",
             "inputSchema": {
@@ -353,18 +319,13 @@
                   "description": "Optional suggested/override sound settings for the song."
                 }
               },
-              "required": [
-                "songId",
-                "noteOperations"
-              ]
+              "required": ["songId", "noteOperations"]
             }
           },
           {
             "id": "piano.songs.patchFromFile",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Patch song from JSON file",
             "description": "Read a local JSON file containing a piano.songs.patch request or an array of note operations, apply it, and persist once. Use this for large surgical edits so chat can write/pipeline a patch file instead of embedding huge note arrays in the RPC call.",
             "inputSchema": {
@@ -408,17 +369,13 @@
                   "description": "Optional suggested/override sound settings. Overrides the file envelope."
                 }
               },
-              "required": [
-                "filePath"
-              ]
+              "required": ["filePath"]
             }
           },
           {
             "id": "piano.library.revision",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read library revision",
             "description": "Read a lightweight revision token for song, folder, and song sound data so clients can refresh after external changes.",
             "inputSchema": {
@@ -436,9 +393,7 @@
           {
             "id": "piano.folders.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List folders",
             "description": "List Piano song folders and their song IDs.",
             "inputSchema": {
@@ -456,10 +411,7 @@
           {
             "id": "piano.native.read",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read Piano mobile view",
             "description": "Read songs, folders, courses, and lesson reference material without exposing playback or MIDI controls.",
             "inputSchema": {
@@ -498,18 +450,13 @@
                   "maximum": 24
                 }
               },
-              "required": [
-                "route"
-              ]
+              "required": ["route"]
             }
           },
           {
             "id": "piano.native.mutate",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update Piano lesson completion",
             "description": "Set completion for one course lesson and return a bounded receipt.",
             "inputSchema": {
@@ -517,9 +464,7 @@
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "set-lesson-completed"
-                  ]
+                  "enum": ["set-lesson-completed"]
                 },
                 "courseId": {
                   "type": "string",
@@ -533,21 +478,14 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "action",
-                "courseId",
-                "lessonId",
-                "completed"
-              ],
+              "required": ["action", "courseId", "lessonId", "completed"],
               "additionalProperties": false
             }
           },
           {
             "id": "piano.native.search",
             "risk": "low",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Search Piano mobile library",
             "description": "Search the saved song library by title, artist, composer, or source.",
             "inputSchema": {
@@ -559,18 +497,14 @@
                   "maxLength": 80
                 }
               },
-              "required": [
-                "query"
-              ],
+              "required": ["query"],
               "additionalProperties": false
             }
           },
           {
             "id": "piano.native.library.update",
             "risk": "important",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Organize Piano mobile library",
             "description": "Create or rename a folder, or move one saved song.",
             "inputSchema": {
@@ -578,37 +512,26 @@
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "create-folder",
-                    "rename-folder",
-                    "move-song"
-                  ]
+                  "enum": ["create-folder", "rename-folder", "move-song"]
                 },
                 "name": {
                   "type": "string"
                 },
                 "folderId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "songId": {
                   "type": "string"
                 }
               },
-              "required": [
-                "action"
-              ],
+              "required": ["action"],
               "additionalProperties": false
             }
           },
           {
             "id": "piano.native.delete",
             "risk": "destructive",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Delete Piano mobile library item",
             "description": "Delete one song or folder after host confirmation.",
             "inputSchema": {
@@ -616,10 +539,7 @@
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "delete-song",
-                    "delete-folder"
-                  ]
+                  "enum": ["delete-song", "delete-folder"]
                 },
                 "songId": {
                   "type": "string"
@@ -628,18 +548,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "action"
-              ],
+              "required": ["action"],
               "additionalProperties": false
             }
           },
           {
             "id": "piano.native.course.reset",
             "risk": "destructive",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Reset Piano course progress",
             "description": "Reset all lesson progress in one course after host confirmation.",
             "inputSchema": {
@@ -649,9 +565,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "courseId"
-              ],
+              "required": ["courseId"],
               "additionalProperties": false
             }
           }
@@ -665,9 +579,7 @@
           {
             "id": "piano.ui.describe",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe UI views",
             "description": "List every navigable Piano view (library, courses, folder, course, lesson, practice) with what entityId and params mean for each. Call this before piano.ui.navigate to learn valid view ids.",
             "inputSchema": {
@@ -678,9 +590,7 @@
           {
             "id": "piano.ui.navigate",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate the UI",
             "description": "Navigate the Piano UI to a view. Writes a per-workspace navigation intent that the open app applies immediately (last request wins). Use piano.ui.describe for the valid view ids and their entityId/params meanings.",
             "inputSchema": {
@@ -707,17 +617,13 @@
                   "description": "Optional view-specific params, e.g. { \"part\": \"bass\" } or { \"mode\": \"practice\" } for the practice view, { \"courseId\": \"...\" } for the lesson view."
                 }
               },
-              "required": [
-                "view"
-              ]
+              "required": ["view"]
             }
           },
           {
             "id": "piano.ui.openPiece",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Open piece",
             "description": "Open a piece's falling-notes practice view without starting playback. pieceId is a song id from piano.songs.list. Use piano.ui.playPiece when the user asks to hear or play a piece.",
             "inputSchema": {
@@ -728,17 +634,13 @@
                   "description": "Song id from piano.songs.list."
                 }
               },
-              "required": [
-                "pieceId"
-              ]
+              "required": ["pieceId"]
             }
           },
           {
             "id": "piano.ui.practiceMode",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Start practice mode",
             "description": "Open a piece in the practice view restarted from the beginning, stopped and ready to practice, optionally isolating one hand. Note: Piano has no server-side playback engine (audio plays in the client), so this navigation is how chat puts a piece on screen for practice.",
             "inputSchema": {
@@ -750,25 +652,17 @@
                 },
                 "part": {
                   "type": "string",
-                  "enum": [
-                    "all",
-                    "bass",
-                    "melody"
-                  ],
+                  "enum": ["all", "bass", "melody"],
                   "description": "Optional hand isolation: 'bass' shows notes below the split note, 'melody' shows the split note and above. Defaults to 'all'."
                 }
               },
-              "required": [
-                "pieceId"
-              ]
+              "required": ["pieceId"]
             }
           },
           {
             "id": "piano.ui.playPiece",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Play piece",
             "description": "Resolve a human piece title or song id and queue one durable outcome that restores its library folder, opens its falling-notes practice view, prepares audio, and requests playback exactly once when the Piano client is warm. Playback ownership transfers safely if Moldable replaces the warming renderer with a dedicated app window. Use this directly for requests such as \"play Fur Elise\" instead of issuing separate folder, song, navigation, and play commands. The initial result is queued; browser autoplay policy may later make the status interaction-required.",
             "inputSchema": {
@@ -780,25 +674,17 @@
                 },
                 "part": {
                   "type": "string",
-                  "enum": [
-                    "all",
-                    "bass",
-                    "melody"
-                  ],
+                  "enum": ["all", "bass", "melody"],
                   "description": "Optional hand isolation. Defaults to all."
                 }
               },
-              "required": [
-                "piece"
-              ]
+              "required": ["piece"]
             }
           },
           {
             "id": "piano.ui.playbackStatus",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read playback status",
             "description": "Read the durable status of a piano.ui.playPiece intent. Status is queued while waiting for a client or transferring between renderers, preparing while the one leased client loads audio, playing after playback starts, completed after playback stops normally, interaction-required when the browser needs the user to press Play once, or failed.",
             "inputSchema": {
@@ -809,17 +695,13 @@
                   "description": "The intentId returned by piano.ui.playPiece."
                 }
               },
-              "required": [
-                "intentId"
-              ]
+              "required": ["intentId"]
             }
           },
           {
             "id": "piano.ui.read",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read view as speech",
             "description": "Return clean speakable plain text describing a Piano view, for a voice model to narrate. No markdown or HTML. With no params it summarizes the whole library, folders, and course progress. With view 'practice' and a song entityId it reads that piece's metadata and practice state (tempo, duration, playback speed, hand split, sound, course progress).",
             "inputSchema": {

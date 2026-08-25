@@ -1,10 +1,5 @@
 {
-  "aliases": [
-    "alarms",
-    "timer",
-    "stopwatch",
-    "world clock"
-  ],
+  "aliases": ["alarms", "timer", "stopwatch", "world clock"],
   "appApi": {
     "capabilities": [
       {
@@ -16,18 +11,11 @@
             "description": "List all timers with their label, duration, run state, and remaining time.",
             "id": "clock.timers.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "state": {
-                  "enum": [
-                    "running",
-                    "paused",
-                    "idle",
-                    "finished"
-                  ],
+                  "enum": ["running", "paused", "idle", "finished"],
                   "type": "string"
                 }
               },
@@ -39,9 +27,7 @@
             "description": "Create a countdown timer of a given duration and optionally start it.",
             "id": "clock.timers.create",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "durationMs": {
@@ -55,9 +41,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "durationMs"
-              ],
+              "required": ["durationMs"],
               "type": "object"
             },
             "name": "Create timer"
@@ -66,10 +50,7 @@
             "description": "Rename a countdown timer without changing its duration or run state.",
             "id": "clock.timers.update",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
@@ -79,10 +60,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id",
-                "label"
-              ],
+              "required": ["id", "label"],
               "type": "object"
             },
             "name": "Rename timer"
@@ -91,19 +69,14 @@
             "description": "Start or resume a timer by id.",
             "id": "clock.timers.resume",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Start timer"
@@ -112,19 +85,14 @@
             "description": "Pause a running timer by id.",
             "id": "clock.timers.pause",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Pause timer"
@@ -133,19 +101,14 @@
             "description": "Reset a timer back to its full duration. Also dismisses a finished timer.",
             "id": "clock.timers.reset",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Reset timer"
@@ -154,19 +117,14 @@
             "description": "Delete a timer by id.",
             "id": "clock.timers.delete",
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete timer"
@@ -182,9 +140,7 @@
             "description": "List all alarms with their time, label, repeat days, and enabled state.",
             "id": "clock.alarms.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "enabledOnly": {
@@ -199,9 +155,7 @@
             "description": "Get the next alarm that will fire and how long until it does.",
             "id": "clock.alarms.next",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -212,10 +166,7 @@
             "description": "Create an alarm for a time of day with optional repeat days.",
             "id": "clock.alarms.create",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "enabled": {
@@ -237,9 +188,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "time"
-              ],
+              "required": ["time"],
               "type": "object"
             },
             "name": "Create alarm"
@@ -248,10 +197,7 @@
             "description": "Update an alarm's time, label, repeat days, or enabled state.",
             "id": "clock.alarms.update",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "enabled": {
@@ -275,9 +221,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Update alarm"
@@ -286,19 +230,14 @@
             "description": "Delete an alarm by id.",
             "id": "clock.alarms.delete",
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete alarm"
@@ -314,9 +253,7 @@
             "description": "List saved world clocks with their current local time and UTC offset.",
             "id": "clock.worldclocks.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -327,10 +264,7 @@
             "description": "Search supported time zones by city or IANA identifier, excluding zones already saved.",
             "id": "clock.worldclocks.search",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "query": {
@@ -350,10 +284,7 @@
             "description": "Add a supported time zone to the saved world clocks.",
             "id": "clock.worldclocks.create",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "timeZone": {
@@ -363,9 +294,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "timeZone"
-              ],
+              "required": ["timeZone"],
               "type": "object"
             },
             "name": "Add world clock"
@@ -374,19 +303,14 @@
             "description": "Permanently remove one saved world clock by id.",
             "id": "clock.worldclocks.delete",
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete world clock"
@@ -402,10 +326,7 @@
             "description": "Start or resume the stopwatch.",
             "id": "clock.stopwatch.start",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -416,10 +337,7 @@
             "description": "Stop the stopwatch and preserve elapsed time.",
             "id": "clock.stopwatch.stop",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -430,10 +348,7 @@
             "description": "Record the current stopwatch elapsed time as a lap.",
             "id": "clock.stopwatch.lap",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -444,10 +359,7 @@
             "description": "Reset the stopwatch and permanently clear elapsed time and all laps.",
             "id": "clock.stopwatch.reset",
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -465,9 +377,7 @@
             "description": "List every navigable view of the Clock UI. Returns { views: [{ id, name, description }] } explaining what each view shows and what entityId means for it. Call this before clock.ui.navigate when unsure which view id to target.",
             "id": "clock.ui.describe",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -478,9 +388,7 @@
             "description": "Navigate the open Clock UI to a view (tab). The running client applies the change visibly; no data is modified. view is a view id from clock.ui.describe: \"worldclock\", \"alarms\", \"timers\", or \"stopwatch\". Optional entityId: a timer id when view is \"timers\", or an alarm id when view is \"alarms\"; it is rejected if that timer or alarm does not exist. Returns { ok: true, intentId }.",
             "id": "clock.ui.navigate",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "entityId": {
@@ -493,18 +401,11 @@
                 },
                 "view": {
                   "description": "View id from clock.ui.describe.",
-                  "enum": [
-                    "worldclock",
-                    "alarms",
-                    "timers",
-                    "stopwatch"
-                  ],
+                  "enum": ["worldclock", "alarms", "timers", "stopwatch"],
                   "type": "string"
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "type": "object"
             },
             "name": "Navigate Clock"
@@ -513,10 +414,7 @@
             "description": "Read the content behind a Clock view as structured JSON straight from the data layer — no pixels, no HTML. With no view: everything at once — all timers with their run state and remaining milliseconds, world clocks with current local time and UTC offset, alarms plus the next one to fire, and the stopwatch. With view: just that view's data. Optional entityId narrows \"timers\" to one timer or \"alarms\" to one alarm.",
             "id": "clock.ui.read",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "entityId": {
@@ -525,12 +423,7 @@
                 },
                 "view": {
                   "description": "Optional view to read; omit for a snapshot of the whole app.",
-                  "enum": [
-                    "worldclock",
-                    "alarms",
-                    "timers",
-                    "stopwatch"
-                  ],
+                  "enum": ["worldclock", "alarms", "timers", "stopwatch"],
                   "type": "string"
                 }
               },
@@ -542,10 +435,7 @@
             "description": "Create a countdown timer for the given number of minutes and start it running immediately. minutes may be fractional (0.5 is thirty seconds) and must amount to at least one second. Returns the running timer including its id, which clock.timers.cancel accepts. Reversible: the timer can still be paused, reset, or cancelled.",
             "id": "clock.timers.start",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "label": {
@@ -558,9 +448,7 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "minutes"
-              ],
+              "required": ["minutes"],
               "type": "object"
             },
             "name": "Start a timer"
@@ -569,9 +457,7 @@
             "description": "Cancel a countdown timer by id, whether running, paused, or finished. This is irreversible: the timer is permanently removed and cannot be restored — use clock.timers.pause instead to merely stop the countdown.",
             "id": "clock.timers.cancel",
             "risk": "destructive",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "timerId": {
@@ -579,9 +465,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "timerId"
-              ],
+              "required": ["timerId"],
               "type": "object"
             },
             "name": "Cancel a timer"
@@ -599,8 +483,8 @@
   "iconPath": "public/icon.png",
   "license": "FSL-1.1-ALv2",
   "moldableDependencies": {
-    "@moldable-ai/storage": "^0.1.7",
-    "@moldable-ai/ui": "^0.2.53"
+    "@moldable-ai/storage": "^0.1.8",
+    "@moldable-ai/ui": "^0.2.57"
   },
   "name": "Clock",
   "nativeUI": "native-ui.json",
@@ -612,14 +496,7 @@
   "routeName": "clock",
   "runtime": "vite_hono",
   "tagline": "Alarms, timers, stopwatch, and world clocks — local-first",
-  "tags": [
-    "clock",
-    "alarm",
-    "timer",
-    "stopwatch",
-    "world clock",
-    "time"
-  ],
+  "tags": ["clock", "alarm", "timer", "stopwatch", "world clock", "time"],
   "version": "0.1.10",
   "visibility": "public",
   "window": {

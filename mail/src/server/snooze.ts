@@ -1,10 +1,5 @@
-import {
-  ensureDir,
-  getAppDataDir,
-  readJson,
-  safePath,
-  writeJson,
-} from '@moldable-ai/storage'
+import { ensureDir, readJson, safePath, writeJson } from '@moldable-ai/storage'
+import { getMailAccountDataDir } from './mail-account-context'
 
 const SNOOZE_FILENAME = 'snooze.json'
 
@@ -23,7 +18,7 @@ interface SnoozeStore {
 const EMPTY_STORE: SnoozeStore = { version: 1, entries: [] }
 
 function getSnoozePath(workspaceId?: string) {
-  return safePath(getAppDataDir(workspaceId), SNOOZE_FILENAME)
+  return safePath(getMailAccountDataDir(workspaceId), SNOOZE_FILENAME)
 }
 
 async function readSnoozeStore(workspaceId?: string): Promise<SnoozeStore> {
@@ -41,7 +36,7 @@ async function writeSnoozeStore(
   workspaceId: string | undefined,
   store: SnoozeStore,
 ) {
-  await ensureDir(getAppDataDir(workspaceId))
+  await ensureDir(getMailAccountDataDir(workspaceId))
   await writeJson(getSnoozePath(workspaceId), store)
 }
 

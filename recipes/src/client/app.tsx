@@ -396,7 +396,7 @@ export default function RecipesPage() {
 
   if (isLoading) {
     return (
-      <div className="bg-background flex min-h-screen flex-col">
+      <div className="bg-background flex h-[100dvh] min-h-0 flex-col overflow-hidden">
         <AppHeader
           title="Recipes"
           desktop={<Toolbar position="top" variant="plain" material="none" />}
@@ -409,7 +409,7 @@ export default function RecipesPage() {
   const emptyLibrary = liveRecipes.length === 0
 
   return (
-    <div className="bg-background text-foreground flex min-h-0 min-h-screen w-full flex-col">
+    <div className="bg-background text-foreground flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden">
       <AppHeader
         title={openFolder?.name ?? 'Recipes'}
         back={openFolder ? exitFolder : undefined}
@@ -553,8 +553,8 @@ export default function RecipesPage() {
       </div>
 
       {/* Body */}
-      <main className="recipes-library-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-6xl px-6 pb-[var(--chat-safe-padding)] pt-8">
+      <main className="recipes-library-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto w-full max-w-6xl px-6 pb-[max(2rem,var(--chat-safe-padding))] pt-8">
           {!openFolder && !emptyLibrary && (
             <div className="recipes-library-intro animate-recipe-chrome-in mb-7 flex items-end justify-between gap-6">
               <div>

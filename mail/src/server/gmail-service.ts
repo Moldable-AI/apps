@@ -2,6 +2,7 @@ import type { MailDraft } from '../client/types'
 import { invokeAivaultJson } from './aivault'
 import { readCachedContacts, writeCachedContacts } from './contacts-cache'
 import { isAuthenticated } from './gmail-auth'
+import { mailAccountScopeKey } from './mail-account-context'
 import {
   mergeCachedBodyIntoSummary,
   readCachedAttachment,
@@ -53,6 +54,9 @@ export interface MailMessageSummary {
 
 export interface MailMessageDetail extends MailMessageSummary {
   cc: string
+  replyTo?: string
+  messageIdHeader?: string
+  references?: string
   bodyText: string
   bodyHtml: string
   bodyHtmlText: string
@@ -100,12 +104,39 @@ export interface MessageActionOptions {
 }
 
 export interface SendMailInput {
+  from?: string
   to: string
   cc?: string
   bcc?: string
   subject: string
   body: string
+  html?: boolean
   threadId?: string
+  inReplyTo?: string
+  references?: string
+}
+
+export interface ReplyMailInput {
+  messageId: string
+  body: string
+  from?: string
+  to?: string
+  cc?: string
+  bcc?: string
+  html?: boolean
+  draft?: boolean
+  remove?: string
+}
+
+export interface ForwardMailInput {
+  messageId: string
+  to: string
+  body?: string
+  from?: string
+  cc?: string
+  bcc?: string
+  html?: boolean
+  draft?: boolean
 }
 
 export interface SaveGmailDraftInput extends SendMailInput {
@@ -140,12 +171,12 @@ const GMAIL_METADATA_CONCURRENCY = 4
 const CACHE_PAGE_TOKEN_PREFIX = 'cache:'
 
 function detailWarmupKey(workspaceId: string, id: string) {
-  return `${workspaceId}:${id}`
+  return `${mailAccountScopeKey(workspaceId)}:${id}`
 }
 
 function messageListSyncKey(workspaceId: string, options: ListMessagesOptions) {
   return JSON.stringify({
-    workspaceId,
+    accountScope: mailAccountScopeKey(workspaceId),
     labelId: options.labelId ?? 'INBOX',
     query: options.query ?? '',
     maxResults: options.maxResults ?? 20,
@@ -550,6 +581,9 @@ async function mapMessageDetail(
   return {
     ...summary,
     cc: getHeader(message.payload?.headers, 'Cc'),
+    replyTo: getHeader(message.payload?.headers, 'Reply-To'),
+    messageIdHeader: getHeader(message.payload?.headers, 'Message-ID'),
+    references: getHeader(message.payload?.headers, 'References'),
     bodyText,
     bodyHtml,
     bodyHtmlText,
@@ -725,7 +759,8 @@ async function keepGmailTokenFresh(workspaceId: string) {
 }
 
 export function startGmailTokenKeepalive(workspaceId: string) {
-  if (gmailTokenKeepalives.has(workspaceId)) return
+  const scopeKey = mailAccountScopeKey(workspaceId)
+  if (gmailTokenKeepalives.has(scopeKey)) return
 
   const refresh = () => {
     void keepGmailTokenFresh(workspaceId).catch((error) => {
@@ -736,7 +771,7 @@ export function startGmailTokenKeepalive(workspaceId: string) {
 
   const timeout = setTimeout(refresh, GMAIL_TOKEN_KEEPALIVE_INITIAL_DELAY_MS)
   const interval = setInterval(refresh, GMAIL_TOKEN_KEEPALIVE_INTERVAL_MS)
-  gmailTokenKeepalives.set(workspaceId, interval)
+  gmailTokenKeepalives.set(scopeKey, interval)
   interval.unref?.()
   timeout.unref?.()
 }
@@ -959,19 +994,21 @@ async function syncContactsFromGoogle(workspaceId: string) {
 }
 
 function warmContacts(workspaceId: string) {
-  const existing = contactsWarmups.get(workspaceId)
+  const scopeKey = mailAccountScopeKey(workspaceId)
+  const existing = contactsWarmups.get(scopeKey)
   if (existing) return existing
 
   const warmup = syncContactsFromGoogle(workspaceId).finally(() => {
-    contactsWarmups.delete(workspaceId)
+    contactsWarmups.delete(scopeKey)
   })
-  contactsWarmups.set(workspaceId, warmup)
+  contactsWarmups.set(scopeKey, warmup)
   return warmup
 }
 
 function warnContactsScopeMissingOnce(workspaceId: string, error: unknown) {
-  if (contactsScopeWarnings.has(workspaceId)) return
-  contactsScopeWarnings.add(workspaceId)
+  const scopeKey = mailAccountScopeKey(workspaceId)
+  if (contactsScopeWarnings.has(scopeKey)) return
+  contactsScopeWarnings.add(scopeKey)
 
   const candidate = error as {
     response?: { json?: unknown; status?: number }
@@ -1215,11 +1252,12 @@ function syncMessagesInBackground(
 }
 
 export function startMailBackgroundSync(workspaceId: string) {
-  if (mailBackgroundSyncs.has(workspaceId)) return
+  const scopeKey = mailAccountScopeKey(workspaceId)
+  if (mailBackgroundSyncs.has(scopeKey)) return
 
   const refresh = () => {
-    if (mailBackgroundRefreshes.has(workspaceId)) return
-    mailBackgroundRefreshes.add(workspaceId)
+    if (mailBackgroundRefreshes.has(scopeKey)) return
+    mailBackgroundRefreshes.add(scopeKey)
 
     void (async () => {
       try {
@@ -1248,7 +1286,7 @@ export function startMailBackgroundSync(workspaceId: string) {
         if (isAuthError(error)) return
         console.warn('Failed to run background mail sync:', error)
       } finally {
-        mailBackgroundRefreshes.delete(workspaceId)
+        mailBackgroundRefreshes.delete(scopeKey)
       }
     })()
   }
@@ -1256,7 +1294,7 @@ export function startMailBackgroundSync(workspaceId: string) {
   refresh()
   const interval = setInterval(refresh, MAIL_BACKGROUND_SYNC_INTERVAL_MS)
   interval.unref?.()
-  mailBackgroundSyncs.set(workspaceId, interval)
+  mailBackgroundSyncs.set(scopeKey, interval)
 }
 
 async function listMessagesFromGmail(
@@ -1807,14 +1845,35 @@ function encodeHeader(value: string) {
     : value
 }
 
+function assertSafeMailHeader(name: string, value: string | undefined) {
+  if (value && /[\r\n]/.test(value)) {
+    throw new Error(`${name} must not contain line breaks`)
+  }
+}
+
 export function encodeRawEmail(input: SendMailInput) {
+  for (const [name, value] of [
+    ['From', input.from],
+    ['To', input.to],
+    ['Cc', input.cc],
+    ['Bcc', input.bcc],
+    ['Subject', input.subject],
+    ['In-Reply-To', input.inReplyTo],
+    ['References', input.references],
+  ] as const) {
+    assertSafeMailHeader(name, value)
+  }
+
   const headers = [
+    input.from ? `From: ${input.from}` : null,
     `To: ${input.to}`,
     input.cc ? `Cc: ${input.cc}` : null,
     input.bcc ? `Bcc: ${input.bcc}` : null,
     `Subject: ${encodeHeader(input.subject)}`,
+    input.inReplyTo ? `In-Reply-To: ${input.inReplyTo}` : null,
+    input.references ? `References: ${input.references}` : null,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset="UTF-8"',
+    `Content-Type: ${input.html ? 'text/html' : 'text/plain'}; charset="UTF-8"`,
     'Content-Transfer-Encoding: base64',
     '',
     Buffer.from(input.body, 'utf8').toString('base64'),
@@ -1825,6 +1884,238 @@ export function encodeRawEmail(input: SendMailInput) {
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '')
+}
+
+interface SendAsIdentity {
+  sendAsEmail?: string
+  displayName?: string
+  isPrimary?: boolean
+  isDefault?: boolean
+}
+
+async function listSendAsIdentities(workspaceId: string) {
+  const response = await gmailJson<{ sendAs?: SendAsIdentity[] }>(
+    workspaceId,
+    'google-gmail/send-as-read',
+    { path: gmailPath('/settings/sendAs') },
+  ).catch((error) => {
+    console.warn('Failed to load Gmail send-as identities:', error)
+    return { sendAs: [] }
+  })
+  return response.sendAs ?? []
+}
+
+function splitAddresses(value: string | undefined) {
+  if (!value?.trim()) return []
+  const addresses: string[] = []
+  let start = 0
+  let quoted = false
+  let angleDepth = 0
+  for (let index = 0; index < value.length; index += 1) {
+    const character = value[index]
+    if (character === '"' && value[index - 1] !== '\\') quoted = !quoted
+    if (!quoted && character === '<') angleDepth += 1
+    if (!quoted && character === '>') angleDepth = Math.max(0, angleDepth - 1)
+    if (!quoted && angleDepth === 0 && character === ',') {
+      const address = value.slice(start, index).trim()
+      if (address) addresses.push(address)
+      start = index + 1
+    }
+  }
+  const address = value.slice(start).trim()
+  if (address) addresses.push(address)
+  return addresses
+}
+
+function addressEmail(address: string) {
+  return (
+    address.match(/<([^<>@\s]+@[^<>\s]+)>/)?.[1] ??
+    address.match(/[^\s<>;,]+@[^\s<>;,]+/)?.[0] ??
+    ''
+  ).toLowerCase()
+}
+
+function dedupeAddresses(
+  groups: string[][],
+  excluded: Set<string> = new Set(),
+) {
+  const seen = new Set(excluded)
+  return groups.map((group) =>
+    group.filter((address) => {
+      const email = addressEmail(address)
+      return Boolean(email) && !seen.has(email) && Boolean(seen.add(email))
+    }),
+  )
+}
+
+function replySubject(subject: string) {
+  return /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`
+}
+
+function forwardSubject(subject: string) {
+  return /^fwd:/i.test(subject.trim())
+    ? subject.trim()
+    : `Fwd: ${subject.trim()}`
+}
+
+function escapeMailHtml(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+}
+
+function quotePlainText(value: string) {
+  return value
+    .replaceAll('\r\n', '\n')
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\r\n')
+}
+
+function replyBody(original: MailMessageDetail, body: string, html: boolean) {
+  if (html) {
+    const quotedBody =
+      original.bodyHtml ||
+      `<div>${escapeMailHtml(original.bodyText).replaceAll('\n', '<br>')}</div>`
+    return `${body}<br><br><div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">On ${escapeMailHtml(original.date)}, ${escapeMailHtml(original.from)} wrote:</div><blockquote class="gmail_quote" style="margin:0 0 0 .8ex;border-left:1px #ccc solid;padding-left:1ex">${quotedBody}</blockquote></div>`
+  }
+  return `${body}\r\n\r\nOn ${original.date}, ${original.from} wrote:\r\n${quotePlainText(original.bodyText || original.bodyHtmlText)}`
+}
+
+function forwardedBody(
+  original: MailMessageDetail,
+  note: string,
+  html: boolean,
+) {
+  if (html) {
+    const originalBody =
+      original.bodyHtml ||
+      `<div>${escapeMailHtml(original.bodyText).replaceAll('\n', '<br>')}</div>`
+    return `${note ? `${note}<br><br>` : ''}<div class="gmail_quote gmail_quote_container"><div dir="ltr" class="gmail_attr">---------- Forwarded message ---------<br>From: ${escapeMailHtml(original.from)}<br>Date: ${escapeMailHtml(original.date)}<br>Subject: ${escapeMailHtml(original.subject)}<br>To: ${escapeMailHtml(original.to)}${original.cc ? `<br>Cc: ${escapeMailHtml(original.cc)}` : ''}</div><br><br>${originalBody}</div>`
+  }
+  return `${note ? `${note}\r\n\r\n` : ''}---------- Forwarded message ---------\r\nFrom: ${original.from}\r\nDate: ${original.date}\r\nSubject: ${original.subject}\r\nTo: ${original.to}${original.cc ? `\r\nCc: ${original.cc}` : ''}\r\n\r\n${original.bodyText || original.bodyHtmlText}`
+}
+
+function referencesFor(original: MailMessageDetail) {
+  const references: string[] = original.references?.match(/<[^>]+>/g) ?? []
+  if (original.messageIdHeader) references.push(original.messageIdHeader)
+  return [...new Set(references)].join(' ')
+}
+
+async function dispatchComposedMail(
+  workspaceId: string,
+  input: SaveGmailDraftInput,
+  draft: boolean,
+) {
+  if (draft) {
+    const saved = await saveGmailDraft(workspaceId, input)
+    return { id: saved.id, threadId: input.threadId, sent: false }
+  }
+  return { ...(await sendMessage(workspaceId, input)), sent: true }
+}
+
+export async function replyToMessage(
+  workspaceId: string,
+  input: ReplyMailInput,
+  replyAll = false,
+) {
+  const [original, profile, identities] = await Promise.all([
+    getMessageDetailFromGmail(workspaceId, input.messageId, {
+      detailCached: true,
+      resolveInlineImages: true,
+    }),
+    getProfile(workspaceId),
+    listSendAsIdentities(workspaceId),
+  ])
+  const self = new Set(
+    [
+      profile.emailAddress ?? '',
+      ...identities.map((identity) => identity.sendAsEmail ?? ''),
+      input.from ?? '',
+      ...(input.remove ? splitAddresses(input.remove) : []),
+    ]
+      .map(addressEmail)
+      .filter(Boolean),
+  )
+  const fromIsSelf = self.has(addressEmail(original.from))
+  const primaryTo = replyAll
+    ? fromIsSelf
+      ? splitAddresses(original.to)
+      : splitAddresses(original.replyTo || original.from)
+    : splitAddresses(original.replyTo || original.from)
+  const ccCandidates = replyAll
+    ? [
+        ...(fromIsSelf
+          ? splitAddresses(original.cc)
+          : splitAddresses(original.to)),
+        ...(fromIsSelf ? [] : splitAddresses(original.cc)),
+        ...splitAddresses(input.cc),
+      ]
+    : splitAddresses(input.cc)
+  const [to, cc, bcc] = dedupeAddresses(
+    [
+      [...primaryTo, ...splitAddresses(input.to)],
+      ccCandidates,
+      splitAddresses(input.bcc),
+    ],
+    self,
+  )
+  if (to.length === 0) {
+    throw new Error('No To recipient remains after exclusions and additions')
+  }
+
+  return dispatchComposedMail(
+    workspaceId,
+    {
+      from: input.from,
+      to: to.join(', '),
+      cc: cc.join(', ') || undefined,
+      bcc: bcc.join(', ') || undefined,
+      subject: replySubject(original.subject),
+      body: replyBody(original, input.body, input.html === true),
+      html: input.html,
+      threadId: original.threadId,
+      inReplyTo: original.messageIdHeader || undefined,
+      references: referencesFor(original) || undefined,
+    },
+    input.draft === true,
+  )
+}
+
+export async function forwardMessage(
+  workspaceId: string,
+  input: ForwardMailInput,
+) {
+  const original = await getMessageDetailFromGmail(
+    workspaceId,
+    input.messageId,
+    { detailCached: true, resolveInlineImages: true },
+  )
+  const [to, cc, bcc] = dedupeAddresses([
+    splitAddresses(input.to),
+    splitAddresses(input.cc),
+    splitAddresses(input.bcc),
+  ])
+  if (to.length === 0) throw new Error('Forward requires a recipient')
+
+  return dispatchComposedMail(
+    workspaceId,
+    {
+      from: input.from,
+      to: to.join(', '),
+      cc: cc.join(', ') || undefined,
+      bcc: bcc.join(', ') || undefined,
+      subject: forwardSubject(original.subject),
+      body: forwardedBody(original, input.body ?? '', input.html === true),
+      html: input.html,
+      threadId: original.threadId,
+      inReplyTo: original.messageIdHeader || undefined,
+      references: referencesFor(original) || undefined,
+    },
+    input.draft === true,
+  )
 }
 
 export async function sendMessage(workspaceId: string, input: SendMailInput) {

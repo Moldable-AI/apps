@@ -1,4 +1,5 @@
 import { app } from './app'
+import { startMailBackgroundServices } from './mail-background'
 import { resolveStaticFilePath } from './static'
 import fs from 'node:fs/promises'
 import {
@@ -166,6 +167,18 @@ async function main() {
 
   server.listen(port, host, () => {
     console.log(`Mail ready at http://${host}:${port}`)
+    const workspaceId = process.env.MOLDABLE_WORKSPACE_ID ?? 'personal'
+    void startMailBackgroundServices(workspaceId)
+      .then((accountCount) => {
+        if (accountCount > 0) {
+          console.log(
+            `Mail background sync started for ${accountCount} Gmail account${accountCount === 1 ? '' : 's'}`,
+          )
+        }
+      })
+      .catch((error) => {
+        console.warn('Failed to start Mail background sync:', error)
+      })
   })
 }
 

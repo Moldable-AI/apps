@@ -16,8 +16,8 @@
     "clean": "rm -rf dist .vite"
   },
   "dependencies": {
-    "@moldable-ai/storage": "^0.1.7",
-    "@moldable-ai/ui": "^0.2.53",
+    "@moldable-ai/storage": "^0.1.8",
+    "@moldable-ai/ui": "^0.2.57",
     "@tanstack/react-query": "^5.99.2",
     "@vitejs/plugin-react": "^6.0.1",
     "framer-motion": "^11.0.0",
@@ -29,7 +29,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@moldable-ai/typescript-config": "0.1.5",
+    "@moldable-ai/typescript-config": "0.1.6",
     "@tailwindcss/vite": "^4.2.2",
     "@types/node": "^25.6.0",
     "@types/react": "19.2.14",
@@ -40,7 +40,7 @@
     "tsx": "^4.21.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.4",
-    "@moldable-ai/eslint-config": "0.1.6",
+    "@moldable-ai/eslint-config": "0.1.7",
     "eslint": "^9.39.2"
   },
   "packageManager": "pnpm@10.28.0"

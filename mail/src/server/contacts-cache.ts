@@ -1,11 +1,6 @@
-import {
-  ensureDir,
-  getAppDataDir,
-  readJson,
-  safePath,
-  writeJson,
-} from '@moldable-ai/storage'
+import { ensureDir, readJson, safePath, writeJson } from '@moldable-ai/storage'
 import type { MailContact } from './gmail-service'
+import { getMailAccountDataDir } from './mail-account-context'
 
 interface CachedContacts {
   cachedAt: string
@@ -13,7 +8,7 @@ interface CachedContacts {
 }
 
 function contactsCachePath(workspaceId: string) {
-  return safePath(getAppDataDir(workspaceId), 'contacts.json')
+  return safePath(getMailAccountDataDir(workspaceId), 'contacts.json')
 }
 
 export async function readCachedContacts(workspaceId: string) {
@@ -28,7 +23,7 @@ export async function writeCachedContacts(
   workspaceId: string,
   contacts: MailContact[],
 ) {
-  await ensureDir(getAppDataDir(workspaceId))
+  await ensureDir(getMailAccountDataDir(workspaceId))
   await writeJson(contactsCachePath(workspaceId), {
     cachedAt: new Date().toISOString(),
     contacts,

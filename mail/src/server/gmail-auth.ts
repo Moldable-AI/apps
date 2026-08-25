@@ -5,11 +5,14 @@ import {
   safePath,
   writeJson,
 } from '@moldable-ai/storage'
+import { upsertWorkspaceSecret } from './aivault'
+import { getMailAccountContext } from './mail-account-context'
 import {
-  deleteWorkspaceSecret,
-  findWorkspaceSecret,
-  upsertWorkspaceSecret,
-} from './aivault'
+  GMAIL_VAULT_SECRET_NAME,
+  isMailAccountAuthenticated,
+  registerMailAccount,
+  removeMailAccount,
+} from './mail-accounts'
 import crypto from 'node:crypto'
 
 interface GoogleTokens {
@@ -31,6 +34,7 @@ interface BrokerTokenResponse {
 }
 
 interface PKCEState {
+  candidate_account_id: string
   code_verifier: string
   created_at: number
   state: string
@@ -39,11 +43,10 @@ interface PKCEState {
 
 const DEFAULT_CLIENT_ID =
   '41613180648-695hpsmivjfsi02vkge9k713j3un09i4.apps.googleusercontent.com'
-const GMAIL_VAULT_SECRET_NAME = 'GOOGLE_GMAIL_OAUTH'
-
 const SCOPES = [
   'https://www.googleapis.com/auth/gmail.modify',
   'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/gmail.settings.basic',
   'https://www.googleapis.com/auth/contacts.readonly',
 ]
 
@@ -85,6 +88,10 @@ function tokenPath(workspaceId?: string) {
   return safePath(getAppDataDir(workspaceId), 'gmail-tokens.json')
 }
 
+function pkcePath(state: string) {
+  return safePath(getAppDataDir(), 'oauth', `gmail-${state}.json`)
+}
+
 function toVaultOAuthPayload(tokens: GoogleTokens) {
   const { clientId } = getClientCredentials()
   const accessTokenExpiresAtMs =
@@ -104,11 +111,12 @@ export async function getAuthUrl(workspaceId?: string) {
   const codeVerifier = generateCodeVerifier()
   const codeChallenge = generateCodeChallenge(codeVerifier)
   const state = generateOAuthState()
-  const dataDir = getAppDataDir()
-  const pkcePath = safePath(dataDir, 'gmail-pkce-state.json')
+  const candidateAccountId = crypto.randomUUID()
+  const dataDir = safePath(getAppDataDir(), 'oauth')
 
   await ensureDir(dataDir)
-  await writeJson(pkcePath, {
+  await writeJson(pkcePath(state), {
+    candidate_account_id: candidateAccountId,
     code_verifier: codeVerifier,
     created_at: Date.now(),
     state,
@@ -121,7 +129,7 @@ export async function getAuthUrl(workspaceId?: string) {
   url.searchParams.set('response_type', 'code')
   url.searchParams.set('scope', SCOPES.join(' '))
   url.searchParams.set('access_type', 'offline')
-  url.searchParams.set('prompt', 'consent')
+  url.searchParams.set('prompt', 'consent select_account')
   url.searchParams.set('state', state)
   url.searchParams.set('code_challenge_method', 'S256')
   url.searchParams.set('code_challenge', codeChallenge)
@@ -129,9 +137,11 @@ export async function getAuthUrl(workspaceId?: string) {
 }
 
 export async function saveTokens(code: string, state: string | undefined) {
-  const dataDir = getAppDataDir()
-  const pkcePath = safePath(dataDir, 'gmail-pkce-state.json')
-  const pkceState = await readJson<PKCEState | null>(pkcePath, null)
+  if (!state || !/^[a-zA-Z0-9_-]{20,100}$/.test(state)) {
+    throw new Error('OAuth state mismatch - please try authenticating again')
+  }
+  const statePath = pkcePath(state)
+  const pkceState = await readJson<PKCEState | null>(statePath, null)
 
   if (!pkceState) {
     throw new Error('PKCE state not found - auth flow may have expired')
@@ -141,7 +151,7 @@ export async function saveTokens(code: string, state: string | undefined) {
     throw new Error('PKCE state expired - please try authenticating again')
   }
 
-  if (!state || state !== pkceState.state) {
+  if (state !== pkceState.state) {
     throw new Error('OAuth state mismatch - please try authenticating again')
   }
 
@@ -175,28 +185,38 @@ export async function saveTokens(code: string, state: string | undefined) {
 
   const workspaceId = pkceState.workspace_id ?? 'personal'
 
-  await upsertWorkspaceSecret(
+  const account = await registerMailAccount({
     workspaceId,
-    GMAIL_VAULT_SECRET_NAME,
-    toVaultOAuthPayload(tokens),
-  )
-  await writeJson(pkcePath, null)
+    candidateAccountId: pkceState.candidate_account_id,
+    vaultPayload: toVaultOAuthPayload(tokens),
+  })
+  await writeJson(statePath, null)
 
-  return tokens
+  return { tokens, account }
 }
 
-export async function isAuthenticated(workspaceId?: string): Promise<boolean> {
+export async function isAuthenticated(
+  workspaceId?: string,
+  accountId?: string | null,
+): Promise<boolean> {
   const id = workspaceId ?? 'personal'
   await migrateLegacyTokensToVault(id)
-  return !!(await findWorkspaceSecret(id, GMAIL_VAULT_SECRET_NAME))
+  return isMailAccountAuthenticated(
+    id,
+    accountId ?? getMailAccountContext(id)?.accountId,
+  )
 }
 
-export async function clearTokens(workspaceId?: string): Promise<void> {
+export async function clearTokens(
+  workspaceId?: string,
+  accountId?: string | null,
+): Promise<{ activeAccountId: string | null }> {
   const id = workspaceId ?? 'personal'
-  await deleteWorkspaceSecret(id, GMAIL_VAULT_SECRET_NAME)
+  const result = await removeMailAccount(id, accountId ?? '')
   const dataDir = getAppDataDir(workspaceId)
   await ensureDir(dataDir)
   await writeJson(tokenPath(workspaceId), null)
+  return result
 }
 
 async function migrateLegacyTokensToVault(workspaceId: string) {

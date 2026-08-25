@@ -4,10 +4,7 @@
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "aliases": [
-    "transcripts",
-    "recording"
-  ],
+  "aliases": ["transcripts", "recording"],
   "appApi": {
     "capabilities": [
       {
@@ -19,10 +16,7 @@
             "description": "Return a bounded recent or searched meeting list with an explicit empty state for the mobile companion.",
             "id": "meetings.native.list",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "query": {
@@ -43,10 +37,7 @@
             "description": "Return one bounded, route-specific meeting detail section for the NativeUI experience.",
             "id": "meetings.native.detail",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
@@ -64,10 +55,7 @@
                   ]
                 }
               },
-              "required": [
-                "id",
-                "section"
-              ],
+              "required": ["id", "section"],
               "type": "object",
               "additionalProperties": false
             },
@@ -77,9 +65,7 @@
             "description": "List recent meetings with metadata, notes, enhanced notes, and a short transcript preview.",
             "id": "meetings.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "includeTranscript": {
@@ -101,9 +87,7 @@
             "description": "Search meeting titles, notes, enhanced notes, and transcripts.",
             "id": "meetings.search",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "includeTranscript": {
@@ -121,9 +105,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "query"
-              ],
+              "required": ["query"],
               "type": "object"
             },
             "name": "Search meetings"
@@ -132,9 +114,7 @@
             "description": "Fetch one meeting by ID, including transcript text.",
             "id": "meetings.get",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "id": {
@@ -146,9 +126,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Get meeting"
@@ -157,20 +135,14 @@
             "description": "Summarize meeting counts, total duration, transcript coverage, and enhanced notes coverage.",
             "id": "meetings.stats",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Meeting stats"
           },
           {
             "description": "Update a meeting title, notes, enhanced notes, or enhanced template id.",
             "id": "meetings.update",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "enhancedNotes": {
@@ -189,9 +161,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Update meeting"
@@ -200,19 +170,14 @@
             "description": "Delete a meeting and its saved audio assets.",
             "id": "meetings.delete",
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete meeting"
@@ -221,27 +186,21 @@
             "description": "List built-in and custom enhanced-note templates.",
             "id": "meetings.templates.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List note templates"
           },
           {
             "description": "Get one enhanced-note template by ID.",
             "id": "meetings.templates.get",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Get note template"
@@ -250,9 +209,7 @@
             "description": "Create or update a custom enhanced-note template.",
             "id": "meetings.templates.save",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "context": {
@@ -274,21 +231,14 @@
                   "items": {
                     "properties": {
                       "format": {
-                        "enum": [
-                          "paragraph",
-                          "list"
-                        ],
+                        "enum": ["paragraph", "list"],
                         "type": "string"
                       },
                       "id": {
                         "type": "string"
                       },
                       "length": {
-                        "enum": [
-                          "concise",
-                          "standard",
-                          "detailed"
-                        ],
+                        "enum": ["concise", "standard", "detailed"],
                         "type": "string"
                       },
                       "prompt": {
@@ -301,29 +251,17 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "id",
-                      "title",
-                      "prompt"
-                    ],
+                    "required": ["id", "title", "prompt"],
                     "type": "object"
                   },
                   "type": "array"
                 },
                 "writingStyle": {
-                  "enum": [
-                    "direct",
-                    "narrative",
-                    "objective"
-                  ],
+                  "enum": ["direct", "narrative", "objective"],
                   "type": "string"
                 }
               },
-              "required": [
-                "id",
-                "name",
-                "sections"
-              ],
+              "required": ["id", "name", "sections"],
               "type": "object"
             },
             "name": "Save custom note template"
@@ -332,18 +270,14 @@
             "description": "Delete a custom enhanced-note template.",
             "id": "meetings.templates.delete",
             "risk": "destructive",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete custom note template"
@@ -352,18 +286,14 @@
             "description": "Read transcription and audio-save settings.",
             "id": "meetings.settings.get",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get meeting settings"
           },
           {
             "description": "Update transcription and audio-save settings.",
             "id": "meetings.settings.update",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "enableDiarization": {
@@ -376,10 +306,7 @@
                   "type": "boolean"
                 },
                 "model": {
-                  "enum": [
-                    "nova-3",
-                    "nova-3-medical"
-                  ],
+                  "enum": ["nova-3", "nova-3-medical"],
                   "type": "string"
                 },
                 "saveAudio": {
@@ -394,10 +321,7 @@
             "description": "Generate enhanced notes for a meeting, optionally saving them back to the meeting.",
             "id": "meetings.enhanceNotes",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
@@ -410,9 +334,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Enhance meeting notes"
@@ -428,9 +350,7 @@
             "description": "List every navigable Meetings view with model-readable entity guidance.",
             "id": "meetings.ui.describe",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -441,9 +361,7 @@
             "description": "Navigate the open Meetings app to the list or a validated saved meeting. This only changes the visible view.",
             "id": "meetings.ui.navigate",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "additionalProperties": false,
               "properties": {
@@ -457,16 +375,11 @@
                   "type": "object"
                 },
                 "view": {
-                  "enum": [
-                    "list",
-                    "meeting"
-                  ],
+                  "enum": ["list", "meeting"],
                   "type": "string"
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "type": "object"
             },
             "name": "Navigate Meetings UI"
@@ -475,9 +388,7 @@
             "description": "Open a validated saved meeting in the visible Meetings detail view.",
             "id": "meetings.ui.openMeeting",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "additionalProperties": false,
               "properties": {
@@ -485,9 +396,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "meetingId"
-              ],
+              "required": ["meetingId"],
               "type": "object"
             },
             "name": "Open meeting"
@@ -496,9 +405,7 @@
             "description": "Return a faithful meeting-library summary or one meeting's notes, enhanced notes, and complete transcript as structured JSON.",
             "id": "meetings.ui.read",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "additionalProperties": false,
               "properties": {
@@ -507,10 +414,7 @@
                   "type": "string"
                 },
                 "view": {
-                  "enum": [
-                    "list",
-                    "meeting"
-                  ],
+                  "enum": ["list", "meeting"],
                   "type": "string"
                 }
               },
@@ -542,29 +446,20 @@
   ],
   "license": "FSL-1.1-ALv2",
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.51",
-    "@moldable-ai/storage": "^0.1.7",
-    "@moldable-ai/ui": "^0.2.53"
+    "@moldable-ai/editor": "^0.1.55",
+    "@moldable-ai/storage": "^0.1.8",
+    "@moldable-ai/ui": "^0.2.57"
   },
   "name": "Meetings",
   "repository": "moldable-ai/apps",
   "routeName": "meetings",
   "runtime": "vite_hono",
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "Record, transcribe, and summarize every meeting locally",
-  "tags": [
-    "meetings",
-    "transcription",
-    "audio",
-    "recording"
-  ],
+  "tags": ["meetings", "transcription", "audio", "recording"],
   "vault": [
     {
-      "capabilities": [
-        "deepgram/auth-grant"
-      ],
+      "capabilities": ["deepgram/auth-grant"],
       "description": "Powers real-time speech-to-text transcription",
       "key": "DEEPGRAM_API_KEY",
       "name": "Deepgram API Key",

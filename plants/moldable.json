@@ -6,10 +6,7 @@
   },
   "name": "Plants",
   "version": "0.1.8",
-  "aliases": [
-    "houseplants",
-    "garden"
-  ],
+  "aliases": ["houseplants", "garden"],
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Keep plants alive, identify them, follow watering and care guidance, and save future plants to a wishlist.",
@@ -23,8 +20,8 @@
     "titlebar": "app"
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.53",
-    "@moldable-ai/storage": "^0.1.7"
+    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
     "version": 1,
@@ -43,13 +40,7 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": [
-                    "home",
-                    "collection",
-                    "plant",
-                    "care",
-                    "journal"
-                  ]
+                  "enum": ["home", "collection", "plant", "care", "journal"]
                 },
                 "id": {
                   "type": "string"
@@ -81,16 +72,11 @@
                   "maximum": 16
                 }
               },
-              "required": [
-                "route"
-              ],
+              "required": ["route"],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.mutate",
@@ -101,10 +87,7 @@
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "water",
-                    "favorite"
-                  ]
+                  "enum": ["water", "favorite"]
                 },
                 "id": {
                   "type": "string"
@@ -116,17 +99,11 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "action",
-                "id"
-              ],
+              "required": ["action", "id"],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.acquire",
@@ -140,16 +117,11 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.generateCare",
@@ -163,16 +135,11 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.create",
@@ -188,10 +155,7 @@
                 },
                 "ownershipStatus": {
                   "type": "string",
-                  "enum": [
-                    "owned",
-                    "wishlist"
-                  ]
+                  "enum": ["owned", "wishlist"]
                 },
                 "scientificName": {
                   "type": "string",
@@ -202,17 +166,11 @@
                   "maxLength": 120
                 }
               },
-              "required": [
-                "commonName",
-                "ownershipStatus"
-              ],
+              "required": ["commonName", "ownershipStatus"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.update",
@@ -252,18 +210,11 @@
                   "maximum": 365
                 }
               },
-              "required": [
-                "id",
-                "commonName",
-                "waterIntervalDays"
-              ],
+              "required": ["id", "commonName", "waterIntervalDays"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.snooze",
@@ -282,17 +233,11 @@
                   "maximum": 14
                 }
               },
-              "required": [
-                "id",
-                "days"
-              ],
+              "required": ["id", "days"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.setHero",
@@ -311,17 +256,11 @@
                   "maxLength": 1024
                 }
               },
-              "required": [
-                "id",
-                "path"
-              ],
+              "required": ["id", "path"],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.confirmIdentification",
@@ -345,17 +284,11 @@
                   "maxLength": 200
                 }
               },
-              "required": [
-                "id",
-                "scientificName"
-              ],
+              "required": ["id", "scientificName"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.native.delete",
@@ -369,16 +302,11 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             },
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "plants.list",
@@ -392,18 +320,12 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "owned",
-                    "wishlist"
-                  ],
+                  "enum": ["owned", "wishlist"],
                   "description": "Filter by collection status."
                 },
                 "lifeStatus": {
                   "type": "string",
-                  "enum": [
-                    "active",
-                    "deceased"
-                  ],
+                  "enum": ["active", "deceased"],
                   "description": "Filter active plants or plants preserved in the memorial collection."
                 },
                 "query": {
@@ -427,9 +349,7 @@
               }
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.get",
@@ -442,14 +362,10 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.create",
@@ -463,10 +379,7 @@
                 },
                 "ownershipStatus": {
                   "type": "string",
-                  "enum": [
-                    "owned",
-                    "wishlist"
-                  ],
+                  "enum": ["owned", "wishlist"],
                   "description": "Save as an owned plant or a future-plant wishlist entry."
                 },
                 "scientificName": {
@@ -506,14 +419,10 @@
                   "type": "object"
                 }
               },
-              "required": [
-                "commonName"
-              ]
+              "required": ["commonName"]
             },
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.identifyAndCreate",
@@ -530,10 +439,7 @@
                 },
                 "ownershipStatus": {
                   "type": "string",
-                  "enum": [
-                    "owned",
-                    "wishlist"
-                  ],
+                  "enum": ["owned", "wishlist"],
                   "description": "Save as an owned plant or a future-plant wishlist entry."
                 },
                 "confidence": {
@@ -555,9 +461,7 @@
                         "type": "number"
                       }
                     },
-                    "required": [
-                      "name"
-                    ]
+                    "required": ["name"]
                   }
                 },
                 "heroImagePath": {
@@ -573,14 +477,10 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "commonName"
-              ]
+              "required": ["commonName"]
             },
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.update",
@@ -597,18 +497,12 @@
                 },
                 "ownershipStatus": {
                   "type": "string",
-                  "enum": [
-                    "owned",
-                    "wishlist"
-                  ],
+                  "enum": ["owned", "wishlist"],
                   "description": "Save as an owned plant or a future-plant wishlist entry."
                 },
                 "lifeStatus": {
                   "type": "string",
-                  "enum": [
-                    "active",
-                    "deceased"
-                  ],
+                  "enum": ["active", "deceased"],
                   "description": "Use deceased to preserve this plant in In memory of… and pause care reminders; use active to restore it."
                 },
                 "deceasedAt": {
@@ -662,14 +556,10 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             },
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.water",
@@ -686,14 +576,10 @@
                   "description": "Optional ISO timestamp. Defaults to now."
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.generateCare",
@@ -706,14 +592,10 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             },
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.favorite",
@@ -729,15 +611,10 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id",
-                "isFavorite"
-              ]
+              "required": ["id", "isFavorite"]
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.delete",
@@ -750,14 +627,10 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             },
             "risk": "destructive",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       },
@@ -775,9 +648,7 @@
               "properties": {}
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.ui.navigate",
@@ -811,14 +682,10 @@
                   "description": "View-specific options: { room: string } for \"room\", { query: string } for \"search\", { fullscreen: boolean } for \"plant\"."
                 }
               },
-              "required": [
-                "view"
-              ]
+              "required": ["view"]
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.ui.showPlant",
@@ -836,14 +703,10 @@
                   "description": "When true, present the plant's photo full-screen."
                 }
               },
-              "required": [
-                "plantId"
-              ]
+              "required": ["plantId"]
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.ui.showGallery",
@@ -854,9 +717,7 @@
               "properties": {}
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "plants.ui.read",
@@ -888,17 +749,13 @@
               }
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       }
     ]
   },
   "env": [],
-  "nativeCapabilities": [
-    "notifications"
-  ],
+  "nativeCapabilities": ["notifications"],
   "routeName": "plants"
 }

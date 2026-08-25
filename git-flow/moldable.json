@@ -6,10 +6,7 @@
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "aliases": [
-    "repo",
-    "version-control"
-  ],
+  "aliases": ["repo", "version-control"],
   "visibility": "public",
   "description": "Simple Git client for branch management, staging, and diffing",
   "runtime": "vite_hono",
@@ -20,18 +17,13 @@
   "iconPath": "public/icon.png",
   "routeName": "git-flow",
   "category": "developer-tools",
-  "tags": [
-    "git",
-    "version-control",
-    "developer",
-    "code"
-  ],
+  "tags": ["git", "version-control", "developer", "code"],
   "window": {
     "titlebar": "app"
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.53",
-    "@moldable-ai/storage": "^0.1.7"
+    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
     "version": 1,
@@ -44,9 +36,7 @@
           {
             "id": "git-flow.status",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Git status",
             "description": "Get repository branch, changed files, unpushed commits, and recent repositories.",
             "inputSchema": {
@@ -61,18 +51,14 @@
           {
             "id": "git-flow.repos.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Recent repositories",
             "description": "List recent repositories tracked by the Git app."
           },
           {
             "id": "git-flow.repo.set",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Set current repository",
             "description": "Set the Git app current repository.",
             "inputSchema": {
@@ -82,17 +68,13 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "path"
-              ]
+              "required": ["path"]
             }
           },
           {
             "id": "git-flow.repo.remove",
             "risk": "important",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Remove tracked repository",
             "description": "Forget a repository in the active workspace without deleting or modifying its files.",
             "inputSchema": {
@@ -102,17 +84,13 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "path"
-              ]
+              "required": ["path"]
             }
           },
           {
             "id": "git-flow.native.commitReview",
             "risk": "low",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Prepare a native commit review",
             "description": "Return bounded changed-file rows and an editable generated commit message for one tracked repository.",
             "inputSchema": {
@@ -122,19 +100,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "repoPath"
-              ],
+              "required": ["repoPath"],
               "additionalProperties": false
             }
           },
           {
             "id": "git-flow.diff",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Current diff",
             "description": "Get the current staged and unstaged diff, optionally for one file.",
             "inputSchema": {
@@ -155,10 +128,7 @@
           {
             "id": "git-flow.commitDiff",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Commit diff",
             "description": "Get the diff for one commit hash.",
             "inputSchema": {
@@ -174,18 +144,13 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "hash"
-              ]
+              "required": ["hash"]
             }
           },
           {
             "id": "git-flow.history",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Commit history",
             "description": "List recent commits.",
             "inputSchema": {
@@ -210,9 +175,7 @@
           {
             "id": "git-flow.generateCommitMessage",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Generate commit message",
             "description": "Generate a commit summary and body for selected changed files.",
             "inputSchema": {
@@ -225,17 +188,13 @@
                   }
                 }
               },
-              "required": [
-                "paths"
-              ]
+              "required": ["paths"]
             }
           },
           {
             "id": "git-flow.reviewCode",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Review selected diff",
             "description": "Review selected changed files and return actionable findings.",
             "inputSchema": {
@@ -248,17 +207,13 @@
                   }
                 }
               },
-              "required": [
-                "paths"
-              ]
+              "required": ["paths"]
             }
           },
           {
             "id": "git-flow.editors.list",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Detected editors",
             "description": "List editors detected by the Git app."
           }
@@ -272,10 +227,7 @@
           {
             "id": "git-flow.commit",
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create local commit",
             "description": "Stage and commit selected paths, or all current changes when paths is omitted. Uses the Git app's AI commit-message generator when summary is omitted. This does not push or open a pull request.",
             "inputSchema": {
@@ -307,9 +259,7 @@
                   "description": "Editable complete commit message; the first line is the summary and remaining lines form the body."
                 }
               },
-              "required": [
-                "repoPath"
-              ]
+              "required": ["repoPath"]
             }
           }
         ]
@@ -322,9 +272,7 @@
           {
             "id": "git-flow.ui.describe",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Git UI",
             "description": "List every navigable Git view with model-readable tracked-repository entity guidance.",
             "inputSchema": {
@@ -335,25 +283,16 @@
           {
             "id": "git-flow.ui.navigate",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Git UI",
             "description": "Navigate the visible Git app to repositories, repository, changes, or history. Repository-backed views require an entityId path already tracked by the app. This changes only the visible UI and runs no mutating Git verb.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "repositories",
-                    "repository",
-                    "changes",
-                    "history"
-                  ]
+                  "enum": ["repositories", "repository", "changes", "history"]
                 },
                 "entityId": {
                   "type": "string"
@@ -367,9 +306,7 @@
           {
             "id": "git-flow.ui.showRepo",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Show repository",
             "description": "Open a tracked repository's detail view. repoId is an optional tracked repository path; omit it to use the current repository. Read-only: no branch, index, working-tree, or remote state is modified.",
             "inputSchema": {
@@ -384,10 +321,7 @@
           {
             "id": "git-flow.ui.read",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read Git view",
             "description": "Read a structured status and branches summary for the current or target tracked repository, including changed files and ahead/behind counts. The repositories view returns tracked repository summaries. Read-only: no Git state is modified.",
             "inputSchema": {
@@ -395,12 +329,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "repositories",
-                    "repository",
-                    "changes",
-                    "history"
-                  ]
+                  "enum": ["repositories", "repository", "changes", "history"]
                 },
                 "entityId": {
                   "type": "string"
@@ -417,8 +346,6 @@
     ]
   },
   "env": [],
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "A clean Git client with AI commits and review, built in"
 }

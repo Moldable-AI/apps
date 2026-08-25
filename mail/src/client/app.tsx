@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  Check,
+  ChevronDown,
   FileText,
   Loader2,
   LogOut,
   PenLine,
   RefreshCcw,
   Search,
-  Sparkles,
+  UserPlus,
   X,
 } from 'lucide-react'
 import {
@@ -29,13 +31,19 @@ import {
   AppHeader,
   Button,
   DesktopOnly,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   Input,
   MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
-  ToolbarContent,
-  ToolbarDescription,
-  ToolbarTitle,
+  ToolbarButton,
+  ToolbarControlGroup,
+  ToolbarIconButton,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -49,7 +57,6 @@ import {
 import { folders } from './lib/folders'
 import { emptyComposer, replyComposer, senderName } from './lib/mail-format'
 import {
-  useActionSuggestions,
   useConnectGmail,
   useDeleteMailDraft,
   useDisconnectGmail,
@@ -62,16 +69,14 @@ import {
   useMailStatus,
   useMailThread,
   useMessageAction,
-  useRecordActionSuggestionSignal,
-  useRetriageActionSuggestions,
   useSaveMailDraft,
   useSendMail,
+  useSwitchMailAccount,
   useUnsubscribeAndArchive,
   useUpdateMessageLabels,
   useWarmMailFolders,
 } from './hooks/use-mail'
 import { useMailKeyboard } from './hooks/use-mail-keyboard'
-import { ActionSuggestionsPanel } from './components/action-suggestions-panel'
 import { Composer } from './components/composer'
 import { ConnectScreen } from './components/connect-screen'
 import {
@@ -83,7 +88,7 @@ import { InboxView } from './components/inbox-view'
 import type {
   ComposerState,
   GeneratedMailSearchQuery,
-  MailActionSuggestion,
+  MailAccount,
   MailDraft,
   MailMessageDetail,
   MailMessageSummary,
@@ -360,9 +365,9 @@ export function App() {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const connectGmail = useConnectGmail()
   const disconnectGmail = useDisconnectGmail()
+  const switchMailAccount = useSwitchMailAccount()
   const generateSearchQuery = useGenerateMailSearchQuery()
   const [folderId, setFolderId] = useState('INBOX')
-  const [inboxMode, setInboxMode] = useState<'triaged' | 'inbox'>('triaged')
   const [searchInput, setSearchInput] = useState('')
   const [query, setQuery] = useState('')
   const [generatedSearch, setGeneratedSearch] =
@@ -465,18 +470,6 @@ export function App() {
   useWarmMailFolders({
     enabled: statusQuery.data?.authenticated === true,
   })
-  const actionSuggestionsQuery = useActionSuggestions({
-    messages,
-    labels: labelsQuery.data ?? [],
-    account: statusQuery.data?.profile?.emailAddress ?? null,
-    enabled:
-      statusQuery.data?.authenticated === true &&
-      folderId === 'INBOX' &&
-      !query &&
-      !showingDrafts,
-  })
-  const recordActionSuggestionSignal = useRecordActionSuggestionSignal()
-  const retriageActionSuggestions = useRetriageActionSuggestions()
   const saveDraftMutation = useSaveMailDraft()
   const deleteDraftMutation = useDeleteMailDraft()
   const updateLabelsMutation = useUpdateMessageLabels()
@@ -651,7 +644,6 @@ export function App() {
       if (!messages.some((message) => message.id === id)) {
         if (folderId !== 'all' || query) {
           setFolderId('all')
-          setInboxMode('inbox')
           setQuery('')
         }
         void queryClient.invalidateQueries({
@@ -662,7 +654,6 @@ export function App() {
       openReaderMessage(id)
     } else {
       setFolderId('INBOX')
-      setInboxMode('inbox')
       setQuery('')
       dismissReader('none')
     }
@@ -697,12 +688,6 @@ export function App() {
   const runAction = useCallback(
     (id: string, action: MessageAction, until?: number) =>
       actionMutation.mutate({ id, action, until }),
-    [actionMutation],
-  )
-
-  const runActionAsync = useCallback(
-    (id: string, action: MessageAction, until?: number) =>
-      actionMutation.mutateAsync({ id, action, until }),
     [actionMutation],
   )
 
@@ -819,81 +804,6 @@ export function App() {
     },
     [selectedBulkIds, updateLabelsMutation],
   )
-
-  const approveActionSuggestion = useCallback(
-    async (suggestion: MailActionSuggestion) => {
-      switch (suggestion.groupId) {
-        case 'archive':
-          await runActionAsync(suggestion.messageId, 'archive')
-          break
-        case 'label-archive':
-          if (!suggestion.suggestedLabelId) return
-          await updateLabelsMutation.mutateAsync({
-            id: suggestion.messageId,
-            addLabelIds: [suggestion.suggestedLabelId],
-            removeLabelIds: ['INBOX', 'SNOOZED'],
-          })
-          break
-        case 'follow-up':
-        case 'reply-needed':
-          await runActionAsync(suggestion.messageId, 'star')
-          break
-        case 'unsubscribe-archive':
-          await unsubscribeArchiveMutation.mutateAsync(suggestion.messageId)
-          break
-        case 'trash':
-          await runActionAsync(suggestion.messageId, 'trash')
-          break
-        case 'spam':
-          await runActionAsync(suggestion.messageId, 'spam')
-          break
-        case 'keep-inbox':
-        case 'waiting-on':
-        case 'read-later':
-        case 'needs-review':
-          break
-      }
-    },
-    [runActionAsync, unsubscribeArchiveMutation, updateLabelsMutation],
-  )
-
-  const retriageSuggestions = useCallback(
-    async (suggestions: MailActionSuggestion[]) => {
-      const messageIds = new Set(
-        suggestions.map((suggestion) => suggestion.messageId),
-      )
-      const response = await retriageActionSuggestions.mutateAsync({
-        messages: messages.filter((message) => messageIds.has(message.id)),
-        labels: labelsQuery.data ?? [],
-        account: statusQuery.data?.profile?.emailAddress ?? null,
-      })
-      return response.suggestions
-    },
-    [
-      labelsQuery.data,
-      messages,
-      retriageActionSuggestions,
-      statusQuery.data?.profile?.emailAddress,
-    ],
-  )
-
-  const refreshActionSuggestions = useCallback(async () => {
-    if (messages.length === 0) return
-    try {
-      await retriageActionSuggestions.mutateAsync({
-        messages,
-        labels: labelsQuery.data ?? [],
-        account: statusQuery.data?.profile?.emailAddress ?? null,
-      })
-    } catch (error) {
-      console.error('Failed to refresh action suggestions:', error)
-    }
-  }, [
-    labelsQuery.data,
-    messages,
-    retriageActionSuggestions,
-    statusQuery.data?.profile?.emailAddress,
-  ])
 
   useMailKeyboard({
     disabled: !!composer,
@@ -1049,10 +959,6 @@ export function App() {
       0,
     [inboxUnreadQuery.data],
   )
-  const triageResponse = actionSuggestionsQuery.data
-  const triageLoading =
-    (actionSuggestionsQuery.isLoading && !actionSuggestionsQuery.data) ||
-    retriageActionSuggestions.isPending
   const {
     fetchNextPage: fetchNextMessagesPage,
     hasNextPage: hasNextMessagesPage,
@@ -1089,7 +995,6 @@ export function App() {
     }
 
     setFolderId('all')
-    setInboxMode('inbox')
     setQuery('')
     setGeneratedSearch(null)
     setSearchError(null)
@@ -1114,7 +1019,6 @@ export function App() {
       setQuery(generatedQuery)
       if (generated.labelId !== DRAFT_FOLDER_ID) {
         setFolderId(generated.labelId)
-        setInboxMode('inbox')
       }
     } catch {
       if (searchRequestIdRef.current !== searchRequestId) return
@@ -1124,7 +1028,6 @@ export function App() {
         exact: true,
       })
       setFolderId('all')
-      setInboxMode('inbox')
       setQuery(naturalLanguageQuery)
       setSearchError(
         'AI search translation is unavailable; searching all mail for your words instead.',
@@ -1143,14 +1046,9 @@ export function App() {
   }
 
   const handleFolderChange = useCallback(
-    (nextFolderId: string, nextInboxMode?: 'triaged' | 'inbox') => {
+    (nextFolderId: string) => {
       setSelectedBulkIds(new Set())
       setFolderId(nextFolderId)
-      if (nextFolderId === 'INBOX') {
-        setInboxMode(nextInboxMode ?? 'inbox')
-      } else {
-        setInboxMode('inbox')
-      }
       dismissReader()
     },
     [dismissReader],
@@ -1204,6 +1102,16 @@ export function App() {
         setSearchError(null)
       },
     })
+  }
+
+  const handleAccountSwitch = (accountId: string) => {
+    if (!accountId || accountId === statusQuery.data?.activeAccountId) return
+    dismissReader()
+    closeComposer('none')
+    setSelectedBulkIds(new Set())
+    setQuery('')
+    setSearchInput('')
+    switchMailAccount.mutate(accountId)
   }
 
   const mailCommands = useMemo(
@@ -1305,7 +1213,7 @@ export function App() {
           }
           break
         case 'mail.open-inbox':
-          handleFolderChange('INBOX', 'inbox')
+          handleFolderChange('INBOX')
           break
         case 'mail.open-sent':
           handleFolderChange('SENT')
@@ -1386,7 +1294,6 @@ export function App() {
           thread={threadQuery.data}
           fallback={selectedMessage}
           loading={messageQuery.isLoading || threadQuery.isLoading}
-          folderId={folderId}
           canGoPrevious={Boolean(previousMessage)}
           canGoNext={Boolean(nextMessage)}
           onBack={closeReader}
@@ -1423,12 +1330,12 @@ export function App() {
         <>
           <InboxHeader
             account={statusQuery.data.profile?.emailAddress ?? 'Gmail'}
+            accounts={statusQuery.data.accounts ?? []}
+            activeAccountId={statusQuery.data.activeAccountId}
             folderId={folderId}
-            inboxMode={inboxMode}
             query={query}
             searchInput={searchInput}
             unreadCount={unreadCount}
-            triagedCount={triageResponse?.suggestions.length ?? 0}
             draftCount={drafts.length}
             snoozedCount={snoozedCount}
             refreshing={
@@ -1437,11 +1344,14 @@ export function App() {
               !messagesQuery.isFetchingNextPage
             }
             disconnecting={disconnectGmail.isPending}
+            switchingAccount={switchMailAccount.isPending}
             searchTranslating={generateSearchQuery.isPending}
             generatedSearch={generatedSearch}
             searchError={searchError}
             onCompose={() => openComposer(emptyComposer())}
             onDisconnect={handleDisconnect}
+            onAddAccount={() => void connectGmail()}
+            onAccountSwitch={handleAccountSwitch}
             onFolderChange={handleFolderChange}
             onRefresh={() => {
               if (!showingDrafts) void refetchMessages()
@@ -1469,8 +1379,6 @@ export function App() {
               error={showingDrafts ? draftsQuery.error : messagesQuery.error}
               folderId={folderId}
               query={query}
-              account={statusQuery.data.profile?.emailAddress ?? null}
-              unreadCount={unreadCount}
               actionError={
                 actionMutation.error ??
                 unsubscribeArchiveMutation.error ??
@@ -1491,45 +1399,6 @@ export function App() {
               hasMoreMessages={hasMoreMessages}
               loadingMore={loadingMoreMessages}
               onLoadMore={loadMoreMessages}
-              hideMessageList={
-                folderId === 'INBOX' &&
-                inboxMode === 'triaged' &&
-                !query &&
-                !showingDrafts
-              }
-              practicePanel={
-                folderId === 'INBOX' &&
-                inboxMode === 'triaged' &&
-                !query &&
-                !showingDrafts ? (
-                  <ActionSuggestionsPanel
-                    messages={messages}
-                    labels={labelsQuery.data ?? []}
-                    response={triageResponse}
-                    loading={triageLoading}
-                    error={actionSuggestionsQuery.error}
-                    onRefresh={() => void refreshActionSuggestions()}
-                    onRetriage={retriageSuggestions}
-                    onSelectMessage={handleSelectMessage}
-                    onReply={handleReplyFromRow}
-                    onArchive={(id) => runAction(id, 'archive')}
-                    onUnsubscribeArchive={(id) =>
-                      unsubscribeArchiveMutation.mutate(id)
-                    }
-                    onSnooze={(id, until) => runAction(id, 'snooze', until)}
-                    onUnsnooze={(id) => runAction(id, 'unsnooze')}
-                    onSpam={(id) => runAction(id, 'spam')}
-                    onApprove={approveActionSuggestion}
-                    onRecordSignal={(signal) =>
-                      recordActionSuggestionSignal.mutateAsync({
-                        ...signal,
-                        account:
-                          statusQuery.data?.profile?.emailAddress ?? null,
-                      })
-                    }
-                  />
-                ) : null
-              }
             />
           </div>
         </>
@@ -1627,22 +1496,25 @@ export function App() {
 
 interface InboxHeaderProps {
   account: string
+  accounts: MailAccount[]
+  activeAccountId: string | null
   folderId: string
-  inboxMode: 'triaged' | 'inbox'
   query: string
   searchInput: string
   unreadCount: number
-  triagedCount: number
   draftCount: number
   snoozedCount: number
   refreshing: boolean
   disconnecting: boolean
+  switchingAccount: boolean
   searchTranslating: boolean
   generatedSearch: GeneratedMailSearchQuery | null
   searchError: string | null
   onCompose: () => void
   onDisconnect: () => void
-  onFolderChange: (folderId: string, inboxMode?: 'triaged' | 'inbox') => void
+  onAddAccount: () => void
+  onAccountSwitch: (accountId: string) => void
+  onFolderChange: (folderId: string) => void
   onRefresh: () => void
   onSearchInputChange: (value: string) => void
   onSearch: (event?: FormEvent) => void
@@ -1651,21 +1523,24 @@ interface InboxHeaderProps {
 
 function InboxHeader({
   account,
+  accounts,
+  activeAccountId,
   folderId,
-  inboxMode,
   query,
   searchInput,
   unreadCount,
-  triagedCount,
   draftCount,
   snoozedCount,
   refreshing,
   disconnecting,
+  switchingAccount,
   searchTranslating,
   generatedSearch,
   searchError,
   onCompose,
   onDisconnect,
+  onAddAccount,
+  onAccountSwitch,
   onFolderChange,
   onRefresh,
   onSearchInputChange,
@@ -1693,6 +1568,13 @@ function InboxHeader({
             onPress: onRefresh,
           },
           {
+            id: 'mail.add-account',
+            icon: UserPlus,
+            label: 'Add Gmail account',
+            placement: 'overflow',
+            onPress: onAddAccount,
+          },
+          {
             id: 'mail.disconnect',
             icon: LogOut,
             label: 'Disconnect Gmail',
@@ -1707,69 +1589,51 @@ function InboxHeader({
           position="top"
           variant="plain"
           material="none"
-          className="px-5"
+          className="border-0"
         >
-          <div className="mx-auto flex w-full max-w-[44rem] items-center gap-4">
-            <ToolbarContent>
-              <ToolbarTitle className="emails-serif text-xl">
-                Inbox
-              </ToolbarTitle>
-              <ToolbarDescription>{account}</ToolbarDescription>
-            </ToolbarContent>
-            <ToolbarActions>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
-                    onClick={onRefresh}
-                    aria-label="Refresh"
-                  >
-                    <RefreshCcw
-                      className={cn('size-4', refreshing && 'animate-spin')}
-                    />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  <p>Refresh</p>
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
-                    disabled={disconnecting}
-                    onClick={onDisconnect}
-                    aria-label="Disconnect Gmail"
-                  >
-                    <LogOut className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  <p>Disconnect Gmail</p>
-                </TooltipContent>
-              </Tooltip>
-              <Button
-                type="button"
-                size="sm"
-                className="ml-1 h-9 cursor-pointer gap-1.5 rounded-full px-3.5 text-sm font-medium"
-                onClick={onCompose}
+          <AccountMenu
+            accounts={accounts}
+            activeAccountId={activeAccountId}
+            disabled={switchingAccount || disconnecting}
+            onAddAccount={onAddAccount}
+            onChange={onAccountSwitch}
+            onDisconnect={onDisconnect}
+          />
+          <ToolbarActions>
+            <ToolbarControlGroup aria-label="Mail controls">
+              <ToolbarIconButton
+                label="Refresh inbox"
+                disabled={refreshing}
+                onClick={onRefresh}
               >
-                <PenLine className="size-4" />
-                <span className="hidden sm:inline">Compose</span>
-              </Button>
-            </ToolbarActions>
-          </div>
+                <RefreshCcw className={cn(refreshing && 'animate-spin')} />
+              </ToolbarIconButton>
+            </ToolbarControlGroup>
+            <ToolbarButton
+              material="ultra-thin"
+              className="cursor-pointer"
+              onClick={onCompose}
+            >
+              <PenLine className="size-4" />
+              Compose
+            </ToolbarButton>
+          </ToolbarActions>
         </Toolbar>
       </DesktopOnly>
 
-      <div className="px-5 pb-2 pt-3">
-        <div className="mx-auto w-full max-w-[44rem]">
+      <div className="px-5 pb-2 pt-1">
+        <div className="w-full">
+          <div className="mb-3 md:hidden">
+            <AccountMenu
+              accounts={accounts}
+              activeAccountId={activeAccountId}
+              disabled={switchingAccount || disconnecting}
+              onAddAccount={onAddAccount}
+              onChange={onAccountSwitch}
+              onDisconnect={onDisconnect}
+              className="w-full justify-between"
+            />
+          </div>
           <form onSubmit={onSearch}>
             <div className="relative">
               <Search className="text-muted-foreground pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2" />
@@ -1825,16 +1689,8 @@ function InboxHeader({
           <nav className="mt-4 flex gap-1 overflow-x-auto pb-1">
             {[
               {
-                id: 'TRIAGED',
-                folderId: 'INBOX',
-                inboxMode: 'triaged' as const,
-                label: 'Triaged',
-                icon: Sparkles,
-              },
-              {
                 ...folders[0],
                 folderId: 'INBOX',
-                inboxMode: 'inbox' as const,
               },
               ...(snoozedCount > 0 || folderId === 'SNOOZED'
                 ? [{ ...folders[1], folderId: 'SNOOZED' }]
@@ -1855,20 +1711,15 @@ function InboxHeader({
             ].map((folder) => {
               if (!folder) return null
               const Icon = folder.icon
-              const active =
-                folder.folderId === 'INBOX'
-                  ? folderId === 'INBOX' && folder.inboxMode === inboxMode
-                  : folder.folderId === folderId
+              const active = folder.folderId === folderId
               const count =
-                folder.id === 'TRIAGED'
-                  ? triagedCount
-                  : folder.id === 'INBOX'
-                    ? unreadCount
-                    : folder.id === DRAFT_FOLDER_ID
-                      ? draftCount
-                      : folder.id === 'SNOOZED'
-                        ? snoozedCount
-                        : 0
+                folder.id === 'INBOX'
+                  ? unreadCount
+                  : folder.id === DRAFT_FOLDER_ID
+                    ? draftCount
+                    : folder.id === 'SNOOZED'
+                      ? snoozedCount
+                      : 0
 
               return (
                 <button
@@ -1880,9 +1731,7 @@ function InboxHeader({
                       ? 'bg-foreground text-background'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
-                  onClick={() =>
-                    onFolderChange(folder.folderId, folder.inboxMode)
-                  }
+                  onClick={() => onFolderChange(folder.folderId)}
                 >
                   <Icon className="size-3.5" />
                   <span>{folder.label}</span>
@@ -1905,5 +1754,73 @@ function InboxHeader({
         </div>
       </div>
     </div>
+  )
+}
+
+function AccountMenu({
+  accounts,
+  activeAccountId,
+  disabled,
+  onAddAccount,
+  onChange,
+  onDisconnect,
+  className,
+}: {
+  accounts: MailAccount[]
+  activeAccountId: string | null
+  disabled: boolean
+  onAddAccount: () => void
+  onChange: (accountId: string) => void
+  onDisconnect: () => void
+  className?: string
+}) {
+  const activeAccount = accounts.find((item) => item.id === activeAccountId)
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <ToolbarButton
+          type="button"
+          disabled={disabled}
+          material="ultra-thin"
+          className={cn('max-w-[18rem] cursor-pointer font-medium', className)}
+          aria-label="Choose Gmail account"
+        >
+          <span className="truncate">
+            {activeAccount?.emailAddress ?? 'Choose account'}
+          </span>
+          <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
+        </ToolbarButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+          Gmail accounts
+        </DropdownMenuLabel>
+        {accounts.map((item) => (
+          <DropdownMenuItem
+            key={item.id}
+            className="cursor-pointer"
+            onClick={() => onChange(item.id)}
+          >
+            <span className="truncate">{item.emailAddress}</span>
+            {item.id === activeAccountId ? (
+              <Check className="text-primary ml-auto size-3.5" />
+            ) : null}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="cursor-pointer" onClick={onAddAccount}>
+          <UserPlus className="size-3.5" />
+          Add Gmail account
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="text-destructive focus:text-destructive cursor-pointer"
+          onClick={onDisconnect}
+        >
+          <LogOut className="size-3.5" />
+          Disconnect current account
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

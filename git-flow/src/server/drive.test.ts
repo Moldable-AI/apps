@@ -103,6 +103,66 @@ function rpc(method: string, params: Record<string, unknown> = {}) {
 }
 
 describe('Git drive contract', () => {
+  it('persists repository sections through the Git API', async () => {
+    const createdResponse = await app.request('/api/git', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-moldable-workspace': workspaceId,
+      },
+      body: JSON.stringify({
+        action: 'createRepoSection',
+        sectionName: 'Consulting',
+      }),
+    })
+    const created = (await createdResponse.json()) as { id: string }
+    expect(createdResponse.status).toBe(200)
+
+    const collapsedResponse = await app.request('/api/git', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-moldable-workspace': workspaceId,
+      },
+      body: JSON.stringify({
+        action: 'updateRepoSection',
+        sectionId: created.id,
+        collapsed: true,
+        sortMode: 'changes',
+      }),
+    })
+    expect(collapsedResponse.status).toBe(200)
+
+    const listed = await app.request('/api/git', {
+      headers: { 'x-moldable-workspace': workspaceId },
+    })
+    expect(await listed.json()).toMatchObject({
+      repoSections: [
+        {
+          id: created.id,
+          name: 'Consulting',
+          collapsed: true,
+          position: 0,
+          sortMode: 'changes',
+        },
+      ],
+      unorganizedRepoSort: 'name',
+    })
+
+    const deleted = await app.request('/api/git', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-moldable-workspace': workspaceId,
+      },
+      body: JSON.stringify({
+        action: 'deleteRepoSection',
+        sectionId: created.id,
+      }),
+    })
+    expect(deleted.status).toBe(200)
+  })
+
   it('describes views and Zod-rejects an unknown view', async () => {
     const described = await rpc('git-flow.ui.describe')
     expect(described.status).toBe(200)
@@ -156,7 +216,9 @@ describe('Git drive contract', () => {
       result: { repositories: Array<{ id: string; name: string }> }
     }
     expect(listed.status).toBe(200)
-    expect(listedBody.result.repositories[0]).toMatchObject({ name: 'example' })
+    expect(listedBody.result.repositories[0]).toMatchObject({
+      name: 'example',
+    })
     const nativeRepoId = listedBody.result.repositories[0]!.id
     expect(nativeRepoId).toMatch(/^git-repo-[0-9a-f]{24}$/)
     expect(JSON.stringify(listedBody)).not.toContain(repoPath)

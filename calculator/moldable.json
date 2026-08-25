@@ -1,9 +1,5 @@
 {
-  "aliases": [
-    "calc",
-    "convert",
-    "converter"
-  ],
+  "aliases": ["calc", "convert", "converter"],
   "appApi": {
     "capabilities": [
       {
@@ -15,18 +11,12 @@
             "description": "Evaluate an arithmetic or scientific math expression and return the numeric result. Records the calculation to history.",
             "id": "calculator.compute.evaluate",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "angleMode": {
                   "description": "Angle unit for trigonometric functions. Defaults to deg.",
-                  "enum": [
-                    "deg",
-                    "rad"
-                  ],
+                  "enum": ["deg", "rad"],
                   "type": "string"
                 },
                 "expression": {
@@ -38,9 +28,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "expression"
-              ],
+              "required": ["expression"],
               "type": "object"
             },
             "name": "Evaluate an expression"
@@ -49,10 +37,7 @@
             "description": "Convert a value between units in a category (length, mass, temperature, volume, area, speed, data, time) or between currencies.",
             "id": "calculator.convert.units",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "category": {
@@ -86,11 +71,7 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "value",
-                "from",
-                "to"
-              ],
+              "required": ["value", "from", "to"],
               "type": "object"
             },
             "name": "Convert units or currency"
@@ -106,9 +87,7 @@
             "description": "Read the most recent calculations and conversions for this workspace.",
             "id": "calculator.history.recent",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "limit": {
@@ -125,9 +104,7 @@
             "description": "Search past calculations and conversions by expression or result.",
             "id": "calculator.history.search",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "limit": {
@@ -139,9 +116,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "query"
-              ],
+              "required": ["query"],
               "type": "object"
             },
             "name": "Search calculations"
@@ -150,19 +125,14 @@
             "description": "Delete one saved calculation or conversion from this workspace by id.",
             "id": "calculator.history.delete",
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete calculation"
@@ -171,10 +141,7 @@
             "description": "Delete all saved calculations and conversions for this workspace.",
             "id": "calculator.history.clear",
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -192,9 +159,7 @@
             "description": "List every navigable view in the Calculator UI. Returns { views: [{ id, name, description, params? }] } explaining what each view shows and which entityId/params it accepts. Call this before calculator.ui.navigate when unsure which view id to target.",
             "id": "calculator.ui.describe",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -205,9 +170,7 @@
             "description": "Navigate the open Calculator UI to a view; the running client applies the change visibly and nothing is modified. view is a view id from calculator.ui.describe: \"calc\" (the keypad), \"convert\" (unit/currency conversion), or \"history\" (the past-calculations panel). Optional entityId is a history entry id (from calculator.ui.read or calculator.history.recent); with view \"calc\" it loads that past calculation into the keypad. params carries view-specific options: { expression } for \"calc\", { category } for \"convert\", { query } for \"history\". Returns { ok: true, intentId }.",
             "id": "calculator.ui.navigate",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "entityId": {
@@ -220,17 +183,11 @@
                 },
                 "view": {
                   "description": "View id from calculator.ui.describe.",
-                  "enum": [
-                    "calc",
-                    "convert",
-                    "history"
-                  ],
+                  "enum": ["calc", "convert", "history"],
                   "type": "string"
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "type": "object"
             },
             "name": "Navigate the UI"
@@ -239,10 +196,7 @@
             "description": "Read the content behind the Calculator UI as structured JSON. Without parameters, returns every saved calculation and conversion newest first. With entityId, returns one history entry. With query, filters history by expression or result. view optionally labels or shapes the calc, convert, or history projection. Read-only.",
             "id": "calculator.ui.read",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "entityId": {
@@ -255,11 +209,7 @@
                 },
                 "view": {
                   "description": "Optional view id (calc, convert, or history) to label the response with.",
-                  "enum": [
-                    "calc",
-                    "convert",
-                    "history"
-                  ],
+                  "enum": ["calc", "convert", "history"],
                   "type": "string"
                 }
               },
@@ -271,9 +221,7 @@
             "description": "Open the History panel in the running Calculator UI so the user can see their past calculations and conversions. Takes no parameters. Purely visual navigation; nothing is modified. Returns { ok: true, intentId }.",
             "id": "calculator.ui.showHistory",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -293,8 +241,8 @@
   "iconPath": "public/icon.png",
   "license": "FSL-1.1-ALv2",
   "moldableDependencies": {
-    "@moldable-ai/storage": "^0.1.7",
-    "@moldable-ai/ui": "^0.2.53"
+    "@moldable-ai/storage": "^0.1.8",
+    "@moldable-ai/ui": "^0.2.57"
   },
   "name": "Calculator",
   "nativeUI": "native-ui.json",
@@ -306,14 +254,7 @@
   "routeName": "calculator",
   "runtime": "vite_hono",
   "tagline": "Everyday, scientific, and unit/currency math — with history",
-  "tags": [
-    "calculator",
-    "math",
-    "scientific",
-    "convert",
-    "currency",
-    "units"
-  ],
+  "tags": ["calculator", "math", "scientific", "convert", "currency", "units"],
   "version": "0.1.10",
   "visibility": "public",
   "window": {

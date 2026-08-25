@@ -19,9 +19,9 @@
   "category": "reference",
   "tags": ["markdown", "notes", "wiki", "knowledge-base"],
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.51",
-    "@moldable-ai/ui": "^0.2.53",
-    "@moldable-ai/storage": "^0.1.7"
+    "@moldable-ai/editor": "^0.1.55",
+    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
     "version": 1,

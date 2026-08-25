@@ -1,11 +1,6 @@
-import {
-  ensureDir,
-  getAppDataDir,
-  readJson,
-  safePath,
-  writeJson,
-} from '@moldable-ai/storage'
+import { ensureDir, readJson, safePath, writeJson } from '@moldable-ai/storage'
 import type { MailMessageDetail, MailMessageSummary } from './gmail-service'
+import { getMailAccountDataDir } from './mail-account-context'
 import { createHash } from 'node:crypto'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 
@@ -16,7 +11,7 @@ export interface CachedMailMessage {
 }
 
 function messageCacheDir(workspaceId: string) {
-  return safePath(getAppDataDir(workspaceId), 'messages')
+  return safePath(getMailAccountDataDir(workspaceId), 'messages')
 }
 
 function cacheFileName(id: string) {
@@ -37,7 +32,7 @@ function messageCachePath(workspaceId: string, id: string) {
 
 function attachmentCacheDir(workspaceId: string, messageId: string) {
   return safePath(
-    getAppDataDir(workspaceId),
+    getMailAccountDataDir(workspaceId),
     'attachments',
     cacheDirName(messageId),
   )
@@ -98,6 +93,9 @@ export async function writeCachedMessageSummary(
   const message: MailMessageDetail = {
     ...(currentMessage ?? {
       cc: '',
+      replyTo: '',
+      messageIdHeader: '',
+      references: '',
       bodyText: '',
       bodyHtml: '',
       bodyHtmlText: '',

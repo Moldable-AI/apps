@@ -8,6 +8,13 @@ export interface MailStatus {
   authenticated: boolean
   profile: MailProfile | null
   syncing?: boolean
+  accounts: MailAccount[]
+  activeAccountId: string | null
+}
+
+export interface MailAccount {
+  id: string
+  emailAddress: string
 }
 
 export interface MailMessageSummary {
@@ -96,57 +103,9 @@ export interface GeneratedMailSearchQuery {
   explanation: string
 }
 
-export type MailActionGroupId =
-  | 'archive'
-  | 'label-archive'
-  | 'keep-inbox'
-  | 'follow-up'
-  | 'waiting-on'
-  | 'reply-needed'
-  | 'read-later'
-  | 'unsubscribe-archive'
-  | 'trash'
-  | 'spam'
-  | 'needs-review'
-
-export interface MailActionSuggestion {
-  id: string
-  messageId: string
-  groupId: MailActionGroupId
-  confidence: number
-  reason?: string
-  suggestedLabelId?: string
-  suggestedLabelName?: string
-  matchedRuleIds?: string[]
-}
-
-export interface ActionSuggestionsResponse {
-  suggestions: MailActionSuggestion[]
-  fingerprint: string
-  generatedAt: string
-  signalCount: number
-  source?: 'cache' | 'generated'
-  syncing?: boolean
-}
-
-export interface MailTriageSignalInput {
-  account?: string | null
-  message: Pick<
-    MailMessageSummary,
-    'id' | 'from' | 'subject' | 'snippet' | 'labelIds'
-  >
-  suggestedGroupId?: MailActionGroupId
-  finalGroupId: MailActionGroupId
-  outcome: 'approved' | 'corrected' | 'label_changed' | 'dismissed'
-  suggestedLabelId?: string
-  suggestedLabelName?: string
-  finalLabelId?: string
-  finalLabelName?: string
-  reason?: string
-}
-
 export interface ComposerState {
   mode: 'new' | 'reply'
+  replyToMessageId?: string
   draftId?: string
   to: string
   cc: string

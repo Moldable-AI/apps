@@ -12,6 +12,7 @@ import {
   ArrowUp,
   ArrowUpFromLine,
   Ban,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -26,6 +27,7 @@ import {
   Folder,
   FolderGit,
   FolderOpen,
+  FolderPlus,
   GitBranch,
   GitCommit,
   GitPullRequest,
@@ -33,6 +35,8 @@ import {
   LayoutList,
   type LucideIcon,
   MessageSquare,
+  MoreHorizontal,
+  Pencil,
   RefreshCw,
   RotateCcw,
   Search,
@@ -43,7 +47,9 @@ import {
   X,
 } from 'lucide-react'
 import {
+  type ButtonHTMLAttributes,
   type MouseEvent,
+  type ReactNode,
   type UIEvent,
   useCallback,
   useEffect,
@@ -64,6 +70,7 @@ import {
   Avatar,
   AvatarFallback,
   AvatarImage,
+  ConfirmDialog,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
@@ -72,7 +79,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  Input,
   MoldableLoadingScreen,
   Separator,
   Toolbar,
@@ -97,6 +110,19 @@ import {
   SelectItem,
   SelectTrigger,
 } from '@/components/ui/select'
+import {
+  DndContext,
+  type DragEndEvent,
+  DragOverlay,
+  type DragStartEvent,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
 import { formatDistanceToNow } from 'date-fns'
 
 const HISTORY_PAGE_SIZE = 50
@@ -134,6 +160,17 @@ interface RecentRepo {
   branch?: string
   ahead?: number
   preferredCommitAction?: PreferredCommitAction
+  sectionId?: string
+}
+
+type RepoSortMode = 'name' | 'changes'
+
+interface RepoSection {
+  id: string
+  name: string
+  collapsed: boolean
+  position: number
+  sortMode: RepoSortMode
 }
 
 interface ExistingPullRequest {
@@ -166,6 +203,8 @@ interface GitData {
   repoPath: string
   files: GitFile[]
   recentRepos: RecentRepo[]
+  repoSections: RepoSection[]
+  unorganizedRepoSort: RepoSortMode
   branches: string[]
   isClean?: boolean
   pullRequest?: PullRequestStatus
@@ -408,12 +447,104 @@ const COMMIT_ACTIONS: {
 ]
 
 const SHIP_ALL_CONCURRENCY = 3
+const UNASSIGNED_REPO_SECTION_ID = 'repo-section:unassigned'
+
+function sortRepos(repos: RecentRepo[], sortMode: RepoSortMode) {
+  return [...repos].sort((left, right) => {
+    if (sortMode === 'changes') {
+      const getChangePriority = (repo: RecentRepo) => {
+        if ((repo.changedCount ?? 0) > 0) return 0
+        if ((repo.ahead ?? 0) > 0) return 1
+        return 2
+      }
+      const priorityDifference =
+        getChangePriority(left) - getChangePriority(right)
+      if (priorityDifference !== 0) return priorityDifference
+    }
+
+    return left.name.localeCompare(right.name, undefined, {
+      sensitivity: 'base',
+    })
+  })
+}
+
+function DraggableRepoRow({
+  repo,
+  disabled,
+  children,
+}: {
+  repo: RecentRepo
+  disabled: boolean
+  children: (
+    dragHandleProps: ButtonHTMLAttributes<HTMLButtonElement>,
+  ) => ReactNode
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `repo:${repo.path}`,
+    data: { repoPath: repo.path },
+    disabled,
+  })
+  const dragHandleProps = {
+    ...attributes,
+    ...listeners,
+  } as ButtonHTMLAttributes<HTMLButtonElement>
+
+  return (
+    <div ref={setNodeRef} className={cn(isDragging && 'opacity-25')}>
+      {children(dragHandleProps)}
+    </div>
+  )
+}
+
+function RepoSectionDropZone({
+  sectionId,
+  active,
+  children,
+}: {
+  sectionId: string | null
+  active: boolean
+  children: ReactNode
+}) {
+  const dropId = sectionId
+    ? `repo-section:${sectionId}`
+    : UNASSIGNED_REPO_SECTION_ID
+  const { isOver, setNodeRef } = useDroppable({
+    id: dropId,
+    data: { sectionId },
+  })
+
+  return (
+    <section
+      ref={setNodeRef}
+      className={cn(
+        'overflow-hidden rounded-xl border transition-colors',
+        isOver
+          ? 'border-primary/50 bg-primary/5 ring-primary/20 ring-2'
+          : 'border-border/60 bg-card',
+        active && 'min-h-10',
+      )}
+    >
+      {children}
+    </section>
+  )
+}
 
 export default function GitFlowPage() {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
   const [screen, setScreen] = useState<'home' | 'detail'>('home')
   const [showAllRepos, setShowAllRepos] = useState(false)
+  const [unorganizedReposCollapsed, setUnorganizedReposCollapsed] =
+    useState(false)
+  const [editingSection, setEditingSection] = useState<{
+    id: string
+    name: string
+  } | null>(null)
+  const [deleteSectionTarget, setDeleteSectionTarget] =
+    useState<RepoSection | null>(null)
+  const [activeDragRepoPath, setActiveDragRepoPath] = useState<string | null>(
+    null,
+  )
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [selectedCommit, setSelectedCommit] = useState<string | null>(null)
   const [view, setView] = useState<'changes' | 'history'>('changes')
@@ -454,6 +585,11 @@ export default function GitFlowPage() {
   const selectionAnchorRef = useRef<string | null>(null)
   const initializedSelectionRepoRef = useRef<string | null>(null)
   const seenIntentIds = useRef<Set<string>>(new Set())
+  const savingSectionIdRef = useRef<string | null>(null)
+  const repoDragSensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor),
+  )
 
   // Query for Git data (status, branches, etc)
   const {
@@ -856,7 +992,11 @@ export default function GitFlowPage() {
           baseBranch: string
           headBranch: string
         }
-        branch?: { created?: boolean; branchName?: string; baseBranch?: string }
+        branch?: {
+          created?: boolean
+          branchName?: string
+          baseBranch?: string
+        }
       }
     },
     onSuccess: (result) => {
@@ -1022,6 +1162,46 @@ export default function GitFlowPage() {
     },
   })
 
+  const repoOrganizationMutation = useMutation({
+    mutationFn: async (
+      input:
+        | { action: 'createRepoSection'; sectionName: string }
+        | {
+            action: 'updateRepoSection'
+            sectionId: string
+            sectionName?: string
+            collapsed?: boolean
+            sortMode?: RepoSortMode
+          }
+        | {
+            action: 'updateUnorganizedRepoSort'
+            sortMode: RepoSortMode
+          }
+        | { action: 'deleteRepoSection'; sectionId: string }
+        | {
+            action: 'assignRepoSection'
+            path: string
+            sectionId: string | null
+          },
+    ) => {
+      const res = await fetchWithWorkspace('/api/git', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      const json = await res.json()
+      if (!res.ok) {
+        throw new Error(json.error || 'Failed to organize repositories')
+      }
+      return json as RepoSection | { ok: true }
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['git-status', workspaceId] }),
+    onError: (err: Error) => {
+      setError(err.message)
+    },
+  })
+
   const branchMutation = useMutation({
     mutationFn: async (branch: string) => {
       const res = await fetchWithWorkspace('/api/git', {
@@ -1073,6 +1253,7 @@ export default function GitFlowPage() {
     undoMutation.isPending ||
     repoMutation.isPending ||
     removeRepoMutation.isPending ||
+    repoOrganizationMutation.isPending ||
     branchMutation.isPending
 
   const discardChangesMutation = useMutation({
@@ -1844,7 +2025,42 @@ export default function GitFlowPage() {
           next.delete(repoPath)
           return next
         })
-        queryClient.invalidateQueries({ queryKey: ['git-status', workspaceId] })
+        queryClient.invalidateQueries({
+          queryKey: ['git-status', workspaceId],
+        })
+        queryClient.invalidateQueries({
+          queryKey: ['git-history', workspaceId],
+        })
+      }
+    },
+    [fetchWithWorkspace, queryClient, workspaceId],
+  )
+
+  const pushRepo = useCallback(
+    async (repoPath: string) => {
+      setShippingPaths((previous) => new Set(previous).add(repoPath))
+      setError(null)
+      try {
+        const res = await fetchWithWorkspace('/api/git', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'push', repoPath }),
+        })
+        const json = await res.json()
+        if (!res.ok) throw new Error(json.error || 'Push failed')
+        return true
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Push failed')
+        return false
+      } finally {
+        setShippingPaths((previous) => {
+          const next = new Set(previous)
+          next.delete(repoPath)
+          return next
+        })
+        queryClient.invalidateQueries({
+          queryKey: ['git-status', workspaceId],
+        })
         queryClient.invalidateQueries({
           queryKey: ['git-history', workspaceId],
         })
@@ -1872,6 +2088,98 @@ export default function GitFlowPage() {
       return a.name.localeCompare(b.name)
     })
   }, [data?.recentRepos])
+  const repoSections = useMemo(
+    () =>
+      [...(data?.repoSections ?? [])].sort(
+        (left, right) => left.position - right.position,
+      ),
+    [data?.repoSections],
+  )
+  const hasCustomSections = repoSections.length > 0
+  const visibleDirtyRepos = useMemo(
+    () =>
+      hasCustomSections
+        ? dirtyRepos.filter((repo) => !repo.sectionId)
+        : dirtyRepos,
+    [dirtyRepos, hasCustomSections],
+  )
+  const unassignedRepos = useMemo(
+    () => allRepos.filter((repo) => !repo.sectionId),
+    [allRepos],
+  )
+  const activeDragRepo = activeDragRepoPath
+    ? allRepos.find((repo) => repo.path === activeDragRepoPath)
+    : undefined
+
+  const createSection = async (repoPath?: string) => {
+    const existingNames = new Set(
+      repoSections.map((section) => section.name.toLocaleLowerCase()),
+    )
+    let index = 1
+    let name = 'New section'
+    while (existingNames.has(name.toLocaleLowerCase())) {
+      index += 1
+      name = `New section ${index}`
+    }
+
+    const created = (await repoOrganizationMutation.mutateAsync({
+      action: 'createRepoSection',
+      sectionName: name,
+    })) as RepoSection
+    if (repoPath) {
+      await repoOrganizationMutation.mutateAsync({
+        action: 'assignRepoSection',
+        path: repoPath,
+        sectionId: created.id,
+      })
+    }
+    setEditingSection({ id: created.id, name: created.name })
+  }
+
+  const saveSectionRename = async (section: RepoSection) => {
+    if (savingSectionIdRef.current === section.id) return
+    const nextName = editingSection?.name.trim()
+    setEditingSection(null)
+    if (!nextName || nextName === section.name) return
+
+    savingSectionIdRef.current = section.id
+    try {
+      await repoOrganizationMutation.mutateAsync({
+        action: 'updateRepoSection',
+        sectionId: section.id,
+        sectionName: nextName,
+      })
+    } finally {
+      savingSectionIdRef.current = null
+    }
+  }
+
+  const assignRepoSection = (repoPath: string, sectionId: string | null) =>
+    repoOrganizationMutation.mutate({
+      action: 'assignRepoSection',
+      path: repoPath,
+      sectionId,
+    })
+
+  const handleRepoDragStart = (event: DragStartEvent) => {
+    const repoPath = event.active.data.current?.repoPath
+    setActiveDragRepoPath(typeof repoPath === 'string' ? repoPath : null)
+  }
+
+  const handleRepoDragEnd = (event: DragEndEvent) => {
+    setActiveDragRepoPath(null)
+    const repoPath = event.active.data.current?.repoPath
+    const sectionId = event.over?.data.current?.sectionId
+    if (
+      typeof repoPath !== 'string' ||
+      (typeof sectionId !== 'string' && sectionId !== null)
+    ) {
+      return
+    }
+    const repo = allRepos.find((candidate) => candidate.path === repoPath)
+    if ((repo?.sectionId ?? null) === sectionId) return
+    void assignRepoSection(repoPath, sectionId)
+  }
 
   const handleShipAll = async () => {
     if (isShippingAll || dirtyRepos.length === 0) return
@@ -1927,6 +2235,424 @@ export default function GitFlowPage() {
       return { Icon: GitCommit, label: 'Commit' }
     }
     return { Icon: ArrowUp, label: 'Commit & push' }
+  }
+
+  const renderRepoQuickAction = (repo: RecentRepo) => {
+    const repoDirty = repo.isDirty && (repo.changedCount ?? 0) > 0
+    const hasUnpushedCommits = (repo.ahead ?? 0) > 0
+    if (!repoDirty && !hasUnpushedCommits) return null
+
+    const isShipping = shippingPaths.has(repo.path)
+    if (!repoDirty) {
+      return (
+        <button
+          type="button"
+          onClick={() => void pushRepo(repo.path)}
+          disabled={isShipping || isShippingAll}
+          title="Push"
+          aria-label={`Push ${repo.name}`}
+          className="bg-primary text-primary-foreground flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold shadow-sm transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:py-2"
+        >
+          {isShipping ? (
+            <RefreshCw className="size-3.5 animate-spin" />
+          ) : (
+            <ArrowUp className="size-3.5" />
+          )}
+          <span className="hidden sm:inline">Push</span>
+        </button>
+      )
+    }
+
+    const actionPresentation = getCommitActionPresentation(
+      repo.preferredCommitAction,
+    )
+    const ActionIcon = actionPresentation.Icon
+
+    return (
+      <div className="bg-primary text-primary-foreground flex shrink-0 overflow-hidden rounded-lg shadow-sm">
+        <button
+          type="button"
+          onClick={() => void shipRepo(repo.path)}
+          disabled={isShipping || isShippingAll}
+          title={actionPresentation.label}
+          aria-label={`${actionPresentation.label} ${repo.name}`}
+          className="flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:py-2"
+        >
+          {isShipping ? (
+            <RefreshCw className="size-3.5 animate-spin" />
+          ) : (
+            <ActionIcon className="size-3.5" />
+          )}
+          <span className="hidden sm:inline">{actionPresentation.label}</span>
+        </button>
+        <div className="bg-primary-foreground/20 my-1.5 w-px shrink-0" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Change default action for ${repo.name}`}
+              disabled={isShipping || isShippingAll}
+              className="hover:bg-primary-foreground/10 inline-flex w-8 shrink-0 cursor-pointer items-center justify-center transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ChevronDown className="size-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-60">
+            <div className="text-muted-foreground truncate px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider">
+              Default action · {repo.name}
+            </div>
+            {COMMIT_ACTIONS.map((option) => {
+              const OptionIcon = option.Icon
+              return (
+                <DropdownMenuItem
+                  key={option.value}
+                  onClick={() =>
+                    void handlePreferredCommitActionChange(
+                      option.value,
+                      repo.path,
+                    )
+                  }
+                >
+                  <OptionIcon className="size-3.5" />
+                  {option.label}
+                  {repo.preferredCommitAction === option.value ? (
+                    <span className="text-muted-foreground ml-auto text-[11px]">
+                      Default
+                    </span>
+                  ) : null}
+                </DropdownMenuItem>
+              )
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    )
+  }
+
+  const renderRepoContextMenu = (repo: RecentRepo, trigger: ReactNode) => (
+    <ContextMenu key={repo.path}>
+      <ContextMenuTrigger asChild>{trigger}</ContextMenuTrigger>
+      <ContextMenuContent className="border-border/60 bg-popover/95 w-64 rounded-xl p-1.5 shadow-2xl backdrop-blur">
+        {repoSections.map((section) => (
+          <ContextMenuItem
+            key={section.id}
+            disabled={repositoryControlsDisabled}
+            onSelect={() => void assignRepoSection(repo.path, section.id)}
+            className="cursor-pointer rounded-lg py-2 text-[13px] font-semibold"
+          >
+            <Folder className="size-4" />
+            <span className="min-w-0 flex-1 truncate">
+              Move to {section.name}
+            </span>
+            {repo.sectionId === section.id ? (
+              <Check className="text-muted-foreground size-3.5" />
+            ) : null}
+          </ContextMenuItem>
+        ))}
+        {repoSections.length > 0 ? (
+          <ContextMenuItem
+            disabled={repositoryControlsDisabled}
+            onSelect={() => void assignRepoSection(repo.path, null)}
+            className="cursor-pointer rounded-lg py-2 text-[13px] font-semibold"
+          >
+            <Folder className="size-4" />
+            <span className="min-w-0 flex-1 truncate">Move to Unorganized</span>
+            {!repo.sectionId ? (
+              <Check className="text-muted-foreground size-3.5" />
+            ) : null}
+          </ContextMenuItem>
+        ) : null}
+        <ContextMenuItem
+          disabled={repositoryControlsDisabled}
+          onSelect={() => void createSection(repo.path).catch(() => undefined)}
+          className="cursor-pointer rounded-lg py-2 text-[13px] font-semibold"
+        >
+          <FolderPlus className="size-4" />
+          Move to new section
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          variant="destructive"
+          disabled={repositoryControlsDisabled}
+          onSelect={() => removeRepoMutation.mutate(repo.path)}
+          className="cursor-pointer rounded-lg py-2 text-[13px] font-semibold"
+        >
+          <Trash2 className="size-4" />
+          Remove repository
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+
+  const renderOrganizedRepoRow = (repo: RecentRepo) => {
+    const repoDirty = repo.isDirty && (repo.changedCount ?? 0) > 0
+    const aheadCount = repo.ahead ?? 0
+
+    return (
+      <DraggableRepoRow
+        key={repo.path}
+        repo={repo}
+        disabled={repositoryControlsDisabled}
+      >
+        {(dragHandleProps) =>
+          renderRepoContextMenu(
+            repo,
+            <div className="hover:bg-accent/40 group flex items-center transition-colors">
+              <button
+                onClick={() => handleRepoChange(repo.path)}
+                disabled={repositoryControlsDisabled}
+                className="flex min-w-0 flex-1 cursor-grab items-center gap-3 px-3 py-2.5 text-left active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-60"
+                {...dragHandleProps}
+              >
+                <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md">
+                  <FolderGit className="size-4" />
+                </span>
+                <span className="truncate text-[13px] font-medium">
+                  {repo.name}
+                </span>
+                {repo.branch && (
+                  <span className="text-muted-foreground hidden shrink-0 items-center gap-1 text-[11px] sm:inline-flex">
+                    <GitBranch className="size-2.5" />
+                    {repo.branch}
+                  </span>
+                )}
+                <span className="ml-auto shrink-0 text-[11px] font-medium">
+                  {repoDirty ? (
+                    <span className="text-primary">
+                      {repo.changedCount}{' '}
+                      {repo.changedCount === 1 ? 'change' : 'changes'}
+                    </span>
+                  ) : aheadCount > 0 ? (
+                    <span className="text-primary">{aheadCount} unpushed</span>
+                  ) : (
+                    <span className="text-muted-foreground/50">clean</span>
+                  )}
+                </span>
+              </button>
+              {renderRepoQuickAction(repo)}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={repositoryControlsDisabled}
+                    title={`Organize ${repo.name}`}
+                    aria-label={`Organize ${repo.name}`}
+                    className="text-muted-foreground hover:bg-accent hover:text-foreground mr-2 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <MoreHorizontal className="size-3.5" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger>
+                      <Folder className="size-3.5" />
+                      Move to
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-48">
+                      {repoSections.map((section) => (
+                        <DropdownMenuItem
+                          key={section.id}
+                          onSelect={() =>
+                            void assignRepoSection(repo.path, section.id)
+                          }
+                        >
+                          <span className="w-4">
+                            {repo.sectionId === section.id ? (
+                              <Check className="size-3.5" />
+                            ) : null}
+                          </span>
+                          {section.name}
+                        </DropdownMenuItem>
+                      ))}
+                      <DropdownMenuItem
+                        onSelect={() => void assignRepoSection(repo.path, null)}
+                      >
+                        <span className="w-4">
+                          {!repo.sectionId ? (
+                            <Check className="size-3.5" />
+                          ) : null}
+                        </span>
+                        Unorganized
+                      </DropdownMenuItem>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void createSection(repo.path).catch(() => undefined)
+                    }
+                  >
+                    <FolderPlus className="size-3.5" />
+                    Move to new section
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => removeRepoMutation.mutate(repo.path)}
+                  >
+                    <Trash2 className="size-3.5" />
+                    Remove repository
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>,
+          )
+        }
+      </DraggableRepoRow>
+    )
+  }
+
+  const renderRepoSection = (
+    section: RepoSection | null,
+    repos: RecentRepo[],
+  ) => {
+    const collapsed = section?.collapsed ?? unorganizedReposCollapsed
+    const label = section?.name ?? 'Unorganized'
+    const isEditing = section && editingSection?.id === section.id
+    const sortMode = section?.sortMode ?? data?.unorganizedRepoSort ?? 'name'
+    const sortedRepos = sortRepos(repos, sortMode)
+
+    return (
+      <RepoSectionDropZone
+        key={section?.id ?? UNASSIGNED_REPO_SECTION_ID}
+        sectionId={section?.id ?? null}
+        active={Boolean(activeDragRepoPath)}
+      >
+        <div className="border-border/50 flex h-9 items-center border-b px-1.5">
+          {isEditing ? (
+            <form
+              className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void saveSectionRename(section).catch(() => undefined)
+              }}
+            >
+              <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
+              <Input
+                autoFocus
+                aria-label="Section name"
+                value={editingSection.name}
+                maxLength={60}
+                onChange={(event) =>
+                  setEditingSection({
+                    id: section.id,
+                    name: event.target.value,
+                  })
+                }
+                onBlur={() =>
+                  void saveSectionRename(section).catch(() => undefined)
+                }
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.preventDefault()
+                    setEditingSection(null)
+                  }
+                }}
+                className="h-7 min-w-0 flex-1 border-0 bg-transparent px-1 text-xs shadow-none focus-visible:ring-0"
+              />
+            </form>
+          ) : (
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              onClick={() => {
+                if (section) {
+                  repoOrganizationMutation.mutate({
+                    action: 'updateRepoSection',
+                    sectionId: section.id,
+                    collapsed: !collapsed,
+                  })
+                } else {
+                  setUnorganizedReposCollapsed(!collapsed)
+                }
+              }}
+              className="text-muted-foreground hover:text-foreground flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 px-1.5 text-left text-xs font-semibold transition-colors"
+            >
+              {collapsed ? (
+                <ChevronRight className="size-3.5" />
+              ) : (
+                <ChevronDown className="size-3.5" />
+              )}
+              <span className="truncate">{label}</span>
+              <span className="tabular-nums">{repos.length}</span>
+            </button>
+          )}
+          <Select
+            value={sortMode}
+            disabled={repositoryControlsDisabled}
+            onValueChange={(value) => {
+              const nextSortMode = value as RepoSortMode
+              if (section) {
+                repoOrganizationMutation.mutate({
+                  action: 'updateRepoSection',
+                  sectionId: section.id,
+                  sortMode: nextSortMode,
+                })
+              } else {
+                repoOrganizationMutation.mutate({
+                  action: 'updateUnorganizedRepoSort',
+                  sortMode: nextSortMode,
+                })
+              }
+            }}
+          >
+            <SelectTrigger
+              aria-label={`Sort ${label} repositories`}
+              className="mr-1 h-7 w-[6.75rem] shrink-0 border-0 bg-transparent px-2 text-[11px] font-medium shadow-none focus:ring-1"
+            >
+              <span>{sortMode === 'changes' ? 'Changes' : 'Name'}</span>
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem value="name">Name</SelectItem>
+              <SelectItem value="changes">Changes</SelectItem>
+            </SelectContent>
+          </Select>
+          {section && !isEditing ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Section options for ${section.name}`}
+                  className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-7 cursor-pointer items-center justify-center rounded-md transition-colors"
+                >
+                  <MoreHorizontal className="size-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                <DropdownMenuItem
+                  onSelect={() =>
+                    setEditingSection({ id: section.id, name: section.name })
+                  }
+                >
+                  <Pencil className="size-3.5" />
+                  Rename
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setDeleteSectionTarget(section)}
+                >
+                  <Trash2 className="size-3.5" />
+                  Delete section
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
+        </div>
+        {!collapsed ? (
+          <div className="divide-border/60 divide-y">
+            {sortedRepos.length > 0 ? (
+              sortedRepos.map(renderOrganizedRepoRow)
+            ) : (
+              <div className="text-muted-foreground px-3 py-3 text-center text-[11px]">
+                {activeDragRepoPath
+                  ? 'Drop a repository here'
+                  : 'No repositories'}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </RepoSectionDropZone>
+    )
   }
 
   useMoldableCommands({
@@ -2487,6 +3213,15 @@ export default function GitFlowPage() {
           <FolderOpen className="size-4" />
         </button>
         <button
+          onClick={() => void createSection().catch(() => undefined)}
+          disabled={repoOrganizationMutation.isPending}
+          title="New repository section"
+          aria-label="New repository section"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-md transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <FolderPlus className="size-4" />
+        </button>
+        <button
           onClick={() => fetchData()}
           disabled={loading}
           title="Refresh"
@@ -2508,6 +3243,12 @@ export default function GitFlowPage() {
               label: 'Open repository',
               icon: Folder,
               onPress: handlePickFolder,
+            },
+            {
+              label: 'New section',
+              icon: FolderPlus,
+              onPress: () => void createSection().catch(() => undefined),
+              placement: 'overflow',
             },
             {
               label: 'Refresh',
@@ -2572,24 +3313,19 @@ export default function GitFlowPage() {
                     </p>
                   </div>
                 </div>
-              ) : (
+              ) : !hasCustomSections && visibleDirtyRepos.length > 0 ? (
                 <div className="space-y-2">
-                  {dirtyRepos.map((repo) => {
-                    const isShipping = shippingPaths.has(repo.path)
-                    const actionPresentation = getCommitActionPresentation(
-                      repo.preferredCommitAction,
-                    )
-                    const ActionIcon = actionPresentation.Icon
+                  {visibleDirtyRepos.map((repo) => {
                     const aheadCount = repo.ahead ?? 0
 
-                    return (
-                      <div
-                        key={repo.path}
-                        className="border-border/60 bg-card hover:bg-accent/30 group flex items-center gap-3 rounded-xl border p-3 shadow-sm transition-colors"
-                      >
+                    return renderRepoContextMenu(
+                      repo,
+                      <div className="border-border/60 bg-card hover:bg-accent/30 group flex items-center gap-3 rounded-xl border p-3 shadow-sm transition-colors">
                         <button
                           onClick={() => handleRepoChange(repo.path)}
-                          disabled={isShippingAll || isShipping}
+                          disabled={
+                            isShippingAll || shippingPaths.has(repo.path)
+                          }
                           className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left disabled:cursor-not-allowed"
                         >
                           <span className="bg-primary/10 text-primary flex size-9 shrink-0 items-center justify-center rounded-lg">
@@ -2617,158 +3353,152 @@ export default function GitFlowPage() {
                           </div>
                         </button>
 
-                        <div className="bg-primary text-primary-foreground flex shrink-0 overflow-hidden rounded-lg shadow-sm">
-                          <button
-                            onClick={() => void shipRepo(repo.path)}
-                            disabled={isShipping || isShippingAll}
-                            title={actionPresentation.label}
-                            className="flex cursor-pointer items-center gap-1.5 px-3 py-2 text-[11px] font-bold transition-all hover:opacity-90 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {isShipping ? (
-                              <RefreshCw className="size-3.5 animate-spin" />
-                            ) : (
-                              <ActionIcon className="size-3.5" />
-                            )}
-                            <span className="hidden sm:inline">
-                              {actionPresentation.label}
-                            </span>
-                          </button>
-                          <div className="bg-primary-foreground/20 my-1.5 w-px shrink-0" />
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <button
-                                type="button"
-                                aria-label="Change default action"
-                                disabled={isShipping || isShippingAll}
-                                className="hover:bg-primary-foreground/10 inline-flex w-8 shrink-0 cursor-pointer items-center justify-center transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <ChevronDown className="size-3.5" />
-                              </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-60">
-                              <div className="text-muted-foreground truncate px-2 py-1.5 text-[10px] font-bold uppercase tracking-wider">
-                                Default action · {repo.name}
-                              </div>
-                              {COMMIT_ACTIONS.map((option) => {
-                                const OptionIcon = option.Icon
-                                return (
-                                  <DropdownMenuItem
-                                    key={option.value}
-                                    onClick={() =>
-                                      void handlePreferredCommitActionChange(
-                                        option.value,
-                                        repo.path,
-                                      )
-                                    }
-                                  >
-                                    <OptionIcon className="size-3.5" />
-                                    {option.label}
-                                    {repo.preferredCommitAction ===
-                                    option.value ? (
-                                      <span className="text-muted-foreground ml-auto text-[11px]">
-                                        Default
-                                      </span>
-                                    ) : null}
-                                  </DropdownMenuItem>
-                                )
-                              })}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </div>
+                        {renderRepoQuickAction(repo)}
+                      </div>,
                     )
                   })}
                 </div>
-              )}
+              ) : null}
 
-              {allRepos.length > 0 && (
-                <div className="space-y-2">
-                  <button
-                    onClick={() => setShowAllRepos((value) => !value)}
-                    className="text-muted-foreground hover:text-foreground flex cursor-pointer items-center gap-1.5 text-xs font-bold transition-colors"
+              {allRepos.length > 0 &&
+                (hasCustomSections ? (
+                  <DndContext
+                    sensors={repoDragSensors}
+                    collisionDetection={closestCenter}
+                    onDragStart={handleRepoDragStart}
+                    onDragCancel={() => setActiveDragRepoPath(null)}
+                    onDragEnd={handleRepoDragEnd}
                   >
-                    <ChevronRight
-                      className={cn(
-                        'size-3.5 transition-transform',
-                        showAllRepos && 'rotate-90',
+                    <div className="space-y-2">
+                      {repoSections.map((section) =>
+                        renderRepoSection(
+                          section,
+                          allRepos.filter(
+                            (repo) => repo.sectionId === section.id,
+                          ),
+                        ),
                       )}
-                    />
-                    {showAllRepos ? 'Hide repositories' : 'View all'} (
-                    {allRepos.length})
-                  </button>
-                  {showAllRepos && (
-                    <div className="divide-border/60 divide-y overflow-hidden rounded-xl border">
-                      {allRepos.map((repo) => {
-                        const repoDirty =
-                          repo.isDirty && (repo.changedCount ?? 0) > 0
-                        const aheadCount = repo.ahead ?? 0
-                        return (
-                          <div
-                            key={repo.path}
-                            className="hover:bg-accent/40 group flex items-center transition-colors"
-                          >
-                            <button
-                              onClick={() => handleRepoChange(repo.path)}
-                              disabled={
-                                isShippingAll || removeRepoMutation.isPending
-                              }
-                              className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md">
-                                <FolderGit className="size-4" />
-                              </span>
-                              <span className="truncate text-[13px] font-medium">
-                                {repo.name}
-                              </span>
-                              {repo.branch && (
-                                <span className="text-muted-foreground hidden shrink-0 items-center gap-1 text-[11px] sm:inline-flex">
-                                  <GitBranch className="size-2.5" />
-                                  {repo.branch}
+                      {renderRepoSection(null, unassignedRepos)}
+                    </div>
+                    <DragOverlay dropAnimation={null}>
+                      {activeDragRepo ? (
+                        <div className="bg-accent border-border flex h-10 w-64 items-center gap-2 rounded-lg border px-3 shadow-lg">
+                          <FolderGit className="text-muted-foreground size-4" />
+                          <span className="truncate text-xs font-semibold">
+                            {activeDragRepo.name}
+                          </span>
+                        </div>
+                      ) : null}
+                    </DragOverlay>
+                  </DndContext>
+                ) : (
+                  <div className="space-y-2">
+                    <button
+                      onClick={() => setShowAllRepos((value) => !value)}
+                      className="text-muted-foreground hover:text-foreground flex cursor-pointer items-center gap-1.5 text-xs font-bold transition-colors"
+                    >
+                      <ChevronRight
+                        className={cn(
+                          'size-3.5 transition-transform',
+                          showAllRepos && 'rotate-90',
+                        )}
+                      />
+                      {showAllRepos ? 'Hide repositories' : 'View all'} (
+                      {allRepos.length})
+                    </button>
+                    {showAllRepos && (
+                      <div className="divide-border/60 divide-y overflow-hidden rounded-xl border">
+                        {allRepos.map((repo) => {
+                          const repoDirty =
+                            repo.isDirty && (repo.changedCount ?? 0) > 0
+                          const aheadCount = repo.ahead ?? 0
+                          return renderRepoContextMenu(
+                            repo,
+                            <div className="hover:bg-accent/40 group flex items-center transition-colors">
+                              <button
+                                onClick={() => handleRepoChange(repo.path)}
+                                disabled={
+                                  isShippingAll || removeRepoMutation.isPending
+                                }
+                                className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                <span className="bg-muted text-muted-foreground flex size-7 shrink-0 items-center justify-center rounded-md">
+                                  <FolderGit className="size-4" />
                                 </span>
-                              )}
-                              <span className="ml-auto shrink-0 text-[11px] font-medium">
-                                {repoDirty ? (
-                                  <span className="text-primary">
-                                    {repo.changedCount}{' '}
-                                    {repo.changedCount === 1
-                                      ? 'change'
-                                      : 'changes'}
-                                  </span>
-                                ) : aheadCount > 0 ? (
-                                  <span className="text-primary">
-                                    {aheadCount} unpushed
-                                  </span>
-                                ) : (
-                                  <span className="text-muted-foreground/50">
-                                    clean
+                                <span className="truncate text-[13px] font-medium">
+                                  {repo.name}
+                                </span>
+                                {repo.branch && (
+                                  <span className="text-muted-foreground hidden shrink-0 items-center gap-1 text-[11px] sm:inline-flex">
+                                    <GitBranch className="size-2.5" />
+                                    {repo.branch}
                                   </span>
                                 )}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                removeRepoMutation.mutate(repo.path)
-                              }
-                              disabled={
-                                isShippingAll || removeRepoMutation.isPending
-                              }
-                              title={`Remove ${repo.name} from Git`}
-                              aria-label={`Remove ${repo.name} from Git`}
-                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive mr-2 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 transition-all focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 group-hover:opacity-100"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
-              )}
+                                <span className="ml-auto shrink-0 text-[11px] font-medium">
+                                  {repoDirty ? (
+                                    <span className="text-primary">
+                                      {repo.changedCount}{' '}
+                                      {repo.changedCount === 1
+                                        ? 'change'
+                                        : 'changes'}
+                                    </span>
+                                  ) : aheadCount > 0 ? (
+                                    <span className="text-primary">
+                                      {aheadCount} unpushed
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground/50">
+                                      clean
+                                    </span>
+                                  )}
+                                </span>
+                              </button>
+                              {renderRepoQuickAction(repo)}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  removeRepoMutation.mutate(repo.path)
+                                }
+                                disabled={
+                                  isShippingAll || removeRepoMutation.isPending
+                                }
+                                title={`Remove ${repo.name} from Git`}
+                                aria-label={`Remove ${repo.name} from Git`}
+                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive mr-2 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-0 transition-all focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 group-hover:opacity-100"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </div>,
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
             </div>
           )}
         </div>
+        {deleteSectionTarget ? (
+          <ConfirmDialog
+            open
+            title={`Delete “${deleteSectionTarget.name}”?`}
+            description="Repositories in this section will move to Unorganized. No repositories or files will be deleted."
+            confirmLabel="Delete section"
+            pendingLabel="Deleting…"
+            variant="destructive"
+            onOpenChange={(open) => {
+              if (!open) setDeleteSectionTarget(null)
+            }}
+            onConfirm={async () => {
+              await repoOrganizationMutation.mutateAsync({
+                action: 'deleteRepoSection',
+                sectionId: deleteSectionTarget.id,
+              })
+              setDeleteSectionTarget(null)
+            }}
+            getErrorMessage={() => 'The section could not be deleted.'}
+          />
+        ) : null}
       </div>
     )
   }

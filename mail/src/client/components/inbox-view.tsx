@@ -7,7 +7,7 @@ import {
   EyeOff,
   Loader2,
 } from 'lucide-react'
-import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, MouseEvent } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ScrollArea,
@@ -26,9 +26,7 @@ import {
   initials,
   senderName,
 } from '../lib/mail-format'
-import { useInboxBriefing } from '../hooks/use-briefing'
 import type { MailMessageSummary } from '../types'
-import { InboxBriefing } from './inbox-briefing'
 import { SnoozeMenu } from './snooze-menu'
 
 interface InboxViewProps {
@@ -39,8 +37,6 @@ interface InboxViewProps {
   error: unknown
   folderId: string
   query: string
-  account?: string | null
-  unreadCount: number
   actionError: unknown
   onSelect: (id: string) => void
   onReply: (id: string) => void
@@ -52,8 +48,6 @@ interface InboxViewProps {
   selectedMessageIds: Set<string>
   selectionActive: boolean
   onToggleMessageSelected: (id: string) => void
-  practicePanel?: ReactNode
-  hideMessageList?: boolean
   hasMoreMessages?: boolean
   loadingMore?: boolean
   onLoadMore?: () => void
@@ -67,8 +61,6 @@ export function InboxView({
   error,
   folderId,
   query,
-  account,
-  unreadCount,
   actionError,
   onSelect,
   onReply,
@@ -80,8 +72,6 @@ export function InboxView({
   selectedMessageIds,
   selectionActive,
   onToggleMessageSelected,
-  practicePanel,
-  hideMessageList = false,
   hasMoreMessages = false,
   loadingMore = false,
   onLoadMore,
@@ -95,17 +85,8 @@ export function InboxView({
     [folderId, messages],
   )
 
-  const briefingEnabled =
-    folderId === 'INBOX' && !query && messages.length > 0 && !loading
-  const briefing = useInboxBriefing({
-    messages,
-    account: account ?? null,
-    enabled: briefingEnabled,
-  })
-
   useEffect(() => {
-    if (hideMessageList || !hasMoreMessages || loadingMore || !onLoadMore)
-      return
+    if (!hasMoreMessages || loadingMore || !onLoadMore) return
 
     const node = loadMoreRef.current
     if (!node) return
@@ -119,13 +100,7 @@ export function InboxView({
     observer.observe(node)
 
     return () => observer.disconnect()
-  }, [
-    hasMoreMessages,
-    hideMessageList,
-    loadingMore,
-    onLoadMore,
-    messages.length,
-  ])
+  }, [hasMoreMessages, loadingMore, onLoadMore, messages.length])
 
   if (searchLoading) {
     return <SearchLoadingState />
@@ -134,7 +109,7 @@ export function InboxView({
   if (loading && messages.length === 0) {
     return (
       <ScrollArea className="h-full px-5 pt-4">
-        <div className="mx-auto w-full max-w-[44rem] space-y-8 pb-[calc(var(--chat-safe-padding,0px)+6rem)]">
+        <div className="w-full space-y-8 pb-[calc(var(--chat-safe-padding,0px)+6rem)]">
           <InboxSkeleton showBriefing={folderId === 'INBOX' && !query} />
         </div>
       </ScrollArea>
@@ -160,7 +135,7 @@ export function InboxView({
     return (
       <div className="flex h-full flex-col items-center justify-center px-6 pb-[var(--chat-safe-padding)] text-center">
         <div className="max-w-sm space-y-2">
-          <p className="emails-serif text-2xl">
+          <p className="text-lg font-semibold tracking-tight">
             {emptyStateTitle(folderId, Boolean(query))}
           </p>
           <p className="text-muted-foreground text-sm">
@@ -173,13 +148,7 @@ export function InboxView({
 
   return (
     <ScrollArea className="h-full px-5 pt-3">
-      <div className="mx-auto w-full max-w-[44rem] space-y-8 pb-[calc(var(--chat-safe-padding,0px)+6rem)]">
-        {briefingEnabled ? (
-          <InboxBriefing briefing={briefing} unreadCount={unreadCount} />
-        ) : null}
-
-        {practicePanel}
-
+      <div className="w-full space-y-8 pb-[calc(var(--chat-safe-padding,0px)+6rem)]">
         {actionError ? (
           <div className="border-destructive/30 bg-destructive/10 text-destructive rounded-xl border px-4 py-2 text-xs font-medium">
             {actionError instanceof Error
@@ -188,41 +157,38 @@ export function InboxView({
           </div>
         ) : null}
 
-        {!hideMessageList &&
-          groups.map((group) => (
-            <section key={group.key}>
-              <h2 className="text-muted-foreground/80 mb-2 pl-4 text-xs font-medium uppercase tracking-wider">
-                {group.label}
-              </h2>
-              <div className="border-border/70 bg-muted/30 dark:bg-muted/20 overflow-hidden rounded-2xl border">
-                {group.messages.map((message, index) => (
-                  <MessageRow
-                    key={message.id}
-                    message={message}
-                    selected={message.id === selectedId}
-                    bulkSelected={selectedMessageIds.has(message.id)}
-                    selectionActive={selectionActive}
-                    selectionEnabled={folderId !== 'DRAFTS'}
-                    showSeparator={index < group.messages.length - 1}
-                    onSelect={() => onSelect(message.id)}
-                    onToggleSelected={() => onToggleMessageSelected(message.id)}
-                    onReply={() => onReply(message.id)}
-                    onArchive={() => onArchive(message.id)}
-                    onUnsubscribeArchive={() =>
-                      onUnsubscribeArchive(message.id)
-                    }
-                    onSnooze={(until) => onSnooze(message.id, until)}
-                    onUnsnooze={() => onUnsnooze(message.id)}
-                    onSpam={() => onSpam(message.id)}
-                    showActions={folderId !== 'DRAFTS'}
-                    showSnoozedUntil={folderId === 'SNOOZED'}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+        {groups.map((group) => (
+          <section key={group.key}>
+            <h2 className="text-muted-foreground/80 mb-2 pl-4 text-xs font-medium uppercase tracking-wider">
+              {group.label}
+            </h2>
+            <div className="border-border/70 bg-muted/30 dark:bg-muted/20 overflow-hidden rounded-2xl border">
+              {group.messages.map((message, index) => (
+                <MessageRow
+                  key={message.id}
+                  message={message}
+                  selected={message.id === selectedId}
+                  bulkSelected={selectedMessageIds.has(message.id)}
+                  selectionActive={selectionActive}
+                  selectionEnabled={folderId !== 'DRAFTS'}
+                  showSeparator={index < group.messages.length - 1}
+                  onSelect={() => onSelect(message.id)}
+                  onToggleSelected={() => onToggleMessageSelected(message.id)}
+                  onReply={() => onReply(message.id)}
+                  onArchive={() => onArchive(message.id)}
+                  onUnsubscribeArchive={() => onUnsubscribeArchive(message.id)}
+                  onSnooze={(until) => onSnooze(message.id, until)}
+                  onUnsnooze={() => onUnsnooze(message.id)}
+                  onSpam={() => onSpam(message.id)}
+                  showActions={folderId !== 'DRAFTS'}
+                  showSnoozedUntil={folderId === 'SNOOZED'}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
 
-        {!hideMessageList && (hasMoreMessages || loadingMore) ? (
+        {hasMoreMessages || loadingMore ? (
           <div
             ref={loadMoreRef}
             className="text-muted-foreground flex min-h-16 items-center justify-center gap-2 pb-2 text-xs font-medium"
@@ -333,7 +299,7 @@ function SearchLoadingState() {
 
   return (
     <ScrollArea className="h-full px-5 pt-8">
-      <div className="mx-auto flex min-h-[22rem] w-full max-w-[44rem] items-center justify-center pb-[calc(var(--chat-safe-padding,0px)+6rem)]">
+      <div className="flex min-h-[22rem] w-full items-center justify-center pb-[calc(var(--chat-safe-padding,0px)+6rem)]">
         <div className="flex max-w-sm flex-col items-center text-center">
           <p className="text-muted-foreground mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide">
             <Loader2 className="size-3.5 animate-spin" />

@@ -9,11 +9,14 @@ import {
 import {
   addFileToGitignore,
   addRepo,
+  assignRepoToSection,
   checkoutBranch,
   commitAllFiles,
   commitFiles,
   createBranchFromBaseIfNeeded,
   createPullRequestDraft,
+  createRepoSection,
+  deleteRepoSection,
   discardChanges,
   getCommitDiff,
   getCommitFiles,
@@ -26,7 +29,9 @@ import {
   getPullRequestContext,
   getRecentRepos,
   getRepoPreferredCommitAction,
+  getRepoSections,
   getStatus,
+  getUnorganizedRepoSort,
   openFileInEditor,
   pushCommits,
   removeRepo,
@@ -35,6 +40,8 @@ import {
   setPreferredCommitAction,
   setPreferredEditor,
   undoUnpushedCommit,
+  updateRepoSection,
+  updateUnorganizedRepoSort,
 } from '../lib/git/server'
 import { generateAppJson } from '../lib/llm/generate-json.server'
 import { readFile, stat } from 'fs/promises'
@@ -113,6 +120,10 @@ type GitPostBody = {
   editorId?: string
   preferredCommitAction?: 'commit' | 'commit-and-push' | 'commit-and-open-pr'
   repoPath?: string
+  sectionId?: string | null
+  sectionName?: string
+  collapsed?: boolean
+  sortMode?: 'name' | 'changes'
 }
 
 type GitEditorsResponse = {
@@ -1186,12 +1197,20 @@ app.get('/api/git', async (c) => {
       })
     }
 
-    const [status, repos] = await Promise.all([
-      getStatus(undefined, workspaceId),
-      getRecentRepos(workspaceId),
-    ])
+    const [status, repos, repoSections, unorganizedRepoSort] =
+      await Promise.all([
+        getStatus(undefined, workspaceId),
+        getRecentRepos(workspaceId),
+        getRepoSections(workspaceId),
+        getUnorganizedRepoSort(workspaceId),
+      ])
 
-    return c.json({ ...status, recentRepos: repos })
+    return c.json({
+      ...status,
+      recentRepos: repos,
+      repoSections,
+      unorganizedRepoSort,
+    })
   } catch (error) {
     console.error('Git API error:', error)
     return c.json({ error: 'Failed to fetch git status' }, 500)
@@ -1202,6 +1221,65 @@ app.post('/api/git', async (c) => {
   try {
     const workspaceId = getRequestWorkspaceId(c.req.raw)
     const body = await c.req.json<GitPostBody>()
+
+    if (body.action === 'createRepoSection') {
+      return c.json(
+        await createRepoSection(body.sectionName ?? '', workspaceId),
+      )
+    }
+
+    if (body.action === 'updateRepoSection') {
+      if (!body.sectionId) {
+        return c.json({ error: 'Repository section is required.' }, 400)
+      }
+      if (
+        body.sectionName === undefined &&
+        body.collapsed === undefined &&
+        body.sortMode === undefined
+      ) {
+        return c.json({ error: 'A section update is required.' }, 400)
+      }
+      return c.json(
+        await updateRepoSection(
+          body.sectionId,
+          {
+            name: body.sectionName,
+            collapsed: body.collapsed,
+            sortMode: body.sortMode,
+          },
+          workspaceId,
+        ),
+      )
+    }
+
+    if (body.action === 'updateUnorganizedRepoSort') {
+      if (body.sortMode === undefined) {
+        return c.json({ error: 'A repository sort is required.' }, 400)
+      }
+      return c.json(await updateUnorganizedRepoSort(body.sortMode, workspaceId))
+    }
+
+    if (body.action === 'deleteRepoSection') {
+      if (!body.sectionId) {
+        return c.json({ error: 'Repository section is required.' }, 400)
+      }
+      return c.json(await deleteRepoSection(body.sectionId, workspaceId))
+    }
+
+    if (body.action === 'assignRepoSection') {
+      if (!body.path) {
+        return c.json({ error: 'Repository path is required.' }, 400)
+      }
+      if (body.sectionId === undefined) {
+        return c.json(
+          { error: 'Repository section assignment is required.' },
+          400,
+        )
+      }
+      return c.json(
+        await assignRepoToSection(body.path, body.sectionId, workspaceId),
+      )
+    }
 
     if (body.action === 'commit') {
       const result = await commitChanges(
@@ -1338,11 +1416,12 @@ app.post('/api/git', async (c) => {
     }
 
     const status = await addRepo(body.path ?? '', workspaceId)
-    const [diff, repos] = await Promise.all([
+    const [diff, repos, repoSections] = await Promise.all([
       getDiff(body.path, undefined, workspaceId),
       getRecentRepos(workspaceId),
+      getRepoSections(workspaceId),
     ])
-    return c.json({ ...status, diff, recentRepos: repos })
+    return c.json({ ...status, diff, recentRepos: repos, repoSections })
   } catch (error) {
     return c.json(
       {
@@ -1735,7 +1814,10 @@ app.post('/api/moldable/rpc', async (c) => {
         MAX_HISTORY_LIMIT,
       )
       const offset = Math.max(numberParam(params, 'offset') ?? 0, 0)
-      const history = await getHistory(repoPath, workspaceId, { offset, limit })
+      const history = await getHistory(repoPath, workspaceId, {
+        offset,
+        limit,
+      })
       if (params.nativeProjection === true) {
         return c.json({
           ok: true,

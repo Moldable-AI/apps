@@ -22,7 +22,7 @@ export function ConnectScreen({
         </h1>
 
         <p className="text-muted-foreground mb-8 max-w-sm">
-          Connect your Gmail account to read and triage mail from this
+          Connect Gmail to read, search, reply, forward, and send mail from this
           workspace.
         </p>
 

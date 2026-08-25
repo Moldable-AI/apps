@@ -6,10 +6,7 @@
     "path": "dist-mobile"
   },
   "version": "0.1.14",
-  "aliases": [
-    "translation",
-    "languages"
-  ],
+  "aliases": ["translation", "languages"],
   "visibility": "public",
   "description": "Language learning journal with AI-powered translations",
   "runtime": "vite_hono",
@@ -19,19 +16,14 @@
   "icon": "📓",
   "iconPath": "public/icon.png",
   "category": "education",
-  "tags": [
-    "languages",
-    "translation",
-    "learning",
-    "journal"
-  ],
+  "tags": ["languages", "translation", "learning", "journal"],
   "window": {
     "titlebar": "app"
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.53",
-    "@moldable-ai/editor": "^0.1.51",
-    "@moldable-ai/storage": "^0.1.7"
+    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/editor": "^0.1.55",
+    "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
     "version": 1,
@@ -68,9 +60,7 @@
               }
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "scribo.entries.search",
@@ -93,9 +83,7 @@
               }
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "scribo.entries.get",
@@ -108,14 +96,10 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "scribo.native.createTranslated",
@@ -153,17 +137,11 @@
                   "maxItems": 1
                 }
               },
-              "required": [
-                "title",
-                "content",
-                "languagePair"
-              ],
+              "required": ["title", "content", "languagePair"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "nativeUI"
-            ]
+            "surfaces": ["nativeUI"]
           },
           {
             "id": "scribo.native.updateTranslated",
@@ -182,17 +160,11 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id",
-                "title",
-                "content"
-              ],
+              "required": ["id", "title", "content"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "nativeUI"
-            ]
+            "surfaces": ["nativeUI"]
           },
           {
             "id": "scribo.native.retryTranslation",
@@ -205,15 +177,11 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             },
             "risk": "important",
-            "surfaces": [
-              "nativeUI"
-            ]
+            "surfaces": ["nativeUI"]
           },
           {
             "id": "scribo.entries.create",
@@ -240,10 +208,7 @@
               }
             },
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "scribo.entries.update",
@@ -271,15 +236,10 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             },
             "risk": "important",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "scribo.entries.delete",
@@ -292,15 +252,10 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             },
             "risk": "destructive",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "scribo.translate",
@@ -319,23 +274,14 @@
                   "type": "string"
                 },
                 "cache": {
-                  "type": [
-                    "object",
-                    "null"
-                  ],
+                  "type": ["object", "null"],
                   "description": "Optional Scribo translation cache."
                 }
               },
-              "required": [
-                "markdown",
-                "from",
-                "to"
-              ]
+              "required": ["markdown", "from", "to"]
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       },
@@ -353,9 +299,7 @@
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "scribo.ui.navigate",
@@ -366,10 +310,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "documents",
-                    "document"
-                  ]
+                  "enum": ["documents", "document"]
                 },
                 "entityId": {
                   "type": "string",
@@ -380,15 +321,11 @@
                   "additionalProperties": true
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "scribo.ui.read",
@@ -399,10 +336,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "documents",
-                    "document"
-                  ]
+                  "enum": ["documents", "document"]
                 },
                 "entityId": {
                   "type": "string",
@@ -412,10 +346,7 @@
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "scribo.ui.openDocument",
@@ -429,15 +360,11 @@
                   "description": "Existing journal entry ID."
                 }
               },
-              "required": [
-                "documentId"
-              ],
+              "required": ["documentId"],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       }
@@ -451,9 +378,7 @@
       "description": "Powers automatic translations between languages",
       "url": "https://www.deepl.com/en/your-account/keys",
       "required": true,
-      "capabilities": [
-        "deepl/translate"
-      ]
+      "capabilities": ["deepl/translate"]
     },
     {
       "key": "ELEVENLABS_API_KEY",
@@ -461,14 +386,10 @@
       "description": "Powers text-to-speech pronunciation playback",
       "url": "https://elevenlabs.io/app/settings/api-keys",
       "required": false,
-      "capabilities": [
-        "elevenlabs/text-to-speech"
-      ]
+      "capabilities": ["elevenlabs/text-to-speech"]
     }
   ],
   "routeName": "scribo",
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "Write in any language, translate and learn as you go"
 }

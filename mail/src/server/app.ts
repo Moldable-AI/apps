@@ -6,27 +6,7 @@ import {
   safePath,
   writeJson,
 } from '@moldable-ai/storage'
-import type { MailLabel, MailMessageSummary } from '../client/types'
-import {
-  ACTION_GROUPS,
-  appendTriageSignal,
-  archiveTriageRule,
-  clearActionSuggestionsCache,
-  computeActionSuggestionsFingerprint,
-  generateActionSuggestions,
-  readTriageRules,
-  readTriageSignals,
-  regenerateTriageRules,
-  upsertTriageRule,
-} from './action-suggestions'
-import {
-  type BriefingCache,
-  computeBriefingFingerprint,
-  generateInboxBriefing,
-  readCachedBriefing,
-  streamInboxBriefing,
-  writeCachedBriefing,
-} from './briefing'
+import type { MailMessageSummary } from '../client/types'
 import {
   clearTokens,
   getAuthUrl,
@@ -36,6 +16,7 @@ import {
 import {
   applyMessageAction,
   deleteGmailDraft,
+  forwardMessage,
   getAttachment,
   getGmailDraft,
   getLabels,
@@ -47,6 +28,7 @@ import {
   listGmailDrafts,
   listMessages,
   modifyMessageLabels,
+  replyToMessage,
   saveGmailDraft,
   sendGmailDraft,
   sendMessage,
@@ -54,6 +36,19 @@ import {
   startMailBackgroundSync,
   unsubscribeAndArchive,
 } from './gmail-service'
+import {
+  enterMailAccountContext,
+  getMailAccountContext,
+  getMailAccountDataDir,
+  mailAccountScopeKey,
+  runWithMailAccountContext,
+} from './mail-account-context'
+import {
+  getMailAccountsState,
+  resolveMailAccount,
+  setActiveMailAccount,
+} from './mail-accounts'
+import { startMailAccountBackgroundServices } from './mail-background'
 import { readCachedMessages } from './message-cache'
 import { readCachedProfile, writeCachedProfile } from './profile-cache'
 import { generateMailSearchQuery } from './search-query'
@@ -96,23 +91,47 @@ app.use('/api/moldable/today', async (c, next) => {
   })
 })
 app.use('/api/*', cors())
+app.use('/api/*', async (c, next) => {
+  const workspaceId = getWorkspaceId(c.req.raw)
+  const requestedAccountId =
+    c.req.header('x-mail-account-id') ?? c.req.query('accountId')
+  const account = await resolveMailAccount(
+    workspaceId,
+    requestedAccountId,
+  ).catch((error) => {
+    if (error instanceof Error && error.name === 'GmailNotConnected') {
+      return null
+    }
+    throw error
+  })
+  if (!account) return next()
+  return runWithMailAccountContext(account, next)
+})
+app.all('/api/action-suggestions', (c) => c.notFound())
+app.all('/api/action-suggestions/*', (c) => c.notFound())
+app.all('/api/briefing', (c) => c.notFound())
+app.all('/api/briefing/*', (c) => c.notFound())
 
 const profileRefreshes = new Map<string, Promise<void>>()
 const profileRefreshedAt = new Map<string, number>()
 const PROFILE_REFRESH_MIN_INTERVAL_MS = 60_000
 
 const sendMailSchema = z.object({
+  replyToMessageId: z.string().trim().min(1).optional(),
+  from: z.string().trim().optional(),
   to: z.string().trim().min(1),
   cc: z.string().trim().optional(),
   bcc: z.string().trim().optional(),
   subject: z.string().trim().min(1),
   body: z.string().trim().min(1),
+  html: z.boolean().optional(),
   threadId: z.string().trim().optional(),
 })
 
 const draftComposerSchema = z.object({
   mode: z.enum(['new', 'reply']),
   draftId: z.string().trim().optional(),
+  replyToMessageId: z.string().trim().optional(),
   to: z.string(),
   cc: z.string(),
   bcc: z.string(),
@@ -144,6 +163,22 @@ const rpcRequestSchema = z.object({
   method: z.string(),
   params: z.unknown().optional(),
 })
+
+function rpcAccountId(params: unknown) {
+  if (!params || typeof params !== 'object' || Array.isArray(params)) {
+    return undefined
+  }
+  const value = (params as Record<string, unknown>).accountId
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+function withoutRpcAccountId(params: unknown) {
+  if (!params || typeof params !== 'object' || Array.isArray(params)) {
+    return params
+  }
+  const { accountId: _accountId, ...rest } = params as Record<string, unknown>
+  return rest
+}
 
 const searchQuerySchema = z.object({
   query: z.string().trim().min(1).max(500),
@@ -193,54 +228,6 @@ const messageListParamsSchema = z
   })
   .optional()
 
-const triageClassifyParamsSchema = z
-  .object({
-    query: z.string().optional(),
-    labelId: z.string().optional(),
-    pageToken: z.string().optional(),
-    maxResults: z.number().int().min(1).max(100).optional(),
-    force: z.boolean().optional(),
-    includeMessages: z.boolean().optional(),
-    account: z.string().nullable().optional(),
-  })
-  .optional()
-
-const triageClassifyMessagesParamsSchema = z.object({
-  ids: z.array(z.string().min(1)).min(1).max(100),
-  force: z.boolean().optional(),
-  includeMessages: z.boolean().optional(),
-  account: z.string().nullable().optional(),
-})
-
-const triageRulesListParamsSchema = z
-  .object({
-    account: z.string().nullable().optional(),
-  })
-  .optional()
-
-const triageRuleUpsertParamsSchema = z.object({
-  id: z.string().optional(),
-  title: z.string().min(1),
-  body: z.string().min(1),
-  groupId: z.enum([...ACTION_GROUPS] as [string, ...string[]]),
-  labelName: z.string().optional(),
-  status: z.enum(['draft', 'active', 'archived']).optional(),
-  confidence: z.number().min(0).max(1).optional(),
-  exceptions: z.array(z.string()).optional(),
-  account: z.string().nullable().optional(),
-})
-
-const triageRuleArchiveParamsSchema = z.object({
-  id: z.string().min(1),
-  account: z.string().nullable().optional(),
-})
-
-const triageCacheClearParamsSchema = z
-  .object({
-    account: z.string().nullable().optional(),
-  })
-  .optional()
-
 const messageGetParamsSchema = z.object({
   id: z.string().min(1),
 })
@@ -260,7 +247,7 @@ const MAIL_UI_VIEWS = [
     id: 'inbox',
     name: 'Inbox',
     description:
-      'The workspace inbox list with sender, subject, snippet, date, unread state, and triage controls. Takes no entityId and no params.',
+      'The workspace inbox list with sender, subject, snippet, date, and unread state. Takes no entityId and no params.',
   },
   {
     id: 'message',
@@ -303,12 +290,54 @@ const createDraftParamsSchema = z
 const nativeSendParamsSchema = z
   .object({
     draftId: z.string().trim().min(1).optional(),
+    from: z.string().optional(),
     to: z.string().trim().min(1),
     cc: z.string().optional(),
     bcc: z.string().optional(),
     subject: z.string().optional(),
     body: z.string().optional(),
+    html: z.boolean().optional(),
     threadId: z.string().trim().min(1).optional(),
+  })
+  .strict()
+const replyParamsSchema = z
+  .object({
+    messageId: z.string().trim().min(1),
+    body: z.string().min(1),
+    from: z.string().optional(),
+    to: z.string().optional(),
+    cc: z.string().optional(),
+    bcc: z.string().optional(),
+    html: z.boolean().optional(),
+    draft: z.boolean().optional(),
+    remove: z.string().optional(),
+  })
+  .strict()
+const forwardParamsSchema = z
+  .object({
+    messageId: z.string().trim().min(1),
+    to: z.string().trim().min(1),
+    body: z.string().optional(),
+    from: z.string().optional(),
+    cc: z.string().optional(),
+    bcc: z.string().optional(),
+    html: z.boolean().optional(),
+    draft: z.boolean().optional(),
+  })
+  .strict()
+const triageSummaryParamsSchema = z
+  .object({
+    query: z.string().trim().max(500).optional(),
+    maxResults: z.number().int().min(1).max(100).optional(),
+    includeLabels: z.boolean().optional(),
+  })
+  .strict()
+  .optional()
+const readMessageParamsSchema = z
+  .object({
+    messageId: z.string().trim().min(1),
+    includeHeaders: z.boolean().optional(),
+    html: z.boolean().optional(),
   })
   .strict()
 const nativeComposeParamsSchema = z
@@ -324,7 +353,7 @@ const nativeComposeParamsSchema = z
 const emptyParamsSchema = z.object({}).strict().optional()
 
 function uiIntentPath(workspaceId: string) {
-  return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+  return safePath(getMailAccountDataDir(workspaceId), 'ui-intent.json')
 }
 
 async function readUiIntent(workspaceId: string): Promise<MailUiIntent | null> {
@@ -332,7 +361,7 @@ async function readUiIntent(workspaceId: string): Promise<MailUiIntent | null> {
 }
 
 async function writeUiIntent(workspaceId: string, intent: MailUiIntent | null) {
-  await ensureDir(getAppDataDir(workspaceId))
+  await ensureDir(getMailAccountDataDir(workspaceId))
   await writeJson(uiIntentPath(workspaceId), intent)
 }
 
@@ -384,14 +413,6 @@ function speakableMessage(message: Awaited<ReturnType<typeof getMessage>>) {
 function getWorkspaceId(request: Request) {
   const urlWorkspace = new URL(request.url).searchParams.get('workspace')
   return getWorkspaceFromRequest(request) ?? urlWorkspace ?? 'personal'
-}
-
-async function resolveTriageAccount(
-  workspaceId: string,
-  explicitAccount?: string | null,
-) {
-  if (explicitAccount !== undefined) return explicitAccount?.trim() || null
-  return (await getProfile(workspaceId).catch(() => null))?.emailAddress ?? null
 }
 
 function senderName(raw: string) {
@@ -480,6 +501,7 @@ function numberQuery(value: string | undefined, fallback: number) {
 
 function rpcMessageSummary(message: MailMessageSummary) {
   return {
+    accountId: getMailAccountContext()?.accountId,
     id: message.id,
     threadId: message.threadId,
     from: message.from,
@@ -510,6 +532,7 @@ function nativeMailMessage(message: Awaited<ReturnType<typeof getMessage>>) {
     sizeLabel: formatByteCount(attachment.size),
   }))
   return {
+    accountId: getMailAccountContext()?.accountId,
     id: message.id,
     subjectDisplay: message.subject.trim() || '(No subject)',
     sender: senderName(message.from),
@@ -589,26 +612,6 @@ function boundedNativeText(text: string) {
     .replace(/\uFFFD$/u, '')}\n\n…`
 }
 
-function normalizeRpcLabels(
-  labels: Awaited<ReturnType<typeof getLabels>>,
-): MailLabel[] {
-  return labels
-    .filter(
-      (label): label is MailLabel =>
-        typeof label.id === 'string' &&
-        typeof label.name === 'string' &&
-        (label.type === 'system' || label.type === 'user'),
-    )
-    .map((label) => ({
-      id: label.id,
-      name: label.name,
-      type: label.type,
-      messageListVisibility: label.messageListVisibility,
-      labelListVisibility: label.labelListVisibility,
-      color: label.color,
-    }))
-}
-
 function errorDetails(error: unknown) {
   if (!(error instanceof Error)) return { value: error }
 
@@ -647,10 +650,11 @@ function logGmailError(error: unknown, context: Record<string, unknown>) {
 }
 
 function refreshProfileInBackground(workspaceId: string) {
-  const existing = profileRefreshes.get(workspaceId)
+  const scopeKey = mailAccountScopeKey(workspaceId)
+  const existing = profileRefreshes.get(scopeKey)
   if (existing) return true
 
-  const lastRefreshedAt = profileRefreshedAt.get(workspaceId) ?? 0
+  const lastRefreshedAt = profileRefreshedAt.get(scopeKey) ?? 0
   if (Date.now() - lastRefreshedAt < PROFILE_REFRESH_MIN_INTERVAL_MS) {
     return false
   }
@@ -662,13 +666,13 @@ function refreshProfileInBackground(workspaceId: string) {
       console.warn('Gmail profile refresh failed:', error)
     })
     .finally(() => {
-      profileRefreshedAt.set(workspaceId, Date.now())
-      if (profileRefreshes.get(workspaceId) === refresh) {
-        profileRefreshes.delete(workspaceId)
+      profileRefreshedAt.set(scopeKey, Date.now())
+      if (profileRefreshes.get(scopeKey) === refresh) {
+        profileRefreshes.delete(scopeKey)
       }
     })
 
-  profileRefreshes.set(workspaceId, refresh)
+  profileRefreshes.set(scopeKey, refresh)
   return true
 }
 
@@ -706,7 +710,7 @@ function gmailErrorResponse(
   }
 }
 
-function authSuccessHtml() {
+function authSuccessHtml(accountId: string) {
   return `<!doctype html>
     <html>
       <head><meta charset="utf-8"><title>Gmail connected</title></head>
@@ -716,7 +720,7 @@ function authSuccessHtml() {
           <p style="color: #a1a1aa;">You can close this window.</p>
           <script>
             if (window.opener) {
-              window.opener.postMessage({ type: 'oauth-success', appId: 'mail' }, '*');
+              window.opener.postMessage({ type: 'oauth-success', appId: 'mail', accountId: ${JSON.stringify(accountId)} }, '*');
               setTimeout(() => window.close(), 700);
             }
           </script>
@@ -804,22 +808,6 @@ app.get('/api/moldable/today', async (c) => {
       const sender = senderName(top.from)
       const subject = top.subject.trim() || '(no subject)'
 
-      // A concrete handoff: hand the chat the actual senders/subjects so it can
-      // triage, summarize, and draft replies — multistep work no single rpc does.
-      const list = messages
-        .slice(0, 5)
-        .map(
-          (m) =>
-            `- ${senderName(m.from)}: ${m.subject.trim() || '(no subject)'}`,
-        )
-        .join('\n')
-      const triagePrompt =
-        `Help me clear my important unread email. There ${count === 1 ? 'is' : 'are'} ${count} ` +
-        `important unread message${count === 1 ? '' : 's'} in my inbox:\n${list}\n\n` +
-        `For each, give me a one-line summary of what they want and whether it needs a reply. ` +
-        `Draft replies for the ones that do. ` +
-        `When you're done, refresh the home view by calling the Moldable app API with targetAppId "today" and method "today.refresh".`
-
       items.push({
         id: 'mail:important-unread',
         kind: 'timely',
@@ -831,10 +819,7 @@ app.get('/api/moldable/today', async (c) => {
           count === 1 ? undefined : `Latest from ${sender} · ${subject}`,
         icon: '📨',
         priority: 75,
-        actions: [
-          { type: 'open-app', label: 'Open inbox' },
-          { type: 'message', label: 'Triage with chat', prompt: triagePrompt },
-        ],
+        actions: [{ type: 'open-app', label: 'Open inbox' }],
       })
     }
 
@@ -969,8 +954,9 @@ app.get('/api/auth/callback', async (c) => {
   if (!code) return c.json({ error: 'No code provided' }, 400)
 
   try {
-    await saveTokens(code, state)
-    return c.html(authSuccessHtml())
+    const { account } = await saveTokens(code, state)
+    startMailAccountBackgroundServices(account)
+    return c.html(authSuccessHtml(account.accountId))
   } catch (error) {
     console.error('Gmail callback failed:', error)
     return c.html(
@@ -984,24 +970,76 @@ app.get('/api/auth/callback', async (c) => {
 
 app.post('/api/auth/logout', async (c) => {
   const workspaceId = getWorkspaceId(c.req.raw)
-  await clearTokens(workspaceId)
+  const account = await resolveMailAccount(
+    workspaceId,
+    c.req.query('accountId'),
+  )
+  const result = await clearTokens(workspaceId, account.accountId)
   await writeCachedProfile(workspaceId, null)
-  return c.json({ success: true })
+  return c.json({ success: true, ...result })
+})
+
+app.get('/api/accounts', async (c) => {
+  const workspaceId = getWorkspaceId(c.req.raw)
+  const state = await getMailAccountsState(workspaceId)
+  return c.json({
+    activeAccountId: state.activeAccountId,
+    accounts: state.accounts.map(({ accountId, emailAddress }) => ({
+      id: accountId,
+      emailAddress,
+    })),
+  })
+})
+
+app.post('/api/accounts/active', async (c) => {
+  const workspaceId = getWorkspaceId(c.req.raw)
+  const input = z
+    .object({ accountId: z.string().trim().min(1) })
+    .strict()
+    .parse(await c.req.json())
+  const account = await setActiveMailAccount(workspaceId, input.accountId)
+  return c.json({
+    activeAccountId: account.accountId,
+    account: { id: account.accountId, emailAddress: account.emailAddress },
+  })
 })
 
 app.get('/api/status', async (c) => {
   const workspaceId = getWorkspaceId(c.req.raw)
 
   try {
-    if (!(await isAuthenticated(workspaceId))) {
-      return c.json({ authenticated: false, profile: null })
+    const state = await getMailAccountsState(workspaceId)
+    const account = state.accounts.find(
+      (candidate) => candidate.accountId === state.activeAccountId,
+    )
+    const accounts = state.accounts.map(({ accountId, emailAddress }) => ({
+      id: accountId,
+      emailAddress,
+    }))
+    if (!account || !(await isAuthenticated(workspaceId, account.accountId))) {
+      return c.json({
+        authenticated: false,
+        profile: null,
+        accounts,
+        activeAccountId: state.activeAccountId,
+      })
     }
 
-    startGmailTokenKeepalive(workspaceId)
-    startMailBackgroundSync(workspaceId)
-    const profile = await readCachedProfile(workspaceId)
-    const syncing = refreshProfileInBackground(workspaceId)
-    return c.json({ authenticated: true, profile, syncing })
+    return runWithMailAccountContext(account, async () => {
+      startGmailTokenKeepalive(workspaceId)
+      startMailBackgroundSync(workspaceId)
+      const profile = (await readCachedProfile(workspaceId)) ?? {
+        emailAddress: account.emailAddress,
+      }
+      const syncing = refreshProfileInBackground(workspaceId)
+      return c.json({
+        authenticated: true,
+        profile,
+        syncing,
+        accounts,
+        activeAccountId: account.accountId,
+      })
+    })
   } catch (error) {
     const response = gmailErrorResponse(error)
     if (response.status === 401) {
@@ -1254,7 +1292,18 @@ app.post('/api/messages/:id/labels', async (c) => {
 app.post('/api/send', async (c) => {
   try {
     const body = sendMailSchema.parse(await c.req.json())
-    const result = await sendMessage(getWorkspaceId(c.req.raw), body)
+    const workspaceId = getWorkspaceId(c.req.raw)
+    const result = body.replyToMessageId
+      ? await replyToMessage(workspaceId, {
+          messageId: body.replyToMessageId,
+          body: body.body,
+          from: body.from,
+          to: body.to,
+          cc: body.cc,
+          bcc: body.bcc,
+          html: body.html,
+        })
+      : await sendMessage(workspaceId, body)
 
     return c.json({ ok: true, ...result })
   } catch (error) {
@@ -1266,438 +1315,96 @@ app.post('/api/send', async (c) => {
   }
 })
 
-const briefingMessageSchema = z.object({
-  id: z.string(),
-  threadId: z.string().optional().default(''),
-  from: z.string().optional().default(''),
-  to: z.string().optional().default(''),
-  subject: z.string().optional().default(''),
-  date: z.string().optional().default(''),
-  snippet: z.string().optional().default(''),
-  bodyText: z.string().optional(),
-  bodyHtmlText: z.string().optional(),
-  labelIds: z.array(z.string()).optional().default([]),
-  unread: z.boolean().optional().default(false),
-  starred: z.boolean().optional().default(false),
-  important: z.boolean().optional().default(false),
-  internalDate: z.number().optional().default(0),
-})
-
-const briefingBodySchema = z.object({
-  messages: z.array(briefingMessageSchema).min(1).max(100),
-  account: z.string().nullable().optional(),
-  force: z.boolean().optional(),
-})
-
-const suggestionLabelSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  type: z.enum(['system', 'user']),
-  messageListVisibility: z.enum(['hide', 'show']).optional(),
-  labelListVisibility: z
-    .enum(['labelHide', 'labelShow', 'labelShowIfUnread'])
-    .optional(),
-  color: z
-    .object({
-      textColor: z.string().optional(),
-      backgroundColor: z.string().optional(),
-    })
-    .optional(),
-})
-
-const actionSuggestionsBodySchema = z.object({
-  messages: z
-    .array(
-      briefingMessageSchema.extend({
-        unsubscribe: z
-          .object({
-            mailto: z.string().optional(),
-            url: z.string().optional(),
-            oneClick: z.boolean().optional(),
-          })
-          .optional(),
-      }),
-    )
-    .min(1)
-    .max(100),
-  labels: z.array(suggestionLabelSchema).max(200).optional().default([]),
-  account: z.string().nullable().optional(),
-  force: z.boolean().optional(),
-})
-
-const actionGroupSchema = z.enum([...ACTION_GROUPS] as [string, ...string[]])
-
-const triageSignalBodySchema = z.object({
-  account: z.string().nullable().optional(),
-  message: z.object({
-    id: z.string(),
-    from: z.string().optional().default(''),
-    subject: z.string().optional().default(''),
-    snippet: z.string().optional().default(''),
-    labelIds: z.array(z.string()).optional().default([]),
-  }),
-  suggestedGroupId: actionGroupSchema.optional(),
-  finalGroupId: actionGroupSchema,
-  outcome: z.enum(['approved', 'corrected', 'label_changed', 'dismissed']),
-  suggestedLabelId: z.string().optional(),
-  suggestedLabelName: z.string().optional(),
-  finalLabelId: z.string().optional(),
-  finalLabelName: z.string().optional(),
-  reason: z.string().optional(),
-})
-
-function normalizeBriefingMessages(
-  raw: z.infer<typeof briefingMessageSchema>[],
-): MailMessageSummary[] {
-  return raw.map((message) => ({
-    id: message.id,
-    threadId: message.threadId,
-    from: message.from,
-    to: message.to,
-    subject: message.subject,
-    date: message.date,
-    snippet: message.snippet,
-    bodyText: message.bodyText,
-    bodyHtmlText: message.bodyHtmlText,
-    labelIds: message.labelIds,
-    unread: message.unread,
-    starred: message.starred,
-    important: message.important,
-    internalDate: message.internalDate,
-  }))
-}
-
-const BRIEFING_GENERATION_COOLDOWN_MS = 60_000
-
-function briefingIsCoolingDown(cached: BriefingCache) {
-  const generatedAt = Date.parse(cached.generatedAt)
-  return Number.isFinite(generatedAt)
-    ? Date.now() - generatedAt < BRIEFING_GENERATION_COOLDOWN_MS
-    : false
-}
-
-async function cacheBriefing({
-  fingerprint,
-  markdown,
-  generatedAt,
-  messages,
-  account,
-  workspaceId,
-}: {
-  fingerprint: string
-  markdown: string
-  generatedAt: string
-  messages: MailMessageSummary[]
-  account: string | null
-  workspaceId: string
-}) {
-  const unreadCount = messages.filter((m) => m.unread).length
-  const entry: BriefingCache = {
-    fingerprint,
-    markdown,
-    generatedAt,
-    messageCount: messages.length,
-    unreadCount,
-    account,
-  }
-  await writeCachedBriefing(entry, workspaceId)
-}
-
-app.get('/api/briefing', async (c) => {
-  const workspaceId = getWorkspaceId(c.req.raw)
-  const cached = await readCachedBriefing(workspaceId)
-  if (!cached) return c.json({ cached: null })
-
-  const fingerprint = c.req.query('fingerprint')
-  return c.json({
-    cached,
-    match: fingerprint ? cached.fingerprint === fingerprint : null,
-  })
-})
-
-app.post('/api/action-suggestions', async (c) => {
-  const workspaceId = getWorkspaceId(c.req.raw)
-
-  try {
-    const body = actionSuggestionsBodySchema.parse(await c.req.json())
-    const messages = normalizeBriefingMessages(body.messages)
-    const input = {
-      messages: messages.map((message, index) => ({
-        ...message,
-        unsubscribe: body.messages[index]?.unsubscribe,
-      })),
-      labels: body.labels,
-      account: body.account ?? null,
-      force: body.force,
-    }
-    const result = await generateActionSuggestions(input, workspaceId)
-    const account = input.account ?? null
-    const [signals, rules] = await Promise.all([
-      readTriageSignals(workspaceId, account),
-      readTriageRules(workspaceId, account),
-    ])
-
-    return c.json({
-      suggestions: result.suggestions,
-      fingerprint: computeActionSuggestionsFingerprint(input, rules),
-      generatedAt: new Date().toISOString(),
-      signalCount: signals.length,
-      source: result.syncing ? 'cache' : 'generated',
-      syncing: result.syncing,
-    })
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return c.json({ error: 'Invalid action suggestion payload' }, 400)
-    }
-    console.error('Failed to generate action suggestions:', error)
-    const message = error instanceof Error ? error.message : String(error)
-    return c.json(
-      { error: `Failed to generate action suggestions: ${message}` },
-      500,
-    )
-  }
-})
-
-app.get('/api/action-suggestions/rules', async (c) => {
-  const workspaceId = getWorkspaceId(c.req.raw)
-  const account = await resolveTriageAccount(
-    workspaceId,
-    c.req.query('account') ?? undefined,
-  )
-  return c.json({ rules: await readTriageRules(workspaceId, account), account })
-})
-
-app.post('/api/action-suggestions/rules/generate', async (c) => {
-  const workspaceId = getWorkspaceId(c.req.raw)
-  try {
-    const body = z
-      .object({ account: z.string().nullable().optional() })
-      .parse(await c.req.json().catch(() => ({})))
-    const account = await resolveTriageAccount(workspaceId, body.account)
-    return c.json({
-      rules: await regenerateTriageRules(workspaceId, account),
-      account,
-    })
-  } catch (error) {
-    console.error('Failed to generate triage rules:', error)
-    return c.json({ error: 'Failed to generate triage rules' }, 500)
-  }
-})
-
-app.post('/api/action-suggestions/signals', async (c) => {
-  const workspaceId = getWorkspaceId(c.req.raw)
-
-  try {
-    const body = triageSignalBodySchema.parse(await c.req.json())
-    const account = await resolveTriageAccount(workspaceId, body.account)
-    const signal = await appendTriageSignal(workspaceId, {
-      account,
-      message: body.message,
-      suggestedGroupId: body.suggestedGroupId as
-        | (typeof ACTION_GROUPS)[number]
-        | undefined,
-      finalGroupId: body.finalGroupId as (typeof ACTION_GROUPS)[number],
-      outcome: body.outcome,
-      suggestedLabelId: body.suggestedLabelId,
-      suggestedLabelName: body.suggestedLabelName,
-      finalLabelId: body.finalLabelId,
-      finalLabelName: body.finalLabelName,
-      reason: body.reason,
-    })
-
-    return c.json({ ok: true, signal })
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return c.json({ error: 'Invalid triage signal' }, 400)
-    }
-    console.error('Failed to record triage signal:', error)
-    const message = error instanceof Error ? error.message : String(error)
-    return c.json({ error: `Failed to record triage signal: ${message}` }, 500)
-  }
-})
-
-app.post('/api/briefing/stream', async (c) => {
-  const workspaceId = getWorkspaceId(c.req.raw)
-
-  let body: z.infer<typeof briefingBodySchema>
-  try {
-    body = briefingBodySchema.parse(await c.req.json())
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return c.json({ error: 'Invalid briefing payload' }, 400)
-    }
-    throw error
-  }
-
-  const messages = normalizeBriefingMessages(body.messages)
-  const account = body.account ?? null
-  const fingerprint = computeBriefingFingerprint(messages, account)
-
-  if (!body.force) {
-    const cached = await readCachedBriefing(workspaceId)
-    if (cached?.markdown) {
-      const exactMatch = cached.fingerprint === fingerprint
-      const coolingDown = briefingIsCoolingDown(cached)
-      if (exactMatch || coolingDown) {
-        return new Response(cached.markdown, {
-          status: 200,
-          headers: {
-            'Cache-Control': 'no-cache, no-transform',
-            'Content-Type': 'text/plain; charset=utf-8',
-            'X-Emails-Briefing-Source': 'cache',
-            'X-Emails-Briefing-Fingerprint': cached.fingerprint,
-            'X-Emails-Briefing-Generated-At': cached.generatedAt,
-            ...(coolingDown && !exactMatch
-              ? { 'X-Emails-Briefing-Cooldown': 'true' }
-              : {}),
-          },
-        })
-      }
-    }
-  }
-
-  let upstream: Response
-  try {
-    upstream = await streamInboxBriefing({ messages, account, workspaceId })
-  } catch (error) {
-    console.error('Failed to stream inbox briefing:', error)
-    try {
-      const generatedAt = new Date().toISOString()
-      const markdown = await generateInboxBriefing({
-        messages,
-        account,
-        workspaceId,
-      })
-
-      if (!markdown) {
-        throw new Error('Buffered briefing response was empty')
-      }
-
-      await cacheBriefing({
-        fingerprint,
-        markdown,
-        generatedAt,
-        messages,
-        account,
-        workspaceId,
-      })
-
-      return new Response(markdown, {
-        status: 200,
-        headers: {
-          'Cache-Control': 'no-cache, no-transform',
-          'Content-Type': 'text/plain; charset=utf-8',
-          'X-Emails-Briefing-Source': 'stream',
-          'X-Emails-Briefing-Fallback': 'buffered',
-          'X-Emails-Briefing-Fingerprint': fingerprint,
-          'X-Emails-Briefing-Generated-At': generatedAt,
-        },
-      })
-    } catch (fallbackError) {
-      console.error(
-        'Failed to generate buffered inbox briefing:',
-        fallbackError,
-      )
-    }
-
-    return c.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : 'Failed to generate briefing',
-      },
-      500,
-    )
-  }
-
-  if (!upstream.body) {
-    return c.json({ error: 'Empty briefing stream' }, 500)
-  }
-
-  const started = new Date().toISOString()
-  const clientStream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const reader = upstream.body!.getReader()
-      const decoder = new TextDecoder()
-      const encoder = new TextEncoder()
-      let buffered = ''
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          buffered += decoder.decode(value, { stream: true })
-          controller.enqueue(value)
-        }
-
-        buffered += decoder.decode()
-      } catch (error) {
-        console.warn('Failed to stream inbox briefing:', error)
-        controller.error(error)
-        return
-      } finally {
-        reader.releaseLock()
-      }
-
-      let markdown = buffered.trim()
-      if (!markdown) {
-        try {
-          markdown = await generateInboxBriefing({
-            messages,
-            account,
-            workspaceId,
-          })
-          if (markdown) {
-            controller.enqueue(encoder.encode(markdown))
-          }
-        } catch (error) {
-          console.warn('Buffered inbox briefing fallback failed:', error)
-        }
-      }
-
-      controller.close()
-      if (!markdown) return
-
-      try {
-        await cacheBriefing({
-          fingerprint,
-          markdown,
-          generatedAt: started,
-          messages,
-          account,
-          workspaceId,
-        })
-      } catch (error) {
-        console.warn('Failed to cache inbox briefing:', error)
-      }
-    },
-  })
-
-  return new Response(clientStream, {
-    status: 200,
-    headers: {
-      'Cache-Control': 'no-cache, no-transform',
-      'Content-Type': 'text/plain; charset=utf-8',
-      'X-Emails-Briefing-Source': 'stream',
-      'X-Emails-Briefing-Fingerprint': fingerprint,
-      'X-Emails-Briefing-Generated-At': started,
-    },
-  })
-})
-
 app.post('/api/moldable/rpc', async (c) => {
   const workspaceId = getWorkspaceId(c.req.raw)
 
   try {
-    const body = rpcRequestSchema.parse(await c.req.json())
+    let body = rpcRequestSchema.parse(await c.req.json())
+    const originalParams = body.params
 
-    if (body.method === 'mail.status') {
+    if (body.method === 'mail.accounts.list') {
+      emptyParamsSchema.parse(body.params)
+      const state = await getMailAccountsState(workspaceId)
       return c.json({
         ok: true,
-        result: { connected: await isAuthenticated(workspaceId) },
+        result: {
+          activeAccountId: state.activeAccountId,
+          accounts: state.accounts.map(({ accountId, emailAddress }) => ({
+            id: accountId,
+            emailAddress,
+          })),
+        },
       })
     }
+
+    if (body.method === 'mail.accounts.setActive') {
+      const params = z
+        .object({ accountId: z.string().trim().min(1) })
+        .strict()
+        .parse(originalParams)
+      const account = await setActiveMailAccount(workspaceId, params.accountId)
+      return c.json({
+        ok: true,
+        result: {
+          activeAccountId: account.accountId,
+          account: {
+            id: account.accountId,
+            emailAddress: account.emailAddress,
+          },
+        },
+      })
+    }
+
+    if (body.method === 'mail.status') {
+      const state = await getMailAccountsState(workspaceId)
+      const requestedAccountId = rpcAccountId(originalParams)
+      const account = requestedAccountId
+        ? state.accounts.find((item) => item.accountId === requestedAccountId)
+        : state.accounts.find(
+            (item) => item.accountId === state.activeAccountId,
+          )
+      if (!account) {
+        return c.json({
+          ok: true,
+          result: {
+            connected: false,
+            accountId: null,
+            emailAddress: null,
+            activeAccountId: state.activeAccountId,
+          },
+        })
+      }
+      enterMailAccountContext(account)
+      return c.json({
+        ok: true,
+        result: {
+          connected: await isAuthenticated(workspaceId, account.accountId),
+          accountId: account.accountId,
+          emailAddress: account.emailAddress,
+          activeAccountId: state.activeAccountId,
+        },
+      })
+    }
+
+    const requestedAccountId = rpcAccountId(originalParams)
+    body = { ...body, params: withoutRpcAccountId(originalParams) }
+    const account = await resolveMailAccount(
+      workspaceId,
+      requestedAccountId,
+    ).catch((error) => {
+      if (error instanceof Error && error.name === 'GmailNotConnected') {
+        return {
+          workspaceId,
+          accountId: 'disconnected',
+          emailAddress: '',
+          connectedAt: '',
+          lastUsedAt: '',
+          useLegacyStorage: true,
+        }
+      }
+      throw error
+    })
+    enterMailAccountContext(account)
 
     if (body.method === 'mail.ui.describe') {
       emptyParamsSchema.parse(body.params)
@@ -1797,31 +1504,125 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: { ok: true } })
     }
 
-    if (body.method === 'mail.messages.send') {
+    if (body.method === 'mail.reply' || body.method === 'mail.replyAll') {
+      const params = replyParamsSchema.parse(body.params)
+      const result = await replyToMessage(
+        workspaceId,
+        params,
+        body.method === 'mail.replyAll',
+      )
+      return c.json({
+        ok: true,
+        result: { ...result, accountId: account.accountId },
+      })
+    }
+
+    if (body.method === 'mail.forward') {
+      const params = forwardParamsSchema.parse(body.params)
+      const result = await forwardMessage(workspaceId, params)
+      return c.json({
+        ok: true,
+        result: { ...result, accountId: account.accountId },
+      })
+    }
+
+    if (body.method === 'mail.read') {
+      const params = readMessageParamsSchema.parse(body.params)
+      const message = await getMessage(workspaceId, params.messageId)
+      return c.json({
+        ok: true,
+        result: {
+          accountId: account.accountId,
+          id: message.id,
+          threadId: message.threadId,
+          body: params.html
+            ? message.bodyHtml || message.bodyText
+            : message.bodyText || message.bodyHtmlText,
+          ...(params.includeHeaders
+            ? {
+                headers: {
+                  from: message.from,
+                  to: message.to,
+                  cc: message.cc,
+                  subject: message.subject,
+                  date: message.date,
+                },
+              }
+            : {}),
+        },
+      })
+    }
+
+    if (body.method === 'mail.triage') {
+      const params = triageSummaryParamsSchema.parse(body.params)
+      const query = params?.query?.trim() || 'is:unread'
+      const result = await listMessages(workspaceId, {
+        labelId: 'INBOX',
+        query,
+        maxResults: params?.maxResults ?? 20,
+      })
+      return c.json({
+        ok: true,
+        result: {
+          accountId: account.accountId,
+          query,
+          resultSizeEstimate: result.resultSizeEstimate,
+          messages: result.messages.map((message) => ({
+            id: message.id,
+            from: message.from,
+            subject: message.subject,
+            date: message.date,
+            ...(params?.includeLabels ? { labelIds: message.labelIds } : {}),
+          })),
+        },
+      })
+    }
+
+    if (body.method.startsWith('mail.triage.')) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'method_not_found',
+            message: `${body.method} was removed with AI mail triaging. Use mail.triage for a deterministic unread summary.`,
+          },
+        },
+        404,
+      )
+    }
+
+    if (body.method === 'mail.messages.send' || body.method === 'mail.send') {
       const params = nativeSendParamsSchema.parse(body.params)
       let result
       if (params.draftId) {
         const draft = await saveGmailDraft(workspaceId, {
           draftId: params.draftId,
+          from: params.from,
           to: params.to,
           cc: params.cc,
           bcc: params.bcc,
           subject: params.subject ?? '',
           body: params.body ?? '',
+          html: params.html,
           threadId: params.threadId,
         })
         result = await sendGmailDraft(workspaceId, draft.id)
       } else {
         result = await sendMessage(workspaceId, {
           to: params.to,
+          from: params.from,
           cc: params.cc,
           bcc: params.bcc,
           subject: params.subject ?? '',
           body: params.body ?? '',
+          html: params.html,
           threadId: params.threadId,
         })
       }
-      return c.json({ ok: true, result: { ...result, sent: true } })
+      return c.json({
+        ok: true,
+        result: { ...result, sent: true, accountId: account.accountId },
+      })
     }
 
     if (body.method === 'mail.ui.read') {
@@ -2110,119 +1911,6 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: nativeMailMessage(await getMessage(workspaceId, params.id)),
-      })
-    }
-
-    if (body.method === 'mail.triage.rules.list') {
-      const params = triageRulesListParamsSchema.parse(body.params)
-      const account = await resolveTriageAccount(workspaceId, params?.account)
-      return c.json({
-        ok: true,
-        result: { rules: await readTriageRules(workspaceId, account), account },
-      })
-    }
-
-    if (body.method === 'mail.triage.rules.upsert') {
-      const params = triageRuleUpsertParamsSchema.parse(body.params)
-      const account = await resolveTriageAccount(workspaceId, params.account)
-      const rule = await upsertTriageRule(workspaceId, account, {
-        id: params.id,
-        title: params.title,
-        body: params.body,
-        action: {
-          groupId: params.groupId,
-          labelName: params.labelName,
-        },
-        status: params.status ?? 'active',
-        confidence: params.confidence ?? 0.8,
-        exceptions: params.exceptions,
-        evidenceSignalIds: [],
-      })
-      return c.json({ ok: true, result: { rule, account } })
-    }
-
-    if (body.method === 'mail.triage.rules.archive') {
-      const params = triageRuleArchiveParamsSchema.parse(body.params)
-      const account = await resolveTriageAccount(workspaceId, params.account)
-      return c.json({
-        ok: true,
-        result: {
-          rule: await archiveTriageRule(workspaceId, account, params.id),
-          account,
-        },
-      })
-    }
-
-    if (body.method === 'mail.triage.cache.clear') {
-      const params = triageCacheClearParamsSchema.parse(body.params)
-      const account = await resolveTriageAccount(workspaceId, params?.account)
-      await clearActionSuggestionsCache(workspaceId, account)
-      return c.json({ ok: true, result: { cleared: true, account } })
-    }
-
-    if (body.method === 'mail.triage.reclassify.messages') {
-      const params = triageClassifyMessagesParamsSchema.parse(body.params)
-      const [labels, messages] = await Promise.all([
-        getLabels(workspaceId).then(normalizeRpcLabels),
-        Promise.all(params.ids.map((id) => getMessage(workspaceId, id))),
-      ])
-      const account = await resolveTriageAccount(workspaceId, params.account)
-      const result = await generateActionSuggestions(
-        {
-          messages,
-          labels,
-          account,
-          force: params.force ?? true,
-        },
-        workspaceId,
-      )
-      return c.json({
-        ok: true,
-        result: {
-          suggestions: result.suggestions,
-          messages: params.includeMessages
-            ? messages
-            : messages.map(rpcMessageSummary),
-        },
-      })
-    }
-
-    if (
-      body.method === 'mail.triage.classify' ||
-      body.method === 'mail.triage.reclassify.inbox'
-    ) {
-      const params = triageClassifyParamsSchema.parse(body.params)
-      const labels = normalizeRpcLabels(await getLabels(workspaceId))
-      const list = await listMessages(workspaceId, {
-        labelId:
-          body.method === 'mail.triage.reclassify.inbox'
-            ? 'INBOX'
-            : (params?.labelId ?? 'INBOX'),
-        query: params?.query,
-        pageToken: params?.pageToken,
-        maxResults: params?.maxResults ?? 25,
-      })
-      const account = await resolveTriageAccount(workspaceId, params?.account)
-      const result = await generateActionSuggestions(
-        {
-          messages: list.messages,
-          labels,
-          account,
-          force:
-            params?.force ?? body.method === 'mail.triage.reclassify.inbox',
-        },
-        workspaceId,
-      )
-      return c.json({
-        ok: true,
-        result: {
-          suggestions: result.suggestions,
-          messages: params?.includeMessages
-            ? list.messages
-            : list.messages.map(rpcMessageSummary),
-          nextPageToken: list.nextPageToken,
-          resultSizeEstimate: list.resultSizeEstimate,
-        },
       })
     }
 

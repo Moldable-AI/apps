@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   Ban,
   CalendarDays,
   Check,
@@ -52,6 +51,11 @@ import {
   ScrollArea,
   Toolbar,
   ToolbarActions,
+  ToolbarBackButton,
+  ToolbarControlGroup,
+  ToolbarIconButton,
+  ToolbarOverflowMenu,
+  ToolbarTitle,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -62,7 +66,6 @@ import {
   type CalendarInvite,
   parseCalendarInvite,
 } from '../lib/calendar-invite'
-import { folderById } from '../lib/folders'
 import {
   cleanSnippet,
   emailAddress,
@@ -88,7 +91,6 @@ interface EmailViewProps {
   thread?: MailThreadDetail
   fallback?: MailMessageSummary
   loading: boolean
-  folderId: string
   canGoPrevious: boolean
   canGoNext: boolean
   closing?: boolean
@@ -107,7 +109,6 @@ export function EmailView({
   thread,
   fallback,
   loading,
-  folderId,
   canGoPrevious,
   canGoNext,
   closing = false,
@@ -171,7 +172,6 @@ export function EmailView({
     )
   }
 
-  const folder = folderById(folderId)
   const hasHtml = visibleMessages.some((item) => item.bodyHtml)
   const isSpam = display.labelIds.includes('SPAM')
   const conversationCount =
@@ -251,125 +251,98 @@ export function EmailView({
           position="top"
           variant="plain"
           material="none"
-          className="px-4"
+          className="border-border gap-2 border-b"
         >
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={onBack}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs"
-            title="Back to inbox"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span>{folder.label}</span>
-          </Button>
-          <ToolbarActions className="gap-2">
-            <div className="flex items-center gap-1">
-              <ReaderNavButton
+          <ToolbarBackButton label="Back to inbox" onClick={onBack} />
+          <ToolbarTitle>{display.subject || '(No subject)'}</ToolbarTitle>
+          <ToolbarActions>
+            <ToolbarControlGroup aria-label="Message navigation">
+              <ToolbarIconButton
                 label="Previous email"
-                icon={ChevronLeft}
                 disabled={!canGoPrevious}
                 onClick={onPrevious}
-              />
-              <ReaderNavButton
+              >
+                <ChevronLeft />
+              </ToolbarIconButton>
+              <ToolbarIconButton
                 label="Next email"
-                icon={ChevronRight}
                 disabled={!canGoNext}
                 onClick={onNext}
-              />
-            </div>
+              >
+                <ChevronRight />
+              </ToolbarIconButton>
+            </ToolbarControlGroup>
             {hasHtml ? (
-              <div className="bg-muted flex h-9 items-center gap-0.5 rounded-full p-0.5">
-                <ChromeButton
-                  active={mode === 'rendered'}
-                  icon={Sparkle}
+              <ToolbarControlGroup aria-label="Message rendering">
+                <ToolbarIconButton
+                  aria-pressed={mode === 'rendered'}
+                  data-state={mode === 'rendered' ? 'on' : 'off'}
+                  className={cn(mode === 'rendered' && 'bg-control-active')}
                   label="Rendered"
                   onClick={() => setMode('rendered')}
-                />
-                <ChromeButton
-                  active={mode === 'plain'}
-                  icon={Type}
-                  label="Plain"
+                >
+                  <Sparkle />
+                </ToolbarIconButton>
+                <ToolbarIconButton
+                  aria-pressed={mode === 'plain'}
+                  data-state={mode === 'plain' ? 'on' : 'off'}
+                  className={cn(mode === 'plain' && 'bg-control-active')}
+                  label="Plain text"
                   onClick={() => setMode('plain')}
-                />
-              </div>
+                >
+                  <Type />
+                </ToolbarIconButton>
+              </ToolbarControlGroup>
             ) : null}
-
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
-                      aria-label="More actions"
-                    >
-                      <MoreHorizontal className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  <p>More actions</p>
-                </TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  onClick={onToggleRead}
-                >
-                  <Mail className="mr-2 size-4" />
-                  {display.unread ? 'Mark as read' : 'Mark as unread'}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  onClick={onToggleStar}
-                >
-                  <Star
-                    className={cn(
-                      'mr-2 size-4',
-                      display.starred && 'text-warning fill-current',
-                    )}
-                  />
-                  {display.starred ? 'Unstar' : 'Star'}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  onClick={onMarkImportant}
-                >
-                  <Sparkle className="mr-2 size-4" />
-                  {display.important ? 'Remove importance' : 'Mark important'}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  onClick={onToggleSpam}
-                >
-                  <Ban className="mr-2 size-4" />
-                  {isSpam ? 'Mark as not spam' : 'Mark as spam'}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  className="text-destructive focus:text-destructive cursor-pointer"
-                  onClick={onTrash}
-                >
-                  <Trash2 className="mr-2 size-4" />
-                  Move to trash
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <ToolbarControlGroup aria-label="Message actions">
+              <ToolbarOverflowMenu
+                items={[
+                  {
+                    id: 'toggle-read',
+                    label: display.unread ? 'Mark as read' : 'Mark as unread',
+                    icon: Mail,
+                  },
+                  {
+                    id: 'toggle-star',
+                    label: display.starred ? 'Unstar' : 'Star',
+                    icon: Star,
+                  },
+                  {
+                    id: 'toggle-important',
+                    label: display.important
+                      ? 'Remove importance'
+                      : 'Mark important',
+                    icon: Sparkle,
+                  },
+                  {
+                    id: 'toggle-spam',
+                    label: isSpam ? 'Mark as not spam' : 'Mark as spam',
+                    icon: Ban,
+                  },
+                  { id: 'separator', kind: 'separator' },
+                  {
+                    id: 'trash',
+                    label: 'Move to trash',
+                    icon: Trash2,
+                    destructive: true,
+                  },
+                ]}
+                onSelectItem={(id) => {
+                  if (id === 'toggle-read') onToggleRead()
+                  else if (id === 'toggle-star') onToggleStar()
+                  else if (id === 'toggle-important') onMarkImportant()
+                  else if (id === 'toggle-spam') onToggleSpam()
+                  else if (id === 'trash') onTrash()
+                }}
+              />
+            </ToolbarControlGroup>
           </ToolbarActions>
         </Toolbar>
       </DesktopOnly>
 
       <ScrollArea className="emails-reader-scroll min-h-0 flex-1">
-        <div className="px-6 pb-[calc(var(--chat-safe-padding,0px)+8rem)] pt-8 sm:px-10 lg:px-16">
+        <div className="px-6 pb-[calc(var(--chat-safe-padding,0px)+8rem)] pt-6 sm:px-10 lg:px-16">
           <div className="mx-auto min-h-full w-full max-w-[44rem]">
-            <h1 className="emails-serif text-foreground text-3xl leading-tight sm:text-[2.4rem]">
-              {display.subject || '(No subject)'}
-            </h1>
-
             {conversationCount > 1 ? (
               <p className="text-muted-foreground mt-3 text-sm font-medium">
                 {conversationCount} messages in this conversation
@@ -535,39 +508,6 @@ function ThreadMessage({
         </>
       )}
     </article>
-  )
-}
-
-function ReaderNavButton({
-  label,
-  icon: Icon,
-  disabled,
-  onClick,
-}: {
-  label: string
-  icon: LucideIcon
-  disabled: boolean
-  onClick: () => void
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="text-muted-foreground hover:bg-muted hover:text-foreground size-8 cursor-pointer rounded-full disabled:cursor-not-allowed disabled:opacity-40"
-          disabled={disabled}
-          aria-label={label}
-          onClick={onClick}
-        >
-          <Icon className="size-4" />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom">
-        <p>{label}</p>
-      </TooltipContent>
-    </Tooltip>
   )
 }
 

@@ -1,3 +1,4 @@
+import { getMailAccountContext } from './mail-account-context'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -54,16 +55,18 @@ async function withAivaultSlot<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-function aivaultContextArgs(workspaceId?: string): string[] {
+function aivaultContextArgs(
+  workspaceId?: string,
+  explicitGroupId?: string | null,
+): string[] {
   const id = workspaceId?.trim()
   if (!id) return []
 
-  const groupId =
-    process.env.MOLDABLE_GROUP_ID?.trim() ||
-    process.env.AIVAULT_GROUP_ID?.trim() ||
-    id
+  const groupId = explicitGroupId?.trim()
 
-  return ['--workspace-id', id, '--group-id', groupId]
+  return groupId
+    ? ['--workspace-id', id, '--group-id', groupId]
+    : ['--workspace-id', id]
 }
 
 function getAivaultEnv(): NodeJS.ProcessEnv {
@@ -121,7 +124,26 @@ export async function listWorkspaceSecrets(
     '--verbose',
     '--scope',
     'workspace',
-    ...aivaultContextArgs(workspaceId),
+    '--workspace-id',
+    workspaceId,
+  ])
+  return JSON.parse(output.toString('utf8')) as AivaultSecretMeta[]
+}
+
+export async function listGroupSecrets(
+  workspaceId: string,
+  groupId: string,
+): Promise<AivaultSecretMeta[]> {
+  const output = await runAivault([
+    'secrets',
+    'list',
+    '--verbose',
+    '--scope',
+    'group',
+    '--workspace-id',
+    workspaceId,
+    '--group-id',
+    groupId,
   ])
   return JSON.parse(output.toString('utf8')) as AivaultSecretMeta[]
 }
@@ -139,6 +161,17 @@ export async function findWorkspaceSecret(
   name: string,
 ): Promise<AivaultSecretMeta | null> {
   const secrets = await listWorkspaceSecrets(workspaceId)
+  return (
+    secrets.find((secret) => secret.name === name && isActive(secret)) ?? null
+  )
+}
+
+export async function findGroupSecret(
+  workspaceId: string,
+  groupId: string,
+  name: string,
+): Promise<AivaultSecretMeta | null> {
+  const secrets = await listGroupSecrets(workspaceId, groupId)
   return (
     secrets.find((secret) => secret.name === name && isActive(secret)) ?? null
   )
@@ -185,6 +218,51 @@ export async function upsertWorkspaceSecret(
   }
 }
 
+export async function upsertGroupSecret(
+  workspaceId: string,
+  groupId: string,
+  name: string,
+  value: string,
+): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'moldable-gmail-token-'))
+  const valueFile = join(dir, 'secret.json')
+
+  try {
+    await writeFile(valueFile, value, { mode: 0o600 })
+    const existing = await findGroupSecret(workspaceId, groupId, name)
+    const existingId = existing ? secretId(existing) : null
+
+    if (existingId) {
+      await runAivault([
+        'secrets',
+        'rotate',
+        '--id',
+        existingId,
+        '--value-file',
+        valueFile,
+      ])
+      return
+    }
+
+    await runAivault([
+      'secrets',
+      'create',
+      '--name',
+      name,
+      '--value-file',
+      valueFile,
+      '--scope',
+      'group',
+      '--workspace-id',
+      workspaceId,
+      '--group-id',
+      groupId,
+    ])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 export async function deleteWorkspaceSecret(
   workspaceId: string,
   name: string,
@@ -195,12 +273,29 @@ export async function deleteWorkspaceSecret(
   await runAivault(['secrets', 'delete', '--id', existingId])
 }
 
+export async function deleteGroupSecret(
+  workspaceId: string,
+  groupId: string,
+  name: string,
+): Promise<void> {
+  const existing = await findGroupSecret(workspaceId, groupId, name)
+  const existingId = existing ? secretId(existing) : null
+  if (!existingId) return
+  await runAivault(['secrets', 'delete', '--id', existingId])
+}
+
 export async function invokeAivaultJson<T>(
   workspaceId: string,
   capability: string,
   request: AivaultRequest,
+  options: { groupId?: string | null } = {},
 ): Promise<T> {
-  const args = ['json', capability, ...aivaultContextArgs(workspaceId)]
+  const accountContext = getMailAccountContext(workspaceId)
+  const groupId =
+    options.groupId === undefined
+      ? accountContext?.vaultGroupId
+      : options.groupId
+  const args = ['json', capability, ...aivaultContextArgs(workspaceId, groupId)]
   if (request.method) args.push('--method', request.method)
   if (request.path) args.push('--path', request.path)
   for (const [name, value] of Object.entries(request.headers ?? {})) {
