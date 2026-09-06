@@ -366,3 +366,17 @@ test('redecorate copy includes seeded preset thumbnails and excludes generation 
     false,
   )
 })
+
+test('--patch never downgrades a newer source version when copying changed content', () => {
+  const fixture = makeFixture()
+  writeApp(fixture.source, 'mail', { version: '0.2.17' })
+  writeApp(fixture.target, 'mail', { version: '0.2.13' })
+  writeFileSync(join(fixture.source, 'mail', 'new-feature.ts'), 'export {}\n')
+
+  runCopy(fixture, ['--all', '--patch'])
+
+  assert.equal(
+    readJson(join(fixture.target, 'mail', 'moldable.json')).version,
+    '0.2.18',
+  )
+})

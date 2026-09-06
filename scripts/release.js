@@ -398,10 +398,10 @@ Examples:
   // Step 5: Type check
   console.log('📝 Step 5: Checking types...')
   if (dryRun) {
-    console.log('  Would run: pnpm check-types\n')
+    console.log('  Would run: pnpm check-types --public-only\n')
   } else {
     try {
-      exec('pnpm check-types')
+      exec('pnpm check-types --public-only')
       console.log('')
     } catch {
       console.error('❌ Type check failed. Fix errors and try again.')

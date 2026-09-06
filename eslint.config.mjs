@@ -25,7 +25,8 @@ export default tseslint.config(
     },
     settings: {
       react: {
-        version: 'detect',
+        // Apps use React 19; the collection root has no React dependency.
+        version: '19.0',
       },
     },
   },
@@ -37,6 +38,8 @@ export default tseslint.config(
         Buffer: 'readonly',
         URL: 'readonly',
         console: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
         fetch: 'readonly',
         process: 'readonly',
         __dirname: 'readonly',

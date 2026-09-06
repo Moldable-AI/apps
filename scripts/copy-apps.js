@@ -285,9 +285,21 @@ function restoreTargetPackageVersion(targetApp, version) {
   writeFileSync(packageJsonPath, `${JSON.stringify(pkg, null, 2)}\n`)
 }
 
-function resolveBumpedManifestVersion(targetApp, previousVersion, versionBump) {
-  const copiedVersion = readAppManifest(targetApp)?.version || '0.1.0'
-  const baseVersion = previousVersion || copiedVersion
+function resolveBumpedManifestVersion(sourceApp, previousVersion, versionBump) {
+  const sourceVersion = readAppManifest(sourceApp)?.version || '0.1.0'
+  let baseVersion = previousVersion || sourceVersion
+  if (previousVersion) {
+    const sourceParts = sourceVersion.match(/^(\d+)\.(\d+)\.(\d+)/)
+    const previousParts = previousVersion.match(/^(\d+)\.(\d+)\.(\d+)/)
+    if (sourceParts && previousParts) {
+      for (let index = 1; index <= 3; index += 1) {
+        const difference =
+          Number(sourceParts[index]) - Number(previousParts[index])
+        if (difference > 0) baseVersion = sourceVersion
+        if (difference !== 0) break
+      }
+    }
+  }
   return bumpSemver(baseVersion, versionBump)
 }
 
@@ -447,7 +459,7 @@ function copyApp(appId, { versionBump } = {}) {
     const targetVersion =
       versionBump && hasChanges
         ? resolveBumpedManifestVersion(
-            targetApp,
+            sourceApp,
             previousTargetVersion,
             versionBump,
           )
