@@ -6,7 +6,9 @@
 @source '../../node_modules/@moldable-ai/ui/dist/**/*.{js,jsx,ts,tsx}';
 
 @theme {
-  --font-sans: Inter, system-ui, -apple-system, sans-serif;
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Helvetica Neue, Helvetica, Arial, sans-serif;
 }
 
 /* Month-change slide transitions for the grid. Direction is driven by a
@@ -33,15 +35,6 @@
   }
 }
 
-@keyframes cal-progress {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(400%);
-  }
-}
-
 .cal-grid-anim[data-dir='next'] {
   animation: cal-slide-in-left 0.22s ease-out;
 }
@@ -57,29 +50,99 @@
 }
 
 @layer components {
-  /* Dashed hairline between agenda rows — borrowed from the meetings app's
-     "Coming up" panel for the same restrained, editorial rhythm. */
-  .cal-dashed-separator {
-    position: relative;
+  .calendar-agenda {
+    width: 240px;
+    min-width: 240px;
+    background: color-mix(in oklch, var(--card) 88%, var(--muted));
   }
 
-  .cal-dashed-separator::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: var(--cal-dash-inset, 0);
-    height: 1px;
-    background-image: repeating-linear-gradient(
-      to right,
-      color-mix(in oklch, var(--border) 72%, transparent) 0 5.25px,
-      transparent 5.25px 10.5px
-    );
-    pointer-events: none;
-  }
-
-  .cal-dashed-separator:last-child::after {
+  .calendar-mobile-agenda {
     display: none;
+  }
+
+  .calendar-month-inspector {
+    width: clamp(14rem, 19vw, 17rem);
+    background: color-mix(in oklch, var(--card) 78%, var(--background));
+  }
+
+  .calendar-frame,
+  .calendar-grid-column,
+  .calendar-canvas {
+    background: var(--background);
+  }
+
+  .calendar-sidebar-desktop,
+  .calendar-selected-day,
+  .calendar-main-header,
+  .calendar-weekday-header {
+    border-color: color-mix(in oklch, var(--border) 64%, transparent);
+  }
+
+  .calendar-main-header,
+  .calendar-weekday-header,
+  .calendar-time-grid-header,
+  .calendar-time-grid-all-day {
+    background: color-mix(in oklch, var(--background) 94%, var(--muted));
+  }
+
+  .calendar-month-cell {
+    border-color: color-mix(in oklch, var(--border) 52%, transparent);
+    background: color-mix(in oklch, var(--background) 98%, var(--primary));
+  }
+
+  .calendar-month-cell-outside {
+    background: color-mix(in oklch, var(--muted) 13%, var(--background));
+  }
+
+  .calendar-event-chip {
+    min-height: 15px;
+    padding: 1px 4px 1px 7px;
+    border-radius: 4px;
+    background: color-mix(in oklch, var(--primary) 8%, var(--background));
+    color: color-mix(in oklch, var(--primary) 72%, var(--foreground));
+    font-size: 11px;
+    line-height: 13px;
+    letter-spacing: -0.01em;
+  }
+
+  .calendar-event-popover {
+    width: min(360px, calc(100vw - 24px));
+    border-radius: 12px;
+    border-color: color-mix(in oklch, var(--border) 74%, transparent);
+    box-shadow:
+      0 14px 28px -6px color-mix(in oklch, var(--foreground) 10%, transparent),
+      0 2px 4px -1px color-mix(in oklch, var(--foreground) 6%, transparent);
+  }
+
+  .calendar-agenda [data-slot='scroll-area-viewport'] {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(
+        in oklch,
+        var(--muted-foreground) 24%,
+        transparent
+      )
+      transparent;
+  }
+
+  .calendar-selected-day-agenda [data-slot='scroll-area-viewport'],
+  .calendar-time-grid > :last-child {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(
+        in oklch,
+        var(--muted-foreground) 24%,
+        transparent
+      )
+      transparent;
+  }
+
+  .calendar-list-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(
+        in oklch,
+        var(--muted-foreground) 24%,
+        transparent
+      )
+      transparent;
   }
 }
 
@@ -90,5 +153,12 @@
 
   body {
     @apply bg-background text-foreground;
+    overflow: hidden;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
   }
 }

@@ -25,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell title="Scribo">
+            <AppShell nativeMaterial={{ background: true }} title="Scribo">
               <AppFrameContent scrollable={false} chatSafe={false}>
                 <Home />
               </AppFrameContent>

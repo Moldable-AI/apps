@@ -167,6 +167,46 @@ describe('recipe routes', () => {
     const after = await (await req('/api/recipes')).json()
     expect(after).toEqual(before)
   })
+
+  it('records a weekly plan and a de-duplicated cooking history', async () => {
+    const created = await (
+      await jsonReq('/api/moldable/rpc', 'POST', {
+        method: 'recipes.create',
+        params: { title: 'Plan and cook me' },
+      })
+    ).json()
+    const id = created.result.id as string
+
+    const planned = await (
+      await jsonReq('/api/moldable/rpc', 'POST', {
+        method: 'recipes.plan',
+        params: { id, planned: true, weekStart: '2026-08-24' },
+      })
+    ).json()
+    expect(planned.result.plannedForWeek).toBe('2026-08-24')
+
+    for (const date of ['2026-08-20', '2026-08-26', '2026-08-26']) {
+      await jsonReq('/api/moldable/rpc', 'POST', {
+        method: 'recipes.cook',
+        params: { id, date },
+      })
+    }
+    const recipe = await (
+      await jsonReq('/api/moldable/rpc', 'POST', {
+        method: 'recipes.get',
+        params: { id },
+      })
+    ).json()
+    expect(recipe.result.cookedOn).toEqual(['2026-08-26', '2026-08-20'])
+
+    const cleared = await (
+      await jsonReq('/api/moldable/rpc', 'POST', {
+        method: 'recipes.plan',
+        params: { id, planned: false },
+      })
+    ).json()
+    expect(cleared.result.plannedForWeek).toBeUndefined()
+  })
 })
 
 describe('static file resolution', () => {

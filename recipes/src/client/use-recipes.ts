@@ -83,6 +83,30 @@ export function useRecipes() {
     onSettled: invalidate,
   })
 
+  const planMutation = useMutation({
+    mutationFn: ({
+      id,
+      planned,
+      weekStart,
+    }: {
+      id: string
+      planned: boolean
+      weekStart?: string
+    }) =>
+      rpc<Recipe>('recipes.plan', {
+        id,
+        planned,
+        ...(weekStart ? { weekStart } : {}),
+      }),
+    onSuccess: invalidate,
+  })
+
+  const cookMutation = useMutation({
+    mutationFn: ({ id, date }: { id: string; date?: string }) =>
+      rpc<Recipe>('recipes.cook', { id, ...(date ? { date } : {}) }),
+    onSuccess: invalidate,
+  })
+
   const favoriteMutation = useMutation({
     mutationFn: ({ id, isFavorite }: { id: string; isFavorite: boolean }) =>
       rpc<Recipe>('recipes.favorite', { id, isFavorite }),
@@ -133,6 +157,10 @@ export function useRecipes() {
       createMutation.mutateAsync(input),
     updateRecipe: (input: RecipeUpdateInput) =>
       updateMutation.mutateAsync(input),
+    setPlannedForWeek: (id: string, planned: boolean, weekStart?: string) =>
+      planMutation.mutateAsync({ id, planned, weekStart }),
+    recordCooked: (id: string, date?: string) =>
+      cookMutation.mutateAsync({ id, date }),
     setFavorite: (id: string, isFavorite: boolean) =>
       favoriteMutation.mutateAsync({ id, isFavorite }),
     deleteRecipe: (id: string) => deleteMutation.mutateAsync(id),

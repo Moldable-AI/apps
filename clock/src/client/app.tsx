@@ -156,7 +156,7 @@ export function App() {
   })
 
   return (
-    <div className="clock-app bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
+    <div className="clock-app text-foreground flex h-full min-h-0 flex-col overflow-hidden bg-transparent">
       <AppHeader
         title="Clock"
         desktop={

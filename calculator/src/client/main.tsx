@@ -25,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell title="Calculator">
+            <AppShell nativeMaterial={{ background: true }} title="Calculator">
               <AppFrameContent scrollable={false} chatSafe={false}>
                 <App />
               </AppFrameContent>

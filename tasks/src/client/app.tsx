@@ -770,7 +770,7 @@ export function App() {
 
   if (activeEditor?.type === 'project') {
     return (
-      <main className="scrollbar-hide bg-background text-foreground h-dvh overflow-y-auto pb-[var(--chat-safe-padding)]">
+      <main className="scrollbar-hide text-foreground h-dvh overflow-y-auto bg-transparent pb-[var(--chat-safe-padding)]">
         <ProjectEditorScreen
           mode={activeEditor.mode}
           project={activeEditor.project}
@@ -791,7 +791,7 @@ export function App() {
 
   if (activeEditor?.type === 'task' && selectedProject) {
     return (
-      <main className="scrollbar-hide bg-background text-foreground h-dvh overflow-y-auto pb-[var(--chat-safe-padding)]">
+      <main className="scrollbar-hide text-foreground h-dvh overflow-y-auto bg-transparent pb-[var(--chat-safe-padding)]">
         <TaskEditorScreen
           mode={activeEditor.mode}
           project={selectedProject}
@@ -821,7 +821,7 @@ export function App() {
 
   if (activeEditor?.type === 'task-detail' && selectedProject) {
     return (
-      <main className="scrollbar-hide bg-background text-foreground h-dvh overflow-y-auto pb-[var(--chat-safe-padding)]">
+      <main className="scrollbar-hide text-foreground h-dvh overflow-y-auto bg-transparent pb-[var(--chat-safe-padding)]">
         <TaskDetailScreen
           project={selectedProject}
           task={activeEditor.task}
@@ -870,8 +870,8 @@ export function App() {
   }
 
   return (
-    <main className="bg-background text-foreground flex h-dvh overflow-hidden">
-      <div className="mx-auto flex h-full w-full max-w-7xl flex-col p-6 pb-0">
+    <main className="text-foreground flex h-dvh overflow-hidden bg-transparent">
+      <div className="flex h-full w-full flex-col">
         {projectsQuery.isLoading ? (
           <div className="text-muted-foreground py-16 text-center text-sm">
             Loading tasks...
@@ -890,7 +890,7 @@ export function App() {
               }
             />
 
-            <div className="min-h-0 min-w-0 flex-1">
+            <div className="min-h-0 min-w-0 flex-1 px-6 pt-4">
               <ProjectTabs
                 project={selectedProject}
                 labels={projectLabels}

@@ -69,6 +69,42 @@ function aivaultContextArgs(
     : ['--workspace-id', id]
 }
 
+export function googleGmailCredentialId(
+  workspaceId: string,
+  groupId?: string | null,
+) {
+  const normalizedWorkspaceId = workspaceId.trim()
+  if (!normalizedWorkspaceId) {
+    throw new Error('A workspace ID is required for Gmail credentials')
+  }
+
+  const normalizedGroupId = groupId?.trim()
+  return normalizedGroupId
+    ? `google-gmail:group:${normalizedWorkspaceId}:${normalizedGroupId}`
+    : `google-gmail:ws:${normalizedWorkspaceId}`
+}
+
+export function aivaultInvocationScopeArgs({
+  workspaceId,
+  capability,
+  groupId,
+  credentialId,
+}: {
+  workspaceId: string
+  capability: string
+  groupId?: string | null
+  credentialId?: string | null
+}) {
+  const args = aivaultContextArgs(workspaceId, groupId)
+  const exactCredentialId =
+    credentialId === undefined && capability.startsWith('google-gmail/')
+      ? googleGmailCredentialId(workspaceId, groupId)
+      : credentialId?.trim()
+
+  if (exactCredentialId) args.push('--credential', exactCredentialId)
+  return args
+}
+
 function getAivaultEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {}
   for (const key of AIVAULT_ENV_KEYS) {
@@ -99,16 +135,17 @@ function runAivault(args: string[]): Promise<Buffer> {
           }
 
           const stderrText = Buffer.concat(stderr).toString('utf8').trim()
-          const stdoutText = Buffer.concat(stdout).toString('utf8').trim()
-          const message =
-            stderrText ||
-            `aivault ${args.slice(0, 2).join(' ')} exited with code ${code}`
+          const command = args.slice(0, 2).join(' ')
+          const errorKind = stderrText.match(
+            /\b[A-Z][A-Za-z0-9]*(?:Ambiguous|Denied|Error|Expired|Invalid|NotFound|Unavailable|Unauthorized)\b/,
+          )?.[0]
+          const message = `aivault ${command} failed${errorKind ? ` (${errorKind})` : ''}`
           const error = new Error(message) as Error & {
             status?: number
-            response?: { stdout?: string; stderr?: string; args?: string[] }
+            response?: { command: string; exitCode?: number }
           }
           error.status = code ?? undefined
-          error.response = { stdout: stdoutText, stderr: stderrText, args }
+          error.response = { command, exitCode: code ?? undefined }
           reject(error)
         })
       }),
@@ -288,14 +325,23 @@ export async function invokeAivaultJson<T>(
   workspaceId: string,
   capability: string,
   request: AivaultRequest,
-  options: { groupId?: string | null } = {},
+  options: { groupId?: string | null; credentialId?: string | null } = {},
 ): Promise<T> {
   const accountContext = getMailAccountContext(workspaceId)
   const groupId =
     options.groupId === undefined
       ? accountContext?.vaultGroupId
       : options.groupId
-  const args = ['json', capability, ...aivaultContextArgs(workspaceId, groupId)]
+  const args = [
+    'json',
+    capability,
+    ...aivaultInvocationScopeArgs({
+      workspaceId,
+      capability,
+      groupId,
+      credentialId: options.credentialId,
+    }),
+  ]
   if (request.method) args.push('--method', request.method)
   if (request.path) args.push('--path', request.path)
   for (const [name, value] of Object.entries(request.headers ?? {})) {
@@ -322,10 +368,10 @@ export async function invokeAivaultJson<T>(
       `aivault ${capability} returned non-JSON output`,
     ) as Error & {
       cause?: unknown
-      response?: { stdout?: string; args?: string[]; request?: AivaultRequest }
+      response?: { capability: string; format: 'invalid-json' }
     }
     error.cause = parseError
-    error.response = { stdout: rawOutput, args, request }
+    error.response = { capability, format: 'invalid-json' }
     throw error
   }
 
@@ -342,11 +388,11 @@ export async function invokeAivaultJson<T>(
       `${capability} returned HTTP ${parsed.response.status}`
     const error = new Error(message) as Error & {
       status?: number
-      response?: { status?: number; json?: unknown }
+      response?: { status?: number }
       code?: number | string
     }
     error.status = parsed.response.status
-    error.response = parsed.response
+    error.response = { status: parsed.response.status }
     error.code = body?.error?.code
     throw error
   }
@@ -359,7 +405,13 @@ export async function invokeAivaultRaw(
   capability: string,
   request: AivaultRequest,
 ): Promise<Buffer> {
-  const args = ['invoke', capability, ...aivaultContextArgs(workspaceId)]
+  const accountContext = getMailAccountContext(workspaceId)
+  const groupId = accountContext?.vaultGroupId
+  const args = [
+    'invoke',
+    capability,
+    ...aivaultInvocationScopeArgs({ workspaceId, capability, groupId }),
+  ]
   if (request.method) args.push('--method', request.method)
   if (request.path) args.push('--path', request.path)
   for (const [name, value] of Object.entries(request.headers ?? {})) {

@@ -1,12 +1,5 @@
 import type { BookMeta } from '../shared/book'
-import {
-  access,
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -700,97 +693,18 @@ describe('Reader NativeUI API', () => {
 })
 
 describe('Reader NativeUI package boundary', () => {
-  it('contains only templates and delegates records to bounded Reader native APIs', async () => {
-    const raw = await readFile(
-      new URL('../../native-ui.json', import.meta.url),
-      'utf8',
-    )
-    const packageValue = JSON.parse(raw) as {
-      version: number
-      entryRoute: string
-      routes: Array<{
-        id: string
-        root: string
-        query?: { method: string }
-        initialData?: unknown
-        components: Array<{ id: string; component: string }>
-      }>
-      actions: Array<{
-        method: string
-        risk: string
-        confirmation?: { title?: string; message?: string }
-      }>
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
+    const manifest = JSON.parse(
+      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
+    ) as {
+      nativeUI?: string
+      mobile?: { type: string }
     }
-
-    expect(packageValue.version).toBe(2)
-    expect(packageValue.entryRoute).toBe('library')
-    expect(packageValue.routes.map((route) => route.id)).toEqual(
-      expect.arrayContaining(['search', 'search-results']),
-    )
-    const libraryRoute = packageValue.routes.find(
-      (route) => route.id === 'library',
-    )
-    const libraryBook = libraryRoute?.components.find(
-      (component) => component.id === 'library-book',
-    ) as Record<string, unknown>
-    const continueBook = libraryRoute?.components.find(
-      (component) => component.id === 'continue-book',
-    ) as Record<string, unknown>
-    expect(libraryBook).not.toHaveProperty('subtitle')
-    expect(libraryBook).not.toHaveProperty('metadata')
-    expect(libraryBook).not.toHaveProperty('badge')
-    expect(libraryBook).not.toHaveProperty('menuActions')
-    expect(continueBook).toHaveProperty('subtitle')
-    expect(continueBook).toHaveProperty('metadata')
-
-    const readRoute = packageValue.routes.find((route) => route.id === 'read')
-    expect(readRoute?.components).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'read-appearance-modal',
-          component: 'Modal',
-        }),
-        expect.objectContaining({ id: 'read-speed-label', component: 'Text' }),
-      ]),
-    )
-    expect(
-      readRoute?.components.some(
-        (component) => component.id === 'read-save-note',
-      ),
-    ).toBe(false)
-    expect(raw).not.toMatch(/(?:^|["'])assets\//)
-    expect(raw).not.toContain('/Users/')
-    expect(raw).not.toMatch(
-      /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i,
-    )
-    expect(
-      packageValue.routes.every(
-        (route) =>
-          (route.query?.method === 'reader.native.read' ||
-            route.initialData !== undefined) &&
-          route.components.some((component) => component.id === route.root),
-      ),
-    ).toBe(true)
-    expect(
-      packageValue.actions.every((action) =>
-        [
-          'reader.native.mutate',
-          'reader.native.moveBook',
-          'reader.books.delete',
-        ].includes(action.method),
-      ),
-    ).toBe(true)
-    expect(packageValue.actions.some((action) => action.risk === 'low')).toBe(
-      true,
-    )
-    expect(
-      packageValue.actions
-        .filter((action) => action.risk === 'destructive')
-        .every(
-          (action) =>
-            Boolean(action.confirmation?.title) &&
-            Boolean(action.confirmation?.message),
-        ),
-    ).toBe(true)
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

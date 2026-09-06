@@ -100,6 +100,7 @@ export function EmailActionDock({
 
 interface BulkEmailActionDockProps {
   selectedCount: number
+  labelAccountId?: string | null
   onClear: () => void
   onArchive: () => void
   onArchiveWithLabel: (labelId: string) => void
@@ -110,6 +111,7 @@ interface BulkEmailActionDockProps {
 
 export function BulkEmailActionDock({
   selectedCount,
+  labelAccountId,
   onClear,
   onArchive,
   onArchiveWithLabel,
@@ -140,6 +142,7 @@ export function BulkEmailActionDock({
         <div className="bg-border mx-1 h-7 w-px" />
 
         <BulkArchiveButton
+          accountId={labelAccountId}
           onArchive={onArchive}
           onArchiveWithLabel={onArchiveWithLabel}
         />
@@ -176,13 +179,15 @@ export function BulkEmailActionDock({
 }
 
 function BulkArchiveButton({
+  accountId,
   onArchive,
   onArchiveWithLabel,
 }: {
+  accountId?: string | null
   onArchive: () => void
   onArchiveWithLabel: (labelId: string) => void
 }) {
-  const labelsQuery = useLabels()
+  const labelsQuery = useLabels(Boolean(accountId), accountId)
   const [open, setOpen] = useState(false)
   const [labelSearch, setLabelSearch] = useState('')
   const labels = useMemo(
@@ -197,6 +202,16 @@ function BulkArchiveButton({
     onArchiveWithLabel(labelId)
     setLabelSearch('')
     setOpen(false)
+  }
+
+  if (!accountId) {
+    return (
+      <DockIconButton
+        icon={Archive}
+        title="Archive selected"
+        onClick={onArchive}
+      />
+    )
   }
 
   return (

@@ -38,6 +38,7 @@ import {
   Switch,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarTitle,
   Tooltip,
@@ -176,13 +177,15 @@ function ToolBtn({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
+        <ToolbarButton
+          material="ultra-thin"
+          size="icon-xl"
           type="button"
           aria-label={label}
           disabled={disabled}
           onClick={onClick}
           className={cn(
-            'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-default disabled:opacity-40',
+            'inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors disabled:cursor-default disabled:opacity-40',
             destructive
               ? 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
               : active
@@ -191,7 +194,7 @@ function ToolBtn({
           )}
         >
           {children}
-        </button>
+        </ToolbarButton>
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
@@ -644,16 +647,17 @@ function AspectRatioMenu({
     <div className="relative">
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
+          <ToolbarButton
+            material="ultra-thin"
             type="button"
             aria-label={`Aspect ratio · ${current.ratio}`}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors disabled:cursor-default disabled:opacity-40"
+            className="cursor-pointer gap-1.5"
             disabled={busy}
             onClick={() => setOpen((next) => !next)}
           >
             <PanelTop className="size-4" />
             <span className="font-mono text-[11px]">{current.ratio}</span>
-          </button>
+          </ToolbarButton>
         </TooltipTrigger>
         <TooltipContent side="bottom">Aspect ratio</TooltipContent>
       </Tooltip>
@@ -2114,7 +2118,7 @@ export function App() {
             <ToolbarContent>
               <ToolbarTitle>{selectedThread.title || 'Image'}</ToolbarTitle>
             </ToolbarContent>
-            <ToolbarActions className="border-border/60 bg-card/60 gap-0.5 rounded-full border p-1 backdrop-blur">
+            <ToolbarActions className="gap-2">
               <AspectRatioMenu
                 value={displayedAspectRatio}
                 busy={busy}
@@ -2557,7 +2561,7 @@ export function App() {
 
   return (
     <div
-      className="image-view-emerge bg-background text-foreground relative flex h-full min-h-0 flex-col overflow-hidden"
+      className="image-view-emerge text-foreground relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

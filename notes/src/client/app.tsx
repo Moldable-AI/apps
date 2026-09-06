@@ -43,6 +43,7 @@ import {
   ScrollArea,
   SearchField,
   Toolbar,
+  ToolbarButton,
   cn,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -437,7 +438,7 @@ export default function NotesPage() {
 
   if (isLoading) {
     return (
-      <AppShell title="Notes">
+      <AppShell nativeMaterial={{ background: true }} title="Notes">
         <AppFrameContent className="flex items-center justify-center">
           <div className="text-muted-foreground animate-pulse">Loading...</div>
         </AppFrameContent>
@@ -446,7 +447,7 @@ export default function NotesPage() {
   }
 
   return (
-    <AppShell title="Notes">
+    <AppShell nativeMaterial={{ background: true }} title="Notes">
       <AppFrameContent
         scrollable={false}
         chatSafe={false}
@@ -455,7 +456,13 @@ export default function NotesPage() {
         {/* Desktop keeps the library sidebar. iPhone uses the compact filter
           strip below the search bar so the note canvas retains full width. */}
         <DesktopOnly>
-          <aside className="bg-sidebar flex min-h-0 w-64 shrink-0 flex-col border-r">
+          <aside className="bg-sidebar/50 flex min-h-0 w-64 shrink-0 flex-col border-r">
+            <Toolbar
+              position="top"
+              variant="plain"
+              material="none"
+              aria-label="Notes window toolbar"
+            />
             <ScrollArea className="min-h-0 flex-1 px-3 pt-4">
               <nav className="space-y-1">
                 <SidebarItem
@@ -544,7 +551,14 @@ export default function NotesPage() {
           />
           {/* Header / Search */}
           <DesktopOnly>
-            <Toolbar density="default" className="h-16 justify-between px-6">
+            <Toolbar
+              inset="none"
+              variant="plain"
+              material="none"
+              position="top"
+              density="default"
+              className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))] justify-between gap-3"
+            >
               <div className="flex flex-1 items-center gap-4">
                 <SearchField
                   placeholder="Search all notes..."
@@ -557,19 +571,22 @@ export default function NotesPage() {
               </div>
               <div className="flex items-center gap-3">
                 {currentView === 'trash' && notes.some((n) => n.isDeleted) && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  <ToolbarButton
+                    material="ultra-thin"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                     onClick={handleEmptyTrash}
                   >
                     Empty Trash
-                  </Button>
+                  </ToolbarButton>
                 )}
-                <Button size="sm" onClick={openCreateNote} className="gap-2">
+                <ToolbarButton
+                  material="ultra-thin"
+                  onClick={openCreateNote}
+                  className="cursor-pointer gap-2"
+                >
                   <Plus className="size-4" />
                   New Note
-                </Button>
+                </ToolbarButton>
               </div>
             </Toolbar>
           </DesktopOnly>

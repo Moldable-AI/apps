@@ -1,6 +1,12 @@
 import { Check, ChevronDown, Pencil, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Popover, PopoverContent, PopoverTrigger, cn } from '@moldable-ai/ui'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  ToolbarButton,
+  cn,
+} from '@moldable-ai/ui'
 import type { ConnectionSummary } from '../../shared/types'
 
 function policyLabel(policyMode: ConnectionSummary['policyMode']) {
@@ -69,12 +75,11 @@ export function ConnectionSwitch({
   return (
     <Popover open={disabled ? false : open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <ToolbarButton
+          material="ultra-thin"
           type="button"
           disabled={disabled}
-          className={cn(
-            'hover:bg-muted/35 border-border/60 bg-background text-foreground h-control-md flex w-fit min-w-0 max-w-[min(52vw,560px)] cursor-pointer items-center justify-between gap-3 rounded-[15px] border px-3 text-sm font-semibold shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-          )}
+          className="w-fit min-w-0 max-w-[min(52vw,560px)] cursor-pointer justify-between gap-3"
         >
           <span className="flex min-w-0 items-center gap-2">
             {activeConnection?.color ? (
@@ -108,7 +113,7 @@ export function ConnectionSwitch({
             ) : null}
           </span>
           <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
-        </button>
+        </ToolbarButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[280px] p-0">
         <div className="bg-muted/10 border-b p-1">

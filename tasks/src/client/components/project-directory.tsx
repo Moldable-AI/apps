@@ -7,9 +7,9 @@ import {
   Plus,
   Tags,
 } from 'lucide-react'
-import { AppHeader } from '@moldable-ai/ui'
 import { formatDate } from '../lib/forms'
 import { AppButton } from './app-button'
+import { AppTitlebar } from './app-titlebar'
 import { activeTaskCount } from '@/shared/task-utils'
 import type { ProjectWithTasks } from '@/shared/types'
 
@@ -25,10 +25,11 @@ export function ProjectDirectory({
   onSelectProject: (projectId: string) => void
 }) {
   return (
-    <>
-      <AppHeader
+    <div className="flex h-full min-h-0 flex-col">
+      <AppTitlebar
         title="Tasks"
-        desktop={false}
+        variant="plain"
+        material="none"
         actions={[
           {
             id: 'tasks.create-project',
@@ -38,18 +39,8 @@ export function ProjectDirectory({
           },
         ]}
       />
-      <main className="tasks-project-directory scrollbar-hide bg-background text-foreground h-dvh overflow-y-auto pb-[var(--chat-safe-padding)]">
+      <main className="tasks-project-directory scrollbar-hide text-foreground min-h-0 flex-1 overflow-y-auto bg-transparent pb-[var(--chat-safe-padding)]">
         <div className="mx-auto max-w-7xl p-6">
-          <div className="mb-6 flex items-center justify-between gap-3">
-            <h1 className="text-foreground text-base font-semibold">
-              Projects
-            </h1>
-            <AppButton size="sm" className="gap-1.5" onClick={onCreateProject}>
-              <Plus className="size-3.5" />
-              Create Project
-            </AppButton>
-          </div>
-
           {isLoading ? (
             <div className="grid gap-6 md:grid-cols-2">
               {Array.from({ length: 4 }).map((_, index) => (
@@ -92,7 +83,7 @@ export function ProjectDirectory({
           )}
         </div>
       </main>
-    </>
+    </div>
   )
 }
 

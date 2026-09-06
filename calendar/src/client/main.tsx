@@ -18,6 +18,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary appName="Calendar">
       <ThemeProvider
+        sidebarStyle={isMobileWeb ? 'platform' : 'floating'}
         platform={isMobileWeb ? 'ios' : 'macos'}
         platformVersion={isMobileWeb ? '26' : '27'}
       >

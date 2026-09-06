@@ -24,7 +24,7 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell title="Meetings">
+            <AppShell nativeMaterial={{ background: true }} title="Meetings">
               <MeetingsPage />
             </AppShell>
           </QueryProvider>

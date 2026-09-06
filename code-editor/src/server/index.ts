@@ -164,6 +164,10 @@ async function createDevServer(server: HttpServer) {
       middlewareMode: true,
       host,
       hmr: createHmrOptions(server),
+      watch: {
+        usePolling: true,
+        interval: 100,
+      },
     },
   })
 }

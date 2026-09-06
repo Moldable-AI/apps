@@ -47,6 +47,7 @@ import {
   PopoverTrigger,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarTitle,
   Tooltip,
@@ -747,15 +748,16 @@ function AspectMenu({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <ToolbarButton
+          material="ultra-thin"
           type="button"
           aria-label={`Aspect ratio · ${current.ratio}`}
           disabled={busy}
-          className="text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors disabled:cursor-default disabled:opacity-40"
+          className="cursor-pointer gap-1.5"
         >
           <PanelTop className="size-4" />
           <span className="rd-mono text-[11px]">{current.ratio}</span>
-        </button>
+        </ToolbarButton>
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -810,13 +812,15 @@ function ToolBtn({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
+        <ToolbarButton
+          material="ultra-thin"
+          size="icon-xl"
           type="button"
           aria-label={label}
           disabled={disabled}
           onClick={onClick}
           className={cn(
-            'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors disabled:cursor-default disabled:opacity-40',
+            'inline-flex shrink-0 cursor-pointer items-center justify-center transition-colors disabled:cursor-default disabled:opacity-40',
             destructive
               ? 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
               : active
@@ -825,7 +829,7 @@ function ToolBtn({
           )}
         >
           {children}
-        </button>
+        </ToolbarButton>
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>
@@ -837,7 +841,6 @@ function ToolBtn({
 function ViewHeader({
   onBack,
   backLabel = 'Back',
-  emoji,
   title,
   subtitle,
   actions,
@@ -1121,11 +1124,6 @@ export function App() {
       setCollectionId(null)
     }
   })
-
-  const openCollection = useCallback((id: string, title: string) => {
-    pushMoldableNavigation({ id: `collection:${id}`, title })
-    setCollectionId(id)
-  }, [])
 
   const openDesign = useCallback((design: Design) => {
     pushMoldableNavigation({
@@ -2119,17 +2117,18 @@ export function App() {
               )}
             </div>
             <ToolbarActions className="gap-2">
-              <button
+              <ToolbarButton
+                material="ultra-thin"
                 type="button"
                 disabled={designPending}
                 onClick={() => setStyleOpen(true)}
                 title="Redesign (R)"
-                className="bg-primary text-primary-foreground inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium shadow-sm transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
+                className="bg-primary text-primary-foreground inline-flex cursor-pointer items-center gap-1.5 px-4 text-[13px] font-medium shadow-sm transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
               >
                 <Paintbrush className="size-4" />
                 Redesign
-              </button>
-              <div className="border-border/60 bg-card/60 flex items-center gap-0.5 rounded-full border p-1 backdrop-blur">
+              </ToolbarButton>
+              <div className="flex items-center gap-2">
                 <AspectMenu
                   value={displayIteration?.aspectRatio ?? design.aspectRatio}
                   busy={designPending}

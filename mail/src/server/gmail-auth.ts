@@ -14,6 +14,7 @@ import {
   removeMailAccount,
 } from './mail-accounts'
 import crypto from 'node:crypto'
+import { readdir, rm, stat, writeFile } from 'node:fs/promises'
 
 interface GoogleTokens {
   access_token?: string
@@ -49,6 +50,8 @@ const SCOPES = [
   'https://www.googleapis.com/auth/gmail.settings.basic',
   'https://www.googleapis.com/auth/contacts.readonly',
 ]
+const PKCE_TTL_MS = 10 * 60 * 1000
+const MAX_PKCE_STATES = 32
 
 function getRedirectUri(): string {
   const port = process.env.MOLDABLE_PORT || process.env.PORT || '3007'
@@ -92,6 +95,56 @@ function pkcePath(state: string) {
   return safePath(getAppDataDir(), 'oauth', `gmail-${state}.json`)
 }
 
+function isPkceState(value: unknown): value is PKCEState {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const state = value as Partial<PKCEState>
+  return (
+    typeof state.candidate_account_id === 'string' &&
+    /^[0-9a-f-]{36}$/i.test(state.candidate_account_id) &&
+    typeof state.code_verifier === 'string' &&
+    /^[a-zA-Z0-9_-]{40,128}$/.test(state.code_verifier) &&
+    typeof state.created_at === 'number' &&
+    Number.isFinite(state.created_at) &&
+    typeof state.state === 'string' &&
+    /^[a-zA-Z0-9_-]{20,100}$/.test(state.state) &&
+    (state.workspace_id === undefined ||
+      /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(state.workspace_id))
+  )
+}
+
+async function prunePkceStates(dataDir: string) {
+  const names = await readdir(dataDir).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  const candidates = await Promise.all(
+    names
+      .filter((name) => /^gmail-[a-zA-Z0-9_-]{20,100}\.json$/.test(name))
+      .map(async (name) => {
+        const path = safePath(dataDir, name)
+        const metadata = await stat(path).catch(() => null)
+        return metadata?.isFile()
+          ? { path, modifiedAt: metadata.mtimeMs }
+          : null
+      }),
+  )
+  const now = Date.now()
+  const sorted = candidates
+    .filter(
+      (candidate): candidate is NonNullable<typeof candidate> => !!candidate,
+    )
+    .sort((left, right) => right.modifiedAt - left.modifiedAt)
+  await Promise.all(
+    sorted
+      .filter(
+        (candidate, index) =>
+          now - candidate.modifiedAt > PKCE_TTL_MS ||
+          index >= MAX_PKCE_STATES - 1,
+      )
+      .map((candidate) => rm(candidate.path, { force: true })),
+  )
+}
+
 function toVaultOAuthPayload(tokens: GoogleTokens) {
   const { clientId } = getClientCredentials()
   const accessTokenExpiresAtMs =
@@ -114,14 +167,23 @@ export async function getAuthUrl(workspaceId?: string) {
   const candidateAccountId = crypto.randomUUID()
   const dataDir = safePath(getAppDataDir(), 'oauth')
 
+  if (workspaceId && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(workspaceId)) {
+    throw new Error('Invalid workspace for Gmail authentication')
+  }
+
   await ensureDir(dataDir)
-  await writeJson(pkcePath(state), {
-    candidate_account_id: candidateAccountId,
-    code_verifier: codeVerifier,
-    created_at: Date.now(),
-    state,
-    workspace_id: workspaceId,
-  } satisfies PKCEState)
+  await prunePkceStates(dataDir)
+  await writeFile(
+    pkcePath(state),
+    JSON.stringify({
+      candidate_account_id: candidateAccountId,
+      code_verifier: codeVerifier,
+      created_at: Date.now(),
+      state,
+      workspace_id: workspaceId,
+    } satisfies PKCEState),
+    { encoding: 'utf8', flag: 'wx', mode: 0o600 },
+  )
 
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
   url.searchParams.set('client_id', clientId)
@@ -141,13 +203,16 @@ export async function saveTokens(code: string, state: string | undefined) {
     throw new Error('OAuth state mismatch - please try authenticating again')
   }
   const statePath = pkcePath(state)
-  const pkceState = await readJson<PKCEState | null>(statePath, null)
+  const storedState = await readJson<unknown>(statePath, null)
 
-  if (!pkceState) {
+  if (!isPkceState(storedState)) {
+    await rm(statePath, { force: true })
     throw new Error('PKCE state not found - auth flow may have expired')
   }
+  const pkceState = storedState
+  await rm(statePath, { force: true })
 
-  if (Date.now() - pkceState.created_at > 10 * 60 * 1000) {
+  if (Date.now() - pkceState.created_at > PKCE_TTL_MS) {
     throw new Error('PKCE state expired - please try authenticating again')
   }
 
@@ -190,7 +255,6 @@ export async function saveTokens(code: string, state: string | undefined) {
     candidateAccountId: pkceState.candidate_account_id,
     vaultPayload: toVaultOAuthPayload(tokens),
   })
-  await writeJson(statePath, null)
 
   return { tokens, account }
 }

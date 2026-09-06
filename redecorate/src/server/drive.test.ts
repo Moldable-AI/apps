@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -252,71 +252,18 @@ describe('redecorate drive contract', () => {
 })
 
 describe('Redecorate NativeUI package boundary', () => {
-  it('contains templates only and delegates live records to native APIs', async () => {
-    const raw = await readFile(
-      new URL('../../native-ui.json', import.meta.url),
-      'utf8',
-    )
-    const packageValue = JSON.parse(raw) as {
-      routes: Array<{
-        id: string
-        query?: { method: string }
-        initialData?: unknown
-        components: Array<{ component: string }>
-      }>
-      actions: Array<{ method: string; risk: string }>
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
+    const manifest = JSON.parse(
+      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
+    ) as {
+      nativeUI?: string
+      mobile?: { type: string }
     }
-    expect(raw).not.toMatch(/(?:^|["'])assets\//)
-    expect(raw).not.toContain('/Users/')
-    expect(
-      packageValue.routes.every((route) => {
-        if (route.initialData == null) return true
-        const value = route.initialData as Record<string, unknown>
-        return Object.keys(value).length === 1 && value.draft != null
-      }),
-    ).toBe(true)
-    expect(
-      packageValue.routes.every(
-        (route) =>
-          route.query?.method === 'redecorate.native.read' ||
-          route.initialData != null,
-      ),
-    ).toBe(true)
-    expect(packageValue.actions).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          method: 'redecorate.native.mutate',
-          risk: 'low',
-        }),
-        expect.objectContaining({
-          method: 'redecorate.designs.move',
-          risk: 'important',
-        }),
-        expect.objectContaining({
-          method: 'redecorate.designs.delete',
-          risk: 'destructive',
-        }),
-      ]),
-    )
-    const home = packageValue.routes.find((item) => item.id === 'home')
-    expect(
-      home?.components.some(
-        (component) => component.component === 'RichListItem',
-      ),
-    ).toBe(true)
-    const collection = packageValue.routes.find(
-      (item) => item.id === 'collection',
-    )
-    expect(
-      collection?.components.some(
-        (component) => component.component === 'MediaTile',
-      ),
-    ).toBe(true)
-    const design = packageValue.routes.find((item) => item.id === 'design')
-    expect(
-      design?.components.some(
-        (component) => component.component === 'MediaTile',
-      ),
-    ).toBe(true)
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

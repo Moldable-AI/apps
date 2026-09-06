@@ -6,11 +6,11 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import {
   AppFrameContent,
   AppHeader,
-  Button,
   DesktopOnly,
-  IconButton,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
+  ToolbarIconButton,
   isInMoldable,
   popMoldableNavigation,
   pushMoldableNavigation,
@@ -2851,30 +2851,26 @@ export default function MeetingsPage() {
             density="compact"
             className="px-5"
           >
-            <div className="mx-auto flex w-full max-w-[44rem]">
+            <div className="flex w-full">
               <ToolbarActions>
-                <Button
-                  size="sm"
-                  variant="ghost"
+                <ToolbarButton
+                  material="ultra-thin"
                   onClick={handleStartMeeting}
                   disabled={hasActiveMeeting}
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer rounded-full px-3"
+                  className="text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer px-3"
                 >
                   <Plus className="mr-1.5 size-4" />
                   New meeting
-                </Button>
+                </ToolbarButton>
                 <div className="ml-2">
-                  <IconButton
+                  <ToolbarIconButton
                     label="Settings"
                     tooltip
-                    variant="ghost"
-                    size="sm"
-                    shape="circle"
                     onClick={() => setShowSettings(true)}
-                    className="text-muted-foreground hover:bg-muted hover:text-foreground size-8 shrink-0 cursor-pointer rounded-full"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground shrink-0 cursor-pointer"
                   >
                     <Settings className="size-4" />
-                  </IconButton>
+                  </ToolbarIconButton>
                 </div>
               </ToolbarActions>
             </div>

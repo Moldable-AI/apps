@@ -1,12 +1,14 @@
 {
   "name": "Code",
-  "version": "0.1.12",
-  "nativeUI": "native-ui.json",
+  "version": "0.1.13",
   "mobile": {
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "aliases": ["editor", "ide"],
+  "aliases": [
+    "editor",
+    "ide"
+  ],
   "visibility": "public",
   "description": "A lightweight, VS Code-like IDE for exploring and editing local codebases with integrated AI context and browser preview.",
   "runtime": "vite_hono",
@@ -17,10 +19,13 @@
   "category": "developer-tools",
   "tags": [],
   "window": {
-    "titlebar": "app"
+    "titlebar": "app",
+    "nativeMaterial": {
+      "background": true
+    }
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/ui": "^0.2.59",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -34,21 +39,27 @@
           {
             "id": "code-editor.project.get",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Get current project",
             "description": "Get the current root path, preview URL, recent projects, and open tabs."
           },
           {
             "id": "code-editor.project.recent",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Recent projects",
             "description": "List recently opened projects."
           },
           {
             "id": "code-editor.project.set",
             "risk": "important",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Set current project",
             "description": "Set the current project root and optional preview URL.",
             "inputSchema": {
@@ -66,14 +77,18 @@
           {
             "id": "code-editor.preferences.get",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Get Code preferences",
             "description": "Read Code app workspace preferences."
           },
           {
             "id": "code-editor.native.file.read",
             "risk": "low",
-            "surfaces": ["nativeUI"],
+            "surfaces": [
+              "nativeUI"
+            ],
             "name": "Read a native project file",
             "description": "Read one bounded text file using an opaque NativeUI project id and repository-relative path.",
             "inputSchema": {
@@ -87,13 +102,19 @@
                   "type": "string"
                 }
               },
-              "required": ["projectId", "relativePath"]
+              "required": [
+                "projectId",
+                "relativePath"
+              ]
             }
           },
           {
             "id": "code-editor.files.search",
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"],
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ],
             "name": "Search project files",
             "description": "Search files in the current or supplied project root, respecting .gitignore.",
             "inputSchema": {
@@ -127,7 +148,9 @@
           {
             "id": "code-editor.files.list",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "List directory",
             "description": "List files and folders under a directory, including ignore-dim state.",
             "inputSchema": {
@@ -143,13 +166,17 @@
                   "type": "boolean"
                 }
               },
-              "required": ["path"]
+              "required": [
+                "path"
+              ]
             }
           },
           {
             "id": "code-editor.files.read",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Read file",
             "description": "Read a text file through the Code app.",
             "inputSchema": {
@@ -164,7 +191,9 @@
                   "maximum": 100000
                 }
               },
-              "required": ["path"]
+              "required": [
+                "path"
+              ]
             }
           }
         ]
@@ -177,7 +206,9 @@
           {
             "id": "code-editor.ui.describe",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Describe Code UI",
             "description": "List every navigable Code view with model-readable guidance for project roots and file entities.",
             "inputSchema": {
@@ -188,16 +219,24 @@
           {
             "id": "code-editor.ui.navigate",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Navigate Code UI",
             "description": "Navigate the visible Code app to projects, editor, or file. The file view requires an existing absolute entityId that resolves inside the configured project root. The client applies a last-wins workspace UI intent.",
             "inputSchema": {
               "type": "object",
-              "required": ["view"],
+              "required": [
+                "view"
+              ],
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["projects", "editor", "file"]
+                  "enum": [
+                    "projects",
+                    "editor",
+                    "file"
+                  ]
                 },
                 "entityId": {
                   "type": "string"
@@ -212,12 +251,16 @@
           {
             "id": "code-editor.ui.openFile",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "name": "Open project file",
             "description": "Open an existing file as the active editor tab. path must resolve to a regular file within the app's configured project root; traversal and symlink escapes are rejected. This changes only the visible UI.",
             "inputSchema": {
               "type": "object",
-              "required": ["path"],
+              "required": [
+                "path"
+              ],
               "properties": {
                 "path": {
                   "type": "string",
@@ -229,7 +272,10 @@
           {
             "id": "code-editor.ui.read",
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"],
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ],
             "name": "Read Code view",
             "description": "Read the current or target file plus the project's open and active file lists. File content is capped at 100,000 bytes and reports truncation; binary images are identified without dumping bytes.",
             "inputSchema": {
@@ -237,7 +283,11 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["projects", "editor", "file"]
+                  "enum": [
+                    "projects",
+                    "editor",
+                    "file"
+                  ]
                 },
                 "entityId": {
                   "type": "string",
@@ -255,6 +305,8 @@
   },
   "env": [],
   "routeName": "code-editor",
-  "screenshots": ["public/screenshots/1.png"],
+  "screenshots": [
+    "public/screenshots/1.png"
+  ],
   "tagline": "A VS Code-style IDE with live preview, built in"
 }

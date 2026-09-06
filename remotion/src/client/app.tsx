@@ -3,8 +3,8 @@ import { Film, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AppHeader,
-  Button,
   Toolbar,
+  ToolbarButton,
   popMoldableNavigation,
   pushMoldableNavigation,
   resetMoldableNavigation,
@@ -109,7 +109,7 @@ export default function App() {
   })
 
   return (
-    <div className="bg-background text-foreground flex h-screen overflow-hidden">
+    <div className="text-foreground flex h-screen overflow-hidden bg-transparent">
       {!selectedProjectId ? (
         <AppHeader title="Remotion" desktop={false} />
       ) : null}
@@ -151,9 +151,9 @@ export default function App() {
               inset={isSidebarOpen ? 'none' : 'auto'}
               className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
             >
-              <Button
-                variant="ghost"
-                size="icon"
+              <ToolbarButton
+                material="ultra-thin"
+                size="icon-xl"
                 className="text-muted-foreground hover:text-foreground cursor-pointer"
                 onClick={() => setIsSidebarOpen((open) => !open)}
                 title={
@@ -165,7 +165,7 @@ export default function App() {
                 ) : (
                   <PanelLeftOpen className="size-5" />
                 )}
-              </Button>
+              </ToolbarButton>
             </Toolbar>
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
               <div className="bg-muted/50 rounded-full p-6">

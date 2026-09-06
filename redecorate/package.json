@@ -14,10 +14,10 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@moldable-ai/editor": "^0.1.55",
     "@hono/node-server": "^1.19.14",
+    "@moldable-ai/editor": "^0.1.57",
     "@moldable-ai/storage": "^0.1.8",
-    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/ui": "^0.2.59",
     "@tanstack/react-query": "^5.99.2",
     "@vitejs/plugin-react": "^6.0.1",
     "clsx": "^2.1.1",
@@ -37,6 +37,7 @@
     "@types/node": "^25.6.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "chokidar": "^5.0.0",
     "eslint": "^9.39.2",
     "tailwindcss": "^4.2.2",
     "tsx": "^4.21.0",

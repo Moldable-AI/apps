@@ -5,13 +5,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useWorkspace } from '@moldable-ai/ui'
+import { hasGmailConnectionChanged } from '../lib/gmail-connection-state'
+import { mailAccountPath, mailMessageKey } from '../lib/mail-identity'
 import type {
   ComposerState,
   GeneratedMailSearchQuery,
   MailContact,
   MailDraft,
+  MailDraftsResponse,
   MailLabel,
   MailMessageDetail,
   MailMessageSummary,
@@ -20,6 +23,8 @@ import type {
   MessageAction,
   MessagesResponse,
 } from '../types'
+
+const mailAccountScopeKey = (accountId?: string | null) => accountId ?? 'all'
 
 export function useMailStatus() {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
@@ -66,8 +71,9 @@ function flattenMessagePages(
   const seen = new Set<string>()
   for (const page of data.pages) {
     for (const message of page.messages) {
-      if (seen.has(message.id)) continue
-      seen.add(message.id)
+      const key = mailMessageKey(message)
+      if (seen.has(key)) continue
+      seen.add(key)
       messages.push(message)
     }
   }
@@ -76,9 +82,13 @@ function flattenMessagePages(
   const resultSizeEstimate =
     data.pages.find((page) => page.resultSizeEstimate > 0)
       ?.resultSizeEstimate ?? messages.length
-  const source = data.pages.some((page) => page.source === 'cache')
-    ? 'cache'
-    : data.pages.find((page) => page.source)?.source
+  const pageSources = new Set(
+    data.pages.flatMap((page) => (page.source ? [page.source] : [])),
+  )
+  const source =
+    pageSources.has('mixed') || pageSources.size > 1
+      ? 'mixed'
+      : pageSources.values().next().value
   const syncing = data.pages.some((page) => page.syncing)
   const syncedAt = [...data.pages]
     .reverse()
@@ -91,6 +101,16 @@ function flattenMessagePages(
     source,
     syncing,
     syncedAt,
+    scope: data.pages.some((page) => page.scope === 'unified')
+      ? 'unified'
+      : lastPage?.scope,
+    accountErrors: [
+      ...new Map(
+        data.pages
+          .flatMap((page) => page.accountErrors ?? [])
+          .map((error) => [error.accountId, error]),
+      ).values(),
+    ],
   }
 }
 
@@ -104,16 +124,23 @@ export function useMailMessages({
   folderId,
   query,
   enabled,
+  accountId,
 }: {
   folderId: string
   query: string
   enabled: boolean
+  accountId?: string | null
 }) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
 
-  const fetchMessageDetail = async (id: string) => {
-    const res = await fetchWithWorkspace(`/api/messages/${id}`)
+  const fetchMessageDetail = async (message: MailMessageSummary) => {
+    const res = await fetchWithWorkspace(
+      mailAccountPath(
+        `/api/messages/${encodeURIComponent(message.id)}`,
+        message.accountId,
+      ),
+    )
     if (!res.ok) throw new Error('Failed to load message')
     const data = (await res.json()) as { message: MailMessageDetail }
     return data.message
@@ -126,7 +153,13 @@ export function useMailMessages({
     string[],
     MailMessagesPageParam
   >({
-    queryKey: ['mail-messages', workspaceId, folderId, query],
+    queryKey: [
+      'mail-messages',
+      workspaceId,
+      folderId,
+      query,
+      mailAccountScopeKey(accountId),
+    ],
     enabled,
     initialPageParam: undefined,
     getNextPageParam: (lastPage) => lastPage.nextPageToken || undefined,
@@ -140,6 +173,11 @@ export function useMailMessages({
       })
       if (query) params.set('q', query)
       if (pageParam) params.set('pageToken', pageParam)
+      if (accountId) {
+        params.set('accountId', accountId)
+      } else {
+        params.set('scope', 'all')
+      }
 
       const res = await fetchWithWorkspace(`/api/messages?${params.toString()}`)
       if (res.status === 401) {
@@ -154,8 +192,13 @@ export function useMailMessages({
 
       for (const message of data.messages) {
         void queryClient.prefetchQuery({
-          queryKey: ['mail-message', workspaceId, message.id],
-          queryFn: () => fetchMessageDetail(message.id),
+          queryKey: [
+            'mail-message',
+            workspaceId,
+            message.accountId ?? 'active',
+            message.id,
+          ],
+          queryFn: () => fetchMessageDetail(message),
           staleTime: 5 * 60_000,
         })
       }
@@ -179,7 +222,7 @@ export function useMailMessages({
     }, 1_800)
 
     return () => window.clearTimeout(timeout)
-  }, [data?.syncing, refetchMessages, folderId, query, workspaceId])
+  }, [accountId, data?.syncing, refetchMessages, folderId, query, workspaceId])
 
   return {
     ...messagesQuery,
@@ -212,15 +255,22 @@ export function useGenerateMailSearchQuery() {
   })
 }
 
-export function useWarmMailFolders({ enabled }: { enabled: boolean }) {
+export function useWarmMailFolders({
+  enabled,
+  accountId,
+}: {
+  enabled: boolean
+  accountId?: string | null
+}) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
-  const warmedWorkspaceRef = useRef<string | null>(null)
+  const warmedScopeRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (!enabled) return
-    if (warmedWorkspaceRef.current === workspaceId) return
-    warmedWorkspaceRef.current = workspaceId
+    const scopeKey = `${workspaceId}:${mailAccountScopeKey(accountId)}`
+    if (warmedScopeRef.current === scopeKey) return
+    warmedScopeRef.current = scopeKey
 
     let cancelled = false
     const foldersToWarm = ['INBOX', 'SNOOZED', 'SENT', 'all', 'SPAM', 'TRASH']
@@ -234,6 +284,11 @@ export function useWarmMailFolders({ enabled }: { enabled: boolean }) {
           labelId: folderId,
           maxResults: '24',
         })
+        if (accountId) {
+          params.set('accountId', accountId)
+        } else {
+          params.set('scope', 'all')
+        }
 
         try {
           const res = await fetchWithWorkspace(
@@ -242,7 +297,13 @@ export function useWarmMailFolders({ enabled }: { enabled: boolean }) {
           if (!res.ok) continue
 
           const data = (await res.json()) as MessagesResponse
-          const queryKey = ['mail-messages', workspaceId, folderId, query]
+          const queryKey = [
+            'mail-messages',
+            workspaceId,
+            folderId,
+            query,
+            mailAccountScopeKey(accountId),
+          ]
           queryClient.setQueryData<MailMessagesPages>(queryKey, {
             pages: [data],
             pageParams: [undefined],
@@ -250,10 +311,18 @@ export function useWarmMailFolders({ enabled }: { enabled: boolean }) {
 
           for (const message of data.messages) {
             void queryClient.prefetchQuery({
-              queryKey: ['mail-message', workspaceId, message.id],
+              queryKey: [
+                'mail-message',
+                workspaceId,
+                message.accountId ?? 'active',
+                message.id,
+              ],
               queryFn: async () => {
                 const detailRes = await fetchWithWorkspace(
-                  `/api/messages/${message.id}`,
+                  mailAccountPath(
+                    `/api/messages/${encodeURIComponent(message.id)}`,
+                    message.accountId,
+                  ),
                 )
                 if (!detailRes.ok) throw new Error('Failed to load message')
                 const detailData = (await detailRes.json()) as {
@@ -275,25 +344,32 @@ export function useWarmMailFolders({ enabled }: { enabled: boolean }) {
     return () => {
       cancelled = true
     }
-  }, [enabled, fetchWithWorkspace, queryClient, workspaceId])
+  }, [accountId, enabled, fetchWithWorkspace, queryClient, workspaceId])
 }
 
 export function useMailMessage({
   selectedId,
+  accountId,
   enabled,
 }: {
   selectedId: string | null
+  accountId?: string | null
   enabled: boolean
 }) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
 
   return useQuery({
-    queryKey: ['mail-message', workspaceId, selectedId],
+    queryKey: ['mail-message', workspaceId, accountId ?? 'active', selectedId],
     enabled: !!selectedId && enabled,
     refetchOnMount: 'always',
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const res = await fetchWithWorkspace(`/api/messages/${selectedId}`)
+      const res = await fetchWithWorkspace(
+        mailAccountPath(
+          `/api/messages/${encodeURIComponent(selectedId ?? '')}`,
+          accountId,
+        ),
+      )
       if (!res.ok) throw new Error('Failed to load message')
       const data = (await res.json()) as { message: MailMessageDetail }
       return data.message
@@ -303,21 +379,26 @@ export function useMailMessage({
 
 export function useMailThread({
   threadId,
+  accountId,
   enabled,
 }: {
   threadId: string | null
+  accountId?: string | null
   enabled: boolean
 }) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
 
   return useQuery({
-    queryKey: ['mail-thread', workspaceId, threadId],
+    queryKey: ['mail-thread', workspaceId, accountId ?? 'active', threadId],
     enabled: !!threadId && enabled,
     refetchOnMount: 'always',
     staleTime: 5 * 60_000,
     queryFn: async () => {
       const res = await fetchWithWorkspace(
-        `/api/threads/${encodeURIComponent(threadId ?? '')}`,
+        mailAccountPath(
+          `/api/threads/${encodeURIComponent(threadId ?? '')}`,
+          accountId,
+        ),
       )
       if (!res.ok) throw new Error('Failed to load thread')
       const data = (await res.json()) as { thread: MailThreadDetail }
@@ -329,21 +410,29 @@ export function useMailThread({
 export function useMailContacts({
   enabled,
   query = '',
+  accountId,
 }: {
   enabled: boolean
   query?: string
+  accountId?: string | null
 }) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const normalizedQuery = query.trim()
 
   return useQuery({
-    queryKey: ['mail-contacts', workspaceId, normalizedQuery],
+    queryKey: [
+      'mail-contacts',
+      workspaceId,
+      accountId ?? 'active',
+      normalizedQuery,
+    ],
     enabled,
     staleTime: 10 * 60_000,
     refetchOnMount: 'always',
     queryFn: async () => {
       const params = new URLSearchParams()
       if (normalizedQuery) params.set('query', normalizedQuery)
+      if (accountId) params.set('accountId', accountId)
       const queryString = params.toString()
       const res = await fetchWithWorkspace(
         `/api/contacts${queryString ? `?${queryString}` : ''}`,
@@ -355,17 +444,26 @@ export function useMailContacts({
   })
 }
 
-export function useMailDrafts({ enabled }: { enabled: boolean }) {
+export function useMailDrafts({
+  enabled,
+  accountId,
+}: {
+  enabled: boolean
+  accountId?: string | null
+}) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
 
   return useQuery({
-    queryKey: ['mail-drafts', workspaceId],
+    queryKey: ['mail-drafts', workspaceId, accountId ?? 'active'],
     enabled,
     queryFn: async () => {
-      const res = await fetchWithWorkspace('/api/drafts')
+      const path =
+        accountId === null
+          ? '/api/drafts?scope=all'
+          : mailAccountPath('/api/drafts', accountId)
+      const res = await fetchWithWorkspace(path)
       if (!res.ok) throw new Error('Failed to load drafts')
-      const data = (await res.json()) as { drafts: MailDraft[] }
-      return data.drafts
+      return (await res.json()) as MailDraftsResponse
     },
   })
 }
@@ -376,11 +474,14 @@ export function useSaveMailDraft() {
 
   return useMutation({
     mutationFn: async (draft: ComposerState) => {
-      const res = await fetchWithWorkspace('/api/drafts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft),
-      })
+      const res = await fetchWithWorkspace(
+        mailAccountPath('/api/drafts', draft.accountId),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(draft),
+        },
+      )
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string }
         throw new Error(data.error ?? 'Failed to save draft')
@@ -388,16 +489,19 @@ export function useSaveMailDraft() {
       return (await res.json()) as { draft: MailDraft }
     },
     onMutate: async (draft) => {
-      await queryClient.cancelQueries({
-        queryKey: ['mail-drafts', workspaceId],
-      })
-      const snapshot = queryClient.getQueryData<MailDraft[]>([
+      const queryKey = [
         'mail-drafts',
         workspaceId,
-      ])
+        draft.accountId ?? 'active',
+      ] as const
+      await queryClient.cancelQueries({
+        queryKey,
+      })
+      const snapshot = queryClient.getQueryData<MailDraftsResponse>(queryKey)
+      const currentDrafts = snapshot?.drafts ?? []
       const now = Date.now()
       const optimisticId = draft.draftId?.trim() || `optimistic:${now}`
-      const existing = (snapshot ?? []).find((item) => item.id === optimisticId)
+      const existing = currentDrafts.find((item) => item.id === optimisticId)
       const optimisticDraft: MailDraft = {
         id: optimisticId,
         composer: { ...draft, draftId: optimisticId },
@@ -406,28 +510,39 @@ export function useSaveMailDraft() {
       }
       const next = [
         optimisticDraft,
-        ...(snapshot ?? []).filter((item) => item.id !== optimisticId),
+        ...currentDrafts.filter((item) => item.id !== optimisticId),
       ]
-      queryClient.setQueryData<MailDraft[]>(['mail-drafts', workspaceId], next)
-      return { snapshot, optimisticId }
+      queryClient.setQueryData<MailDraftsResponse>(queryKey, {
+        ...snapshot,
+        drafts: next,
+        scope: snapshot?.scope ?? 'account',
+      })
+      return { snapshot, optimisticId, queryKey }
     },
     onSuccess: (data, _draft, context) => {
-      const current =
-        queryClient.getQueryData<MailDraft[]>(['mail-drafts', workspaceId]) ??
-        []
+      const current = queryClient.getQueryData<MailDraftsResponse>(
+        context.queryKey,
+      )
+      const currentDrafts = current?.drafts ?? []
       const next = [
         data.draft,
-        ...current.filter(
+        ...currentDrafts.filter(
           (draft) =>
             draft.id !== data.draft.id && draft.id !== context?.optimisticId,
         ),
       ]
-      queryClient.setQueryData<MailDraft[]>(['mail-drafts', workspaceId], next)
+      queryClient.setQueryData<MailDraftsResponse>(context.queryKey, {
+        ...current,
+        drafts: next,
+        scope: current?.scope ?? 'account',
+      })
     },
     onError: (_error, _draft, context) => {
       if (!context) return
-      const next = context.snapshot ?? []
-      queryClient.setQueryData<MailDraft[]>(['mail-drafts', workspaceId], next)
+      queryClient.setQueryData<MailDraftsResponse>(
+        context.queryKey,
+        context.snapshot,
+      )
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({
@@ -442,28 +557,43 @@ export function useDeleteMailDraft() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (id: string) => {
-      const res = await fetchWithWorkspace(`/api/drafts/${id}`, {
-        method: 'DELETE',
-      })
+    mutationFn: async ({
+      id,
+      accountId,
+    }: {
+      id: string
+      accountId?: string | null
+    }) => {
+      const res = await fetchWithWorkspace(
+        mailAccountPath(`/api/drafts/${encodeURIComponent(id)}`, accountId),
+        { method: 'DELETE' },
+      )
       if (!res.ok) throw new Error('Failed to discard draft')
     },
-    onMutate: async (id) => {
-      await queryClient.cancelQueries({
-        queryKey: ['mail-drafts', workspaceId],
-      })
-      const snapshot = queryClient.getQueryData<MailDraft[]>([
+    onMutate: async ({ id, accountId }) => {
+      const queryKey = [
         'mail-drafts',
         workspaceId,
-      ])
-      const next = (snapshot ?? []).filter((draft) => draft.id !== id)
-      queryClient.setQueryData<MailDraft[]>(['mail-drafts', workspaceId], next)
-      return { snapshot }
+        accountId ?? 'active',
+      ] as const
+      await queryClient.cancelQueries({
+        queryKey,
+      })
+      const snapshot = queryClient.getQueryData<MailDraftsResponse>(queryKey)
+      const next = (snapshot?.drafts ?? []).filter((draft) => draft.id !== id)
+      queryClient.setQueryData<MailDraftsResponse>(queryKey, {
+        ...snapshot,
+        drafts: next,
+        scope: snapshot?.scope ?? 'account',
+      })
+      return { snapshot, queryKey }
     },
-    onError: (_error, _id, context) => {
+    onError: (_error, _variables, context) => {
       if (!context) return
-      const next = context.snapshot ?? []
-      queryClient.setQueryData<MailDraft[]>(['mail-drafts', workspaceId], next)
+      queryClient.setQueryData<MailDraftsResponse>(
+        context.queryKey,
+        context.snapshot,
+      )
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({
@@ -485,18 +615,20 @@ function restoreMessageListSnapshots(
 function updateMessagesResponse({
   response,
   id,
+  accountId,
   updateMessage,
   isVisible,
 }: {
   response: MessagesResponse
   id: string
+  accountId?: string | null
   updateMessage: (message: MailMessageSummary) => MailMessageSummary
   isVisible: (message: MailMessageSummary) => boolean
 }) {
   let removed = 0
   let updatedMessage: MailMessageSummary | undefined
   const messages = response.messages.flatMap((message) => {
-    if (message.id !== id) return [message]
+    if (!messageMatchesIdentity(message, id, accountId)) return [message]
 
     const nextMessage = updateMessage(message)
     updatedMessage = nextMessage
@@ -519,11 +651,13 @@ function updateMessagesResponse({
 function updateMessagesQueryData({
   data,
   id,
+  accountId,
   updateMessage,
   isVisible,
 }: {
   data: MailMessagesQueryData
   id: string
+  accountId?: string | null
   updateMessage: (message: MailMessageSummary) => MailMessageSummary
   isVisible: (message: MailMessageSummary) => boolean
 }) {
@@ -537,6 +671,7 @@ function updateMessagesQueryData({
           const next = updateMessagesResponse({
             response: page,
             id,
+            accountId,
             updateMessage,
             isVisible,
           })
@@ -551,6 +686,7 @@ function updateMessagesQueryData({
   const next = updateMessagesResponse({
     response: data,
     id,
+    accountId,
     updateMessage,
     isVisible,
   })
@@ -560,9 +696,28 @@ function updateMessagesQueryData({
   }
 }
 
-function messagesQueryContains(data: MailMessagesQueryData, id: string) {
+function messageMatchesIdentity(
+  message: Pick<MailMessageSummary, 'id' | 'accountId'>,
+  id: string,
+  accountId?: string | null,
+) {
+  return (
+    message.id === id &&
+    (!accountId || !message.accountId || message.accountId === accountId)
+  )
+}
+
+function messagesQueryContains(
+  data: MailMessagesQueryData,
+  id: string,
+  accountId?: string | null,
+) {
   const response = flattenMessagePages(data)
-  return response?.messages.some((message) => message.id === id) ?? false
+  return (
+    response?.messages.some((message) =>
+      messageMatchesIdentity(message, id, accountId),
+    ) ?? false
+  )
 }
 
 function insertMessageIntoQueryData(
@@ -618,12 +773,14 @@ function applyOptimisticMessageAction({
   queryClient,
   workspaceId,
   id,
+  accountId,
   action,
   until,
 }: {
   queryClient: ReturnType<typeof useQueryClient>
   workspaceId: string
   id: string
+  accountId?: string | null
   action: MessageAction
   until?: number
 }) {
@@ -633,6 +790,7 @@ function applyOptimisticMessageAction({
   const detailSnapshot = queryClient.getQueryData<MailMessageDetail>([
     'mail-message',
     workspaceId,
+    accountId ?? 'active',
     id,
   ])
   let optimisticMessage: MailMessageSummary | MailMessageDetail | undefined
@@ -645,6 +803,7 @@ function applyOptimisticMessageAction({
     const next = updateMessagesQueryData({
       data: current,
       id,
+      accountId,
       updateMessage: (message) => messageWithAction(message, action, { until }),
       isVisible: (message) =>
         messageVisibleInFolder(message, folderId, query, action),
@@ -655,7 +814,7 @@ function applyOptimisticMessageAction({
   }
 
   queryClient.setQueryData<MailMessageDetail>(
-    ['mail-message', workspaceId, id],
+    ['mail-message', workspaceId, accountId ?? 'active', id],
     (current) => {
       if (!current) return current
       const next = messageWithAction(current, action, { until })
@@ -669,12 +828,21 @@ function applyOptimisticMessageAction({
     const nextMessage = messageWithAction(source, action, { until })
     for (const [queryKey] of listSnapshots) {
       if (!Array.isArray(queryKey)) continue
+      const accountScope = queryKey[4]
+      if (
+        accountId &&
+        typeof accountScope === 'string' &&
+        accountScope !== 'all' &&
+        accountScope !== accountId
+      ) {
+        continue
+      }
       const folderId = queryKey[2]
       const query = queryKey[3]
       if (!shouldInsertMissingMessage(folderId, query, action)) continue
 
       const current = queryClient.getQueryData<MailMessagesQueryData>(queryKey)
-      if (!current || messagesQueryContains(current, id)) {
+      if (!current || messagesQueryContains(current, id, accountId)) {
         continue
       }
       if (!messageVisibleInFolder(nextMessage, folderId, query, action)) {
@@ -793,16 +961,18 @@ function shouldInsertMissingMessage(
   return false
 }
 
-export function useLabels(enabled: boolean = true) {
+export function useLabels(enabled: boolean = true, accountId?: string | null) {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
 
   return useQuery({
-    queryKey: ['mail-labels', workspaceId],
+    queryKey: ['mail-labels', workspaceId, accountId ?? 'active'],
     enabled,
     staleTime: 60_000,
     refetchOnMount: 'always',
     queryFn: async () => {
-      const res = await fetchWithWorkspace('/api/labels')
+      const res = await fetchWithWorkspace(
+        mailAccountPath('/api/labels', accountId),
+      )
       if (!res.ok) throw new Error('Failed to load labels')
       const data = (await res.json()) as { labels: MailLabel[] }
       const labels = data.labels ?? []
@@ -860,18 +1030,26 @@ export function useUpdateMessageLabels() {
   return useMutation({
     mutationFn: async ({
       id,
+      accountId,
       addLabelIds,
       removeLabelIds,
     }: {
       id: string
+      accountId?: string | null
       addLabelIds?: string[]
       removeLabelIds?: string[]
     }) => {
-      const res = await fetchWithWorkspace(`/api/messages/${id}/labels`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ addLabelIds, removeLabelIds }),
-      })
+      const res = await fetchWithWorkspace(
+        mailAccountPath(
+          `/api/messages/${encodeURIComponent(id)}/labels`,
+          accountId,
+        ),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ addLabelIds, removeLabelIds }),
+        },
+      )
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string }
         throw new Error(data.error ?? 'Failed to update labels')
@@ -883,7 +1061,12 @@ export function useUpdateMessageLabels() {
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.cancelQueries({
-          queryKey: ['mail-message', workspaceId, variables.id],
+          queryKey: [
+            'mail-message',
+            workspaceId,
+            variables.accountId ?? 'active',
+            variables.id,
+          ],
         }),
       ])
       const listSnapshots = queryClient.getQueriesData<MailMessagesQueryData>({
@@ -892,6 +1075,7 @@ export function useUpdateMessageLabels() {
       const detailSnapshot = queryClient.getQueryData<MailMessageDetail>([
         'mail-message',
         workspaceId,
+        variables.accountId ?? 'active',
         variables.id,
       ])
       const changes = {
@@ -910,6 +1094,7 @@ export function useUpdateMessageLabels() {
         const next = updateMessagesQueryData({
           data: current,
           id: variables.id,
+          accountId: variables.accountId,
           updateMessage: (message) => applyLabelChanges(message, changes),
           isVisible: (message) =>
             messageVisibleWithLabels(message, folderId, query),
@@ -917,21 +1102,36 @@ export function useUpdateMessageLabels() {
         queryClient.setQueryData<MailMessagesQueryData>(queryKey, next)
       }
       queryClient.setQueryData<MailMessageDetail>(
-        ['mail-message', workspaceId, variables.id],
+        [
+          'mail-message',
+          workspaceId,
+          variables.accountId ?? 'active',
+          variables.id,
+        ],
         (current) => {
           if (!current) return current
           const next = applyLabelChanges(current, changes)
           return next
         },
       )
-      return { listSnapshots, detailSnapshot, id: variables.id }
+      return {
+        listSnapshots,
+        detailSnapshot,
+        id: variables.id,
+        accountId: variables.accountId,
+      }
     },
     onError: (_error, _variables, context) => {
       if (!context) return
       restoreMessageListSnapshots(queryClient, context.listSnapshots)
       if (context.detailSnapshot) {
         queryClient.setQueryData<MailMessageDetail>(
-          ['mail-message', workspaceId, context.id],
+          [
+            'mail-message',
+            workspaceId,
+            context.accountId ?? 'active',
+            context.id,
+          ],
           context.detailSnapshot,
         )
       }
@@ -942,7 +1142,12 @@ export function useUpdateMessageLabels() {
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['mail-message', workspaceId, variables.id],
+          queryKey: [
+            'mail-message',
+            workspaceId,
+            variables.accountId ?? 'active',
+            variables.id,
+          ],
         }),
       ])
     },
@@ -960,18 +1165,26 @@ export function useMessageAction({
   return useMutation({
     mutationFn: async ({
       id,
+      accountId,
       action,
       until,
     }: {
       id: string
+      accountId?: string | null
       action: MessageAction
       until?: number
     }) => {
-      const res = await fetchWithWorkspace(`/api/messages/${id}/actions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, until }),
-      })
+      const res = await fetchWithWorkspace(
+        mailAccountPath(
+          `/api/messages/${encodeURIComponent(id)}/actions`,
+          accountId,
+        ),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, until }),
+        },
+      )
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string }
         throw new Error(data.error ?? 'Failed to update message')
@@ -983,27 +1196,42 @@ export function useMessageAction({
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.cancelQueries({
-          queryKey: ['mail-message', workspaceId, variables.id],
+          queryKey: [
+            'mail-message',
+            workspaceId,
+            variables.accountId ?? 'active',
+            variables.id,
+          ],
         }),
       ])
       const context = applyOptimisticMessageAction({
         queryClient,
         workspaceId,
         id: variables.id,
+        accountId: variables.accountId,
         action: variables.action,
         until: variables.until,
       })
       if (shouldRemoveCurrent(variables.action)) {
         onRemoveCurrent()
       }
-      return { ...context, id: variables.id }
+      return {
+        ...context,
+        id: variables.id,
+        accountId: variables.accountId,
+      }
     },
     onError: (_error, _variables, context) => {
       if (!context) return
       restoreMessageListSnapshots(queryClient, context.listSnapshots)
       if (context.detailSnapshot) {
         queryClient.setQueryData<MailMessageDetail>(
-          ['mail-message', workspaceId, context.id],
+          [
+            'mail-message',
+            workspaceId,
+            context.accountId ?? 'active',
+            context.id,
+          ],
           context.detailSnapshot,
         )
       }
@@ -1014,7 +1242,12 @@ export function useMessageAction({
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['mail-message', workspaceId, variables.id],
+          queryKey: [
+            'mail-message',
+            workspaceId,
+            variables.accountId ?? 'active',
+            variables.id,
+          ],
         }),
       ])
     },
@@ -1030,9 +1263,18 @@ export function useUnsubscribeAndArchive({
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (id: string) => {
+    mutationFn: async ({
+      id,
+      accountId,
+    }: {
+      id: string
+      accountId?: string | null
+    }) => {
       const res = await fetchWithWorkspace(
-        `/api/messages/${id}/unsubscribe-archive`,
+        mailAccountPath(
+          `/api/messages/${encodeURIComponent(id)}/unsubscribe-archive`,
+          accountId,
+        ),
         {
           method: 'POST',
         },
@@ -1042,13 +1284,13 @@ export function useUnsubscribeAndArchive({
         throw new Error(data.error ?? 'Failed to unsubscribe')
       }
     },
-    onMutate: async (id) => {
+    onMutate: async ({ id, accountId }) => {
       await Promise.all([
         queryClient.cancelQueries({
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.cancelQueries({
-          queryKey: ['mail-message', workspaceId, id],
+          queryKey: ['mail-message', workspaceId, accountId ?? 'active', id],
         }),
       ])
 
@@ -1056,29 +1298,40 @@ export function useUnsubscribeAndArchive({
         queryClient,
         workspaceId,
         id,
+        accountId,
         action: 'archive',
       })
       onRemoveCurrent()
 
-      return { ...context, id }
+      return { ...context, id, accountId }
     },
     onError: (_error, _id, context) => {
       if (!context) return
       restoreMessageListSnapshots(queryClient, context.listSnapshots)
       if (context?.detailSnapshot) {
         queryClient.setQueryData<MailMessageDetail>(
-          ['mail-message', workspaceId, context.id],
+          [
+            'mail-message',
+            workspaceId,
+            context.accountId ?? 'active',
+            context.id,
+          ],
           context.detailSnapshot,
         )
       }
     },
-    onSettled: async (_data, _error, id) => {
+    onSettled: async (_data, _error, variables) => {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ['mail-messages', workspaceId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['mail-message', workspaceId, id],
+          queryKey: [
+            'mail-message',
+            workspaceId,
+            variables.accountId ?? 'active',
+            variables.id,
+          ],
         }),
       ])
     },
@@ -1091,11 +1344,14 @@ export function useSendMail() {
 
   return useMutation({
     mutationFn: async (draft: ComposerState) => {
-      const res = await fetchWithWorkspace('/api/send', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(draft),
-      })
+      const res = await fetchWithWorkspace(
+        mailAccountPath('/api/send', draft.accountId),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(draft),
+        },
+      )
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string }
         throw new Error(data.error ?? 'Failed to send email')
@@ -1114,16 +1370,20 @@ export function useDisconnectGmail() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async () => {
-      const res = await fetchWithWorkspace('/api/auth/logout', {
-        method: 'POST',
-      })
+    mutationFn: async (accountId: string) => {
+      const res = await fetchWithWorkspace(
+        mailAccountPath('/api/auth/logout', accountId),
+        { method: 'POST' },
+      )
       if (!res.ok) throw new Error('Failed to disconnect Gmail')
     },
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: ['mail-messages', workspaceId] })
       queryClient.removeQueries({ queryKey: ['mail-message', workspaceId] })
+      queryClient.removeQueries({ queryKey: ['mail-thread', workspaceId] })
       queryClient.removeQueries({ queryKey: ['mail-contacts', workspaceId] })
+      queryClient.removeQueries({ queryKey: ['mail-drafts', workspaceId] })
+      queryClient.removeQueries({ queryKey: ['mail-labels', workspaceId] })
       await queryClient.invalidateQueries({
         queryKey: ['mail-status', workspaceId],
       })
@@ -1144,13 +1404,18 @@ export function useSwitchMailAccount() {
       })
       if (!res.ok) throw new Error('Failed to switch Gmail account')
     },
-    onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: ['mail-messages', workspaceId] })
-      queryClient.removeQueries({ queryKey: ['mail-message', workspaceId] })
-      queryClient.removeQueries({ queryKey: ['mail-thread', workspaceId] })
-      queryClient.removeQueries({ queryKey: ['mail-contacts', workspaceId] })
-      queryClient.removeQueries({ queryKey: ['mail-drafts', workspaceId] })
-      queryClient.removeQueries({ queryKey: ['mail-labels', workspaceId] })
+    onSuccess: async (_data, accountId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['mail-contacts', workspaceId, accountId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['mail-drafts', workspaceId, accountId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['mail-labels', workspaceId, accountId],
+        }),
+      ])
       await queryClient.invalidateQueries({
         queryKey: ['mail-status', workspaceId],
       })
@@ -1159,9 +1424,88 @@ export function useSwitchMailAccount() {
 }
 
 export function useConnectGmail() {
-  const { fetchWithWorkspace } = useWorkspace()
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const queryClient = useQueryClient()
+  const pollTimerRef = useRef<number | null>(null)
+  const pollGenerationRef = useRef(0)
 
-  return async () => {
+  const stopConnectionPolling = useCallback(() => {
+    pollGenerationRef.current += 1
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current)
+      pollTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => stopConnectionPolling, [stopConnectionPolling, workspaceId])
+
+  const readLatestStatus = useCallback(async () => {
+    const res = await fetchWithWorkspace('/api/status', {
+      cache: 'no-store',
+    })
+    if (!res.ok) return undefined
+    const status = (await res.json()) as MailStatus
+    queryClient.setQueryData(['mail-status', workspaceId], status)
+    return status
+  }, [fetchWithWorkspace, queryClient, workspaceId])
+
+  const reconcileOAuthCompletion = useCallback(
+    (before: MailStatus | undefined) => {
+      stopConnectionPolling()
+      const generation = pollGenerationRef.current
+      const deadline = Date.now() + 3 * 60_000
+
+      const poll = async () => {
+        let status: MailStatus | undefined
+        try {
+          status = await readLatestStatus()
+        } catch {
+          // The app may be restarting while the system browser finishes OAuth.
+        }
+
+        if (generation !== pollGenerationRef.current) return
+        if (status && hasGmailConnectionChanged(before, status)) {
+          stopConnectionPolling()
+          await Promise.all([
+            queryClient.invalidateQueries({
+              queryKey: ['mail-messages', workspaceId],
+            }),
+            queryClient.invalidateQueries({
+              queryKey: ['mail-contacts', workspaceId],
+            }),
+            queryClient.invalidateQueries({
+              queryKey: ['mail-drafts', workspaceId],
+            }),
+            queryClient.invalidateQueries({
+              queryKey: ['mail-labels', workspaceId],
+            }),
+          ])
+          return
+        }
+
+        if (Date.now() >= deadline) {
+          stopConnectionPolling()
+          return
+        }
+
+        pollTimerRef.current = window.setTimeout(() => {
+          void poll()
+        }, 750)
+      }
+
+      pollTimerRef.current = window.setTimeout(() => {
+        void poll()
+      }, 750)
+    },
+    [queryClient, readLatestStatus, stopConnectionPolling, workspaceId],
+  )
+
+  return useCallback(async () => {
+    // Fetch a fresh baseline first. The cached status can itself be stale when
+    // an earlier system-browser callback completed while Mail was unfocused.
+    const before = await readLatestStatus().catch(() =>
+      queryClient.getQueryData<MailStatus>(['mail-status', workspaceId]),
+    )
     const res = await fetchWithWorkspace('/api/auth/login')
     const data = (await res.json()) as { url?: string; error?: string }
     if (!data.url) throw new Error(data.error ?? 'Failed to begin Gmail login')
@@ -1174,5 +1518,13 @@ export function useConnectGmail() {
     } else {
       window.open(data.url, '_blank')
     }
-  }
+
+    reconcileOAuthCompletion(before)
+  }, [
+    fetchWithWorkspace,
+    queryClient,
+    readLatestStatus,
+    reconcileOAuthCompletion,
+    workspaceId,
+  ])
 }

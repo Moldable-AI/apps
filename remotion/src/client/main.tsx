@@ -25,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell title="Remotion">
+            <AppShell nativeMaterial={{ background: true }} title="Remotion">
               <AppFrameContent scrollable={false} chatSafe={false}>
                 <App />
               </AppFrameContent>

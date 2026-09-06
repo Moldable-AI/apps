@@ -9,9 +9,9 @@ import {
 } from 'lucide-react'
 import {
   AppHeader,
-  Button,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarGroup,
 } from '@moldable-ai/ui'
 
@@ -42,29 +42,29 @@ export function Header({
     : []
 
   const desktopHeader = (
-    <Toolbar position="top" variant="panel" material="none">
+    <Toolbar position="top" variant="plain" material="none">
       <ToolbarGroup>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 cursor-pointer"
+        <ToolbarButton
+          material="ultra-thin"
+          size="icon-xl"
+          className="cursor-pointer"
           onClick={onBack}
           title="Back to projects"
           aria-label="Back to projects"
         >
           <ArrowLeft className="size-4" />
-        </Button>
+        </ToolbarButton>
 
         {/* Sidebar toggle - Cmd/Ctrl+B */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 cursor-pointer"
+        <ToolbarButton
+          material="ultra-thin"
+          size="icon-xl"
+          className="cursor-pointer"
           onClick={onToggleSidebar}
           title={`${isSidebarOpen ? 'Hide' : 'Show'} sidebar (⌘B)`}
         >
           <PanelLeft className="size-4" />
-        </Button>
+        </ToolbarButton>
 
         {/* Breadcrumbs */}
         <nav className="text-muted-foreground flex items-center text-xs">
@@ -88,16 +88,15 @@ export function Header({
 
       {/* Browser toggle - Cmd/Ctrl+Option+B */}
       <ToolbarActions>
-        <Button
+        <ToolbarButton
           variant={isBrowserOpen ? 'secondary' : 'ghost'}
-          size="sm"
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 px-2 text-xs"
+          className="inline-flex cursor-pointer items-center gap-1.5 px-2 text-xs"
           onClick={onToggleBrowser}
           title={`${isBrowserOpen ? 'Hide' : 'Show'} browser (⌘⌥B)`}
         >
           <PanelRight className="size-3.5 shrink-0" />
           <span>Browser</span>
-        </Button>
+        </ToolbarButton>
       </ToolbarActions>
     </Toolbar>
   )

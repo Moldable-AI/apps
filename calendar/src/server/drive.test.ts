@@ -36,6 +36,35 @@ function rpc(method: string, params: Record<string, unknown> = {}) {
 }
 
 describe('Calendar drive contract', () => {
+  it('persists the month inspector width per workspace', async () => {
+    const headers = {
+      'content-type': 'application/json',
+      'x-moldable-workspace': workspaceId,
+    }
+    const savedResponse = await app.request('/api/preferences', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ monthInspectorWidth: 336 }),
+    })
+    assert.equal(savedResponse.status, 200)
+    assert.deepEqual(await savedResponse.json(), {
+      monthInspectorWidth: 336,
+    })
+
+    const restoredResponse = await app.request('/api/preferences', { headers })
+    assert.equal(restoredResponse.status, 200)
+    assert.deepEqual(await restoredResponse.json(), {
+      monthInspectorWidth: 336,
+    })
+
+    const invalidResponse = await app.request('/api/preferences', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ monthInspectorWidth: 900 }),
+    })
+    assert.equal(invalidResponse.status, 400)
+  })
+
   it('describes views and rejects impossible dates with Zod', async () => {
     const describeResponse = await rpc('calendar.ui.describe')
     assert.equal(describeResponse.status, 200)

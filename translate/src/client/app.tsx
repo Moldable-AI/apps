@@ -38,6 +38,7 @@ import {
   SheetTitle,
   Spinner,
   Toolbar,
+  ToolbarButton,
   cn,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -447,7 +448,7 @@ export default function Home() {
   const groups = useMemo(() => groupByDay(history), [history])
 
   return (
-    <div className="translate-app bg-background text-foreground flex h-full min-h-0 flex-col overflow-y-auto">
+    <div className="translate-app text-foreground flex h-full min-h-0 flex-col overflow-y-auto bg-transparent">
       <AppHeader
         title="Translate"
         desktop={false}
@@ -470,26 +471,25 @@ export default function Home() {
           />
         }
       />
+      <DesktopOnly>
+        <TranslationToolbar
+          source={source}
+          target={target}
+          sourceLabel={sourceLabel}
+          historyCount={history.length}
+          onSourceChange={(value) =>
+            dispatch({ type: 'set-source', source: value })
+          }
+          onTargetChange={(value) =>
+            dispatch({ type: 'set-target', target: value })
+          }
+          onSwap={handleSwap}
+          onOpenHistory={() =>
+            dispatch({ type: 'set-history-open', open: true })
+          }
+        />
+      </DesktopOnly>
       <div className="translate-content mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 px-4 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-6 sm:px-6">
-        <DesktopOnly>
-          <TranslationToolbar
-            source={source}
-            target={target}
-            sourceLabel={sourceLabel}
-            historyCount={history.length}
-            onSourceChange={(value) =>
-              dispatch({ type: 'set-source', source: value })
-            }
-            onTargetChange={(value) =>
-              dispatch({ type: 'set-target', target: value })
-            }
-            onSwap={handleSwap}
-            onOpenHistory={() =>
-              dispatch({ type: 'set-history-open', open: true })
-            }
-          />
-        </DesktopOnly>
-
         <TranslationWorkspace
           source={source}
           target={target}
@@ -552,9 +552,10 @@ function TranslationToolbar({
 }) {
   return (
     <Toolbar
+      position="top"
       variant="plain"
       material="none"
-      className="translate-language-shelf gap-2 px-0"
+      className="translate-language-shelf gap-2"
     >
       <LanguageBar
         source={source}
@@ -568,18 +569,17 @@ function TranslationToolbar({
       {historyCount > 0 && (
         <>
           <Separator orientation="vertical" className="!h-6" />
-          <Button
+          <ToolbarButton
+            material="ultra-thin"
             type="button"
-            variant="ghost"
-            size="sm"
             onClick={onOpenHistory}
             aria-label="Translation history"
             title="History"
-            className="text-muted-foreground hover:text-foreground shrink-0 gap-1.5"
+            className="text-muted-foreground hover:text-foreground shrink-0 cursor-pointer gap-1.5"
           >
             <History className="size-4" />
             <span className="text-xs tabular-nums">{historyCount}</span>
-          </Button>
+          </ToolbarButton>
         </>
       )}
     </Toolbar>
@@ -1026,16 +1026,16 @@ function LanguageBar({
         </SelectContent>
       </Select>
 
-      <Button
+      <ToolbarButton
+        material="ultra-thin"
         type="button"
-        variant="ghost"
-        size="icon"
+        size="icon-xl"
         onClick={onSwap}
         aria-label="Swap languages"
-        className="shrink-0"
+        className="shrink-0 cursor-pointer"
       >
         <ArrowLeftRight className="size-4" />
-      </Button>
+      </ToolbarButton>
 
       <Select
         value={target}

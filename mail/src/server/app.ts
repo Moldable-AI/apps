@@ -1,6 +1,5 @@
 import {
   ensureDir,
-  getAppDataDir,
   getWorkspaceFromRequest,
   readJson,
   safePath,
@@ -8,13 +7,27 @@ import {
 } from '@moldable-ai/storage'
 import type { MailMessageSummary } from '../client/types'
 import {
+  type MailFilter,
+  type MailFilterInput,
+  createMailFilter,
+  deleteMailFilter,
+  listMailFilters,
+  matchesMailFilter,
+  updateMailFilter,
+} from './filters'
+import {
   clearTokens,
   getAuthUrl,
   isAuthenticated,
   saveTokens,
 } from './gmail-auth'
 import {
+  getGmailEventSyncStatus,
+  syncGmailEventAccountNow,
+} from './gmail-event-sync'
+import {
   applyMessageAction,
+  assertAllowedRecipientEnvelope,
   deleteGmailDraft,
   forwardMessage,
   getAttachment,
@@ -27,6 +40,7 @@ import {
   listContacts,
   listGmailDrafts,
   listMessages,
+  listMessagesFresh,
   modifyMessageLabels,
   replyToMessage,
   saveGmailDraft,
@@ -48,13 +62,30 @@ import {
   resolveMailAccount,
   setActiveMailAccount,
 } from './mail-accounts'
-import { startMailAccountBackgroundServices } from './mail-background'
+import {
+  disconnectMailAccountBackgroundServices,
+  resumeMailAccountBackgroundServices,
+  startMailAccountBackgroundServices,
+} from './mail-background'
 import { readCachedMessages } from './message-cache'
 import { readCachedProfile, writeCachedProfile } from './profile-cache'
+import {
+  applyMailCorsHeaders,
+  authorizeMailApiRequest,
+} from './request-security'
 import { generateMailSearchQuery } from './search-query'
 import { readCachedToday, writeCachedToday } from './today-cache'
+import {
+  type UnifiedMailboxListOptions,
+  listUnifiedDrafts,
+  listUnifiedMessages,
+  readUnifiedCachedMessages,
+  tagMessageDetailForAccount,
+  tagMessageForAccount,
+  tagThreadForAccount,
+  unifiedMailbox,
+} from './unified-mailbox'
 import { Hono } from 'hono'
-import { cors } from 'hono/cors'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
@@ -90,7 +121,21 @@ app.use('/api/moldable/today', async (c, next) => {
     headers,
   })
 })
-app.use('/api/*', cors())
+app.use('/api/*', async (c, next) => {
+  const authorization = authorizeMailApiRequest(c.req.raw)
+  if (!authorization.allowed) {
+    return c.json({ error: authorization.message }, authorization.status)
+  }
+
+  if (c.req.method === 'OPTIONS') {
+    const headers = new Headers()
+    applyMailCorsHeaders(headers, authorization.corsOrigin)
+    return new Response(null, { status: 204, headers })
+  }
+
+  await next()
+  applyMailCorsHeaders(c.res.headers, authorization.corsOrigin)
+})
 app.use('/api/*', async (c, next) => {
   const workspaceId = getWorkspaceId(c.req.raw)
   const requestedAccountId =
@@ -117,6 +162,7 @@ const profileRefreshedAt = new Map<string, number>()
 const PROFILE_REFRESH_MIN_INTERVAL_MS = 60_000
 
 const sendMailSchema = z.object({
+  accountId: z.string().trim().min(1).optional(),
   replyToMessageId: z.string().trim().min(1).optional(),
   from: z.string().trim().optional(),
   to: z.string().trim().min(1),
@@ -130,6 +176,7 @@ const sendMailSchema = z.object({
 
 const draftComposerSchema = z.object({
   mode: z.enum(['new', 'reply']),
+  accountId: z.string().trim().min(1).optional(),
   draftId: z.string().trim().optional(),
   replyToMessageId: z.string().trim().optional(),
   to: z.string(),
@@ -276,6 +323,7 @@ const openMessageParamsSchema = z
   .object({ messageId: z.string().trim().min(1) })
   .strict()
 const archiveMessageParamsSchema = openMessageParamsSchema
+const unsubscribeMessageParamsSchema = openMessageParamsSchema
 const createDraftParamsSchema = z
   .object({
     draftId: z.string().trim().min(1).optional(),
@@ -287,6 +335,10 @@ const createDraftParamsSchema = z
     threadId: z.string().trim().min(1).optional(),
   })
   .strict()
+const allowedRecipientsSchema = z
+  .array(z.string().trim().min(3).max(320))
+  .min(1)
+  .max(64)
 const nativeSendParamsSchema = z
   .object({
     draftId: z.string().trim().min(1).optional(),
@@ -298,6 +350,7 @@ const nativeSendParamsSchema = z
     body: z.string().optional(),
     html: z.boolean().optional(),
     threadId: z.string().trim().min(1).optional(),
+    allowedRecipients: allowedRecipientsSchema.optional(),
   })
   .strict()
 const replyParamsSchema = z
@@ -311,6 +364,7 @@ const replyParamsSchema = z
     html: z.boolean().optional(),
     draft: z.boolean().optional(),
     remove: z.string().optional(),
+    allowedRecipients: allowedRecipientsSchema.optional(),
   })
   .strict()
 const forwardParamsSchema = z
@@ -323,6 +377,7 @@ const forwardParamsSchema = z
     bcc: z.string().optional(),
     html: z.boolean().optional(),
     draft: z.boolean().optional(),
+    allowedRecipients: allowedRecipientsSchema.optional(),
   })
   .strict()
 const triageSummaryParamsSchema = z
@@ -351,6 +406,70 @@ const nativeComposeParamsSchema = z
   })
   .optional()
 const emptyParamsSchema = z.object({}).strict().optional()
+const filterMatchSchema = z
+  .object({
+    fromAddresses: z
+      .array(z.string().trim().min(3).max(320))
+      .min(1)
+      .max(50)
+      .optional(),
+    fromDomains: z
+      .array(z.string().trim().min(3).max(253))
+      .min(1)
+      .max(50)
+      .optional(),
+    subjectContains: z
+      .array(z.string().trim().min(1).max(500))
+      .min(1)
+      .max(50)
+      .optional(),
+    subjectEquals: z
+      .array(z.string().trim().min(1).max(500))
+      .min(1)
+      .max(50)
+      .optional(),
+  })
+  .strict()
+  .refine(
+    (match) =>
+      Object.values(match).some((values) => values && values.length > 0),
+    { message: 'A Mail filter needs at least one matching condition.' },
+  )
+const filterCreateParamsSchema = z
+  .object({
+    name: z.string().trim().min(1).max(160),
+    accountId: z.string().trim().min(1).max(256).optional(),
+    enabled: z.boolean().optional(),
+    applyExisting: z.boolean().optional(),
+    match: filterMatchSchema,
+  })
+  .strict()
+const filterListParamsSchema = z
+  .object({ accountId: z.string().trim().min(1).max(256).optional() })
+  .strict()
+  .optional()
+const filterUpdateParamsSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().trim().min(1).max(160).optional(),
+    accountId: z.string().trim().min(1).max(256).nullable().optional(),
+    enabled: z.boolean().optional(),
+    match: filterMatchSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (params) =>
+      params.name !== undefined ||
+      params.accountId !== undefined ||
+      params.enabled !== undefined ||
+      params.match !== undefined,
+    { message: 'Provide at least one filter field to update.' },
+  )
+const filterDeleteParamsSchema = z.object({ id: z.string().uuid() }).strict()
+const filterApplyParamsSchema = z
+  .object({ id: z.string().uuid().optional() })
+  .strict()
+  .optional()
 
 function uiIntentPath(workspaceId: string) {
   return safePath(getMailAccountDataDir(workspaceId), 'ui-intent.json')
@@ -363,6 +482,70 @@ async function readUiIntent(workspaceId: string): Promise<MailUiIntent | null> {
 async function writeUiIntent(workspaceId: string, intent: MailUiIntent | null) {
   await ensureDir(getMailAccountDataDir(workspaceId))
   await writeJson(uiIntentPath(workspaceId), intent)
+}
+
+type ExistingFilterApplyResult = {
+  accountId: string
+  scanned: number
+  matched: number
+  archived: number
+  failed: number
+}
+
+/**
+ * Snapshot each Inbox before mutating it so pagination cannot skip messages
+ * as matching conversations are archived. New arrivals are covered by the
+ * inbound event filter immediately after the filter is stored.
+ */
+async function applyFilterToExistingInbox(
+  workspaceId: string,
+  filter: MailFilter,
+): Promise<ExistingFilterApplyResult[]> {
+  if (!filter.enabled) return []
+
+  const { accounts } = await getMailAccountsState(workspaceId)
+  const applicableAccounts = accounts.filter(
+    (account) => !filter.accountId || filter.accountId === account.accountId,
+  )
+
+  return Promise.all(
+    applicableAccounts.map((account) =>
+      runWithMailAccountContext(account, async () => {
+        const inbox = [] as MailMessageSummary[]
+        let pageToken: string | undefined
+        do {
+          const page = await listMessagesFresh(workspaceId, {
+            labelId: 'INBOX',
+            maxResults: 100,
+            ...(pageToken ? { pageToken } : {}),
+          })
+          inbox.push(...page.messages)
+          pageToken = page.nextPageToken
+        } while (pageToken)
+
+        const matches = inbox.filter(
+          (message) =>
+            message.labelIds.includes('INBOX') &&
+            matchesMailFilter(filter.match, message),
+        )
+        const outcomes = await Promise.allSettled(
+          matches.map((message) =>
+            applyMessageAction(workspaceId, message.id, 'archive'),
+          ),
+        )
+        const archived = outcomes.filter(
+          (outcome) => outcome.status === 'fulfilled',
+        ).length
+        return {
+          accountId: account.accountId,
+          scanned: inbox.length,
+          matched: matches.length,
+          archived,
+          failed: matches.length - archived,
+        }
+      }),
+    ),
+  )
 }
 
 async function queueUiIntent(
@@ -501,7 +684,8 @@ function numberQuery(value: string | undefined, fallback: number) {
 
 function rpcMessageSummary(message: MailMessageSummary) {
   return {
-    accountId: getMailAccountContext()?.accountId,
+    accountId: message.accountId ?? getMailAccountContext()?.accountId,
+    accountEmailAddress: message.accountEmailAddress,
     id: message.id,
     threadId: message.threadId,
     from: message.from,
@@ -526,13 +710,14 @@ function rpcMessageSummary(message: MailMessageSummary) {
 }
 
 function nativeMailMessage(message: Awaited<ReturnType<typeof getMessage>>) {
+  const accountId = getMailAccountContext()?.accountId
   const attachments = message.attachments.map((attachment) => ({
     filename: attachment.filename,
     mimeType: attachment.mimeType,
     sizeLabel: formatByteCount(attachment.size),
   }))
   return {
-    accountId: getMailAccountContext()?.accountId,
+    accountId,
     id: message.id,
     subjectDisplay: message.subject.trim() || '(No subject)',
     sender: senderName(message.from),
@@ -562,17 +747,23 @@ function nativeMailMessage(message: Awaited<ReturnType<typeof getMessage>>) {
         ? [{ text: 'Important', tone: 'warning', icon: 'arrow.up.circle' }]
         : []),
     ],
-    replyDestinations: [{ messageId: message.id }],
+    replyDestinations: [{ accountId, messageId: message.id }],
     archiveActions: message.labelIds.includes('INBOX')
-      ? [{ messageId: message.id }]
+      ? [{ accountId, messageId: message.id }]
       : [],
-    markReadActions: message.unread ? [{ messageId: message.id }] : [],
-    markUnreadActions: message.unread ? [] : [{ messageId: message.id }],
-    starActions: message.starred ? [] : [{ messageId: message.id }],
-    unstarActions: message.starred ? [{ messageId: message.id }] : [],
+    markReadActions: message.unread
+      ? [{ accountId, messageId: message.id }]
+      : [],
+    markUnreadActions: message.unread
+      ? []
+      : [{ accountId, messageId: message.id }],
+    starActions: message.starred ? [] : [{ accountId, messageId: message.id }],
+    unstarActions: message.starred
+      ? [{ accountId, messageId: message.id }]
+      : [],
     trashActions: message.labelIds.includes('TRASH')
       ? []
-      : [{ messageId: message.id }],
+      : [{ accountId, messageId: message.id }],
     bodyDisplay: boundedNativeText(
       cleanReadableMailText(
         message.bodyText || message.bodyHtmlText || message.snippet,
@@ -618,7 +809,7 @@ function errorDetails(error: unknown) {
   const candidate = error as Error & {
     code?: unknown
     status?: unknown
-    response?: unknown
+    response?: { status?: unknown }
     stack?: string
   }
   return {
@@ -626,7 +817,7 @@ function errorDetails(error: unknown) {
     message: error.message,
     code: candidate.code,
     status: candidate.status,
-    response: candidate.response,
+    responseStatus: candidate.response?.status,
     stack: candidate.stack,
   }
 }
@@ -645,12 +836,16 @@ function logGmailError(error: unknown, context: Record<string, unknown>) {
       ),
     )
   } catch {
-    console.error('[emails:gmail-error]', context, error)
+    console.error('[emails:gmail-error]', context, {
+      name: error instanceof Error ? error.name : 'UnknownError',
+      message: error instanceof Error ? error.message : 'Gmail request failed',
+    })
   }
 }
 
 function refreshProfileInBackground(workspaceId: string) {
   const scopeKey = mailAccountScopeKey(workspaceId)
+  const accountId = getMailAccountContext(workspaceId)?.accountId
   const existing = profileRefreshes.get(scopeKey)
   if (existing) return true
 
@@ -660,7 +855,16 @@ function refreshProfileInBackground(workspaceId: string) {
   }
 
   const refresh = getProfile(workspaceId)
-    .then((profile) => writeCachedProfile(workspaceId, profile))
+    .then(async (profile) => {
+      if (accountId) {
+        const accountStillConnected = await resolveMailAccount(
+          workspaceId,
+          accountId,
+        ).catch(() => null)
+        if (!accountStillConnected) return
+      }
+      await writeCachedProfile(workspaceId, profile)
+    })
     .catch((error) => {
       if (isAuthError(error)) return
       console.warn('Gmail profile refresh failed:', error)
@@ -693,6 +897,21 @@ function gmailErrorResponse(
     return {
       body: { error: 'Gmail authorization expired', authenticated: false },
       status: 401 as const,
+    }
+  }
+
+  const typedError = error as { status?: unknown; code?: unknown }
+  if (
+    (typedError.code === 'unified_cursor_expired' &&
+      typedError.status === 409) ||
+    (typedError.code === 'unified_cursor_mismatch' && typedError.status === 400)
+  ) {
+    return {
+      body: {
+        error: error instanceof Error ? error.message : 'Invalid mail cursor',
+        code: typedError.code,
+      },
+      status: typedError.status === 409 ? (409 as const) : (400 as const),
     }
   }
 
@@ -785,14 +1004,14 @@ app.get('/api/moldable/today', async (c) => {
   let resume: unknown = null
 
   try {
-    if (!(await isAuthenticated(workspaceId))) {
+    if ((await getMailAccountsState(workspaceId)).accounts.length === 0) {
       return c.json({ items, resume, generatedAt })
     }
 
     // TIMELY: surface only the messages Gmail itself flagged as important AND
     // still unread — the genuinely actionable subset, not the raw unread pile.
     // Silent when there's nothing important waiting.
-    const important = await listMessages(workspaceId, {
+    const important = await listUnifiedMessages(workspaceId, {
       labelId: 'INBOX',
       query: 'is:important is:unread',
       maxResults: 5,
@@ -825,8 +1044,10 @@ app.get('/api/moldable/today', async (c) => {
 
     // RESUME: an unfinished draft left untouched for over an hour. Lead with the
     // thing being written, not a "Finish your draft" prefix.
-    const drafts = await listGmailDrafts(workspaceId).catch(() => [])
-    const staleDraft = drafts.find(
+    const draftResult = await listUnifiedDrafts(workspaceId).catch(() => ({
+      drafts: [],
+    }))
+    const staleDraft = draftResult.drafts.find(
       (draft) => Date.now() - draft.updatedAt > 60 * 60 * 1000,
     )
     if (staleDraft) {
@@ -854,8 +1075,10 @@ app.get('/api/moldable/today', async (c) => {
 
 app.get('/api/moldable/commands', async (c) => {
   const draftCount = (
-    await listGmailDrafts(getWorkspaceId(c.req.raw)).catch(() => [])
-  ).length
+    await listUnifiedDrafts(getWorkspaceId(c.req.raw)).catch(() => ({
+      drafts: [],
+    }))
+  ).drafts.length
 
   return c.json(
     {
@@ -955,6 +1178,7 @@ app.get('/api/auth/callback', async (c) => {
 
   try {
     const { account } = await saveTokens(code, state)
+    unifiedMailbox.clearWorkspace(account.workspaceId)
     startMailAccountBackgroundServices(account)
     return c.html(authSuccessHtml(account.accountId))
   } catch (error) {
@@ -974,9 +1198,18 @@ app.post('/api/auth/logout', async (c) => {
     workspaceId,
     c.req.query('accountId'),
   )
-  const result = await clearTokens(workspaceId, account.accountId)
-  await writeCachedProfile(workspaceId, null)
-  return c.json({ success: true, ...result })
+  disconnectMailAccountBackgroundServices(account)
+  try {
+    const result = await clearTokens(workspaceId, account.accountId)
+    unifiedMailbox.clearWorkspace(workspaceId)
+    return c.json({ success: true, ...result })
+  } catch (error) {
+    const accountStillRegistered = (
+      await getMailAccountsState(workspaceId).catch(() => ({ accounts: [] }))
+    ).accounts.some((candidate) => candidate.accountId === account.accountId)
+    if (accountStillRegistered) resumeMailAccountBackgroundServices(account)
+    throw error
+  }
 })
 
 app.get('/api/accounts', async (c) => {
@@ -1009,14 +1242,44 @@ app.get('/api/status', async (c) => {
 
   try {
     const state = await getMailAccountsState(workspaceId)
-    const account = state.accounts.find(
-      (candidate) => candidate.accountId === state.activeAccountId,
+    const authentication = await Promise.all(
+      state.accounts.map(async (candidate) => {
+        try {
+          return {
+            account: candidate,
+            authenticated: await isAuthenticated(
+              workspaceId,
+              candidate.accountId,
+            ),
+          }
+        } catch (error) {
+          console.warn(
+            `Failed to check Gmail credential for ${candidate.emailAddress}:`,
+            error instanceof Error ? error.message : 'Unknown error',
+          )
+          return { account: candidate, authenticated: false }
+        }
+      }),
     )
-    const accounts = state.accounts.map(({ accountId, emailAddress }) => ({
-      id: accountId,
-      emailAddress,
-    }))
-    if (!account || !(await isAuthenticated(workspaceId, account.accountId))) {
+    let account = authentication.find(
+      (candidate) =>
+        candidate.account.accountId === state.activeAccountId &&
+        candidate.authenticated,
+    )?.account
+    account ??= authentication.find(
+      (candidate) => candidate.authenticated,
+    )?.account
+    if (account && account.accountId !== state.activeAccountId) {
+      account = await setActiveMailAccount(workspaceId, account.accountId)
+    }
+    const accounts = authentication.map(
+      ({ account: candidate, authenticated }) => ({
+        id: candidate.accountId,
+        emailAddress: candidate.emailAddress,
+        authenticated,
+      }),
+    )
+    if (!account) {
       return c.json({
         authenticated: false,
         profile: null,
@@ -1087,15 +1350,33 @@ app.post('/api/search-query', async (c) => {
 })
 
 app.get('/api/messages', async (c) => {
+  const workspaceId = getWorkspaceId(c.req.raw)
+  const options = {
+    labelId: c.req.query('labelId') ?? 'INBOX',
+    query: c.req.query('q') ?? undefined,
+    pageToken: c.req.query('pageToken') ?? undefined,
+    maxResults: numberQuery(c.req.query('maxResults'), 20),
+  }
+
   try {
-    return c.json(
-      await listMessages(getWorkspaceId(c.req.raw), {
-        labelId: c.req.query('labelId') ?? 'INBOX',
-        query: c.req.query('q') ?? undefined,
-        pageToken: c.req.query('pageToken') ?? undefined,
-        maxResults: numberQuery(c.req.query('maxResults'), 20),
-      }),
+    if (c.req.query('scope') === 'all') {
+      return c.json(await listUnifiedMessages(workspaceId, options))
+    }
+
+    const account = await resolveMailAccount(
+      workspaceId,
+      c.req.query('accountId'),
     )
+    const result = await runWithMailAccountContext(account, () =>
+      listMessages(workspaceId, options),
+    )
+    return c.json({
+      ...result,
+      messages: result.messages.map((message) =>
+        tagMessageForAccount(account, message),
+      ),
+      scope: 'account' as const,
+    })
   } catch (error) {
     const response = gmailErrorResponse(error)
     return c.json(response.body, response.status)
@@ -1104,8 +1385,18 @@ app.get('/api/messages', async (c) => {
 
 app.get('/api/messages/:id', async (c) => {
   try {
+    const workspaceId = getWorkspaceId(c.req.raw)
+    const account = await resolveMailAccount(
+      workspaceId,
+      c.req.query('accountId'),
+    )
     return c.json({
-      message: await getMessage(getWorkspaceId(c.req.raw), c.req.param('id')),
+      message: tagMessageDetailForAccount(
+        account,
+        await runWithMailAccountContext(account, () =>
+          getMessage(workspaceId, c.req.param('id')),
+        ),
+      ),
     })
   } catch (error) {
     const response = gmailErrorResponse(error)
@@ -1115,8 +1406,18 @@ app.get('/api/messages/:id', async (c) => {
 
 app.get('/api/threads/:id', async (c) => {
   try {
+    const workspaceId = getWorkspaceId(c.req.raw)
+    const account = await resolveMailAccount(
+      workspaceId,
+      c.req.query('accountId'),
+    )
     return c.json({
-      thread: await getThread(getWorkspaceId(c.req.raw), c.req.param('id')),
+      thread: tagThreadForAccount(
+        account,
+        await runWithMailAccountContext(account, () =>
+          getThread(workspaceId, c.req.param('id')),
+        ),
+      ),
     })
   } catch (error) {
     const response = gmailErrorResponse(error)
@@ -1169,8 +1470,24 @@ app.get('/api/contacts', async (c) => {
 
 app.get('/api/drafts', async (c) => {
   try {
+    const workspaceId = getWorkspaceId(c.req.raw)
+    if (c.req.query('scope') === 'all') {
+      return c.json(await listUnifiedDrafts(workspaceId))
+    }
+
+    const account = await resolveMailAccount(
+      workspaceId,
+      c.req.query('accountId'),
+    )
+    const drafts = await runWithMailAccountContext(account, () =>
+      listGmailDrafts(workspaceId),
+    )
     return c.json({
-      drafts: await listGmailDrafts(getWorkspaceId(c.req.raw)),
+      scope: 'account',
+      drafts: drafts.map((draft) => ({
+        ...draft,
+        composer: { ...draft.composer, accountId: account.accountId },
+      })),
     })
   } catch (error) {
     const response = gmailErrorResponse(error)
@@ -1179,6 +1496,26 @@ app.get('/api/drafts', async (c) => {
 })
 
 app.get('/api/moldable/ui-intent', async (c) => {
+  if (c.req.query('scope') === 'all') {
+    const workspaceId = getWorkspaceId(c.req.raw)
+    const state = await getMailAccountsState(workspaceId)
+    const intents = await Promise.all(
+      state.accounts.map(async (account) => {
+        const intent = await runWithMailAccountContext(account, () =>
+          readUiIntent(workspaceId),
+        )
+        return intent ? { ...intent, accountId: account.accountId } : null
+      }),
+    )
+    return c.json(
+      intents
+        .filter((intent): intent is NonNullable<typeof intent> => !!intent)
+        .sort(
+          (left, right) =>
+            Date.parse(right.createdAt) - Date.parse(left.createdAt),
+        )[0] ?? null,
+    )
+  }
   return c.json(await readUiIntent(getWorkspaceId(c.req.raw)))
 })
 
@@ -1196,8 +1533,19 @@ app.delete('/api/moldable/ui-intent', async (c) => {
 app.post('/api/drafts', async (c) => {
   try {
     const composer = draftComposerSchema.parse(await c.req.json())
+    const workspaceId = getWorkspaceId(c.req.raw)
+    const account = await resolveMailAccount(
+      workspaceId,
+      c.req.query('accountId') ?? composer.accountId,
+    )
+    const draft = await runWithMailAccountContext(account, () =>
+      saveGmailDraft(workspaceId, composer),
+    )
     return c.json({
-      draft: await saveGmailDraft(getWorkspaceId(c.req.raw), composer),
+      draft: {
+        ...draft,
+        composer: { ...draft.composer, accountId: account.accountId },
+      },
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -1227,6 +1575,7 @@ app.post('/api/messages/:id/actions', async (c) => {
       body.action,
       { until: body.until },
     )
+    unifiedMailbox.clearWorkspace(getWorkspaceId(c.req.raw))
     return c.json({ ok: true })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -1244,6 +1593,7 @@ app.post('/api/messages/:id/actions', async (c) => {
 app.post('/api/messages/:id/unsubscribe-archive', async (c) => {
   try {
     await unsubscribeAndArchive(getWorkspaceId(c.req.raw), c.req.param('id'))
+    unifiedMailbox.clearWorkspace(getWorkspaceId(c.req.raw))
     return c.json({ ok: true })
   } catch (error) {
     const response = gmailErrorResponse(error, {
@@ -1275,6 +1625,7 @@ app.post('/api/messages/:id/labels', async (c) => {
       c.req.param('id'),
       body,
     )
+    unifiedMailbox.clearWorkspace(getWorkspaceId(c.req.raw))
     return c.json({ ok: true })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -1304,6 +1655,8 @@ app.post('/api/send', async (c) => {
           html: body.html,
         })
       : await sendMessage(workspaceId, body)
+
+    unifiedMailbox.clearWorkspace(workspaceId)
 
     return c.json({ ok: true, ...result })
   } catch (error) {
@@ -1353,6 +1706,130 @@ app.post('/api/moldable/rpc', async (c) => {
           },
         },
       })
+    }
+
+    if (body.method === 'mail.filters.list') {
+      const params = filterListParamsSchema.parse(originalParams)
+      const filters = await listMailFilters(workspaceId)
+      return c.json({
+        ok: true,
+        result: {
+          filters: params?.accountId
+            ? filters.filter(
+                (filter) =>
+                  !filter.accountId || filter.accountId === params.accountId,
+              )
+            : filters,
+        },
+      })
+    }
+
+    if (body.method === 'mail.filters.create') {
+      const params = filterCreateParamsSchema.parse(originalParams)
+      if (params.accountId) {
+        const state = await getMailAccountsState(workspaceId)
+        if (
+          !state.accounts.some(
+            (account) => account.accountId === params.accountId,
+          )
+        ) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['accountId'],
+              message:
+                'The requested Mail account is not connected in this workspace.',
+            },
+          ])
+        }
+      }
+      const filter = await createMailFilter(
+        workspaceId,
+        params satisfies MailFilterInput,
+      )
+      const existingInbox =
+        params.applyExisting === false
+          ? []
+          : await applyFilterToExistingInbox(workspaceId, filter)
+      unifiedMailbox.clearWorkspace(workspaceId)
+      return c.json({ ok: true, result: { filter, existingInbox } })
+    }
+
+    if (body.method === 'mail.filters.apply') {
+      const params = filterApplyParamsSchema.parse(originalParams)
+      const filters = await listMailFilters(workspaceId)
+      const selected = params?.id
+        ? filters.filter((filter) => filter.id === params.id)
+        : filters
+      if (params?.id && selected.length === 0) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'not_found', message: 'Mail filter was not found.' },
+          },
+          404,
+        )
+      }
+      const existingInbox = await Promise.all(
+        selected.map(async (filter) => ({
+          filterId: filter.id,
+          accounts: await applyFilterToExistingInbox(workspaceId, filter),
+        })),
+      )
+      unifiedMailbox.clearWorkspace(workspaceId)
+      return c.json({ ok: true, result: { existingInbox } })
+    }
+
+    if (body.method === 'mail.filters.update') {
+      const params = filterUpdateParamsSchema.parse(originalParams)
+      if (params.accountId) {
+        const state = await getMailAccountsState(workspaceId)
+        if (
+          !state.accounts.some(
+            (account) => account.accountId === params.accountId,
+          )
+        ) {
+          throw new z.ZodError([
+            {
+              code: 'custom',
+              path: ['accountId'],
+              message:
+                'The requested Mail account is not connected in this workspace.',
+            },
+          ])
+        }
+      }
+      const filter = await updateMailFilter(workspaceId, params.id, {
+        name: params.name,
+        accountId: params.accountId,
+        enabled: params.enabled,
+        match: params.match,
+      })
+      if (!filter) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'not_found', message: 'Mail filter was not found.' },
+          },
+          404,
+        )
+      }
+      return c.json({ ok: true, result: { filter } })
+    }
+
+    if (body.method === 'mail.filters.delete') {
+      const params = filterDeleteParamsSchema.parse(originalParams)
+      const deleted = await deleteMailFilter(workspaceId, params.id)
+      if (!deleted) {
+        return c.json(
+          {
+            ok: false,
+            error: { code: 'not_found', message: 'Mail filter was not found.' },
+          },
+          404,
+        )
+      }
+      return c.json({ ok: true, result: { deleted: true } })
     }
 
     if (body.method === 'mail.status') {
@@ -1405,6 +1882,60 @@ app.post('/api/moldable/rpc', async (c) => {
       throw error
     })
     enterMailAccountContext(account)
+    const useUnifiedRpcScope =
+      !requestedAccountId &&
+      (await getMailAccountsState(workspaceId)).accounts.length > 1
+    const listMessagesForRpc = async (options: UnifiedMailboxListOptions) => {
+      if (useUnifiedRpcScope) {
+        return listUnifiedMessages(workspaceId, options)
+      }
+      const result = await listMessages(workspaceId, options)
+      return {
+        ...result,
+        scope: 'account' as const,
+        accountErrors: undefined,
+        messages: result.messages.map((message) =>
+          tagMessageForAccount(account, message),
+        ),
+      }
+    }
+    const readCachedMessagesForRpc = async () => {
+      if (useUnifiedRpcScope) return readUnifiedCachedMessages(workspaceId)
+      return (await readCachedMessages(workspaceId)).map((message) =>
+        tagMessageForAccount(account, message),
+      )
+    }
+    const listDraftsForRpc = async () => {
+      if (useUnifiedRpcScope) return listUnifiedDrafts(workspaceId)
+      return {
+        scope: 'account' as const,
+        accountErrors: undefined,
+        drafts: (await listGmailDrafts(workspaceId)).map((draft) => ({
+          ...draft,
+          composer: { ...draft.composer, accountId: account.accountId },
+        })),
+      }
+    }
+
+    if (body.method === 'mail.proactive.status') {
+      emptyParamsSchema.parse(body.params)
+      return c.json({
+        ok: true,
+        result: await getGmailEventSyncStatus(account),
+      })
+    }
+
+    if (body.method === 'mail.proactive.sync') {
+      emptyParamsSchema.parse(body.params)
+      await syncGmailEventAccountNow(account)
+      return c.json({
+        ok: true,
+        result: {
+          synced: true,
+          ...(await getGmailEventSyncStatus(account)),
+        },
+      })
+    }
 
     if (body.method === 'mail.ui.describe') {
       emptyParamsSchema.parse(body.params)
@@ -1460,7 +1991,24 @@ app.post('/api/moldable/rpc', async (c) => {
       const params = archiveMessageParamsSchema.parse(body.params)
       await getMessage(workspaceId, params.messageId)
       await applyMessageAction(workspaceId, params.messageId, 'archive')
+      unifiedMailbox.clearWorkspace(workspaceId)
       return c.json({ ok: true, result: { ok: true } })
+    }
+
+    if (body.method === 'mail.messages.spam') {
+      const params = openMessageParamsSchema.parse(body.params)
+      await getMessage(workspaceId, params.messageId)
+      await applyMessageAction(workspaceId, params.messageId, 'spam')
+      unifiedMailbox.clearWorkspace(workspaceId)
+      return c.json({ ok: true, result: { ok: true } })
+    }
+
+    if (body.method === 'mail.messages.unsubscribe') {
+      const params = unsubscribeMessageParamsSchema.parse(body.params)
+      await getMessage(workspaceId, params.messageId)
+      await unsubscribeAndArchive(workspaceId, params.messageId)
+      unifiedMailbox.clearWorkspace(workspaceId)
+      return c.json({ ok: true, result: { ok: true, archived: true } })
     }
 
     const nativeMessageActions = {
@@ -1478,6 +2026,7 @@ app.post('/api/moldable/rpc', async (c) => {
         params.messageId,
         nativeMessageActions[body.method as keyof typeof nativeMessageActions],
       )
+      unifiedMailbox.clearWorkspace(workspaceId)
       return c.json({ ok: true, result: { ok: true } })
     }
 
@@ -1492,6 +2041,7 @@ app.post('/api/moldable/rpc', async (c) => {
         body: params.body ?? '',
         threadId: params.threadId,
       })
+      unifiedMailbox.clearWorkspace(workspaceId)
       return c.json({ ok: true, result: { draft, sent: false } })
     }
 
@@ -1501,6 +2051,7 @@ app.post('/api/moldable/rpc', async (c) => {
         .strict()
         .parse(body.params)
       await deleteGmailDraft(workspaceId, params.draftId)
+      unifiedMailbox.clearWorkspace(workspaceId)
       return c.json({ ok: true, result: { ok: true } })
     }
 
@@ -1511,6 +2062,7 @@ app.post('/api/moldable/rpc', async (c) => {
         params,
         body.method === 'mail.replyAll',
       )
+      unifiedMailbox.clearWorkspace(workspaceId)
       return c.json({
         ok: true,
         result: { ...result, accountId: account.accountId },
@@ -1520,6 +2072,7 @@ app.post('/api/moldable/rpc', async (c) => {
     if (body.method === 'mail.forward') {
       const params = forwardParamsSchema.parse(body.params)
       const result = await forwardMessage(workspaceId, params)
+      unifiedMailbox.clearWorkspace(workspaceId)
       return c.json({
         ok: true,
         result: { ...result, accountId: account.accountId },
@@ -1556,7 +2109,7 @@ app.post('/api/moldable/rpc', async (c) => {
     if (body.method === 'mail.triage') {
       const params = triageSummaryParamsSchema.parse(body.params)
       const query = params?.query?.trim() || 'is:unread'
-      const result = await listMessages(workspaceId, {
+      const result = await listMessagesForRpc({
         labelId: 'INBOX',
         query,
         maxResults: params?.maxResults ?? 20,
@@ -1564,10 +2117,14 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: {
-          accountId: account.accountId,
+          accountId: useUnifiedRpcScope ? null : account.accountId,
+          scope: useUnifiedRpcScope ? 'unified' : 'account',
           query,
           resultSizeEstimate: result.resultSizeEstimate,
+          accountErrors: result.accountErrors,
           messages: result.messages.map((message) => ({
+            accountId: message.accountId,
+            accountEmailAddress: message.accountEmailAddress,
             id: message.id,
             from: message.from,
             subject: message.subject,
@@ -1593,6 +2150,7 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (body.method === 'mail.messages.send' || body.method === 'mail.send') {
       const params = nativeSendParamsSchema.parse(body.params)
+      assertAllowedRecipientEnvelope(params)
       let result
       if (params.draftId) {
         const draft = await saveGmailDraft(workspaceId, {
@@ -1605,6 +2163,7 @@ app.post('/api/moldable/rpc', async (c) => {
           body: params.body ?? '',
           html: params.html,
           threadId: params.threadId,
+          allowedRecipients: params.allowedRecipients,
         })
         result = await sendGmailDraft(workspaceId, draft.id)
       } else {
@@ -1617,8 +2176,10 @@ app.post('/api/moldable/rpc', async (c) => {
           body: params.body ?? '',
           html: params.html,
           threadId: params.threadId,
+          allowedRecipients: params.allowedRecipients,
         })
       }
+      unifiedMailbox.clearWorkspace(workspaceId)
       return c.json({
         ok: true,
         result: { ...result, sent: true, accountId: account.accountId },
@@ -1646,7 +2207,7 @@ app.post('/api/moldable/rpc', async (c) => {
           },
         ])
       }
-      const cached = (await readCachedMessages(workspaceId))
+      const cached = (await readCachedMessagesForRpc())
         .filter((message) => message.labelIds.includes('INBOX'))
         .sort((a, b) => b.internalDate - a.internalDate)
       return c.json({
@@ -1666,10 +2227,11 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (body.method === 'mail.native.mailboxes') {
       emptyParamsSchema.parse(body.params)
-      const [cached, drafts] = await Promise.all([
-        readCachedMessages(workspaceId),
-        listGmailDrafts(workspaceId).catch(() => []),
+      const [cached, draftResult] = await Promise.all([
+        readCachedMessagesForRpc(),
+        listDraftsForRpc(),
       ])
+      const drafts = draftResult.drafts
       const countFor = (mailbox: (typeof NATIVE_MAILBOXES)[number]) => {
         if (mailbox.id === 'drafts') return drafts.length
         if (mailbox.id === 'all') return cached.length
@@ -1691,7 +2253,11 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: {
-          connected: await isAuthenticated(workspaceId),
+          connected: useUnifiedRpcScope
+            ? (await getMailAccountsState(workspaceId)).accounts.length > 0
+            : await isAuthenticated(workspaceId),
+          scope: useUnifiedRpcScope ? 'unified' : 'account',
+          accountErrors: draftResult.accountErrors,
           mailboxes,
           triageMailboxes: mailboxes.filter((mailbox) =>
             ['inbox', 'unread'].includes(mailbox.id),
@@ -1715,9 +2281,12 @@ app.post('/api/moldable/rpc', async (c) => {
         return c.json({
           ok: true,
           result: {
+            accountId: account.accountId,
             heading: 'Edit draft',
-            draft: draft.composer,
-            deleteActions: [{ draftId: draft.id }],
+            draft: { ...draft.composer, accountId: account.accountId },
+            deleteActions: [
+              { draftId: draft.id, accountId: account.accountId },
+            ],
           },
         })
       }
@@ -1725,8 +2294,10 @@ app.post('/api/moldable/rpc', async (c) => {
         return c.json({
           ok: true,
           result: {
+            accountId: account.accountId,
             heading: 'New message',
             draft: {
+              accountId: account.accountId,
               to: '',
               cc: '',
               bcc: '',
@@ -1742,8 +2313,10 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: {
+          accountId: account.accountId,
           heading: `Reply to ${senderName(message.from)}`,
           draft: {
+            accountId: account.accountId,
             to: senderAddress(message.from),
             cc: '',
             bcc: '',
@@ -1760,13 +2333,17 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (body.method === 'mail.native.drafts') {
       emptyParamsSchema.parse(body.params)
-      const drafts = await listGmailDrafts(workspaceId)
+      const draftResult = await listDraftsForRpc()
+      const drafts = draftResult.drafts
       return c.json({
         ok: true,
         result: {
           title: 'Drafts',
+          scope: draftResult.scope,
+          accountErrors: draftResult.accountErrors,
           subtitle: `${drafts.length} ${drafts.length === 1 ? 'draft' : 'drafts'}`,
           drafts: drafts.map((draft) => ({
+            accountId: draft.composer.accountId,
             id: draft.id,
             recipient: draft.composer.to.trim() || 'No recipient',
             subjectDisplay: draft.composer.subject.trim() || '(No subject)',
@@ -1798,13 +2375,20 @@ app.post('/api/moldable/rpc', async (c) => {
         body.method === 'mail.messages.unread'
           ? ['is:unread', params?.query].filter(Boolean).join(' ')
           : params?.query
-      const result = await listMessages(workspaceId, {
+      const result = await listMessagesForRpc({
         labelId: params?.labelId ?? 'INBOX',
         query,
         maxResults: params?.maxResults ?? 10,
       })
 
-      return c.json({ ok: true, result: result.messages })
+      return c.json({
+        ok: true,
+        result: {
+          messages: result.messages,
+          scope: result.scope,
+          accountErrors: result.accountErrors,
+        },
+      })
     }
 
     if (body.method === 'mail.native.messages') {
@@ -1818,7 +2402,7 @@ app.post('/api/moldable/rpc', async (c) => {
             ? params.query
             : undefined
       try {
-        const result = await listMessages(workspaceId, {
+        const result = await listMessagesForRpc({
           labelId: mailbox?.labelId,
           query,
           maxResults: params.maxResults ?? 30,
@@ -1828,6 +2412,8 @@ app.post('/api/moldable/rpc', async (c) => {
           ok: true,
           result: {
             connected: true,
+            scope: result.scope,
+            accountErrors: result.accountErrors,
             messages,
             title: params.view === 'search' ? 'Search results' : mailbox?.title,
             subtitle: `${messages.length} ${messages.length === 1 ? 'message' : 'messages'}${params.view === 'search' ? ` for “${params.query}”` : ''}`,
@@ -1884,7 +2470,7 @@ app.post('/api/moldable/rpc', async (c) => {
       body.method === 'mail.messages.inbox'
     ) {
       const params = messageListParamsSchema.parse(body.params)
-      const result = await listMessages(workspaceId, {
+      const result = await listMessagesForRpc({
         labelId:
           body.method === 'mail.messages.inbox'
             ? 'INBOX'
@@ -1897,6 +2483,8 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({
         ok: true,
         result: {
+          scope: result.scope,
+          accountErrors: result.accountErrors,
           messages: params?.includeBodies
             ? result.messages
             : result.messages.map(rpcMessageSummary),

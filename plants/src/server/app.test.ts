@@ -1,7 +1,7 @@
 import type { Plant } from '../lib/types'
 import { app } from './app'
 import { projectNativeDetail } from './native-ui-api'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -956,88 +956,18 @@ describe('Plants drive contract', () => {
 })
 
 describe('Plants NativeUI package boundary', () => {
-  it('contains only UI templates and delegates all records to plants.native APIs', async () => {
-    const raw = await readFile(
-      new URL('../../native-ui.json', import.meta.url),
-      'utf8',
-    )
-    const packageValue = JSON.parse(raw) as {
-      routes: Array<{
-        query?: { method: string }
-        initialData?: unknown
-      }>
-      actions: Array<{
-        method: string
-        risk: string
-        confirmation?: { title: string; message: string; confirmLabel?: string }
-      }>
-    }
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
     const manifest = JSON.parse(
       await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
     ) as {
-      appApi: {
-        capabilities: Array<{
-          scopes: Array<{ id: string; surfaces?: string[] }>
-        }>
-      }
+      nativeUI?: string
+      mobile?: { type: string }
     }
-
-    expect(raw).not.toMatch(/(?:^|["'])assets\//)
-    expect(raw).not.toContain('/Users/')
-    expect(raw).not.toMatch(
-      /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i,
-    )
-    expect(
-      JSON.stringify(packageValue.routes.map((route) => route.initialData)),
-    ).not.toMatch(/(?:^|["'])assets\//)
-    expect(
-      packageValue.routes.every(
-        (route) =>
-          route.query === undefined ||
-          route.query.method === 'plants.native.read',
-      ),
-    ).toBe(true)
-    const expectedRisks = new Map([
-      ['plants.native.mutate', 'low'],
-      ['plants.native.acquire', 'important'],
-      ['plants.native.generateCare', 'important'],
-      ['plants.native.create', 'important'],
-      ['plants.native.update', 'important'],
-      ['plants.native.snooze', 'important'],
-      ['plants.native.setHero', 'low'],
-      ['plants.native.confirmIdentification', 'important'],
-      ['plants.native.delete', 'destructive'],
-    ])
-    expect(
-      packageValue.actions.every(
-        (action) => expectedRisks.get(action.method) === action.risk,
-      ),
-    ).toBe(true)
-    expect(
-      packageValue.actions.find(
-        (action) => action.method === 'plants.native.delete',
-      )?.confirmation,
-    ).toEqual(
-      expect.objectContaining({
-        title: 'Delete this plant?',
-        confirmLabel: 'Delete',
-      }),
-    )
-    const scopes = new Map(
-      manifest.appApi.capabilities
-        .flatMap((capability) => capability.scopes)
-        .map((scope) => [scope.id, scope]),
-    )
-    const methods = new Set([
-      ...packageValue.routes.flatMap((route) =>
-        route.query ? [route.query.method] : [],
-      ),
-      ...packageValue.actions.map((action) => action.method),
-    ])
-    for (const method of methods) {
-      expect(scopes.get(method)?.surfaces).toEqual(
-        expect.arrayContaining(['voice', 'nativeUI']),
-      )
-    }
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

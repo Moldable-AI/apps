@@ -140,31 +140,11 @@ const nativeConversion = (await nativeConversionResponse.json()) as {
 }
 assert.match(nativeConversion.result.formatted, /mi$/)
 
-const [nativePackageText, manifestText] = await Promise.all([
-  fs.readFile(path.join(process.cwd(), 'native-ui.json'), 'utf8'),
-  fs.readFile(path.join(process.cwd(), 'moldable.json'), 'utf8'),
-])
-const nativePackage = JSON.parse(nativePackageText) as {
-  actions: Array<{ id: string; method: string; risk: string }>
-}
-const manifest = JSON.parse(manifestText) as {
-  appApi: {
-    capabilities: Array<{
-      scopes: Array<{ id: string; risk: string }>
-    }>
-  }
-}
-const authoritativeRisks = new Map(
-  manifest.appApi.capabilities.flatMap((capability) =>
-    capability.scopes.map((scope) => [scope.id, scope.risk] as const),
-  ),
-)
-for (const action of nativePackage.actions) {
-  assert.equal(
-    action.risk,
-    authoritativeRisks.get(action.method),
-    `${action.id} must match ${action.method} risk`,
-  )
-}
+const manifest = JSON.parse(
+  await fs.readFile(path.join(process.cwd(), 'moldable.json'), 'utf8'),
+) as { nativeUI?: string; mobile?: { type: string } }
+assert.equal(manifest.nativeUI, undefined)
+assert.equal(manifest.mobile?.type, 'mobile-web')
+await assert.rejects(fs.access(path.join(process.cwd(), 'native-ui.json')))
 
 console.log('calculator tests passed')

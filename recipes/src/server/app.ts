@@ -83,6 +83,42 @@ const rpcRequestSchema = z.object({
 })
 
 const nonEmptyStringSchema = z.string().trim().min(1)
+const calendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const [year, month, day] = value.split('-').map(Number)
+    const parsed = new Date(Date.UTC(year!, month! - 1, day!))
+    return (
+      parsed.getUTCFullYear() === year &&
+      parsed.getUTCMonth() === month! - 1 &&
+      parsed.getUTCDate() === day
+    )
+  }, 'Expected a real ISO calendar date (YYYY-MM-DD).')
+
+function montrealCalendarDate(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Toronto',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const values = Object.fromEntries(
+    parts
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, part.value]),
+  )
+  return `${values.year}-${values.month}-${values.day}`
+}
+
+function montrealWeekStart(now = new Date()): string {
+  const today = montrealCalendarDate(now)
+  const [year, month, day] = today.split('-').map(Number)
+  const date = new Date(Date.UTC(year!, month! - 1, day!))
+  const weekday = date.getUTCDay()
+  date.setUTCDate(date.getUTCDate() - (weekday === 0 ? 6 : weekday - 1))
+  return date.toISOString().slice(0, 10)
+}
 
 const recipesListParamsSchema = z
   .object({
@@ -120,6 +156,17 @@ const recipeUpdateParamsSchema = recipeCreateParamsSchema.partial().extend({
   isDeleted: z.boolean().optional(),
 })
 
+const recipePlanParamsSchema = z.object({
+  id: nonEmptyStringSchema,
+  planned: z.boolean(),
+  weekStart: calendarDateSchema.optional(),
+})
+
+const recipeCookParamsSchema = z.object({
+  id: nonEmptyStringSchema,
+  date: calendarDateSchema.optional(),
+})
+
 const savedRecipeSchema = z.object({
   id: nonEmptyStringSchema,
   title: nonEmptyStringSchema,
@@ -136,6 +183,8 @@ const savedRecipeSchema = z.object({
   tags: z.array(z.string()).optional(),
   isFavorite: z.boolean(),
   isDeleted: z.boolean(),
+  plannedForWeek: calendarDateSchema.optional(),
+  cookedOn: z.array(calendarDateSchema).max(100).optional(),
   createdAt: nonEmptyStringSchema,
   updatedAt: nonEmptyStringSchema,
 }) satisfies z.ZodType<Recipe>
@@ -1156,6 +1205,66 @@ app.post('/api/moldable/rpc', async (c) => {
 
       await saveRecipes([recipe, ...recipes], workspaceId)
       return c.json({ ok: true, result: recipe })
+    }
+
+    if (body.method === 'recipes.plan') {
+      const params = recipePlanParamsSchema.parse(body.params)
+      const index = recipes.findIndex(
+        (item) => item.id === params.id && !item.isDeleted,
+      )
+      if (index === -1) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'recipe_not_found',
+              message: `Recipe ${params.id} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const existing = recipes[index]!
+      recipes[index] = {
+        ...existing,
+        ...(params.planned
+          ? { plannedForWeek: params.weekStart ?? montrealWeekStart() }
+          : { plannedForWeek: undefined }),
+        updatedAt: new Date().toISOString(),
+      }
+      await saveRecipes(recipes, workspaceId)
+      return c.json({ ok: true, result: recipes[index] })
+    }
+
+    if (body.method === 'recipes.cook') {
+      const params = recipeCookParamsSchema.parse(body.params)
+      const index = recipes.findIndex(
+        (item) => item.id === params.id && !item.isDeleted,
+      )
+      if (index === -1) {
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'recipe_not_found',
+              message: `Recipe ${params.id} was not found.`,
+            },
+          },
+          404,
+        )
+      }
+      const cookedDate = params.date ?? montrealCalendarDate()
+      const existing = recipes[index]!
+      const cookedOn = [
+        ...new Set([...(existing.cookedOn ?? []), cookedDate]),
+      ].sort((a, b) => b.localeCompare(a))
+      recipes[index] = {
+        ...existing,
+        cookedOn,
+        updatedAt: new Date().toISOString(),
+      }
+      await saveRecipes(recipes, workspaceId)
+      return c.json({ ok: true, result: recipes[index] })
     }
 
     if (

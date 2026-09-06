@@ -62,7 +62,7 @@ async function startReader() {
           >
             <WorkspaceProvider>
               <QueryProvider>
-                <AppShell title="Reader">
+                <AppShell nativeMaterial={{ background: true }} title="Reader">
                   <AppFrameContent scrollable={false} chatSafe={false}>
                     <App />
                   </AppFrameContent>

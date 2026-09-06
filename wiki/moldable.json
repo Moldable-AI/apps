@@ -1,9 +1,12 @@
 {
   "name": "Wiki",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "runtime": "vite_hono",
   "window": {
-    "titlebar": "app"
+    "titlebar": "app",
+    "nativeMaterial": {
+      "background": true
+    }
   },
   "visibility": "public",
   "description": "Create, edit, and organize a Markdown knowledge base.",
@@ -11,7 +14,6 @@
   "license": "MIT",
   "icon": "📚",
   "iconPath": "public/icon.png",
-  "nativeUI": "native-ui.json",
   "mobile": {
     "type": "mobile-web",
     "path": "dist-mobile"
@@ -19,8 +21,8 @@
   "category": "reference",
   "tags": ["markdown", "notes", "wiki", "knowledge-base"],
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.55",
-    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/editor": "^0.1.57",
+    "@moldable-ai/ui": "^0.2.59",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {

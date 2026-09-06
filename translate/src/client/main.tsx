@@ -25,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell title="Translate">
+            <AppShell nativeMaterial={{ background: true }} title="Translate">
               <AppFrameContent scrollable={false} chatSafe={false}>
                 <Home />
               </AppFrameContent>

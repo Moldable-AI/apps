@@ -288,9 +288,10 @@ export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong'
 }
 
-export function emptyComposer(): ComposerState {
+export function emptyComposer(accountId?: string): ComposerState {
   return {
     mode: 'new',
+    accountId,
     to: '',
     cc: '',
     bcc: '',
@@ -302,6 +303,7 @@ export function emptyComposer(): ComposerState {
 export function replyComposer(message: MailMessageDetail): ComposerState {
   return {
     mode: 'reply',
+    accountId: message.accountId,
     replyToMessageId: message.id,
     to: emailAddress(message.from),
     cc: '',

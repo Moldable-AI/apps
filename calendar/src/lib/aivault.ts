@@ -1,3 +1,4 @@
+import { getCalendarAccountContext } from './calendar/account-context'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -8,6 +9,7 @@ type AivaultBody = string | Record<string, unknown> | unknown[]
 type AivaultRequest = {
   method?: string
   path?: string
+  headers?: Record<string, string>
   body?: AivaultBody
 }
 
@@ -35,16 +37,72 @@ const AIVAULT_ENV_KEYS = [
   'USER',
 ] as const
 
-function aivaultContextArgs(workspaceId?: string): string[] {
+const MAX_AIVAULT_CONCURRENCY = 4
+let activeAivaultCommands = 0
+const pendingAivaultCommands: Array<() => void> = []
+
+async function withAivaultSlot<T>(task: () => Promise<T>): Promise<T> {
+  if (activeAivaultCommands >= MAX_AIVAULT_CONCURRENCY) {
+    await new Promise<void>((resolve) => pendingAivaultCommands.push(resolve))
+  }
+
+  activeAivaultCommands += 1
+  try {
+    return await task()
+  } finally {
+    activeAivaultCommands -= 1
+    pendingAivaultCommands.shift()?.()
+  }
+}
+
+function aivaultContextArgs(
+  workspaceId?: string,
+  explicitGroupId?: string | null,
+): string[] {
   const id = workspaceId?.trim()
   if (!id) return []
 
-  const groupId =
-    process.env.MOLDABLE_GROUP_ID?.trim() ||
-    process.env.AIVAULT_GROUP_ID?.trim() ||
-    id
+  const groupId = explicitGroupId?.trim()
 
-  return ['--workspace-id', id, '--group-id', groupId]
+  return groupId
+    ? ['--workspace-id', id, '--group-id', groupId]
+    : ['--workspace-id', id]
+}
+
+export function googleCalendarCredentialId(
+  workspaceId: string,
+  groupId?: string | null,
+) {
+  const normalizedWorkspaceId = workspaceId.trim()
+  if (!normalizedWorkspaceId) {
+    throw new Error('A workspace ID is required for Calendar credentials')
+  }
+
+  const normalizedGroupId = groupId?.trim()
+  return normalizedGroupId
+    ? `google-calendar:group:${normalizedWorkspaceId}:${normalizedGroupId}`
+    : `google-calendar:ws:${normalizedWorkspaceId}`
+}
+
+export function aivaultInvocationScopeArgs({
+  workspaceId,
+  capability,
+  groupId,
+  credentialId,
+}: {
+  workspaceId: string
+  capability: string
+  groupId?: string | null
+  credentialId?: string | null
+}) {
+  const args = aivaultContextArgs(workspaceId, groupId)
+  const exactCredentialId =
+    credentialId === undefined && capability.startsWith('google-calendar/')
+      ? googleCalendarCredentialId(workspaceId, groupId)
+      : credentialId?.trim()
+
+  if (exactCredentialId) args.push('--credential', exactCredentialId)
+  return args
 }
 
 function getAivaultEnv(): NodeJS.ProcessEnv {
@@ -57,32 +115,42 @@ function getAivaultEnv(): NodeJS.ProcessEnv {
 }
 
 function runAivault(args: string[]): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const child = spawn('aivault', args, {
-      env: getAivaultEnv(),
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    const stdout: Buffer[] = []
-    const stderr: Buffer[] = []
+  return withAivaultSlot(
+    () =>
+      new Promise((resolve, reject) => {
+        const child = spawn('aivault', args, {
+          env: getAivaultEnv(),
+          stdio: ['ignore', 'pipe', 'pipe'],
+        })
+        const stdout: Buffer[] = []
+        const stderr: Buffer[] = []
 
-    child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk))
-    child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk))
-    child.on('error', reject)
-    child.on('close', (code) => {
-      if (code === 0) {
-        resolve(Buffer.concat(stdout))
-        return
-      }
+        child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk))
+        child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk))
+        child.on('error', reject)
+        child.on('close', (code) => {
+          if (code === 0) {
+            resolve(Buffer.concat(stdout))
+            return
+          }
 
-      const message = Buffer.concat(stderr).toString('utf8').trim()
-      reject(
-        new Error(
-          message ||
-            `aivault ${args.slice(0, 2).join(' ')} exited with code ${code}`,
-        ),
-      )
-    })
-  })
+          const stderrText = Buffer.concat(stderr).toString('utf8').trim()
+          const command = args.slice(0, 2).join(' ')
+          const errorKind = stderrText.match(
+            /\b[A-Z][A-Za-z0-9]*(?:Ambiguous|Denied|Error|Expired|Invalid|NotFound|Unavailable|Unauthorized)\b/,
+          )?.[0]
+          const error = new Error(
+            `aivault ${command} failed${errorKind ? ` (${errorKind})` : ''}`,
+          ) as Error & {
+            status?: number
+            response?: { command: string; exitCode?: number }
+          }
+          error.status = code ?? undefined
+          error.response = { command, exitCode: code ?? undefined }
+          reject(error)
+        })
+      }),
+  )
 }
 
 export async function listWorkspaceSecrets(
@@ -94,7 +162,26 @@ export async function listWorkspaceSecrets(
     '--verbose',
     '--scope',
     'workspace',
-    ...aivaultContextArgs(workspaceId),
+    '--workspace-id',
+    workspaceId,
+  ])
+  return JSON.parse(output.toString('utf8')) as AivaultSecretMeta[]
+}
+
+export async function listGroupSecrets(
+  workspaceId: string,
+  groupId: string,
+): Promise<AivaultSecretMeta[]> {
+  const output = await runAivault([
+    'secrets',
+    'list',
+    '--verbose',
+    '--scope',
+    'group',
+    '--workspace-id',
+    workspaceId,
+    '--group-id',
+    groupId,
   ])
   return JSON.parse(output.toString('utf8')) as AivaultSecretMeta[]
 }
@@ -112,6 +199,17 @@ export async function findWorkspaceSecret(
   name: string,
 ): Promise<AivaultSecretMeta | null> {
   const secrets = await listWorkspaceSecrets(workspaceId)
+  return (
+    secrets.find((secret) => secret.name === name && isActive(secret)) ?? null
+  )
+}
+
+export async function findGroupSecret(
+  workspaceId: string,
+  groupId: string,
+  name: string,
+): Promise<AivaultSecretMeta | null> {
+  const secrets = await listGroupSecrets(workspaceId, groupId)
   return (
     secrets.find((secret) => secret.name === name && isActive(secret)) ?? null
   )
@@ -158,6 +256,51 @@ export async function upsertWorkspaceSecret(
   }
 }
 
+export async function upsertGroupSecret(
+  workspaceId: string,
+  groupId: string,
+  name: string,
+  value: string,
+): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'moldable-calendar-token-'))
+  const valueFile = join(dir, 'secret.json')
+
+  try {
+    await writeFile(valueFile, value, { mode: 0o600 })
+    const existing = await findGroupSecret(workspaceId, groupId, name)
+    const existingId = existing ? secretId(existing) : null
+
+    if (existingId) {
+      await runAivault([
+        'secrets',
+        'rotate',
+        '--id',
+        existingId,
+        '--value-file',
+        valueFile,
+      ])
+      return
+    }
+
+    await runAivault([
+      'secrets',
+      'create',
+      '--name',
+      name,
+      '--value-file',
+      valueFile,
+      '--scope',
+      'group',
+      '--workspace-id',
+      workspaceId,
+      '--group-id',
+      groupId,
+    ])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
 export async function deleteWorkspaceSecret(
   workspaceId: string,
   name: string,
@@ -168,14 +311,43 @@ export async function deleteWorkspaceSecret(
   await runAivault(['secrets', 'delete', '--id', existingId])
 }
 
+export async function deleteGroupSecret(
+  workspaceId: string,
+  groupId: string,
+  name: string,
+): Promise<void> {
+  const existing = await findGroupSecret(workspaceId, groupId, name)
+  const existingId = existing ? secretId(existing) : null
+  if (!existingId) return
+  await runAivault(['secrets', 'delete', '--id', existingId])
+}
+
 export async function invokeAivaultJson<T>(
   workspaceId: string,
   capability: string,
   request: AivaultRequest,
+  options: { groupId?: string | null; credentialId?: string | null } = {},
 ): Promise<T> {
-  const args = ['json', capability, ...aivaultContextArgs(workspaceId)]
+  const accountContext = getCalendarAccountContext(workspaceId)
+  const groupId =
+    options.groupId === undefined
+      ? accountContext?.vaultGroupId
+      : options.groupId
+  const args = [
+    'json',
+    capability,
+    ...aivaultInvocationScopeArgs({
+      workspaceId,
+      capability,
+      groupId,
+      credentialId: options.credentialId,
+    }),
+  ]
   if (request.method) args.push('--method', request.method)
   if (request.path) args.push('--path', request.path)
+  for (const [name, value] of Object.entries(request.headers ?? {})) {
+    args.push('--header', `${name}=${value}`)
+  }
   if (request.body !== undefined) {
     args.push(
       '--body',
@@ -186,8 +358,22 @@ export async function invokeAivaultJson<T>(
   }
 
   const output = await runAivault(args)
-  const parsed = JSON.parse(output.toString('utf8')) as {
-    response?: { json?: unknown; status?: number }
+  const rawOutput = output.toString('utf8')
+  let parsed: { response?: { json?: unknown; status?: number } }
+  try {
+    parsed = JSON.parse(rawOutput) as {
+      response?: { json?: unknown; status?: number }
+    }
+  } catch (parseError) {
+    const error = new Error(
+      `aivault ${capability} returned non-JSON output`,
+    ) as Error & {
+      cause?: unknown
+      response?: { capability: string; format: 'invalid-json' }
+    }
+    error.cause = parseError
+    error.response = { capability, format: 'invalid-json' }
+    throw error
   }
 
   if (parsed.response?.status && parsed.response.status >= 400) {
@@ -203,11 +389,11 @@ export async function invokeAivaultJson<T>(
       `${capability} returned HTTP ${parsed.response.status}`
     const error = new Error(message) as Error & {
       status?: number
-      response?: { status?: number; json?: unknown }
+      response?: { status?: number }
       code?: number | string
     }
     error.status = parsed.response.status
-    error.response = parsed.response
+    error.response = { status: parsed.response.status }
     error.code = body?.error?.code
     throw error
   }

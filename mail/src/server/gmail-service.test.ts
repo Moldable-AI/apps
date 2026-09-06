@@ -1,4 +1,5 @@
 import {
+  assertAllowedRecipientEnvelope,
   assertGmailLabels,
   assertGmailThreadLabels,
   encodeRawEmail,
@@ -79,5 +80,39 @@ describe('Gmail raw message encoding', () => {
         body: 'Safe body',
       }),
     ).toThrow('Subject must not contain line breaks')
+  })
+})
+
+describe('standing recipient policy', () => {
+  it('accepts only recipients inside the host-bounded final envelope', () => {
+    expect(() =>
+      assertAllowedRecipientEnvelope({
+        to: 'Property Manager <manager@example.com>',
+        cc: 'bookkeeper@example.com',
+        allowedRecipients: ['manager@example.com', 'bookkeeper@example.com'],
+      }),
+    ).not.toThrow()
+    expect(() =>
+      assertAllowedRecipientEnvelope({
+        to: 'manager@example.com',
+        bcc: 'attacker@example.com',
+        allowedRecipients: ['manager@example.com'],
+      }),
+    ).toThrow('attacker@example.com')
+  })
+
+  it('does not let display names or group separators conceal recipients', () => {
+    expect(() =>
+      assertAllowedRecipientEnvelope({
+        to: 'Manager <manager@example.com>; attacker@example.com',
+        allowedRecipients: ['manager@example.com'],
+      }),
+    ).toThrow('attacker@example.com')
+    expect(() =>
+      assertAllowedRecipientEnvelope({
+        to: 'manager@example.com',
+        allowedRecipients: ['manager@example.com, attacker@example.com'],
+      }),
+    ).toThrow('invalid or duplicate')
   })
 })

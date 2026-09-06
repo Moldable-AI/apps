@@ -14,7 +14,6 @@ import {
   Loader2,
   Mail,
   MapPin,
-  MoreHorizontal,
   Paperclip,
   Plus,
   Sparkle,
@@ -40,11 +39,6 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -73,6 +67,7 @@ import {
   formatMessageTime,
   senderName,
 } from '../lib/mail-format'
+import { mailAccountPath } from '../lib/mail-identity'
 import { callMoldableApp } from '../lib/moldable-apps'
 import { useLabels, useUpdateMessageLabels } from '../hooks/use-mail'
 import type {
@@ -258,6 +253,7 @@ export function EmailView({
           <ToolbarActions>
             <ToolbarControlGroup aria-label="Message navigation">
               <ToolbarIconButton
+                className="cursor-pointer"
                 label="Previous email"
                 disabled={!canGoPrevious}
                 onClick={onPrevious}
@@ -265,6 +261,7 @@ export function EmailView({
                 <ChevronLeft />
               </ToolbarIconButton>
               <ToolbarIconButton
+                className="cursor-pointer"
                 label="Next email"
                 disabled={!canGoNext}
                 onClick={onNext}
@@ -483,13 +480,18 @@ function ThreadMessage({
         <>
           <CalendarInviteHeaders
             messageId={message.id}
+            accountId={message.accountId}
             attachments={attachments}
           />
 
           <div className="from-border/70 via-border/40 mt-5 h-px w-full bg-gradient-to-r to-transparent" />
 
           {attachments.length > 0 ? (
-            <AttachmentGrid messageId={message.id} attachments={attachments} />
+            <AttachmentGrid
+              messageId={message.id}
+              accountId={message.accountId}
+              attachments={attachments}
+            />
           ) : null}
 
           <div className="emails-document emails-document-body mt-7">
@@ -541,9 +543,11 @@ type CalendarResponseStatus =
 
 function CalendarInviteHeaders({
   messageId,
+  accountId,
   attachments,
 }: {
   messageId: string
+  accountId?: string
   attachments: MailAttachment[]
 }) {
   const { fetchWithWorkspace, workspaceId } = useWorkspace()
@@ -579,11 +583,14 @@ function CalendarInviteHeaders({
             workspace: workspaceId,
           })
           const response = await fetchWithWorkspace(
-            `/api/messages/${encodeURIComponent(
-              messageId,
-            )}/attachments/${encodeURIComponent(
-              attachment.attachmentId,
-            )}?${params.toString()}`,
+            mailAccountPath(
+              `/api/messages/${encodeURIComponent(
+                messageId,
+              )}/attachments/${encodeURIComponent(
+                attachment.attachmentId,
+              )}?${params.toString()}`,
+              accountId,
+            ),
           )
           if (!response.ok) continue
 
@@ -608,7 +615,7 @@ function CalendarInviteHeaders({
     return () => {
       cancelled = true
     }
-  }, [fetchWithWorkspace, icsAttachments, messageId, workspaceId])
+  }, [accountId, fetchWithWorkspace, icsAttachments, messageId, workspaceId])
 
   if (icsAttachments.length === 0) return null
 
@@ -945,9 +952,11 @@ function formatTime(date: Date) {
 
 function AttachmentGrid({
   messageId,
+  accountId,
   attachments,
 }: {
   messageId: string
+  accountId?: string
   attachments: MailAttachment[]
 }) {
   return (
@@ -964,6 +973,7 @@ function AttachmentGrid({
           <AttachmentCard
             key={attachment.id}
             messageId={messageId}
+            accountId={accountId}
             attachment={attachment}
           />
         ))}
@@ -974,9 +984,11 @@ function AttachmentGrid({
 
 function AttachmentCard({
   messageId,
+  accountId,
   attachment,
 }: {
   messageId: string
+  accountId?: string
   attachment: MailAttachment
 }) {
   const { fetchWithWorkspace, workspaceId } = useWorkspace()
@@ -1000,11 +1012,14 @@ function AttachmentCard({
       workspace: workspaceId,
     })
 
-    return `/api/messages/${encodeURIComponent(
-      messageId,
-    )}/attachments/${encodeURIComponent(
-      attachment.attachmentId,
-    )}?${params.toString()}`
+    return mailAccountPath(
+      `/api/messages/${encodeURIComponent(
+        messageId,
+      )}/attachments/${encodeURIComponent(
+        attachment.attachmentId,
+      )}?${params.toString()}`,
+      accountId,
+    )
   }
 
   useEffect(() => {
@@ -1305,7 +1320,7 @@ function LabelRow({
 }: {
   message: MailMessageSummary | MailMessageDetail
 }) {
-  const labelsQuery = useLabels()
+  const labelsQuery = useLabels(true, message.accountId)
   const updateLabels = useUpdateMessageLabels()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [labelSearch, setLabelSearch] = useState('')
@@ -1360,9 +1375,17 @@ function LabelRow({
 
   const handleToggle = (labelId: string) => {
     if (appliedIds.has(labelId)) {
-      updateLabels.mutate({ id: message.id, removeLabelIds: [labelId] })
+      updateLabels.mutate({
+        id: message.id,
+        accountId: message.accountId,
+        removeLabelIds: [labelId],
+      })
     } else {
-      updateLabels.mutate({ id: message.id, addLabelIds: [labelId] })
+      updateLabels.mutate({
+        id: message.id,
+        accountId: message.accountId,
+        addLabelIds: [labelId],
+      })
     }
     setLabelSearch('')
   }

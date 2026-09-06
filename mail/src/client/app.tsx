@@ -56,12 +56,12 @@ import {
 } from '@moldable-ai/ui'
 import { folders } from './lib/folders'
 import { emptyComposer, replyComposer, senderName } from './lib/mail-format'
+import { mailAccountPath, mailMessageKey } from './lib/mail-identity'
 import {
   useConnectGmail,
   useDeleteMailDraft,
   useDisconnectGmail,
   useGenerateMailSearchQuery,
-  useLabels,
   useMailContacts,
   useMailDrafts,
   useMailMessage,
@@ -100,6 +100,7 @@ const READER_CLOSE_ANIMATION_MS = 110
 
 type MailUiIntent = {
   id: string
+  accountId?: string
   view: 'inbox' | 'message'
   entityId?: string
   createdAt: string
@@ -117,7 +118,7 @@ type AppApiChangedMessage = {
 function collapseMessagesIntoThreads(messages: MailMessageSummary[]) {
   const groups = new Map<string, MailMessageSummary[]>()
   for (const message of messages) {
-    const key = message.threadId || message.id
+    const key = `${message.accountId ?? 'active'}:${message.threadId || message.id}`
     const group = groups.get(key)
     if (group) {
       group.push(message)
@@ -158,6 +159,19 @@ function collapseMessagesIntoThreads(messages: MailMessageSummary[]) {
       }
     })
     .sort((a, b) => b.internalDate - a.internalDate)
+}
+
+function singleSelectedAccountId(
+  messages: MailMessageSummary[],
+  selectedKeys: Set<string>,
+) {
+  const accountIds = new Set(
+    messages
+      .filter((message) => selectedKeys.has(mailMessageKey(message)))
+      .map((message) => message.accountId)
+      .filter((accountId): accountId is string => Boolean(accountId)),
+  )
+  return accountIds.size === 1 ? [...accountIds][0] : null
 }
 
 function currentHistoryState() {
@@ -343,6 +357,7 @@ function draftToMessage(draft: MailDraft): MailMessageSummary {
   return {
     id: `draft:${draft.id}`,
     threadId: draft.composer.threadId ?? draft.id,
+    accountId: draft.composer.accountId,
     from: 'Draft',
     to: recipient,
     subject,
@@ -373,6 +388,7 @@ export function App() {
   const [generatedSearch, setGeneratedSearch] =
     useState<GeneratedMailSearchQuery | null>(null)
   const [searchError, setSearchError] = useState<string | null>(null)
+  const [mailboxAccountId, setMailboxAccountId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedBulkIds, setSelectedBulkIds] = useState<Set<string>>(
     () => new Set(),
@@ -393,28 +409,48 @@ export function App() {
   const searchRequestIdRef = useRef(0)
 
   const statusQuery = useMailStatus()
+  const accounts = useMemo(
+    () => statusQuery.data?.accounts ?? [],
+    [statusQuery.data?.accounts],
+  )
+  const mailboxScopeAccountId =
+    accounts.length > 1
+      ? mailboxAccountId
+      : (accounts[0]?.id ?? statusQuery.data?.activeAccountId ?? null)
+  const composeAccountId =
+    composer?.accountId ??
+    mailboxScopeAccountId ??
+    statusQuery.data?.activeAccountId ??
+    undefined
   const showingDrafts = folderId === DRAFT_FOLDER_ID
   const showingSnoozed = folderId === 'SNOOZED'
   const messagesQuery = useMailMessages({
     folderId: showingDrafts ? 'INBOX' : folderId,
     query,
     enabled: statusQuery.data?.authenticated === true && !showingDrafts,
+    accountId: mailboxScopeAccountId,
   })
   const refetchMessages = messagesQuery.refetch
   const snoozedQuery = useMailMessages({
     folderId: 'SNOOZED',
     query: '',
     enabled: statusQuery.data?.authenticated === true && !showingSnoozed,
+    accountId: mailboxScopeAccountId,
   })
   const inboxUnreadQuery = useMailMessages({
     folderId: 'INBOX',
     query: 'is:unread',
     enabled: statusQuery.data?.authenticated === true,
+    accountId: mailboxScopeAccountId,
   })
   const draftsQuery = useMailDrafts({
     enabled: statusQuery.data?.authenticated === true,
+    accountId: mailboxScopeAccountId,
   })
-  const drafts = useMemo(() => draftsQuery.data ?? [], [draftsQuery.data])
+  const drafts = useMemo(
+    () => draftsQuery.data?.drafts ?? [],
+    [draftsQuery.data?.drafts],
+  )
   const snoozedCount =
     (showingSnoozed ? messagesQuery.data : snoozedQuery.data)
       ?.resultSizeEstimate ?? 0
@@ -431,11 +467,11 @@ export function App() {
     [draftMessages, inboxMessages, showingDrafts],
   )
   const selectedMessage = useMemo(
-    () => messages.find((message) => message.id === selectedId),
+    () => messages.find((message) => mailMessageKey(message) === selectedId),
     [messages, selectedId],
   )
   const selectedIndex = selectedId
-    ? messages.findIndex((message) => message.id === selectedId)
+    ? messages.findIndex((message) => mailMessageKey(message) === selectedId)
     : -1
   const previousMessage =
     selectedIndex > 0 ? messages[selectedIndex - 1] : undefined
@@ -454,21 +490,24 @@ export function App() {
   }, [composer])
 
   const messageQuery = useMailMessage({
-    selectedId,
+    selectedId: selectedMessage?.id ?? null,
+    accountId: selectedMessage?.accountId,
     enabled: statusQuery.data?.authenticated === true,
   })
   const threadQuery = useMailThread({
     threadId:
       selectedMessage && !showingDrafts ? selectedMessage.threadId : null,
+    accountId: selectedMessage?.accountId,
     enabled: statusQuery.data?.authenticated === true,
   })
   const contactsQuery = useMailContacts({
     enabled: statusQuery.data?.authenticated === true,
     query: contactSearch,
+    accountId: composeAccountId,
   })
-  const labelsQuery = useLabels(statusQuery.data?.authenticated === true)
   useWarmMailFolders({
     enabled: statusQuery.data?.authenticated === true,
+    accountId: mailboxScopeAccountId,
   })
   const saveDraftMutation = useSaveMailDraft()
   const deleteDraftMutation = useDeleteMailDraft()
@@ -480,6 +519,8 @@ export function App() {
     const state = currentHistoryState()
     delete state.mailView
     delete state.mailMessageId
+    delete state.mailAccountId
+    delete state.mailMessageKey
     window.history.replaceState(state, '')
   }, [])
 
@@ -511,13 +552,16 @@ export function App() {
   }, [])
 
   const openReaderMessage = useCallback(
-    (id: string) => {
+    (message: MailMessageSummary) => {
       cancelReaderCloseAnimation()
+      const key = mailMessageKey(message)
       const state = currentHistoryState()
       const nextState = {
         ...state,
         mailView: 'message',
-        mailMessageId: id,
+        mailMessageId: message.id,
+        mailAccountId: message.accountId,
+        mailMessageKey: key,
       }
 
       if (readerHistoryOpenRef.current) {
@@ -525,32 +569,34 @@ export function App() {
       } else {
         window.history.pushState(nextState, '')
         readerHistoryOpenRef.current = true
-        const navigationId = `message:${id}`
+        const navigationId = `message:${key}`
         readerNavigationIdRef.current = pushMoldableNavigation({
           id: navigationId,
-          title:
-            messages.find((message) => message.id === id)?.subject || 'Email',
+          title: message.subject || 'Email',
         })
       }
-      setSelectedId(id)
+      setSelectedId(key)
     },
-    [cancelReaderCloseAnimation, messages],
+    [cancelReaderCloseAnimation],
   )
 
   const replaceReaderMessage = useCallback(
-    (id: string) => {
+    (message: MailMessageSummary) => {
       cancelReaderCloseAnimation()
+      const key = mailMessageKey(message)
       const state = currentHistoryState()
       window.history.replaceState(
         {
           ...state,
           mailView: 'message',
-          mailMessageId: id,
+          mailMessageId: message.id,
+          mailAccountId: message.accountId,
+          mailMessageKey: key,
         },
         '',
       )
       readerHistoryOpenRef.current = true
-      setSelectedId(id)
+      setSelectedId(key)
     },
     [cancelReaderCloseAnimation],
   )
@@ -586,7 +632,11 @@ export function App() {
 
   const refreshUiIntent = useCallback(async () => {
     try {
-      const response = await fetchWithWorkspace('/api/moldable/ui-intent')
+      const response = await fetchWithWorkspace(
+        accounts.length > 1
+          ? '/api/moldable/ui-intent?scope=all'
+          : '/api/moldable/ui-intent',
+      )
       if (!response.ok) return
       const intent = (await response.json()) as MailUiIntent | null
       if (!intent?.id || seenUiIntentIds.current.has(intent.id)) return
@@ -594,7 +644,7 @@ export function App() {
     } catch {
       // Best-effort; the next host event retries the single-slot intent.
     }
-  }, [fetchWithWorkspace])
+  }, [accounts.length, fetchWithWorkspace])
 
   useEffect(() => {
     void refreshUiIntent()
@@ -641,7 +691,20 @@ export function App() {
     if (pendingUiIntent.view === 'message') {
       const id = pendingUiIntent.entityId
       if (!id) return
-      if (!messages.some((message) => message.id === id)) {
+      const matchingMessage = messages.find(
+        (message) =>
+          message.id === id &&
+          (!pendingUiIntent.accountId ||
+            message.accountId === pendingUiIntent.accountId),
+      )
+      if (!matchingMessage) {
+        if (
+          pendingUiIntent.accountId &&
+          mailboxScopeAccountId &&
+          mailboxScopeAccountId !== pendingUiIntent.accountId
+        ) {
+          setMailboxAccountId(pendingUiIntent.accountId)
+        }
         if (folderId !== 'all' || query) {
           setFolderId('all')
           setQuery('')
@@ -651,7 +714,7 @@ export function App() {
         })
         return
       }
-      openReaderMessage(id)
+      openReaderMessage(matchingMessage)
     } else {
       setFolderId('INBOX')
       setQuery('')
@@ -662,7 +725,10 @@ export function App() {
     seenUiIntentIds.current.add(intentId)
     setPendingUiIntent(null)
     void fetchWithWorkspace(
-      `/api/moldable/ui-intent?id=${encodeURIComponent(intentId)}`,
+      mailAccountPath(
+        `/api/moldable/ui-intent?id=${encodeURIComponent(intentId)}`,
+        pendingUiIntent.accountId,
+      ),
       { method: 'DELETE' },
     )
   }, [
@@ -670,6 +736,7 @@ export function App() {
     fetchWithWorkspace,
     folderId,
     messages,
+    mailboxScopeAccountId,
     openReaderMessage,
     pendingUiIntent,
     query,
@@ -686,8 +753,13 @@ export function App() {
   const sendMutation = useSendMail()
 
   const runAction = useCallback(
-    (id: string, action: MessageAction, until?: number) =>
-      actionMutation.mutate({ id, action, until }),
+    (message: MailMessageSummary, action: MessageAction, until?: number) =>
+      actionMutation.mutate({
+        id: message.id,
+        accountId: message.accountId,
+        action,
+        until,
+      }),
     [actionMutation],
   )
 
@@ -706,12 +778,22 @@ export function App() {
   )
 
   const handleReplyFromRow = useCallback(
-    async (id: string) => {
+    async (message: MailMessageSummary) => {
       try {
         const detail = await queryClient.fetchQuery<MailMessageDetail>({
-          queryKey: ['mail-message', workspaceId, id],
+          queryKey: [
+            'mail-message',
+            workspaceId,
+            message.accountId ?? 'active',
+            message.id,
+          ],
           queryFn: async () => {
-            const res = await fetchWithWorkspace(`/api/messages/${id}`)
+            const res = await fetchWithWorkspace(
+              mailAccountPath(
+                `/api/messages/${encodeURIComponent(message.id)}`,
+                message.accountId,
+              ),
+            )
             if (!res.ok) throw new Error('Failed to load message')
             const data = (await res.json()) as { message: MailMessageDetail }
             return data.message
@@ -727,29 +809,34 @@ export function App() {
   )
 
   const handleSelectMessage = useCallback(
-    (id: string | null) => {
-      if (bulkSelectionActive && id && !showingDrafts) {
+    (message: MailMessageSummary | null) => {
+      const key = message ? mailMessageKey(message) : null
+      if (bulkSelectionActive && message && key && !showingDrafts) {
         setSelectedBulkIds((current) => {
           const next = new Set(current)
-          if (next.has(id)) {
-            next.delete(id)
+          if (next.has(key)) {
+            next.delete(key)
           } else {
-            next.add(id)
+            next.add(key)
           }
           return next
         })
         return
       }
 
-      if (showingDrafts && id?.startsWith('draft:')) {
-        const draft = drafts.find((item) => `draft:${item.id}` === id)
+      if (showingDrafts && message?.id.startsWith('draft:')) {
+        const draft = drafts.find(
+          (item) =>
+            `draft:${item.id}` === message.id &&
+            item.composer.accountId === message.accountId,
+        )
         if (draft) openComposer(draft.composer)
         dismissReader()
         return
       }
 
-      if (id) {
-        openReaderMessage(id)
+      if (message) {
+        openReaderMessage(message)
       } else {
         closeReader()
       }
@@ -765,13 +852,14 @@ export function App() {
     ],
   )
 
-  const toggleBulkSelected = useCallback((id: string) => {
+  const toggleBulkSelected = useCallback((message: MailMessageSummary) => {
+    const key = mailMessageKey(message)
     setSelectedBulkIds((current) => {
       const next = new Set(current)
-      if (next.has(id)) {
-        next.delete(id)
+      if (next.has(key)) {
+        next.delete(key)
       } else {
-        next.add(id)
+        next.add(key)
       }
       return next
     })
@@ -783,32 +871,39 @@ export function App() {
 
   const runBulkAction = useCallback(
     (action: MessageAction, until?: number) => {
-      const ids = [...selectedBulkIds]
+      const selectedMessages = messages.filter((message) =>
+        selectedBulkIds.has(mailMessageKey(message)),
+      )
       setSelectedBulkIds(new Set())
-      for (const id of ids) runAction(id, action, until)
+      for (const message of selectedMessages) {
+        runAction(message, action, until)
+      }
     },
-    [runAction, selectedBulkIds],
+    [messages, runAction, selectedBulkIds],
   )
 
   const runBulkArchiveWithLabel = useCallback(
     (labelId: string) => {
-      const ids = [...selectedBulkIds]
+      const selectedMessages = messages.filter((message) =>
+        selectedBulkIds.has(mailMessageKey(message)),
+      )
       setSelectedBulkIds(new Set())
-      for (const id of ids) {
+      for (const message of selectedMessages) {
         updateLabelsMutation.mutate({
-          id,
+          id: message.id,
+          accountId: message.accountId,
           addLabelIds: [labelId],
           removeLabelIds: ['INBOX', 'SNOOZED'],
         })
       }
     },
-    [selectedBulkIds, updateLabelsMutation],
+    [messages, selectedBulkIds, updateLabelsMutation],
   )
 
   useMailKeyboard({
     disabled: !!composer,
     messages,
-    selectedId,
+    selectedMessageKey: selectedId,
     selectedMessage,
     currentMessage: messageQuery.data,
     onSelect: handleSelectMessage,
@@ -831,15 +926,27 @@ export function App() {
       const state = event.state as {
         mailView?: unknown
         mailMessageId?: unknown
+        mailAccountId?: unknown
+        mailMessageKey?: unknown
       } | null
 
       if (
         state?.mailView === 'message' &&
         typeof state.mailMessageId === 'string'
       ) {
+        const historyKey =
+          typeof state.mailMessageKey === 'string'
+            ? state.mailMessageKey
+            : mailMessageKey({
+                id: state.mailMessageId,
+                accountId:
+                  typeof state.mailAccountId === 'string'
+                    ? state.mailAccountId
+                    : undefined,
+              })
         cancelReaderCloseAnimation()
         readerHistoryOpenRef.current = true
-        setSelectedId(state.mailMessageId)
+        setSelectedId(historyKey)
         return
       }
 
@@ -870,11 +977,20 @@ export function App() {
   useEffect(() => {
     setSelectedBulkIds((current) => {
       if (current.size === 0) return current
-      const visibleIds = new Set(messages.map((message) => message.id))
+      const visibleIds = new Set(messages.map(mailMessageKey))
       const next = new Set([...current].filter((id) => visibleIds.has(id)))
       return next.size === current.size ? current : next
     })
   }, [messages])
+
+  useEffect(() => {
+    if (
+      mailboxAccountId &&
+      !accounts.some((account) => account.id === mailboxAccountId)
+    ) {
+      setMailboxAccountId(null)
+    }
+  }, [accounts, mailboxAccountId])
 
   useEffect(() => {
     if (showingDrafts && drafts.length === 0 && !draftsQuery.isLoading) {
@@ -904,6 +1020,7 @@ export function App() {
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
       if (event.data?.type === 'oauth-success') {
+        setMailboxAccountId(null)
         void queryClient.invalidateQueries({
           queryKey: ['mail-status', workspaceId],
         })
@@ -931,24 +1048,52 @@ export function App() {
   }, [queryClient, workspaceId])
 
   useEffect(() => {
-    if (!messageQuery.data) return
-
+    const message = messageQuery.data ?? selectedMessage
+    const accountId = message?.accountId
+    const resource =
+      message?.id && accountId && !showingDrafts
+        ? {
+            resourceType: 'mail.message',
+            resourceId: message.id,
+            accountId,
+            routeId: 'message',
+          }
+        : null
+    const text =
+      message && accountId && !showingDrafts
+        ? [
+            'The user is viewing this authoritative Mail resource.',
+            `Account ID: ${JSON.stringify(accountId)}.`,
+            `Message ID: ${JSON.stringify(message.id)}.`,
+            `From: ${JSON.stringify(message.from)}.`,
+            `Subject: ${JSON.stringify(message.subject)}.`,
+            `Snippet: ${JSON.stringify(message.snippet.slice(0, 1_000))}.`,
+            'Use mail.read with this exact accountId and messageId before relying on message content or creating behavior “like this.”',
+          ].join('\n')
+        : ''
     window.parent.postMessage(
-      {
-        type: 'moldable:set-chat-instructions',
-        text: `The user is viewing an email from ${senderName(
-          messageQuery.data.from,
-        )} with subject "${messageQuery.data.subject}". Snippet: ${
-          messageQuery.data.snippet
-        }`,
-      },
+      { type: 'moldable:set-chat-instructions', text },
       '*',
     )
-  }, [messageQuery.data])
+    window.parent.postMessage(
+      { type: 'moldable:set-chat-resource', resource },
+      '*',
+    )
+    return () => {
+      window.parent.postMessage(
+        { type: 'moldable:set-chat-instructions', text: '' },
+        '*',
+      )
+      window.parent.postMessage(
+        { type: 'moldable:set-chat-resource', resource: null },
+        '*',
+      )
+    }
+  }, [messageQuery.data, selectedId, selectedMessage, showingDrafts])
 
   useEffect(() => {
     if (messageQuery.data && messageQuery.data.unread && messageQuery.data.id) {
-      runAction(messageQuery.data.id, 'markRead')
+      runAction(messageQuery.data, 'markRead')
     }
   }, [messageQuery.data, runAction])
 
@@ -1012,6 +1157,7 @@ export function App() {
           workspaceId,
           generated.labelId,
           generatedQuery,
+          mailboxScopeAccountId ?? 'all',
         ],
         exact: true,
       })
@@ -1024,7 +1170,13 @@ export function App() {
       if (searchRequestIdRef.current !== searchRequestId) return
       setGeneratedSearch(null)
       queryClient.removeQueries({
-        queryKey: ['mail-messages', workspaceId, 'all', naturalLanguageQuery],
+        queryKey: [
+          'mail-messages',
+          workspaceId,
+          'all',
+          naturalLanguageQuery,
+          mailboxScopeAccountId ?? 'all',
+        ],
         exact: true,
       })
       setFolderId('all')
@@ -1060,7 +1212,12 @@ export function App() {
     sendMutation.mutate(composer, {
       onSuccess: () => {
         closeComposer('pop')
-        if (draftId) deleteDraftMutation.mutate(draftId)
+        if (draftId) {
+          deleteDraftMutation.mutate({
+            id: draftId,
+            accountId: composer.accountId,
+          })
+        }
       },
     })
   }
@@ -1068,7 +1225,12 @@ export function App() {
   const handleComposerCloseRequest = () => {
     if (!composer) return
     if (!hasDraftContent(composer)) {
-      if (composer.draftId) deleteDraftMutation.mutate(composer.draftId)
+      if (composer.draftId) {
+        deleteDraftMutation.mutate({
+          id: composer.draftId,
+          accountId: composer.accountId,
+        })
+      }
       closeComposer('pop')
       return
     }
@@ -1086,14 +1248,16 @@ export function App() {
 
   const handleDiscardDraftAndClose = () => {
     const draftId = composer?.draftId
+    const accountId = composer?.accountId
     closeComposer('pop')
-    if (draftId) deleteDraftMutation.mutate(draftId)
+    if (draftId) deleteDraftMutation.mutate({ id: draftId, accountId })
   }
 
-  const handleDisconnect = () => {
+  const handleDisconnect = (accountId: string) => {
     searchRequestIdRef.current += 1
-    disconnectGmail.mutate(undefined, {
+    disconnectGmail.mutate(accountId, {
       onSuccess: () => {
+        setMailboxAccountId(null)
         dismissReader()
         closeComposer('pop')
         setQuery('')
@@ -1104,14 +1268,16 @@ export function App() {
     })
   }
 
-  const handleAccountSwitch = (accountId: string) => {
-    if (!accountId || accountId === statusQuery.data?.activeAccountId) return
+  const handleAccountSwitch = (accountId: string | null) => {
     dismissReader()
     closeComposer('none')
     setSelectedBulkIds(new Set())
     setQuery('')
     setSearchInput('')
-    switchMailAccount.mutate(accountId)
+    setMailboxAccountId(accountId)
+    if (accountId && accountId !== statusQuery.data?.activeAccountId) {
+      switchMailAccount.mutate(accountId)
+    }
   }
 
   const mailCommands = useMemo(
@@ -1158,7 +1324,7 @@ export function App() {
 
       switch (event.data.command) {
         case 'mail.compose':
-          openComposer(emptyComposer())
+          openComposer(emptyComposer(composeAccountId))
           break
         case 'mail.search':
           dismissReader()
@@ -1175,18 +1341,18 @@ export function App() {
           if (messageQuery.data) openReply(messageQuery.data)
           break
         case 'mail.archive':
-          if (selectedId) runAction(selectedId, 'archive')
+          if (selectedMessage) runAction(selectedMessage, 'archive')
           break
         case 'mail.trash':
-          if (selectedId) runAction(selectedId, 'trash')
+          if (selectedMessage) runAction(selectedMessage, 'trash')
           break
         case 'mail.spam':
-          if (selectedId) runAction(selectedId, 'spam')
+          if (selectedMessage) runAction(selectedMessage, 'spam')
           break
         case 'mail.toggle-read':
           if (selectedMessage) {
             runAction(
-              selectedMessage.id,
+              selectedMessage,
               selectedMessage.unread ? 'markRead' : 'markUnread',
             )
           }
@@ -1194,7 +1360,7 @@ export function App() {
         case 'mail.toggle-star':
           if (selectedMessage) {
             runAction(
-              selectedMessage.id,
+              selectedMessage,
               selectedMessage.starred ? 'unstar' : 'star',
             )
           }
@@ -1202,7 +1368,7 @@ export function App() {
         case 'mail.toggle-important':
           if (selectedMessage) {
             runAction(
-              selectedMessage.id,
+              selectedMessage,
               selectedMessage.important ? 'unimportant' : 'important',
             )
           }
@@ -1241,6 +1407,7 @@ export function App() {
   }, [
     dismissReader,
     closeReader,
+    composeAccountId,
     composer,
     draftClosePromptOpen,
     handleFolderChange,
@@ -1299,39 +1466,46 @@ export function App() {
           onBack={closeReader}
           closing={readerClosing}
           onPrevious={() =>
-            previousMessage && replaceReaderMessage(previousMessage.id)
+            previousMessage && replaceReaderMessage(previousMessage)
           }
-          onNext={() => nextMessage && replaceReaderMessage(nextMessage.id)}
-          onTrash={() => selectedId && runAction(selectedId, 'trash')}
+          onNext={() => nextMessage && replaceReaderMessage(nextMessage)}
+          onTrash={() => selectedMessage && runAction(selectedMessage, 'trash')}
           onToggleStar={() =>
             selectedMessage &&
-            runAction(selectedMessage.id, currentStarred ? 'unstar' : 'star')
+            runAction(selectedMessage, currentStarred ? 'unstar' : 'star')
           }
           onToggleRead={() =>
             selectedMessage &&
             runAction(
-              selectedMessage.id,
+              selectedMessage,
               currentUnread ? 'markRead' : 'markUnread',
             )
           }
           onMarkImportant={() =>
             selectedMessage &&
             runAction(
-              selectedMessage.id,
+              selectedMessage,
               currentImportant ? 'unimportant' : 'important',
             )
           }
           onToggleSpam={() =>
             selectedMessage &&
-            runAction(selectedMessage.id, currentSpam ? 'notSpam' : 'spam')
+            runAction(selectedMessage, currentSpam ? 'notSpam' : 'spam')
           }
         />
       ) : (
         <>
           <InboxHeader
-            account={statusQuery.data.profile?.emailAddress ?? 'Gmail'}
-            accounts={statusQuery.data.accounts ?? []}
+            account={
+              mailboxScopeAccountId
+                ? (accounts.find(
+                    (account) => account.id === mailboxScopeAccountId,
+                  )?.emailAddress ?? 'Gmail')
+                : 'All inboxes'
+            }
+            accounts={accounts}
             activeAccountId={statusQuery.data.activeAccountId}
+            selectedAccountId={mailboxScopeAccountId}
             folderId={folderId}
             query={query}
             searchInput={searchInput}
@@ -1348,7 +1522,7 @@ export function App() {
             searchTranslating={generateSearchQuery.isPending}
             generatedSearch={generatedSearch}
             searchError={searchError}
-            onCompose={() => openComposer(emptyComposer())}
+            onCompose={() => openComposer(emptyComposer(composeAccountId))}
             onDisconnect={handleDisconnect}
             onAddAccount={() => void connectGmail()}
             onAccountSwitch={handleAccountSwitch}
@@ -1363,7 +1537,8 @@ export function App() {
           <div className="min-h-0 flex-1">
             <InboxView
               messages={messages}
-              selectedId={selectedId}
+              selectedMessageKey={selectedId}
+              showAccount={!mailboxScopeAccountId && accounts.length > 1}
               loading={
                 showingDrafts ? draftsQuery.isLoading : messagesQuery.isLoading
               }
@@ -1384,15 +1559,23 @@ export function App() {
                 unsubscribeArchiveMutation.error ??
                 updateLabelsMutation.error
               }
+              accountErrors={
+                showingDrafts
+                  ? draftsQuery.data?.accountErrors
+                  : messagesQuery.data?.accountErrors
+              }
               onSelect={handleSelectMessage}
               onReply={handleReplyFromRow}
-              onArchive={(id) => runAction(id, 'archive')}
-              onUnsubscribeArchive={(id) =>
-                unsubscribeArchiveMutation.mutate(id)
+              onArchive={(message) => runAction(message, 'archive')}
+              onUnsubscribeArchive={(message) =>
+                unsubscribeArchiveMutation.mutate({
+                  id: message.id,
+                  accountId: message.accountId,
+                })
               }
-              onSnooze={(id, until) => runAction(id, 'snooze', until)}
-              onUnsnooze={(id) => runAction(id, 'unsnooze')}
-              onSpam={(id) => runAction(id, 'spam')}
+              onSnooze={(message, until) => runAction(message, 'snooze', until)}
+              onUnsnooze={(message) => runAction(message, 'unsnooze')}
+              onSpam={(message) => runAction(message, 'spam')}
               selectedMessageIds={selectedBulkIds}
               selectionActive={bulkSelectionActive}
               onToggleMessageSelected={toggleBulkSelected}
@@ -1409,24 +1592,24 @@ export function App() {
           onReply={() => messageQuery.data && openReply(messageQuery.data)}
           onArchive={() => {
             dismissReader()
-            runAction(selectedMessage.id, 'archive')
+            runAction(selectedMessage, 'archive')
           }}
           onSnooze={(until) => {
             dismissReader()
-            runAction(selectedMessage.id, 'snooze', until)
+            runAction(selectedMessage, 'snooze', until)
           }}
           onUnsnooze={() => {
             dismissReader()
-            runAction(selectedMessage.id, 'unsnooze')
+            runAction(selectedMessage, 'unsnooze')
           }}
           isSnoozed={selectedMessage.labelIds.includes('SNOOZED')}
           onTrash={() => {
             dismissReader()
-            runAction(selectedMessage.id, 'trash')
+            runAction(selectedMessage, 'trash')
           }}
           onSpam={() => {
             dismissReader()
-            runAction(selectedMessage.id, 'spam')
+            runAction(selectedMessage, 'spam')
           }}
         />
       ) : null}
@@ -1434,6 +1617,7 @@ export function App() {
       {!readerOpen && bulkSelectionActive ? (
         <BulkEmailActionDock
           selectedCount={selectedBulkIds.size}
+          labelAccountId={singleSelectedAccountId(messages, selectedBulkIds)}
           onClear={clearBulkSelection}
           onArchive={() => runBulkAction('archive')}
           onArchiveWithLabel={runBulkArchiveWithLabel}
@@ -1498,6 +1682,7 @@ interface InboxHeaderProps {
   account: string
   accounts: MailAccount[]
   activeAccountId: string | null
+  selectedAccountId: string | null
   folderId: string
   query: string
   searchInput: string
@@ -1511,9 +1696,9 @@ interface InboxHeaderProps {
   generatedSearch: GeneratedMailSearchQuery | null
   searchError: string | null
   onCompose: () => void
-  onDisconnect: () => void
+  onDisconnect: (accountId: string) => void
   onAddAccount: () => void
-  onAccountSwitch: (accountId: string) => void
+  onAccountSwitch: (accountId: string | null) => void
   onFolderChange: (folderId: string) => void
   onRefresh: () => void
   onSearchInputChange: (value: string) => void
@@ -1525,6 +1710,7 @@ function InboxHeader({
   account,
   accounts,
   activeAccountId,
+  selectedAccountId,
   folderId,
   query,
   searchInput,
@@ -1547,6 +1733,8 @@ function InboxHeader({
   onSearch,
   onClearSearch,
 }: InboxHeaderProps) {
+  const disconnectAccountId = selectedAccountId ?? activeAccountId
+
   return (
     <div className="emails-inbox-header shrink-0">
       <AppHeader
@@ -1579,8 +1767,10 @@ function InboxHeader({
             icon: LogOut,
             label: 'Disconnect Gmail',
             placement: 'overflow',
-            disabled: disconnecting,
-            onPress: onDisconnect,
+            disabled: disconnecting || !disconnectAccountId,
+            onPress: () => {
+              if (disconnectAccountId) onDisconnect(disconnectAccountId)
+            },
           },
         ]}
       />
@@ -1594,6 +1784,7 @@ function InboxHeader({
           <AccountMenu
             accounts={accounts}
             activeAccountId={activeAccountId}
+            selectedAccountId={selectedAccountId}
             disabled={switchingAccount || disconnecting}
             onAddAccount={onAddAccount}
             onChange={onAccountSwitch}
@@ -1602,6 +1793,7 @@ function InboxHeader({
           <ToolbarActions>
             <ToolbarControlGroup aria-label="Mail controls">
               <ToolbarIconButton
+                className="cursor-pointer"
                 label="Refresh inbox"
                 disabled={refreshing}
                 onClick={onRefresh}
@@ -1627,6 +1819,7 @@ function InboxHeader({
             <AccountMenu
               accounts={accounts}
               activeAccountId={activeAccountId}
+              selectedAccountId={selectedAccountId}
               disabled={switchingAccount || disconnecting}
               onAddAccount={onAddAccount}
               onChange={onAccountSwitch}
@@ -1760,6 +1953,7 @@ function InboxHeader({
 function AccountMenu({
   accounts,
   activeAccountId,
+  selectedAccountId,
   disabled,
   onAddAccount,
   onChange,
@@ -1768,13 +1962,16 @@ function AccountMenu({
 }: {
   accounts: MailAccount[]
   activeAccountId: string | null
+  selectedAccountId: string | null
   disabled: boolean
   onAddAccount: () => void
-  onChange: (accountId: string) => void
-  onDisconnect: () => void
+  onChange: (accountId: string | null) => void
+  onDisconnect: (accountId: string) => void
   className?: string
 }) {
-  const activeAccount = accounts.find((item) => item.id === activeAccountId)
+  const selectedAccount = accounts.find((item) => item.id === selectedAccountId)
+  const disconnectAccount =
+    selectedAccount ?? accounts.find((item) => item.id === activeAccountId)
 
   return (
     <DropdownMenu>
@@ -1787,38 +1984,61 @@ function AccountMenu({
           aria-label="Choose Gmail account"
         >
           <span className="truncate">
-            {activeAccount?.emailAddress ?? 'Choose account'}
+            {selectedAccountId === null && accounts.length > 1
+              ? 'All inboxes'
+              : (selectedAccount?.emailAddress ?? 'Choose account')}
           </span>
           <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
         </ToolbarButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
+      <DropdownMenuContent align="end" className="text-sm! w-64">
+        <DropdownMenuLabel className="text-muted-foreground text-xs! font-normal">
           Gmail accounts
         </DropdownMenuLabel>
+        {accounts.length > 1 ? (
+          <DropdownMenuItem
+            className="text-sm! cursor-pointer"
+            onClick={() => onChange(null)}
+          >
+            <span className="truncate">All inboxes</span>
+            {selectedAccountId === null ? (
+              <Check className="text-primary ml-auto size-3.5" />
+            ) : null}
+          </DropdownMenuItem>
+        ) : null}
         {accounts.map((item) => (
           <DropdownMenuItem
             key={item.id}
-            className="cursor-pointer"
+            className="text-sm! cursor-pointer"
             onClick={() => onChange(item.id)}
           >
             <span className="truncate">{item.emailAddress}</span>
-            {item.id === activeAccountId ? (
+            {item.id === selectedAccountId ? (
               <Check className="text-primary ml-auto size-3.5" />
             ) : null}
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="cursor-pointer" onClick={onAddAccount}>
+        <DropdownMenuItem
+          className="text-sm! cursor-pointer"
+          onClick={onAddAccount}
+        >
           <UserPlus className="size-3.5" />
           Add Gmail account
         </DropdownMenuItem>
         <DropdownMenuItem
-          className="text-destructive focus:text-destructive cursor-pointer"
-          onClick={onDisconnect}
+          className="text-destructive focus:text-destructive text-sm! cursor-pointer"
+          disabled={!disconnectAccount}
+          onClick={() => {
+            if (disconnectAccount) onDisconnect(disconnectAccount.id)
+          }}
         >
           <LogOut className="size-3.5" />
-          Disconnect current account
+          <span className="truncate">
+            {disconnectAccount
+              ? `Disconnect ${disconnectAccount.emailAddress}`
+              : 'Disconnect account'}
+          </span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

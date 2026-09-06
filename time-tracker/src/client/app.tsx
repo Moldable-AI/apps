@@ -18,6 +18,7 @@ import {
   SheetTitle,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarGroup,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -210,12 +211,14 @@ export default function HomePage() {
   }, [queryClient, workspaceId, consumeUiIntent])
 
   return (
-    <AppShell title="Time Tracker">
+    <AppShell nativeMaterial={{ background: true }} title="Time Tracker">
       {/* Unified native titlebar with the primary timer controls. */}
       <AppHeader
         title="Time Tracker"
         desktop={
           <Toolbar
+            variant="plain"
+            material="none"
             position="top"
             className="time-tracker-primary-toolbar gap-4 px-6"
           >
@@ -275,22 +278,40 @@ export default function HomePage() {
             {/* View controls */}
             <ResponsiveLayout
               desktop={
-                <Toolbar className="time-tracker-view-toolbar justify-between px-6 py-3">
+                <Toolbar
+                  variant="plain"
+                  material="none"
+                  className="time-tracker-view-toolbar justify-between px-6 py-3"
+                >
                   <div className="flex items-center gap-2">
                     {/* Week navigation */}
-                    <Button variant="ghost" size="icon" onClick={goToPrevWeek}>
+                    <ToolbarButton
+                      material="ultra-thin"
+                      className="cursor-pointer"
+                      size="icon-xl"
+                      onClick={goToPrevWeek}
+                    >
                       <ChevronLeft className="size-4" />
-                    </Button>
+                    </ToolbarButton>
                     <span className="min-w-[180px] text-center text-sm font-medium">
                       {format(currentWeek, 'MMM d')} –{' '}
                       {format(weekEnd, 'MMM d, yyyy')}
                     </span>
-                    <Button variant="ghost" size="icon" onClick={goToNextWeek}>
+                    <ToolbarButton
+                      material="ultra-thin"
+                      className="cursor-pointer"
+                      size="icon-xl"
+                      onClick={goToNextWeek}
+                    >
                       <ChevronRight className="size-4" />
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={goToToday}>
+                    </ToolbarButton>
+                    <ToolbarButton
+                      material="ultra-thin"
+                      className="cursor-pointer"
+                      onClick={goToToday}
+                    >
                       Today
-                    </Button>
+                    </ToolbarButton>
                   </div>
 
                   {/* View toggle */}

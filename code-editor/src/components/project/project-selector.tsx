@@ -6,6 +6,7 @@ import {
   MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
 } from '@moldable-ai/ui'
 import { RecentProjects } from './recent-projects'
 
@@ -30,7 +31,7 @@ export function ProjectSelector({
 }: ProjectSelectorProps) {
   if (isLoading) {
     return (
-      <div className="bg-background flex h-full flex-col">
+      <div className="flex h-full flex-col bg-transparent">
         <Toolbar
           position="top"
           variant="plain"
@@ -43,7 +44,7 @@ export function ProjectSelector({
   }
 
   return (
-    <div className="bg-background flex h-full flex-col">
+    <div className="flex h-full flex-col bg-transparent">
       <Toolbar
         position="top"
         variant="plain"
@@ -51,14 +52,14 @@ export function ProjectSelector({
         className="border-0"
       >
         <ToolbarActions>
-          <Button
-            size="sm"
+          <ToolbarButton
+            material="ultra-thin"
             onClick={onOpenFolder}
             className="cursor-pointer gap-2"
           >
             <FolderOpen className="size-4" />
             Open Project
-          </Button>
+          </ToolbarButton>
         </ToolbarActions>
       </Toolbar>
       <div className="flex min-h-0 flex-1 items-center justify-center p-8">

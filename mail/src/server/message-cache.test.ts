@@ -4,8 +4,9 @@ import {
   reconcileCachedFolderPage,
   updateCachedThreadLabels,
   writeCachedMessage,
+  writeCachedMessageSummary,
 } from './message-cache'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -64,6 +65,36 @@ function summary(item: MailMessageDetail): MailMessageSummary {
 }
 
 describe('message cache reconciliation', () => {
+  it('does not touch an unchanged cached message or summary', async () => {
+    const unchanged = message('unchanged', {
+      labelIds: ['INBOX', 'UNREAD'],
+      bodyText: 'A cached body',
+    })
+    expect(
+      await writeCachedMessage('personal', unchanged, { detailCached: true }),
+    ).toBe(true)
+    const cachePath = path.join(
+      moldableHome,
+      'cache',
+      'workspaces',
+      'personal',
+      'apps',
+      'mail',
+      'messages',
+      'unchanged.json',
+    )
+    const firstModifiedAt = (await stat(cachePath)).mtimeMs
+
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(
+      await writeCachedMessage('personal', unchanged, { detailCached: true }),
+    ).toBe(false)
+    expect(
+      await writeCachedMessageSummary('personal', summary(unchanged)),
+    ).toBe(false)
+    expect((await stat(cachePath)).mtimeMs).toBe(firstModifiedAt)
+  })
+
   it('removes stale folder labels for missing messages inside the refreshed page window', async () => {
     const fresh = message('fresh', { internalDate: 300 })
     const staleNewer = message('stale-newer', { internalDate: 350 })

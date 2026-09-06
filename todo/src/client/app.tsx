@@ -9,6 +9,8 @@ import {
   DesktopOnly,
   MoldableLoadingScreen,
   ScrollArea,
+  Toolbar,
+  ToolbarButton,
   resetMoldableNavigation,
   useMoldableCommands,
   useWorkspace,
@@ -328,7 +330,7 @@ export default function Home() {
   }
 
   return (
-    <div className="todo-app bg-background flex h-screen flex-col">
+    <div className="todo-app flex h-screen flex-col bg-transparent">
       <AppHeader
         title="Todo"
         description={`${activeTodoCount} active, ${completedTodoCount} completed`}
@@ -351,7 +353,12 @@ export default function Home() {
       />
       {/* Header */}
       <DesktopOnly>
-        <header className="border-border flex items-center justify-between border-b px-6 py-4">
+        <Toolbar
+          position="top"
+          variant="plain"
+          material="none"
+          className="justify-between gap-4"
+        >
           <div>
             <h1 className="text-xl font-semibold">Todos</h1>
             <p className="text-muted-foreground text-sm">
@@ -362,18 +369,17 @@ export default function Home() {
           {/* Filter buttons */}
           <div className="border-border flex items-center gap-1 rounded-lg border p-1">
             {(['all', 'active', 'completed'] as const).map((f) => (
-              <Button
+              <ToolbarButton
                 key={f}
                 variant={filter === f ? 'secondary' : 'ghost'}
-                size="sm"
                 onClick={() => setFilter(f)}
                 className="cursor-pointer capitalize"
               >
                 {f}
-              </Button>
+              </ToolbarButton>
             ))}
           </div>
-        </header>
+        </Toolbar>
       </DesktopOnly>
 
       {/* Main content */}

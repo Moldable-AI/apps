@@ -25,6 +25,7 @@ import {
   Spinner,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarTitle,
   cn,
@@ -220,7 +221,7 @@ export function LibraryView({
 
   return (
     <div
-      className="bg-background relative flex h-full min-h-0 flex-col overflow-hidden"
+      className="relative flex h-full min-h-0 flex-col overflow-hidden bg-transparent"
       onDragEnter={(event) => {
         if (event.dataTransfer?.types?.includes('Files')) {
           event.preventDefault()
@@ -290,19 +291,19 @@ export function LibraryView({
         }
       />
       <DesktopOnly>
-        <Toolbar position="top">
+        <Toolbar variant="plain" material="none" position="top">
           {activeFolder ? (
             <>
-              <Button
+              <ToolbarButton
+                material="ultra-thin"
                 type="button"
-                variant="ghost"
-                size="icon"
+                size="icon-xl"
                 className="cursor-pointer"
                 onClick={onCloseFolder}
                 aria-label="Back to library"
               >
                 <ChevronLeft className="size-4" />
-              </Button>
+              </ToolbarButton>
               <ToolbarContent>
                 <ToolbarTitle>{activeFolder.name}</ToolbarTitle>
               </ToolbarContent>
@@ -334,28 +335,26 @@ export function LibraryView({
               />
             </div>
 
-            <Button
+            <ToolbarButton
+              material="ultra-thin"
               type="button"
-              variant="ghost"
-              size="sm"
               className="cursor-pointer gap-1.5"
               onClick={() => setStoreOpen(true)}
             >
               <Store className="size-4" />
               Store
-            </Button>
+            </ToolbarButton>
 
-            <Button
+            <ToolbarButton
+              material="ultra-thin"
               type="button"
-              variant="ghost"
-              size="sm"
               className="cursor-pointer gap-1.5"
               onClick={openFilePicker}
               disabled={isImporting}
             >
               <Import className="size-4" />
               Import
-            </Button>
+            </ToolbarButton>
           </ToolbarActions>
         </Toolbar>
       </DesktopOnly>

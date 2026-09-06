@@ -28,6 +28,7 @@ import {
   Label,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarTitle,
 } from '@moldable-ai/ui'
@@ -118,15 +119,19 @@ export function ProjectList({
           },
         ]}
         desktop={
-          <Toolbar position="top">
+          <Toolbar variant="plain" material="none" position="top">
             <ToolbarContent>
               <ToolbarTitle>Projects</ToolbarTitle>
             </ToolbarContent>
             <ToolbarActions>
-              <Button size="sm" onClick={() => setShowCreateDialog(true)}>
+              <ToolbarButton
+                material="ultra-thin"
+                className="cursor-pointer"
+                onClick={() => setShowCreateDialog(true)}
+              >
                 <Plus className="mr-1 h-4 w-4" />
                 New
-              </Button>
+              </ToolbarButton>
             </ToolbarActions>
           </Toolbar>
         }

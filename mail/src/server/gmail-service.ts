@@ -4,6 +4,7 @@ import { readCachedContacts, writeCachedContacts } from './contacts-cache'
 import { isAuthenticated } from './gmail-auth'
 import { mailAccountScopeKey } from './mail-account-context'
 import {
+  hasCachedMessages,
   mergeCachedBodyIntoSummary,
   readCachedAttachment,
   readCachedMessage,
@@ -22,7 +23,9 @@ import {
   snoozeMessage,
   unsnoozeMessage,
 } from './snooze'
+import { isRegisteredMailWorkspace } from './workspace-registry'
 import { gmail_v1 } from 'googleapis'
+import { isIP } from 'node:net'
 
 export interface MailProfile {
   emailAddress?: string | null
@@ -114,6 +117,8 @@ export interface SendMailInput {
   threadId?: string
   inReplyTo?: string
   references?: string
+  /** Host-constrained allowlist checked against the final To/Cc/Bcc envelope. */
+  allowedRecipients?: string[]
 }
 
 export interface ReplyMailInput {
@@ -126,6 +131,7 @@ export interface ReplyMailInput {
   html?: boolean
   draft?: boolean
   remove?: string
+  allowedRecipients?: string[]
 }
 
 export interface ForwardMailInput {
@@ -137,6 +143,7 @@ export interface ForwardMailInput {
   bcc?: string
   html?: boolean
   draft?: boolean
+  allowedRecipients?: string[]
 }
 
 export interface SaveGmailDraftInput extends SendMailInput {
@@ -158,6 +165,10 @@ const detailWarmups = new Map<string, Promise<MailMessageDetail>>()
 const contactsWarmups = new Map<string, Promise<MailContact[]>>()
 const contactsScopeWarnings = new Set<string>()
 const gmailTokenKeepalives = new Map<string, ReturnType<typeof setInterval>>()
+const gmailTokenKeepaliveTimeouts = new Map<
+  string,
+  ReturnType<typeof setTimeout>
+>()
 const messageListSyncs = new Map<string, Promise<void>>()
 const messageListSyncedAt = new Map<string, number>()
 const mailBackgroundSyncs = new Map<string, ReturnType<typeof setInterval>>()
@@ -166,7 +177,9 @@ const mailBackgroundRefreshes = new Set<string>()
 const GMAIL_TOKEN_KEEPALIVE_INTERVAL_MS = 55 * 60 * 1000
 const GMAIL_TOKEN_KEEPALIVE_INITIAL_DELAY_MS = 30 * 1000
 const BACKGROUND_MESSAGE_SYNC_MIN_INTERVAL_MS = 5_000
-const MAIL_BACKGROUND_SYNC_INTERVAL_MS = 60_000
+// Gmail History provides the minute-scale delta path. This is only a bounded
+// safety reconciliation for missed/unsupported provider changes.
+const MAIL_BACKGROUND_SYNC_INTERVAL_MS = 15 * 60_000
 const GMAIL_METADATA_CONCURRENCY = 4
 const CACHE_PAGE_TOKEN_PREFIX = 'cache:'
 
@@ -753,6 +766,49 @@ export async function getProfile(workspaceId: string) {
   })
 }
 
+export async function listGmailHistoryPage(
+  workspaceId: string,
+  input: { startHistoryId: string; pageToken?: string; maxResults?: number },
+) {
+  const params = new URLSearchParams()
+  params.set('startHistoryId', input.startHistoryId)
+  // Request every history type so labels and deletions can update the local
+  // cache without repeatedly rescanning seven mailbox folders.
+  appendParam(params, 'pageToken', input.pageToken)
+  appendParam(params, 'maxResults', input.maxResults ?? 100)
+  return gmailJson<gmail_v1.Schema$ListHistoryResponse>(
+    workspaceId,
+    'google-gmail/messages-read',
+    { path: gmailPath('/history', params) },
+  )
+}
+
+export async function listGmailRecoveryMessagePage(
+  workspaceId: string,
+  input: {
+    afterEpochSeconds: number
+    maxResults: number
+    pageToken?: string
+  },
+) {
+  const params = new URLSearchParams()
+  params.set('q', `after:${Math.max(1, Math.floor(input.afterEpochSeconds))}`)
+  params.set('maxResults', String(Math.min(500, Math.max(1, input.maxResults))))
+  params.set('includeSpamTrash', 'false')
+  if (input.pageToken) params.set('pageToken', input.pageToken)
+  const response = await gmailJson<gmail_v1.Schema$ListMessagesResponse>(
+    workspaceId,
+    'google-gmail/messages-read',
+    { path: gmailPath('/messages', params) },
+  )
+  return {
+    messageIds: (response.messages ?? [])
+      .map((message) => message.id)
+      .filter((id): id is string => Boolean(id)),
+    nextPageToken: response.nextPageToken ?? undefined,
+  }
+}
+
 async function keepGmailTokenFresh(workspaceId: string) {
   if (!(await isAuthenticated(workspaceId))) return
   await getProfile(workspaceId)
@@ -763,17 +819,37 @@ export function startGmailTokenKeepalive(workspaceId: string) {
   if (gmailTokenKeepalives.has(scopeKey)) return
 
   const refresh = () => {
-    void keepGmailTokenFresh(workspaceId).catch((error) => {
+    void (async () => {
+      if (!(await isRegisteredMailWorkspace(workspaceId))) {
+        stopGmailTokenKeepalive(workspaceId)
+        return
+      }
+      await keepGmailTokenFresh(workspaceId)
+    })().catch((error) => {
       if (isAuthError(error)) return
       console.warn('Failed to refresh Gmail token in background:', error)
     })
   }
 
-  const timeout = setTimeout(refresh, GMAIL_TOKEN_KEEPALIVE_INITIAL_DELAY_MS)
+  const timeout = setTimeout(() => {
+    gmailTokenKeepaliveTimeouts.delete(scopeKey)
+    refresh()
+  }, GMAIL_TOKEN_KEEPALIVE_INITIAL_DELAY_MS)
   const interval = setInterval(refresh, GMAIL_TOKEN_KEEPALIVE_INTERVAL_MS)
+  gmailTokenKeepaliveTimeouts.set(scopeKey, timeout)
   gmailTokenKeepalives.set(scopeKey, interval)
   interval.unref?.()
   timeout.unref?.()
+}
+
+export function stopGmailTokenKeepalive(workspaceId: string) {
+  const scopeKey = mailAccountScopeKey(workspaceId)
+  const interval = gmailTokenKeepalives.get(scopeKey)
+  const timeout = gmailTokenKeepaliveTimeouts.get(scopeKey)
+  if (interval) clearInterval(interval)
+  if (timeout) clearTimeout(timeout)
+  gmailTokenKeepalives.delete(scopeKey)
+  gmailTokenKeepaliveTimeouts.delete(scopeKey)
 }
 
 export async function getLabels(workspaceId: string) {
@@ -1261,6 +1337,10 @@ export function startMailBackgroundSync(workspaceId: string) {
 
     void (async () => {
       try {
+        if (!(await isRegisteredMailWorkspace(workspaceId))) {
+          stopMailBackgroundSync(workspaceId)
+          return
+        }
         const authenticated = await isAuthenticated(workspaceId)
         if (!authenticated) return
 
@@ -1291,10 +1371,37 @@ export function startMailBackgroundSync(workspaceId: string) {
     })()
   }
 
-  refresh()
   const interval = setInterval(refresh, MAIL_BACKGROUND_SYNC_INTERVAL_MS)
   interval.unref?.()
   mailBackgroundSyncs.set(scopeKey, interval)
+  // A warm cache plus the Gmail History cursor already provides current data.
+  // Only a fresh/cleared cache needs the expensive seven-folder bootstrap.
+  void hasCachedMessages(workspaceId)
+    .then((hasMessages) => {
+      if (!hasMessages) refresh()
+    })
+    .catch((error) => {
+      console.warn(
+        'Failed to inspect the Mail cache before reconciliation:',
+        error,
+      )
+      refresh()
+    })
+}
+
+export function stopMailBackgroundSync(workspaceId: string) {
+  const scopeKey = mailAccountScopeKey(workspaceId)
+  const interval = mailBackgroundSyncs.get(scopeKey)
+  if (interval) clearInterval(interval)
+  mailBackgroundSyncs.delete(scopeKey)
+}
+
+export async function listMessagesFresh(
+  workspaceId: string,
+  options: ListMessagesOptions = {},
+) {
+  await ensureGmailConnected(workspaceId)
+  return listMessagesFromGmail(workspaceId, options)
 }
 
 async function listMessagesFromGmail(
@@ -1767,13 +1874,23 @@ async function requestOneClickUnsubscribe(url: string) {
     host === '::1' ||
     host === '[::1]' ||
     host === '0.0.0.0' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
     host.startsWith('127.') ||
     host.startsWith('10.') ||
     host.startsWith('169.254.') ||
     /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-    host.startsWith('192.168.')
+    host.startsWith('192.168.') ||
+    isIP(host.replace(/^\[|\]$/g, '')) !== 0
 
-  if (parsed.protocol !== 'https:' || privateHost) {
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.username ||
+    parsed.password ||
+    parsed.port ||
+    privateHost
+  ) {
     throw new Error('Unsubscribe URL is not safe to request automatically')
   }
 
@@ -1784,7 +1901,9 @@ async function requestOneClickUnsubscribe(url: string) {
       accept: 'text/plain, text/html, */*',
     },
     body: 'List-Unsubscribe=One-Click',
-    redirect: 'follow',
+    // A redirect could point a trusted header URL at a private or unrelated
+    // network target. One-click endpoints should acknowledge directly.
+    redirect: 'error',
     signal: AbortSignal.timeout(15_000),
   })
 
@@ -1948,6 +2067,53 @@ function dedupeAddresses(
   )
 }
 
+/**
+ * Enforce a standing-authority recipient boundary after reply/reply-all logic
+ * has expanded the real envelope. Display names and group separators cannot
+ * conceal an additional address because every address-shaped token is checked.
+ */
+export function assertAllowedRecipientEnvelope(input: {
+  to: string
+  cc?: string
+  bcc?: string
+  allowedRecipients?: string[]
+}) {
+  if (!input.allowedRecipients) return
+  const allowed = new Set<string>()
+  for (const candidate of input.allowedRecipients) {
+    const emails = extractAddressEmails(candidate)
+    if (emails.length !== 1 || allowed.has(emails[0]!)) {
+      throw new Error(
+        'Recipient allowlist contains an invalid or duplicate address',
+      )
+    }
+    allowed.add(emails[0]!)
+  }
+  if (allowed.size === 0 || allowed.size > 64) {
+    throw new Error('Recipient allowlist must contain 1 to 64 addresses')
+  }
+  const effective = [input.to, input.cc, input.bcc]
+    .filter((value): value is string => Boolean(value?.trim()))
+    .flatMap(extractAddressEmails)
+  if (effective.length === 0) {
+    throw new Error('Outbound email has no valid recipient')
+  }
+  const disallowed = [
+    ...new Set(effective.filter((email) => !allowed.has(email))),
+  ]
+  if (disallowed.length > 0) {
+    throw new Error(
+      `Outbound recipient is outside the standing allowlist: ${disallowed.join(', ')}`,
+    )
+  }
+}
+
+function extractAddressEmails(value: string): string[] {
+  return [...value.matchAll(/[^\s<>;,]+@[^\s<>;,]+/g)].map((match) =>
+    (match[0] ?? '').toLowerCase(),
+  )
+}
+
 function replySubject(subject: string) {
   return /^re:/i.test(subject.trim()) ? subject.trim() : `Re: ${subject.trim()}`
 }
@@ -2013,6 +2179,7 @@ async function dispatchComposedMail(
     const saved = await saveGmailDraft(workspaceId, input)
     return { id: saved.id, threadId: input.threadId, sent: false }
   }
+  assertAllowedRecipientEnvelope(input)
   return { ...(await sendMessage(workspaceId, input)), sent: true }
 }
 
@@ -2079,6 +2246,7 @@ export async function replyToMessage(
       threadId: original.threadId,
       inReplyTo: original.messageIdHeader || undefined,
       references: referencesFor(original) || undefined,
+      allowedRecipients: input.allowedRecipients,
     },
     input.draft === true,
   )
@@ -2113,12 +2281,14 @@ export async function forwardMessage(
       threadId: original.threadId,
       inReplyTo: original.messageIdHeader || undefined,
       references: referencesFor(original) || undefined,
+      allowedRecipients: input.allowedRecipients,
     },
     input.draft === true,
   )
 }
 
 export async function sendMessage(workspaceId: string, input: SendMailInput) {
+  assertAllowedRecipientEnvelope(input)
   const response = await gmailJson<gmail_v1.Schema$Message>(
     workspaceId,
     'google-gmail/send',

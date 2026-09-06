@@ -16,13 +16,13 @@ import {
 import {
   AppHeader,
   DesktopOnly,
-  IconButton,
   MoldableLoadingScreen,
   SearchField,
   Toolbar,
   ToolbarActions,
   ToolbarBackButton,
   ToolbarContent,
+  ToolbarIconButton,
   ToolbarTitle,
   cn,
   isInMoldable,
@@ -222,7 +222,7 @@ export default function PlantsPage(): JSX.Element {
   const [dropError, setDropError] = useState<string | null>(null)
   const [pendingIntent, setPendingIntent] = useState<UiIntent | null>(null)
   const [photoFocus, setPhotoFocus] = useState(false)
-  const [nativeDeleteRequestID, setNativeDeleteRequestID] = useState(0)
+  const [nativeDeleteRequestID] = useState(0)
   const seenIntentIds = useRef<Set<string>>(new Set())
 
   const mediaUrl = useCallback(
@@ -969,7 +969,7 @@ export default function PlantsPage(): JSX.Element {
 
   return (
     <div
-      className="bg-background text-foreground flex h-full min-h-0 overflow-hidden"
+      className="text-foreground flex h-full min-h-0 overflow-hidden bg-transparent"
       onDragEnter={(e) => {
         if (addOpen) return
         if (!hasDropPayload(e)) return
@@ -1104,7 +1104,8 @@ export default function PlantsPage(): JSX.Element {
             {/* Top rail: back + scope title, then search + add */}
             <DesktopOnly>
               <Toolbar
-                data-position="top"
+                variant="plain"
+                position="top"
                 material="none"
                 className={cn(
                   'plants-collection-toolbar moldable-mobile-web-native-toolbar sticky top-0 shrink-0 gap-2 border-b bg-transparent',
@@ -1139,15 +1140,14 @@ export default function PlantsPage(): JSX.Element {
                     className="plants-search-field bg-muted/70 ml-1 flex w-36 shrink border-transparent shadow-none sm:w-44 sm:shrink-0"
                     inputClassName="rounded-full border-0"
                   />
-                  <IconButton
+                  <ToolbarIconButton
                     label="Add plant"
                     tooltip
-                    shape="circle"
                     onClick={() => setAddOpen(true)}
-                    className="size-10 shrink-0 cursor-pointer rounded-full"
+                    className="size-10 shrink-0 cursor-pointer"
                   >
                     <Plus className="size-4" />
-                  </IconButton>
+                  </ToolbarIconButton>
                 </ToolbarActions>
               </Toolbar>
             </DesktopOnly>

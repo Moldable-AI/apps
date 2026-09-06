@@ -3,6 +3,8 @@
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarCheck,
+  CheckCircle2,
   ChefHat,
   Clock,
   ExternalLink,
@@ -23,10 +25,16 @@ import {
   Markdown,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarTitle,
   cn,
 } from '@moldable-ai/ui'
+import {
+  formatCookedDate,
+  isPlannedThisWeek,
+  montrealCalendarDate,
+} from '@/lib/cooking'
 import type { Folder, Recipe } from '@/lib/types'
 import { MoveToMenu } from './move-to-menu'
 import { useRecipeMedia } from '@/client/use-recipe-media'
@@ -40,6 +48,8 @@ interface RecipeDetailProps {
   onEdit: () => void
   onDelete: () => void
   onToggleFavorite: () => void
+  onTogglePlannedForWeek: () => void
+  onRecordCooked: () => void
   onMove: (folderId: string | null) => void
   onNewFolder: () => void
 }
@@ -110,6 +120,8 @@ export function RecipeDetail({
   onEdit,
   onDelete,
   onToggleFavorite,
+  onTogglePlannedForWeek,
+  onRecordCooked,
   onMove,
   onNewFolder,
 }: RecipeDetailProps) {
@@ -123,6 +135,9 @@ export function RecipeDetail({
   const [cooking, setCooking] = useState(initialCookMode)
 
   const heroUrl = resolveMediaUrl(recipe.imageUrl)
+  const plannedThisWeek = isPlannedThisWeek(recipe.plannedForWeek)
+  const cookedOn = recipe.cookedOn ?? []
+  const cookedToday = cookedOn.includes(montrealCalendarDate())
 
   const meta: { icon: typeof Clock; label: string; value: string }[] = []
   if (recipe.servings)
@@ -153,7 +168,7 @@ export function RecipeDetail({
   }
 
   return (
-    <div className="recipe-detail-scroll bg-background flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
+    <div className="recipe-detail-scroll flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain bg-transparent">
       <AppHeader
         title={recipe.title}
         back={onClose}
@@ -181,25 +196,25 @@ export function RecipeDetail({
         ]}
       />
       <DesktopOnly>
-        <Toolbar position="top">
-          <Button
+        <Toolbar variant="plain" material="none" position="top">
+          <ToolbarButton
+            material="ultra-thin"
             type="button"
-            variant="ghost"
-            size="icon"
+            size="icon-xl"
             className="cursor-pointer"
             aria-label="Back to recipes"
             onClick={onClose}
           >
             <ArrowLeft className="size-4" />
-          </Button>
+          </ToolbarButton>
           <ToolbarContent>
             <ToolbarTitle>{recipe.title}</ToolbarTitle>
           </ToolbarContent>
           <ToolbarActions>
-            <Button
+            <ToolbarButton
+              material="ultra-thin"
               type="button"
-              variant="ghost"
-              size="icon"
+              size="icon-xl"
               className="cursor-pointer"
               onClick={onToggleFavorite}
               aria-label={recipe.isFavorite ? 'Unfavorite' : 'Favorite'}
@@ -207,7 +222,7 @@ export function RecipeDetail({
               <Heart
                 className={cn('size-4', recipe.isFavorite && 'fill-current')}
               />
-            </Button>
+            </ToolbarButton>
             <MoveToMenu
               folders={folders}
               currentFolderId={currentFolderId}
@@ -215,15 +230,15 @@ export function RecipeDetail({
               onNewFolder={onNewFolder}
               onDelete={onDelete}
               trigger={
-                <Button
+                <ToolbarButton
+                  material="ultra-thin"
                   type="button"
-                  variant="ghost"
-                  size="icon"
+                  size="icon-xl"
                   className="cursor-pointer"
                   aria-label="Move to folder or delete"
                 >
                   <MoreVertical className="size-4" />
-                </Button>
+                </ToolbarButton>
               }
             />
           </ToolbarActions>
@@ -271,6 +286,25 @@ export function RecipeDetail({
               Cook mode
             </Button>
           )}
+          <Button
+            type="button"
+            variant={plannedThisWeek ? 'secondary' : 'outline'}
+            className="cursor-pointer rounded-full"
+            onClick={onTogglePlannedForWeek}
+          >
+            <CalendarCheck className="mr-1.5 size-4" />
+            {plannedThisWeek ? 'Cooking this week' : 'Cook this week'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="cursor-pointer rounded-full"
+            onClick={onRecordCooked}
+            disabled={cookedToday}
+          >
+            <CheckCircle2 className="mr-1.5 size-4" />
+            {cookedToday ? 'Cooked today' : 'Mark cooked today'}
+          </Button>
           <Button variant="outline" className="rounded-full" onClick={onEdit}>
             <Pencil className="mr-1.5 size-4" />
             Edit
@@ -304,6 +338,31 @@ export function RecipeDetail({
           <p className="text-muted-foreground mb-6 text-base leading-relaxed">
             {recipe.description}
           </p>
+        )}
+
+        {(plannedThisWeek || cookedOn.length > 0) && (
+          <div className="border-border/70 mb-7 border-y py-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              {plannedThisWeek ? (
+                <Badge variant="secondary">
+                  <CalendarCheck />
+                  Cooking this week
+                </Badge>
+              ) : null}
+              {cookedOn.length > 0 ? (
+                <p className="text-muted-foreground">
+                  Cooked {cookedOn.length}{' '}
+                  {cookedOn.length === 1 ? 'time' : 'times'}
+                  {` · Last ${formatCookedDate(cookedOn[0]!)}`}
+                </p>
+              ) : null}
+            </div>
+            {cookedOn.length > 1 ? (
+              <p className="text-muted-foreground mt-2 text-xs">
+                History: {cookedOn.map(formatCookedDate).join(' · ')}
+              </p>
+            ) : null}
+          </div>
         )}
 
         {meta.length > 0 && (
@@ -419,7 +478,7 @@ function CookMode({
 
   return (
     <div
-      className="recipe-cook-mode bg-background animate-recipe-fade-in flex h-full min-h-0 flex-col"
+      className="recipe-cook-mode animate-recipe-fade-in flex h-full min-h-0 flex-col bg-transparent"
       role="dialog"
       aria-label="Cook mode"
       onKeyDown={(e) => {

@@ -24,6 +24,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  ToolbarButton,
   downloadFile,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -167,15 +168,15 @@ export function ExportDialog({
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
+        <ToolbarButton
+          material="ultra-thin"
           size={compactTrigger ? 'icon' : 'default'}
           className="shrink-0 gap-2"
           aria-label={compactTrigger ? 'Export time entries' : undefined}
         >
           <Download className="size-4" />
           {compactTrigger ? <span className="sr-only">Export</span> : 'Export'}
-        </Button>
+        </ToolbarButton>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>

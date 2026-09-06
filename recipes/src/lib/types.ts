@@ -18,6 +18,10 @@ export interface Recipe {
   tags?: string[]
   isFavorite: boolean
   isDeleted: boolean
+  /** ISO date for the Monday beginning the week this recipe is planned. */
+  plannedForWeek?: string
+  /** ISO calendar dates when this recipe was cooked, newest first. */
+  cookedOn?: string[]
   createdAt: string
   updatedAt: string
 }

@@ -30,6 +30,7 @@ import {
   TabsContent,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarCenter,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -841,7 +842,7 @@ export function App() {
   }, [consumeUiIntent, workspaceId])
 
   return (
-    <div className="calculator-app bg-background text-foreground flex h-full min-h-0 flex-col">
+    <div className="calculator-app text-foreground flex h-full min-h-0 flex-col bg-transparent">
       {/* No in-app title — Moldable Desktop shows the app name in the macOS
           title bar, so duplicating it here would be redundant. */}
       <Tabs
@@ -877,16 +878,15 @@ export function App() {
                 </SegmentedControl>
               </ToolbarCenter>
               <ToolbarActions>
-                <Button
+                <ToolbarButton
+                  material="ultra-thin"
                   type="button"
-                  variant="ghost"
-                  size="sm"
                   onClick={() => setHistoryOpen(true)}
                   className="text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <HistoryIcon className="size-4" />
                   History
-                </Button>
+                </ToolbarButton>
               </ToolbarActions>
             </Toolbar>
           }

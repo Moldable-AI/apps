@@ -3,8 +3,6 @@ import {
   nativeReadParamsSchema,
   projectNativeAffirmations,
 } from './native-ui-api'
-import { readFile } from 'node:fs/promises'
-import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const now = new Date('2026-08-02T10:30:00-04:00')
@@ -131,71 +129,19 @@ describe('Affirmations NativeUI projection', () => {
   })
 })
 
-describe('Affirmations NativeUI package boundary', () => {
-  it('contains only API-backed routes and no embedded user records or paths', async () => {
-    const packageText = await readFile(
-      path.join(process.cwd(), 'native-ui.json'),
-      'utf8',
-    )
-    const packageJson = JSON.parse(packageText) as {
-      routes: Array<{
-        query: { method: string }
-        initialData?: unknown
-        components: Array<Record<string, unknown>>
-      }>
-      actions: Array<{ method: string }>
-    }
+describe('Affirmations presentation contract', () => {
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
     const manifest = JSON.parse(
-      await readFile(path.join(process.cwd(), 'moldable.json'), 'utf8'),
+      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
     ) as {
-      appApi: {
-        capabilities: Array<{
-          scopes: Array<{ id: string; surfaces?: string[] }>
-        }>
-      }
+      nativeUI?: string
+      mobile?: { type: string }
     }
-
-    expect(packageText).not.toMatch(/\/Users\//)
-    expect(packageText).not.toMatch(/workspaces\//)
-    expect(packageText).not.toMatch(
-      /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i,
-    )
-    expect(
-      packageJson.routes.every(
-        (route) =>
-          route.query.method === 'affirmations.native.read' &&
-          route.initialData === undefined,
-      ),
-    ).toBe(true)
-    const scopes = new Map(
-      manifest.appApi.capabilities
-        .flatMap((capability) => capability.scopes)
-        .map((scope) => [scope.id, scope]),
-    )
-    const methods = new Set([
-      ...packageJson.routes.map((route) => route.query.method),
-      ...packageJson.actions.map((action) => action.method),
-    ])
-    for (const method of methods) {
-      expect(scopes.get(method)?.surfaces).toEqual(
-        expect.arrayContaining(['voice', 'nativeUI']),
-      )
-    }
-    const literalIconFields: Record<string, string> = {
-      Metric: 'icon',
-      Notice: 'icon',
-      RichListItem: 'leadingIcon',
-      StatusBadge: 'icon',
-      KeyValueRow: 'icon',
-      EmptyState: 'icon',
-    }
-    for (const route of packageJson.routes) {
-      for (const component of route.components) {
-        const field = literalIconFields[String(component.component)]
-        if (field && component[field] !== undefined) {
-          expect(typeof component[field]).toBe('string')
-        }
-      }
-    }
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

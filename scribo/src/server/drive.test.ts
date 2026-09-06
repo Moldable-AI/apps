@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -147,37 +147,19 @@ describe('scribo drive contract', () => {
     expect(missing.status).toBe(404)
   })
 
-  it('keeps NativeUI create/update/delete risk aligned with the app manifest', async () => {
-    const appPackage = JSON.parse(
-      await readFile(path.join(process.cwd(), 'native-ui.json'), 'utf8'),
-    ) as { actions: Array<{ id: string; method: string; risk: string }> }
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
     const manifest = JSON.parse(
-      await readFile(path.join(process.cwd(), 'moldable.json'), 'utf8'),
+      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
     ) as {
-      appApi: {
-        capabilities: Array<{
-          scopes: Array<{ id: string; risk: string }>
-        }>
-      }
+      nativeUI?: string
+      mobile?: { type: string }
     }
-    const manifestRisk = new Map(
-      manifest.appApi.capabilities.flatMap((capability) =>
-        capability.scopes.map((scope) => [scope.id, scope.risk] as const),
-      ),
-    )
-    expect(
-      appPackage.actions.map((action) => [
-        action.id,
-        action.risk,
-        manifestRisk.get(action.method),
-      ]),
-    ).toEqual([
-      ['create-entry', 'important', 'important'],
-      ['update-entry', 'important', 'important'],
-      ['save-entry-only', 'important', 'important'],
-      ['retry-translation', 'important', 'important'],
-      ['delete-entry', 'destructive', 'destructive'],
-    ])
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
   it('rejects invalid native language pairs before any provider call', async () => {

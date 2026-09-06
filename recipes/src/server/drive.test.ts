@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -346,61 +346,18 @@ describe('recipes drive contract', () => {
 })
 
 describe('Recipes NativeUI package boundary', () => {
-  it('contains templates only and delegates all live data to one native read API', async () => {
-    const raw = await readFile(
-      new URL('../../native-ui.json', import.meta.url),
-      'utf8',
-    )
-    const packageValue = JSON.parse(raw) as {
-      routes: Array<{
-        id: string
-        query?: { method: string }
-        initialData?: unknown
-        components: Array<{ component: string; placeholderIcon?: string }>
-      }>
-      actions?: unknown[]
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
+    const manifest = JSON.parse(
+      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
+    ) as {
+      nativeUI?: string
+      mobile?: { type: string }
     }
-    expect(raw).not.toMatch(/(?:^|["'])assets\//)
-    expect(raw).not.toContain('/Users/')
-    expect(
-      packageValue.routes.every((route) => {
-        if (route.initialData == null) return true
-        const value = route.initialData as Record<string, unknown>
-        return Object.keys(value).length === 1 && value.draft != null
-      }),
-    ).toBe(true)
-    expect(
-      packageValue.routes.every(
-        (route) =>
-          route.query?.method === 'recipes.native.read' ||
-          route.initialData != null,
-      ),
-    ).toBe(true)
-    expect(packageValue.actions ?? []).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          method: 'recipes.native.mutate',
-          risk: 'low',
-        }),
-        expect.objectContaining({
-          method: 'recipes.native.create',
-          risk: 'important',
-        }),
-        expect.objectContaining({
-          method: 'recipes.native.delete',
-          risk: 'destructive',
-        }),
-      ]),
-    )
-    for (const routeId of ['library', 'collection']) {
-      const route = packageValue.routes.find((item) => item.id === routeId)
-      expect(
-        route?.components.some(
-          (component) =>
-            component.component === 'MediaTile' &&
-            component.placeholderIcon === 'fork.knife',
-        ),
-      ).toBe(true)
-    }
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

@@ -43,6 +43,7 @@ import {
   PopoverTrigger,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   cn,
   useWorkspace,
 } from '@moldable-ai/ui'
@@ -600,7 +601,7 @@ export function MeetingView({
   )
 
   return (
-    <div className="bg-background relative flex h-full flex-col overflow-hidden">
+    <div className="relative flex h-full flex-col overflow-hidden bg-transparent">
       <AppHeader
         title={titleDraft || 'Meeting'}
         back={onBack && !backDisabled ? onBack : undefined}
@@ -662,33 +663,32 @@ export function MeetingView({
           className="px-4"
         >
           {onBack ? (
-            <Button
+            <ToolbarButton
+              material="ultra-thin"
               type="button"
-              variant="ghost"
-              size="sm"
               onClick={onBack}
               disabled={backDisabled}
-              className="text-muted-foreground hover:bg-muted hover:text-foreground h-8 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs disabled:pointer-events-none disabled:opacity-45"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer gap-1.5 px-2.5 text-xs disabled:pointer-events-none disabled:opacity-45"
               title="Back to meetings"
             >
               <ArrowLeft className="size-3.5" />
               <span>Meetings</span>
-            </Button>
+            </ToolbarButton>
           ) : null}
           <ToolbarActions className="gap-3">
             <SaveIndicator isSaving={isSaving} lastSaved={lastSaved} />
             <div className="flex items-center gap-3">
               {canFindReplace ? (
-                <Button
+                <ToolbarButton
+                  material="ultra-thin"
                   type="button"
-                  variant="ghost"
-                  size="icon"
+                  size="icon-xl"
                   onClick={() => {
                     setIsFindReplaceOpen((open) => !open)
                     setIsMenuOpen(false)
                   }}
                   className={cn(
-                    'hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full',
+                    'hover:bg-muted hover:text-foreground cursor-pointer',
                     isFindReplaceOpen
                       ? 'bg-muted text-foreground'
                       : 'text-muted-foreground',
@@ -696,20 +696,20 @@ export function MeetingView({
                   title="Find in notes"
                 >
                   <Search className="size-4" />
-                </Button>
+                </ToolbarButton>
               ) : null}
               {onMoveToTrash ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
+                    <ToolbarButton
+                      material="ultra-thin"
                       type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-muted-foreground hover:bg-muted hover:text-foreground size-9 cursor-pointer rounded-full"
+                      size="icon-xl"
+                      className="text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                       title="Meeting actions"
                     >
                       <MoreHorizontal className="size-5" />
-                    </Button>
+                    </ToolbarButton>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-44">
                     <DropdownMenuItem
@@ -1102,21 +1102,21 @@ function ChromeButton({
   title,
 }: ChromeButtonProps) {
   return (
-    <Button
+    <ToolbarButton
+      material="ultra-thin"
       type="button"
-      variant="ghost"
-      size="icon"
+      size="icon-xl"
       onClick={onClick}
       title={title}
+      aria-label={title}
+      aria-pressed={active}
       className={cn(
-        'hover:bg-background/70 size-9 cursor-pointer rounded-full',
-        active
-          ? 'bg-background text-foreground shadow-sm'
-          : 'text-muted-foreground hover:text-foreground',
+        'cursor-pointer',
+        active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
       )}
     >
       <Icon className="size-4" />
-    </Button>
+    </ToolbarButton>
   )
 }
 
@@ -1132,17 +1132,16 @@ function EnhancedNotesButton({
   onClick,
 }: EnhancedNotesButtonProps) {
   return (
-    <Button
+    <ToolbarButton
+      material="ultra-thin"
       type="button"
-      variant="ghost"
-      size="sm"
       onClick={onClick}
       title="Enhanced notes"
+      aria-label="Enhanced notes"
+      aria-pressed={active}
       className={cn(
-        'hover:bg-background/70 h-9 cursor-pointer gap-1.5 rounded-full px-3',
-        active
-          ? 'bg-background text-foreground shadow-sm'
-          : 'text-muted-foreground hover:text-foreground',
+        'cursor-pointer gap-1.5 px-3',
+        active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
       )}
     >
       <Sparkles className="size-4" />
@@ -1152,7 +1151,7 @@ function EnhancedNotesButton({
           open && 'rotate-180',
         )}
       />
-    </Button>
+    </ToolbarButton>
   )
 }
 

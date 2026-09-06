@@ -275,7 +275,7 @@ export function PlantDetail(props: {
   })
 
   return (
-    <main className="animate-plant-view-in bg-background relative flex h-full min-h-0 flex-col">
+    <main className="animate-plant-view-in relative flex h-full min-h-0 flex-col bg-transparent">
       <AppHeader
         title={plant.commonName}
         back={onBack}
@@ -310,7 +310,8 @@ export function PlantDetail(props: {
       />
       <DesktopOnly>
         <Toolbar
-          data-position="top"
+          variant="plain"
+          position="top"
           material="none"
           className="plants-detail-toolbar moldable-mobile-web-native-toolbar sticky top-0 border-b bg-transparent"
         >

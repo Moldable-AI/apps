@@ -12,6 +12,13 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AppHeader,
+  DesktopOnly,
+  Toolbar,
+  ToolbarActions,
+  ToolbarBackButton,
+  ToolbarButton,
+  ToolbarContent,
+  ToolbarTitle,
   cn,
   popMoldableNavigation,
   pushMoldableNavigation,
@@ -421,7 +428,7 @@ export default function DailyAffirmations() {
     : 'Affirmations'
 
   return (
-    <div className="bg-background text-foreground flex min-h-screen flex-col overflow-hidden font-sans antialiased">
+    <div className="text-foreground flex min-h-screen flex-col overflow-hidden bg-transparent font-sans antialiased">
       <AppHeader
         title={selectedCategoryTitle}
         back={selectedCategory ? () => closeCategory('pop') : undefined}
@@ -451,15 +458,22 @@ export default function DailyAffirmations() {
         {!selectedCategory ? (
           <div key="dashboard" className="flex flex-1 flex-col">
             {/* Minimal top bar — just a quiet way back to saved affirmations */}
-            <header className="affirmations-web-header bg-background/80 sticky top-0 z-20 backdrop-blur-md">
-              <div className="mx-auto flex w-full max-w-4xl items-center justify-end px-5 pt-4 sm:px-6">
-                <FavoritesButton
-                  count={favorites.length}
-                  loading={isLoading}
-                  onClick={openFavorites}
-                />
-              </div>
-            </header>
+            <DesktopOnly>
+              <Toolbar
+                position="top"
+                variant="plain"
+                material="none"
+                className="affirmations-web-header"
+              >
+                <ToolbarActions>
+                  <FavoritesButton
+                    count={favorites.length}
+                    loading={isLoading}
+                    onClick={openFavorites}
+                  />
+                </ToolbarActions>
+              </Toolbar>
+            </DesktopOnly>
 
             <div className="mx-auto w-full max-w-4xl flex-1 px-5 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-6 sm:px-6 sm:pt-8">
               <div className="mb-6 flex flex-col gap-1">
@@ -505,6 +519,8 @@ export default function DailyAffirmations() {
         ) : (
           <Viewer
             key="viewer"
+            title={selectedCategoryTitle}
+            onBack={() => closeCategory('pop')}
             text={currentAffirmation}
             accent={viewerAccent}
             isFavorite={fav(currentAffirmation)}
@@ -559,12 +575,13 @@ function FavoritesButton({
   onClick: () => void
 }) {
   return (
-    <button
+    <ToolbarButton
+      material="ultra-thin"
       type="button"
       onClick={onClick}
       aria-label={`Open favorites${count > 0 ? `, ${count} saved` : ''}`}
       title="Favorites"
-      className="bg-card border-border hover:border-primary/50 hover:bg-muted relative flex h-10 items-center gap-2 rounded-full border pl-3 pr-3.5 text-sm font-medium transition-colors"
+      className="cursor-pointer gap-2"
     >
       <Heart
         className={cn(
@@ -579,7 +596,7 @@ function FavoritesButton({
           count
         )}
       </span>
-    </button>
+    </ToolbarButton>
   )
 }
 
@@ -755,6 +772,8 @@ function IconButton({
 /* ---------------------------------------------------------------- */
 
 function Viewer({
+  title,
+  onBack,
   text,
   accent,
   isFavorite,
@@ -767,6 +786,8 @@ function Viewer({
   onPrevious,
   onNext,
 }: {
+  title: string
+  onBack: () => void
   text: string
   accent?: string
   isFavorite: boolean
@@ -800,24 +821,33 @@ function Viewer({
         />
       )}
 
-      <header className="relative flex items-center justify-between p-4 sm:p-6">
-        <div aria-hidden="true" className="size-11" />
-        <div className="flex gap-2.5">
-          <IconButton
-            label={isFavorite ? 'Remove from favorites' : 'Save to favorites'}
-            onClick={onToggleFavorite}
-            active={isFavorite}
-            reduceMotion={reduceMotion}
-          >
-            <Heart
-              className={cn(
-                'size-5',
-                isFavorite && 'fill-primary text-primary',
-              )}
-            />
-          </IconButton>
-        </div>
-      </header>
+      <DesktopOnly>
+        <Toolbar position="top" variant="plain" material="none">
+          <ToolbarBackButton label="Back to affirmations" onClick={onBack} />
+          <ToolbarContent>
+            <ToolbarTitle>{title}</ToolbarTitle>
+          </ToolbarContent>
+          <ToolbarActions>
+            <ToolbarButton
+              material="ultra-thin"
+              size="icon-xl"
+              className="cursor-pointer"
+              aria-label={
+                isFavorite ? 'Remove from favorites' : 'Save to favorites'
+              }
+              aria-pressed={isFavorite}
+              onClick={onToggleFavorite}
+            >
+              <Heart
+                className={cn(
+                  'size-5',
+                  isFavorite && 'fill-primary text-primary',
+                )}
+              />
+            </ToolbarButton>
+          </ToolbarActions>
+        </Toolbar>
+      </DesktopOnly>
 
       <div className="relative mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-6 py-4 text-center sm:px-10">
         <AnimatePresence mode="wait">
@@ -908,22 +938,22 @@ function FavoritesOverlay({
       aria-modal="true"
       aria-label="Your favorites"
     >
-      <div className="bg-background/80 border-border/60 sticky top-0 z-10 border-b backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-2xl items-center justify-between px-5 py-3.5 sm:px-6">
-          <h2 className="text-lg font-semibold tracking-tight">
-            Your Favorites
-          </h2>
-          <button
-            type="button"
+      <Toolbar position="top" variant="plain" material="none">
+        <ToolbarContent>
+          <ToolbarTitle>Your Favorites</ToolbarTitle>
+        </ToolbarContent>
+        <ToolbarActions>
+          <ToolbarButton
+            material="ultra-thin"
+            size="icon-xl"
+            className="cursor-pointer"
             onClick={onClose}
             aria-label="Close favorites"
-            title="Close"
-            className="bg-muted hover:bg-muted/80 flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors"
           >
             <X className="size-5" />
-          </button>
-        </div>
-      </div>
+          </ToolbarButton>
+        </ToolbarActions>
+      </Toolbar>
 
       <div className="mx-auto w-full max-w-2xl px-5 pb-[calc(var(--chat-safe-padding,0px)+1.5rem)] pt-6 sm:px-6">
         {isError ? (

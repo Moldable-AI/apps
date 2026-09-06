@@ -13,7 +13,6 @@ import {
   projectNativeSong,
   projectNativeSongs,
 } from './native-ui-api'
-import { readFile } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 
 const songs = defaultSongs('2026-08-01T00:00:00.000Z')
@@ -152,48 +151,18 @@ describe('Piano NativeUI projections', () => {
 })
 
 describe('Piano NativeUI package boundary', () => {
-  it('uses only API-driven templates and exposes no fake instrument controls', async () => {
-    const raw = await readFile(
-      new URL('../../native-ui.json', import.meta.url),
-      'utf8',
-    )
-    const packageValue = JSON.parse(raw) as {
-      routes: Array<{ query?: { method: string }; initialData?: unknown }>
-      actions: unknown[]
-      limitations: string[]
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
+    const manifest = JSON.parse(
+      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
+    ) as {
+      nativeUI?: string
+      mobile?: { type: string }
     }
-
-    expect(
-      packageValue.routes.every(
-        (route) =>
-          route.query?.method === 'piano.native.read' ||
-          route.initialData !== undefined,
-      ),
-    ).toBe(true)
-    expect(packageValue.actions).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ method: 'piano.native.mutate', risk: 'low' }),
-        expect.objectContaining({ method: 'piano.native.search', risk: 'low' }),
-        expect.objectContaining({
-          method: 'piano.native.library.update',
-          risk: 'important',
-        }),
-        expect.objectContaining({
-          method: 'piano.native.delete',
-          risk: 'destructive',
-          confirmation: expect.any(Object),
-        }),
-        expect.objectContaining({
-          method: 'piano.native.course.reset',
-          risk: 'destructive',
-          confirmation: expect.any(Object),
-        }),
-      ]),
-    )
-    expect(raw).not.toContain('/Users/')
-    expect(raw).not.toMatch(
-      /"component":\s*"(?:Keyboard|Fretboard|Midi|Recorder|FallingNotes)"/i,
-    )
-    expect(packageValue.limitations.join(' ')).toContain('Playback')
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

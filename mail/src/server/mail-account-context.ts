@@ -1,4 +1,10 @@
-import { getAppDataDir, safePath } from '@moldable-ai/storage'
+import {
+  getAppDataDir,
+  getAppId,
+  getMoldableHome,
+  getWorkspaceId,
+  safePath,
+} from '@moldable-ai/storage'
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 export interface MailAccountContext {
@@ -29,10 +35,62 @@ export function getMailAccountContext(workspaceId?: string) {
 }
 
 export function getMailAccountDataDir(workspaceId?: string) {
-  const base = getAppDataDir(workspaceId)
   const context = getMailAccountContext(workspaceId)
-  if (!context || context.useLegacyStorage) return base
-  return safePath(base, 'accounts', safeAccountSegment(context.accountId))
+  return context
+    ? getMailAccountDataDirForAccount(context)
+    : getAppDataDir(workspaceId)
+}
+
+export function getMailAccountDataDirForAccount(account: MailAccountContext) {
+  const base = getAppDataDir(account.workspaceId)
+  if (account.useLegacyStorage) return base
+  return safePath(base, 'accounts', safeAccountSegment(account.accountId))
+}
+
+/**
+ * Compatibility implementation of @moldable-ai/storage's getAppCacheDir.
+ * Mail can adopt the published helper directly after the next storage-package
+ * release without changing its on-disk contract.
+ */
+function getMailAppCacheDir(workspaceId?: string) {
+  const appId = getAppId()
+  if (workspaceId && appId) {
+    return safePath(
+      getMoldableHome(),
+      'cache',
+      'workspaces',
+      safeAccountSegment(workspaceId),
+      'apps',
+      safeAccountSegment(appId),
+    )
+  }
+  if (process.env.MOLDABLE_APP_CACHE_DIR) {
+    return process.env.MOLDABLE_APP_CACHE_DIR
+  }
+  if (appId) {
+    return safePath(
+      getMoldableHome(),
+      'cache',
+      'workspaces',
+      safeAccountSegment(getWorkspaceId()),
+      'apps',
+      safeAccountSegment(appId),
+    )
+  }
+  return safePath(process.cwd(), '.cache')
+}
+
+export function getMailAccountCacheDir(workspaceId?: string) {
+  const context = getMailAccountContext(workspaceId)
+  return context
+    ? getMailAccountCacheDirForAccount(context)
+    : getMailAppCacheDir(workspaceId)
+}
+
+export function getMailAccountCacheDirForAccount(account: MailAccountContext) {
+  const base = getMailAppCacheDir(account.workspaceId)
+  if (account.useLegacyStorage) return base
+  return safePath(base, 'accounts', safeAccountSegment(account.accountId))
 }
 
 export function mailAccountScopeKey(workspaceId: string) {

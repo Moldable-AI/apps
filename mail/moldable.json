@@ -1,11 +1,10 @@
 {
-  "nativeUI": "native-ui.json",
   "mobile": {
     "type": "mobile-web",
     "path": "dist-mobile"
   },
   "name": "Mail",
-  "version": "0.2.13",
+  "version": "0.2.18",
   "aliases": ["email", "inbox"],
   "runtime": "vite_hono",
   "visibility": "public",
@@ -22,7 +21,7 @@
     }
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/ui": "^0.2.59",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -36,7 +35,7 @@
           {
             "id": "mail.native.messages",
             "name": "Read a mobile mailbox view",
-            "description": "Return a bounded mobile mailbox or search view with connection and empty-state information.",
+            "description": "Return a bounded mobile mailbox or search view. With multiple accounts and no accountId, this returns a unified view and reports any account-specific failures.",
             "risk": "low",
             "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
@@ -73,7 +72,7 @@
           {
             "id": "mail.native.mailboxes",
             "name": "Read mobile mailboxes",
-            "description": "Return the familiar mobile mailbox hierarchy with bounded cached counts and no credentials.",
+            "description": "Return the familiar mobile mailbox hierarchy with bounded cached counts. With multiple accounts and no accountId, counts cover the unified mailbox.",
             "risk": "low",
             "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
@@ -111,7 +110,7 @@
           {
             "id": "mail.native.drafts",
             "name": "Read Gmail drafts",
-            "description": "Return the workspace's Gmail drafts for the native Drafts mailbox.",
+            "description": "Return Gmail drafts for the native Drafts mailbox. With multiple accounts and no accountId, drafts are unified and remain account-qualified.",
             "risk": "low",
             "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
@@ -141,9 +140,41 @@
             }
           },
           {
+            "id": "mail.proactive.status",
+            "name": "Email reactivity status",
+            "description": "Inspect whether durable Gmail history synchronization is established and current for one account.",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.proactive.sync",
+            "name": "Check for new email now",
+            "description": "Run one durable Gmail history synchronization now and report its bounded status.",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
             "id": "mail.messages.inbox",
             "name": "Paged inbox messages",
-            "description": "List Inbox messages with pagination metadata for iterative review.",
+            "description": "List Inbox messages with pagination metadata for iterative review. With multiple accounts and no accountId, returns an account-qualified unified inbox.",
             "risk": "low",
             "surfaces": ["voice"],
             "inputSchema": {
@@ -179,6 +210,16 @@
                 },
                 "resultSizeEstimate": {
                   "type": "number"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["account", "unified"]
+                },
+                "accountErrors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
                 }
               }
             }
@@ -186,7 +227,7 @@
           {
             "id": "mail.messages.list",
             "name": "Paged email messages",
-            "description": "List Gmail messages by label/search with pageToken support.",
+            "description": "List Gmail messages by label/search with pageToken support. With multiple accounts and no accountId, returns an account-qualified unified list.",
             "risk": "low",
             "surfaces": ["voice"],
             "inputSchema": {
@@ -225,6 +266,16 @@
                 },
                 "resultSizeEstimate": {
                   "type": "number"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["account", "unified"]
+                },
+                "accountErrors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
                 }
               }
             }
@@ -232,7 +283,7 @@
           {
             "id": "mail.messages.unread",
             "name": "Unread email",
-            "description": "List recent unread email summaries.",
+            "description": "List recent unread email summaries. With multiple accounts and no accountId, result.messages is unified and account-qualified; inspect accountErrors before claiming completeness.",
             "risk": "low",
             "surfaces": ["voice"],
             "inputSchema": {
@@ -251,6 +302,24 @@
                   "type": "number",
                   "minimum": 1,
                   "maximum": 50
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object",
+              "properties": {
+                "messages": {
+                  "type": "array"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["account", "unified"]
+                },
+                "accountErrors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
                 }
               }
             }
@@ -258,7 +327,7 @@
           {
             "id": "mail.messages.search",
             "name": "Search email",
-            "description": "Search Gmail and return compact message summaries.",
+            "description": "Search Gmail and return compact message summaries. With multiple accounts and no accountId, result.messages is unified and account-qualified; inspect accountErrors before claiming completeness.",
             "risk": "low",
             "surfaces": ["voice"],
             "inputSchema": {
@@ -279,12 +348,30 @@
                   "maximum": 50
                 }
               }
+            },
+            "outputSchema": {
+              "type": "object",
+              "properties": {
+                "messages": {
+                  "type": "array"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["account", "unified"]
+                },
+                "accountErrors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
             }
           },
           {
             "id": "mail.messages.get",
             "name": "Get email message",
-            "description": "Get one Gmail message by ID.",
+            "description": "Get one Gmail message by ID. Pass the accountId returned by unified list/search results so colliding Gmail IDs resolve to the correct account.",
             "risk": "low",
             "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
@@ -332,7 +419,7 @@
           {
             "id": "mail.triage",
             "name": "Summarize unread inbox",
-            "description": "Return a deterministic unread Inbox summary with sender, subject, date, and optional Gmail labels. No AI classification is performed.",
+            "description": "Return a deterministic unread Inbox summary with sender, subject, date, and optional Gmail labels. With multiple accounts and no accountId, it is unified and reports accountErrors. No AI classification is performed.",
             "risk": "low",
             "surfaces": ["voice"],
             "inputSchema": {
@@ -406,6 +493,15 @@
                 "bcc": {
                   "type": "string"
                 },
+                "allowedRecipients": {
+                  "type": "array",
+                  "description": "Optional host-bounded recipient allowlist. Mail checks the fully resolved To, Cc, and Bcc envelope before sending.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 64
+                },
                 "subject": {
                   "type": "string"
                 },
@@ -456,6 +552,15 @@
                 "bcc": {
                   "type": "string"
                 },
+                "allowedRecipients": {
+                  "type": "array",
+                  "description": "Optional host-bounded recipient allowlist. Mail resolves the reply envelope and rejects any recipient outside it.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 64
+                },
                 "html": {
                   "type": "boolean"
                 },
@@ -500,6 +605,15 @@
                 "bcc": {
                   "type": "string"
                 },
+                "allowedRecipients": {
+                  "type": "array",
+                  "description": "Optional host-bounded recipient allowlist. Mail resolves every reply-all recipient and rejects any address outside it.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 64
+                },
                 "html": {
                   "type": "boolean"
                 },
@@ -541,6 +655,15 @@
                 "bcc": {
                   "type": "string"
                 },
+                "allowedRecipients": {
+                  "type": "array",
+                  "description": "Optional host-bounded recipient allowlist. Mail checks the fully resolved forwarded-message envelope before sending.",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 64
+                },
                 "body": {
                   "type": "string"
                 },
@@ -553,6 +676,196 @@
               },
               "required": ["messageId", "to"],
               "additionalProperties": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "mail.filters",
+        "name": "Native inbox filters",
+        "description": "Create and manage workspace-scoped native Mail filters. Enabled filters archive matching Inbox mail locally, both when created (unless applyExisting is false) and for new inbound Gmail messages before proactive routines. They never delete mail, mark spam, unsubscribe, or send messages.",
+        "scopes": [
+          {
+            "id": "mail.filters.list",
+            "name": "List native inbox filters",
+            "description": "List the workspace native Mail filters. An optional accountId returns global filters plus filters bound to that connected account. This does not change Gmail.",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.filters.create",
+            "name": "Create native inbox filter",
+            "description": "Create an enabled or disabled native Mail filter. By default, it immediately archives matching messages already in the applicable Inbox, then applies to future inbound Gmail mail. Set applyExisting to false to skip the existing-Inbox pass. Match categories combine with AND; values within one category combine with OR. Omit accountId to apply across connected accounts. Matching messages remain in All Mail.",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "required": ["name", "match"],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "accountId": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "match": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "fromAddresses": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "fromDomains": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "subjectContains": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "subjectEquals": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "applyExisting": {
+                  "type": "boolean",
+                  "description": "Whether to immediately apply this filter to matching messages already in the Inbox. Defaults to true."
+                }
+              }
+            }
+          },
+          {
+            "id": "mail.filters.apply",
+            "name": "Apply native inbox filter now",
+            "description": "Run one specified native filter, or all enabled native filters when id is omitted, against the current Inbox across applicable connected accounts. Matching messages are archived from Inbox and remain in All Mail. New mail is still filtered automatically.",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Optional native filter id. Omit to apply all enabled filters."
+                }
+              }
+            }
+          },
+          {
+            "id": "mail.filters.update",
+            "name": "Update native inbox filter",
+            "description": "Rename, enable or disable, rebind, or replace the match conditions on an existing native Mail filter. Set accountId to null to make a filter apply across connected accounts. Use mail.filters.apply to run changed conditions against existing Inbox mail.",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "required": ["id"],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "accountId": {
+                  "type": ["string", "null"]
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "match": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "fromAddresses": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "fromDomains": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "subjectContains": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "subjectEquals": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "mail.filters.delete",
+            "name": "Delete native inbox filter",
+            "description": "Remove one native Mail filter by the id returned from mail.filters.list or mail.filters.create. It does not change already archived Gmail messages.",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "required": ["id"],
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              }
             }
           }
         ]
@@ -641,6 +954,48 @@
                 },
                 "messageId": {
                   "type": "string"
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.spam",
+            "name": "Mark message as spam",
+            "description": "Mark the Gmail conversation containing messageId as spam. Gmail removes it from the Inbox and uses the report to improve filtering. Use only when the message is actually unwanted or abusive.",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "messageId": {
+                  "type": "string",
+                  "description": "Gmail message id returned by a Mail message-list or search method."
+                }
+              },
+              "required": ["messageId"],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "mail.messages.unsubscribe",
+            "name": "Unsubscribe and archive message",
+            "description": "Use a supported List-Unsubscribe header on messageId, then archive the Gmail conversation. Mail only submits standardized one-click HTTPS requests or sends the header-specified mailto request; it rejects messages without a supported unsubscribe header.",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "messageId": {
+                  "type": "string",
+                  "description": "Gmail message id returned by a Mail message-list or search method."
                 }
               },
               "required": ["messageId"],

@@ -1,15 +1,14 @@
 {
-  "nativeUI": "native-ui.json",
   "mobile": {
     "type": "mobile-web",
     "path": "dist-mobile"
   },
   "name": "Calendar",
-  "version": "0.1.14",
+  "version": "0.1.17",
   "aliases": ["schedule", "events"],
   "runtime": "vite_hono",
   "visibility": "public",
-  "description": "Integrated calendar with Google Calendar connection",
+  "description": "Integrated multi-account calendar with Google Calendar connections",
   "author": "Moldable",
   "license": "FSL-1.1-ALv2",
   "repository": "moldable-ai/apps",
@@ -17,8 +16,14 @@
   "iconPath": "public/icon.png",
   "category": "productivity",
   "tags": ["calendar", "schedule", "events", "google"],
+  "window": {
+    "titlebar": "app",
+    "nativeMaterial": {
+      "background": true
+    }
+  },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.57",
+    "@moldable-ai/ui": "^0.2.59",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -27,7 +32,7 @@
       {
         "id": "calendar.events",
         "name": "Calendar events",
-        "description": "Allow approved apps to read calendar events in this workspace.",
+        "description": "Allow approved apps to read and manage calendar events and invitees across connected Google accounts in this workspace.",
         "scopes": [
           {
             "id": "calendar.native.events",
@@ -40,6 +45,10 @@
               "additionalProperties": false,
               "required": ["view"],
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Optional connected Calendar account ID. Omit to read all connected accounts."
+                },
                 "view": {
                   "type": "string",
                   "enum": [
@@ -86,6 +95,10 @@
             "inputSchema": {
               "type": "object",
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Optional connected Calendar account ID. Omit to read all connected accounts."
+                },
                 "onlyFuture": {
                   "type": "boolean"
                 },
@@ -112,6 +125,10 @@
             "inputSchema": {
               "type": "object",
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Optional connected Calendar account ID. Omit to read all connected accounts."
+                },
                 "days": {
                   "type": "number",
                   "minimum": 1,
@@ -137,6 +154,10 @@
             "inputSchema": {
               "type": "object",
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Optional connected Calendar account ID. Omit to read all connected accounts."
+                },
                 "timeMin": {
                   "type": "string",
                   "description": "ISO datetime lower bound."
@@ -168,6 +189,10 @@
             "inputSchema": {
               "type": "object",
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Optional connected Calendar account ID. Omit to read all connected accounts."
+                },
                 "query": {
                   "type": "string"
                 },
@@ -194,6 +219,10 @@
             "inputSchema": {
               "type": "object",
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Account ID returned with the event. Omit only when the event ID is unique across connected accounts."
+                },
                 "id": {
                   "type": "string"
                 }
@@ -210,6 +239,10 @@
             "inputSchema": {
               "type": "object",
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Optional connected Calendar account ID to search."
+                },
                 "iCalUid": {
                   "type": "string"
                 }
@@ -222,12 +255,16 @@
             "risk": "important",
             "surfaces": ["voice", "nativeUI"],
             "name": "Create calendar event",
-            "description": "Create an event on the connected user's primary Google Calendar. Requires explicit start and end ISO date-times; attendee notifications default to none unless requested.",
+            "description": "Create a single event or a true recurring series on the connected user's primary Google Calendar. Set recurrence for a series; attendee notifications default to none unless requested.",
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
               "required": ["summary", "start", "end"],
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Connected Calendar account to create the event in. Defaults to the active account."
+                },
                 "summary": {
                   "type": "string",
                   "minLength": 1,
@@ -251,6 +288,66 @@
                 },
                 "timeZone": {
                   "type": "string"
+                },
+                "recurrence": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Structured recurrence rule. Omit for a one-time event.",
+                  "required": ["frequency"],
+                  "properties": {
+                    "frequency": {
+                      "type": "string",
+                      "enum": ["daily", "weekly", "monthly", "yearly"]
+                    },
+                    "interval": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 99
+                    },
+                    "byDay": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "items": {
+                        "type": "string",
+                        "enum": ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+                      }
+                    },
+                    "byMonthDay": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 31,
+                      "items": {
+                        "type": "number",
+                        "minimum": -31,
+                        "maximum": 31
+                      }
+                    },
+                    "byMonth": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 12,
+                      "items": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 12
+                      }
+                    },
+                    "count": {
+                      "type": "number",
+                      "minimum": 1,
+                      "maximum": 2500,
+                      "description": "Total number of occurrences. Do not combine with until."
+                    },
+                    "until": {
+                      "type": "string",
+                      "description": "RFC3339 date-time for the final recurrence boundary. Do not combine with count."
+                    },
+                    "weekStartsOn": {
+                      "type": "string",
+                      "enum": ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+                    }
+                  }
                 },
                 "attendees": {
                   "type": "array",
@@ -281,6 +378,405 @@
             }
           },
           {
+            "id": "calendar.events.recurring.instances",
+            "risk": "low",
+            "surfaces": ["voice"],
+            "name": "List recurring event instances",
+            "description": "List concrete occurrences belonging to a recurring Google Calendar series. An occurrence returned here can be used for an instance-scoped update or deletion.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": ["eventId"]
+                },
+                {
+                  "required": ["iCalUid"]
+                }
+              ],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "eventId": {
+                  "type": "string",
+                  "description": "A recurring master ID or any occurrence ID in the series."
+                },
+                "iCalUid": {
+                  "type": "string"
+                },
+                "timeMin": {
+                  "type": "string"
+                },
+                "timeMax": {
+                  "type": "string"
+                },
+                "maxResults": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 2500
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.events.update",
+            "risk": "important",
+            "surfaces": ["voice"],
+            "name": "Update calendar event or recurring series",
+            "description": "Update one occurrence or its entire recurring series. Use scope=instance for only the supplied occurrence and scope=series for the recurring master. Recurrence rules can only be changed with series scope. Google sends updates by default.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": ["eventId"]
+                },
+                {
+                  "required": ["iCalUid"]
+                }
+              ],
+              "required": ["scope", "changes"],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "eventId": {
+                  "type": "string"
+                },
+                "iCalUid": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["instance", "series"]
+                },
+                "changes": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "summary": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "description": {
+                      "type": ["string", "null"],
+                      "maxLength": 10000
+                    },
+                    "location": {
+                      "type": ["string", "null"],
+                      "maxLength": 1000
+                    },
+                    "start": {
+                      "type": "string",
+                      "description": "RFC3339 date-time. Supply start and end together."
+                    },
+                    "end": {
+                      "type": "string",
+                      "description": "RFC3339 date-time. Supply start and end together."
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "recurrence": {
+                      "type": ["object", "null"],
+                      "description": "A replacement structured recurrence rule, or null to make the event non-recurring. Series scope only.",
+                      "properties": {
+                        "frequency": {
+                          "type": "string",
+                          "enum": ["daily", "weekly", "monthly", "yearly"]
+                        },
+                        "interval": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 99
+                        },
+                        "byDay": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+                          }
+                        },
+                        "byMonthDay": {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": -31,
+                            "maximum": 31
+                          }
+                        },
+                        "byMonth": {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 12
+                          }
+                        },
+                        "count": {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 2500
+                        },
+                        "until": {
+                          "type": "string"
+                        },
+                        "weekStartsOn": {
+                          "type": "string",
+                          "enum": ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+                        }
+                      },
+                      "required": ["frequency"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "sendUpdates": {
+                  "type": "string",
+                  "enum": ["all", "externalOnly", "none"],
+                  "description": "Defaults to all."
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.events.delete",
+            "risk": "destructive",
+            "surfaces": ["voice"],
+            "name": "Delete calendar event or recurring series",
+            "description": "Delete one occurrence or the entire recurring series. This is destructive. Use scope=instance only with a concrete occurrence and scope=series to remove every occurrence. Google sends cancellations by default.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": ["eventId"]
+                },
+                {
+                  "required": ["iCalUid"]
+                }
+              ],
+              "required": ["scope"],
+              "properties": {
+                "accountId": {
+                  "type": "string"
+                },
+                "eventId": {
+                  "type": "string"
+                },
+                "iCalUid": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["instance", "series"]
+                },
+                "sendUpdates": {
+                  "type": "string",
+                  "enum": ["all", "externalOnly", "none"],
+                  "description": "Defaults to all."
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.events.invitees.add",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Add calendar invitees",
+            "description": "Add one or more invitees to one event occurrence or its entire recurring series without recreating it. Existing organizer and self attendee records are preserved. Google sends event updates by default.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": ["eventId"]
+                },
+                {
+                  "required": ["iCalUid"]
+                }
+              ],
+              "required": ["attendees"],
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Account ID returned with the event so the correct Google identity is used."
+                },
+                "eventId": {
+                  "type": "string"
+                },
+                "iCalUid": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["event", "series"],
+                  "description": "Defaults to event. Use series to update the recurring master and every occurrence."
+                },
+                "attendees": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["email"],
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "displayName": {
+                        "type": "string"
+                      },
+                      "optional": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "sendUpdates": {
+                  "type": "string",
+                  "enum": ["all", "externalOnly", "none"],
+                  "description": "Defaults to all so newly added invitees receive an invitation."
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.events.invitees.update",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Edit calendar invitees",
+            "description": "Edit invitees on one event occurrence or its entire recurring series. Organizer and connected-user attendee records cannot be changed. Google sends event updates by default.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": ["eventId"]
+                },
+                {
+                  "required": ["iCalUid"]
+                }
+              ],
+              "required": ["attendees"],
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Account ID returned with the event so the correct Google identity is used."
+                },
+                "eventId": {
+                  "type": "string"
+                },
+                "iCalUid": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["event", "series"],
+                  "description": "Defaults to event. Use series to update the recurring master and every occurrence."
+                },
+                "attendees": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["email"],
+                    "anyOf": [
+                      {
+                        "required": ["newEmail"]
+                      },
+                      {
+                        "required": ["displayName"]
+                      },
+                      {
+                        "required": ["optional"]
+                      }
+                    ],
+                    "properties": {
+                      "email": {
+                        "type": "string",
+                        "format": "email",
+                        "description": "Current invitee email address."
+                      },
+                      "newEmail": {
+                        "type": "string",
+                        "format": "email"
+                      },
+                      "displayName": {
+                        "type": ["string", "null"]
+                      },
+                      "optional": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                },
+                "sendUpdates": {
+                  "type": "string",
+                  "enum": ["all", "externalOnly", "none"],
+                  "description": "Defaults to all so affected invitees receive the event update."
+                }
+              }
+            }
+          },
+          {
+            "id": "calendar.events.invitees.remove",
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"],
+            "name": "Remove calendar invitees",
+            "description": "Remove invitees from one event occurrence or its entire recurring series while preserving organizer and connected-user records. Missing emails are treated as already removed. Google sends event updates by default.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "required": ["eventId"]
+                },
+                {
+                  "required": ["iCalUid"]
+                }
+              ],
+              "required": ["emails"],
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Account ID returned with the event so the correct Google identity is used."
+                },
+                "eventId": {
+                  "type": "string"
+                },
+                "iCalUid": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["event", "series"],
+                  "description": "Defaults to event. Use series to update the recurring master and every occurrence."
+                },
+                "emails": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 200,
+                  "items": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "sendUpdates": {
+                  "type": "string",
+                  "enum": ["all", "externalOnly", "none"],
+                  "description": "Defaults to all so removed invitees receive the cancellation/update."
+                }
+              }
+            }
+          },
+          {
             "id": "calendar.events.rsvp",
             "risk": "important",
             "surfaces": ["voice", "nativeUI"],
@@ -289,6 +785,10 @@
             "inputSchema": {
               "type": "object",
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Account ID returned with the event so the RSVP reaches the correct Google identity."
+                },
                 "eventId": {
                   "type": "string"
                 },
@@ -312,14 +812,23 @@
             "risk": "low",
             "surfaces": ["voice"],
             "name": "Calendar connection status",
-            "description": "Check whether Calendar is connected in this workspace."
+            "description": "Check connected Calendar accounts and the active account in this workspace."
           },
           {
             "id": "calendar.calendars.list",
             "risk": "low",
             "surfaces": ["voice"],
             "name": "List calendars",
-            "description": "List Google calendars available to the connected account."
+            "description": "List Google calendars across connected accounts.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Optional connected Calendar account ID. Omit to list calendars across all connected accounts."
+                }
+              }
+            }
           }
         ]
       },
@@ -405,6 +914,10 @@
             "inputSchema": {
               "type": "object",
               "properties": {
+                "accountId": {
+                  "type": "string",
+                  "description": "Optional connected Calendar account ID. Omit to read all connected accounts."
+                },
                 "view": {
                   "type": "string",
                   "enum": ["day", "month"]
@@ -423,5 +936,5 @@
   "env": [],
   "routeName": "calendar",
   "screenshots": ["public/screenshots/1.png"],
-  "tagline": "Your Google Calendar, clean month view plus daily agenda"
+  "tagline": "Your Google Calendars, one clean month view and daily agenda"
 }

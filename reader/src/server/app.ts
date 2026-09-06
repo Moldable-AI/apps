@@ -1,5 +1,4 @@
 import { generateId, readJson, safePath, writeJson } from '@moldable-ai/storage'
-import { z } from '../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/index.js'
 import { tokenizeWords } from '../shared/reader-settings'
 import type {
   ReaderCursor,
@@ -60,6 +59,7 @@ import { cors } from 'hono/cors'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
+import { z } from 'zod'
 
 export const app = new Hono()
 

@@ -414,70 +414,15 @@ test('native weather location search, save, and reset stay bounded in temporary 
   }
 })
 
-test('native weather package contains only typed API-backed routes', async () => {
-  const packageText = await fs.readFile(
-    path.join(process.cwd(), 'native-ui.json'),
-    'utf8',
-  )
-  const packageJson = JSON.parse(packageText) as {
-    routes: Array<{
-      query: { method: string }
-      initialData?: unknown
-      components: Array<Record<string, unknown>>
-    }>
-    actions: Array<{ method: string }>
-  }
+test('uses mobile web without a per-app NativeUI package', async () => {
+  const { readFile, access } = await import('node:fs/promises')
   const manifest = JSON.parse(
-    await fs.readFile(path.join(process.cwd(), 'moldable.json'), 'utf8'),
+    await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
   ) as {
-    appApi: {
-      capabilities: Array<{
-        scopes: Array<{ id: string; surfaces?: string[] }>
-      }>
-    }
+    nativeUI?: string
+    mobile?: { type: string }
   }
-
-  assert.doesNotMatch(packageText, /\/Users\//)
-  assert.doesNotMatch(packageText, /workspaces\//)
-  assert.doesNotMatch(packageText, /assets\//)
-  assert.equal(
-    packageJson.routes.every(
-      (route) =>
-        route.query.method === 'weather.native.read' &&
-        route.initialData === undefined,
-    ),
-    true,
-  )
-  const scopes = new Map(
-    manifest.appApi.capabilities
-      .flatMap((capability) => capability.scopes)
-      .map((scope) => [scope.id, scope]),
-  )
-  const methods = new Set([
-    ...packageJson.routes.map((route) => route.query.method),
-    ...packageJson.actions.map((action) => action.method),
-  ])
-  for (const method of methods) {
-    assert.deepEqual(scopes.get(method)?.surfaces?.slice().sort(), [
-      'nativeUI',
-      'voice',
-    ])
-  }
-  const literalIconFields: Record<string, string> = {
-    Metric: 'icon',
-    Notice: 'icon',
-    RichListItem: 'leadingIcon',
-    StatusBadge: 'icon',
-    KeyValueRow: 'icon',
-    EmptyState: 'icon',
-  }
-  for (const route of packageJson.routes) {
-    for (const component of route.components) {
-      assert.notEqual(component.component, 'Icon')
-      const field = literalIconFields[String(component.component)]
-      if (field && component[field] !== undefined) {
-        assert.equal(typeof component[field], 'string')
-      }
-    }
-  }
+  assert.equal(manifest.nativeUI, undefined)
+  assert.equal(manifest.mobile?.type, 'mobile-web')
+  await assert.rejects(access(new URL('../../native-ui.json', import.meta.url)))
 })

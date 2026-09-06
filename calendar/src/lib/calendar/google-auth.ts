@@ -3,24 +3,22 @@ import {
   getAppDataDir,
   readJson,
   safePath,
-  writeJson,
 } from '@moldable-ai/storage'
 import {
-  deleteWorkspaceSecret,
-  findWorkspaceSecret,
-  upsertWorkspaceSecret,
-} from '../aivault'
+  isCalendarAccountAuthenticated,
+  registerCalendarAccount,
+  removeCalendarAccount,
+} from '../../server/calendar-accounts'
+import { getCalendarAccountContext } from './account-context'
+import {
+  type GoogleTokens,
+  clearLegacyCalendarTokens,
+  getCalendarClientCredentials,
+  migrateLegacyCalendarTokens,
+  toVaultOAuthPayload,
+} from './oauth-tokens'
 import crypto from 'node:crypto'
-
-// Token type for Google OAuth
-interface GoogleTokens {
-  access_token?: string
-  refresh_token?: string
-  expiry_date?: number
-  token_type?: string
-  scope?: string
-  expires_in?: number
-}
+import { readdir, rm, stat, writeFile } from 'node:fs/promises'
 
 interface BrokerTokenResponse {
   ok?: boolean
@@ -32,36 +30,23 @@ interface BrokerTokenResponse {
 }
 
 interface PKCEState {
+  candidate_account_id: string
   code_verifier: string
   created_at: number
   state: string
   workspace_id?: string
 }
 
-const DEFAULT_CLIENT_ID =
-  '41613180648-695hpsmivjfsi02vkge9k713j3un09i4.apps.googleusercontent.com'
-const CALENDAR_VAULT_SECRET_NAME = 'GOOGLE_CALENDAR_OAUTH'
-
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.events',
   'https://www.googleapis.com/auth/calendar.readonly',
 ]
+const PKCE_TTL_MS = 10 * 60 * 1000
+const MAX_PKCE_STATES = 32
 
-// Helper to get the redirect URI based on current port
 function getRedirectUri(): string {
-  // Default to 3006, but this could be made dynamic if needed
   const port = process.env.MOLDABLE_PORT || process.env.PORT || '3006'
-  // Use localhost (not 127.0.0.1) for Google Desktop app OAuth
   return `http://localhost:${port}/api/auth/callback`
-}
-
-function getClientCredentials() {
-  return {
-    clientId:
-      process.env.CALENDAR_GOOGLE_CLIENT_ID ??
-      process.env.GOOGLE_CLIENT_ID ??
-      DEFAULT_CLIENT_ID,
-  }
 }
 
 function getBrokerUrl() {
@@ -72,12 +57,10 @@ function getBrokerUrl() {
   ).replace(/\/+$/, '')
 }
 
-// Generate PKCE code verifier (random string)
 function generateCodeVerifier(): string {
   return crypto.randomBytes(32).toString('base64url')
 }
 
-// Generate PKCE code challenge from verifier (SHA256 hash)
 function generateCodeChallenge(verifier: string): string {
   return crypto.createHash('sha256').update(verifier).digest('base64url')
 }
@@ -86,40 +69,85 @@ function generateOAuthState(): string {
   return crypto.randomBytes(32).toString('base64url')
 }
 
-function assertOAuthState(value: string | undefined): string {
-  if (!value || !/^[A-Za-z0-9_-]+$/.test(value)) {
-    throw new Error('OAuth state mismatch - please try authenticating again')
-  }
-  return value
+function pkcePath(state: string) {
+  return safePath(getAppDataDir(), 'oauth', `calendar-${state}.json`)
 }
 
-function tokenPath(workspaceId?: string) {
-  return safePath(getAppDataDir(workspaceId), 'tokens.json')
+function isPkceState(value: unknown): value is PKCEState {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const state = value as Partial<PKCEState>
+  return (
+    typeof state.candidate_account_id === 'string' &&
+    /^[0-9a-f-]{36}$/i.test(state.candidate_account_id) &&
+    typeof state.code_verifier === 'string' &&
+    /^[a-zA-Z0-9_-]{40,128}$/.test(state.code_verifier) &&
+    typeof state.created_at === 'number' &&
+    Number.isFinite(state.created_at) &&
+    typeof state.state === 'string' &&
+    /^[a-zA-Z0-9_-]{20,100}$/.test(state.state) &&
+    (state.workspace_id === undefined ||
+      /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(state.workspace_id))
+  )
 }
 
-function pendingAuthDir() {
-  return safePath(getAppDataDir(), 'pending-auth')
-}
-
-function pkcePathForState(state: string) {
-  return safePath(pendingAuthDir(), `${state}.json`)
+async function prunePkceStates(dataDir: string) {
+  const names = await readdir(dataDir).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return []
+    throw error
+  })
+  const candidates = await Promise.all(
+    names
+      .filter((name) => /^calendar-[a-zA-Z0-9_-]{20,100}\.json$/.test(name))
+      .map(async (name) => {
+        const path = safePath(dataDir, name)
+        const metadata = await stat(path).catch(() => null)
+        return metadata?.isFile()
+          ? { path, modifiedAt: metadata.mtimeMs }
+          : null
+      }),
+  )
+  const now = Date.now()
+  const sorted = candidates
+    .filter((candidate): candidate is NonNullable<typeof candidate> =>
+      Boolean(candidate),
+    )
+    .sort((left, right) => right.modifiedAt - left.modifiedAt)
+  await Promise.all(
+    sorted
+      .filter(
+        (candidate, index) =>
+          now - candidate.modifiedAt > PKCE_TTL_MS ||
+          index >= MAX_PKCE_STATES - 1,
+      )
+      .map((candidate) => rm(candidate.path, { force: true })),
+  )
 }
 
 export async function getAuthUrl(workspaceId?: string) {
-  const { clientId } = getClientCredentials()
+  const { clientId } = getCalendarClientCredentials()
   const codeVerifier = generateCodeVerifier()
   const codeChallenge = generateCodeChallenge(codeVerifier)
   const state = generateOAuthState()
-  const authDir = pendingAuthDir()
-  const pkcePath = pkcePathForState(state)
+  const candidateAccountId = crypto.randomUUID()
+  const dataDir = safePath(getAppDataDir(), 'oauth')
 
-  await ensureDir(authDir)
-  await writeJson(pkcePath, {
-    code_verifier: codeVerifier,
-    created_at: Date.now(),
-    state,
-    workspace_id: workspaceId,
-  } satisfies PKCEState)
+  if (workspaceId && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(workspaceId)) {
+    throw new Error('Invalid workspace for Calendar authentication')
+  }
+
+  await ensureDir(dataDir)
+  await prunePkceStates(dataDir)
+  await writeFile(
+    pkcePath(state),
+    JSON.stringify({
+      candidate_account_id: candidateAccountId,
+      code_verifier: codeVerifier,
+      created_at: Date.now(),
+      state,
+      workspace_id: workspaceId,
+    } satisfies PKCEState),
+    { encoding: 'utf8', flag: 'wx', mode: 0o600 },
+  )
 
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth')
   url.searchParams.set('client_id', clientId)
@@ -127,7 +155,7 @@ export async function getAuthUrl(workspaceId?: string) {
   url.searchParams.set('response_type', 'code')
   url.searchParams.set('scope', SCOPES.join(' '))
   url.searchParams.set('access_type', 'offline')
-  url.searchParams.set('prompt', 'consent')
+  url.searchParams.set('prompt', 'consent select_account')
   url.searchParams.set('state', state)
   url.searchParams.set('code_challenge_method', 'S256')
   url.searchParams.set('code_challenge', codeChallenge)
@@ -135,24 +163,28 @@ export async function getAuthUrl(workspaceId?: string) {
 }
 
 export async function saveTokens(code: string, state: string | undefined) {
-  const expectedState = assertOAuthState(state)
-  const pkcePath = pkcePathForState(expectedState)
-  const pkceState = await readJson<PKCEState | null>(pkcePath, null)
+  if (!state || !/^[a-zA-Z0-9_-]{20,100}$/.test(state)) {
+    throw new Error('OAuth state mismatch - please try authenticating again')
+  }
+  const statePath = pkcePath(state)
+  const storedState = await readJson<unknown>(statePath, null)
 
-  if (!pkceState) {
+  if (!isPkceState(storedState)) {
+    await rm(statePath, { force: true })
     throw new Error('PKCE state not found - auth flow may have expired')
   }
+  const pkceState = storedState
+  await rm(statePath, { force: true })
 
-  // Check if PKCE state is too old (10 minutes)
-  if (Date.now() - pkceState.created_at > 10 * 60 * 1000) {
+  if (Date.now() - pkceState.created_at > PKCE_TTL_MS) {
     throw new Error('PKCE state expired - please try authenticating again')
   }
 
-  if (expectedState !== pkceState.state) {
+  if (state !== pkceState.state) {
     throw new Error('OAuth state mismatch - please try authenticating again')
   }
 
-  const { clientId } = getClientCredentials()
+  const { clientId } = getCalendarClientCredentials()
   const response = await fetch(`${getBrokerUrl()}/api/google/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -181,55 +213,33 @@ export async function saveTokens(code: string, state: string | undefined) {
   }
 
   const workspaceId = pkceState.workspace_id ?? 'personal'
-  await upsertWorkspaceSecret(
+  const account = await registerCalendarAccount({
     workspaceId,
-    CALENDAR_VAULT_SECRET_NAME,
-    toVaultOAuthPayload(tokens),
-  )
-  await writeJson(pkcePath, null)
-
-  return tokens
-}
-
-export async function isAuthenticated(workspaceId?: string): Promise<boolean> {
-  const id = workspaceId ?? 'personal'
-  await migrateLegacyTokensToVault(id)
-  return !!(await findWorkspaceSecret(id, CALENDAR_VAULT_SECRET_NAME))
-}
-
-export async function clearTokens(workspaceId?: string): Promise<void> {
-  const id = workspaceId ?? 'personal'
-  await deleteWorkspaceSecret(id, CALENDAR_VAULT_SECRET_NAME)
-  const dataDir = getAppDataDir(workspaceId)
-  await ensureDir(dataDir)
-  await writeJson(tokenPath(workspaceId), null)
-}
-
-function toVaultOAuthPayload(tokens: GoogleTokens) {
-  const { clientId } = getClientCredentials()
-  const accessTokenExpiresAtMs =
-    tokens.expiry_date ??
-    (tokens.expires_in ? Date.now() + tokens.expires_in * 1000 : undefined)
-
-  return JSON.stringify({
-    clientId,
-    refreshToken: tokens.refresh_token ?? '',
-    accessToken: tokens.access_token ?? null,
-    accessTokenExpiresAtMs: accessTokenExpiresAtMs ?? 0,
+    candidateAccountId: pkceState.candidate_account_id,
+    vaultPayload: toVaultOAuthPayload(tokens),
   })
+
+  return { tokens, account }
 }
 
-async function migrateLegacyTokensToVault(workspaceId: string) {
-  const legacyTokens = await readJson<GoogleTokens | null>(
-    tokenPath(workspaceId),
-    null,
+export async function isAuthenticated(
+  workspaceId?: string,
+  accountId?: string | null,
+): Promise<boolean> {
+  const id = workspaceId ?? 'personal'
+  await migrateLegacyCalendarTokens(id)
+  return isCalendarAccountAuthenticated(
+    id,
+    accountId ?? getCalendarAccountContext(id)?.accountId,
   )
-  if (!legacyTokens?.refresh_token) return
+}
 
-  await upsertWorkspaceSecret(
-    workspaceId,
-    CALENDAR_VAULT_SECRET_NAME,
-    toVaultOAuthPayload(legacyTokens),
-  )
-  await writeJson(tokenPath(workspaceId), null)
+export async function clearTokens(
+  workspaceId?: string,
+  accountId?: string | null,
+): Promise<{ activeAccountId: string | null }> {
+  const id = workspaceId ?? 'personal'
+  const result = await removeCalendarAccount(id, accountId ?? '')
+  await clearLegacyCalendarTokens(id)
+  return result
 }

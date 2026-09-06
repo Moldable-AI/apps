@@ -1,8 +1,12 @@
 import { ensureDir, readJson, safePath, writeJson } from '@moldable-ai/storage'
 import type { MailMessageDetail, MailMessageSummary } from './gmail-service'
-import { getMailAccountDataDir } from './mail-account-context'
+import { getMailAccountCacheDir } from './mail-account-context'
+import {
+  ensureMailAccountCache,
+  isJsonSemanticallyEqual,
+} from './mail-cache-storage'
 import { createHash } from 'node:crypto'
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
 
 export interface CachedMailMessage {
   cachedAt: string
@@ -11,7 +15,7 @@ export interface CachedMailMessage {
 }
 
 function messageCacheDir(workspaceId: string) {
-  return safePath(getMailAccountDataDir(workspaceId), 'messages')
+  return safePath(getMailAccountCacheDir(workspaceId), 'messages')
 }
 
 function cacheFileName(id: string) {
@@ -32,7 +36,7 @@ function messageCachePath(workspaceId: string, id: string) {
 
 function attachmentCacheDir(workspaceId: string, messageId: string) {
   return safePath(
-    getMailAccountDataDir(workspaceId),
+    getMailAccountCacheDir(workspaceId),
     'attachments',
     cacheDirName(messageId),
   )
@@ -54,6 +58,7 @@ export async function readCachedMessage(
   id: string,
   options: { requireDetail?: boolean } = {},
 ): Promise<MailMessageDetail | null> {
+  await ensureMailAccountCache(workspaceId)
   const cached = await readJson<CachedMailMessage | null>(
     messageCachePath(workspaceId, id),
     null,
@@ -69,18 +74,33 @@ export async function writeCachedMessage(
   message: MailMessageDetail,
   options: { detailCached?: boolean } = {},
 ) {
+  await ensureMailAccountCache(workspaceId)
   await ensureDir(messageCacheDir(workspaceId))
-  await writeJson(messageCachePath(workspaceId, message.id), {
+  const path = messageCachePath(workspaceId, message.id)
+  const current = await readJson<CachedMailMessage | null>(path, null)
+  const detailCached =
+    current?.detailCached === true || options.detailCached === true
+  if (
+    current?.message &&
+    current.message.id === message.id &&
+    current.detailCached === detailCached &&
+    isJsonSemanticallyEqual(current.message, message)
+  ) {
+    return false
+  }
+  await writeJson(path, {
     cachedAt: new Date().toISOString(),
-    detailCached: options.detailCached === true,
+    detailCached,
     message,
   } satisfies CachedMailMessage)
+  return true
 }
 
 export async function writeCachedMessageSummary(
   workspaceId: string,
   summary: MailMessageSummary,
 ) {
+  await ensureMailAccountCache(workspaceId)
   await ensureDir(messageCacheDir(workspaceId))
 
   const current = await readJson<CachedMailMessage | null>(
@@ -109,14 +129,23 @@ export async function writeCachedMessageSummary(
     attachments: currentMessage?.attachments ?? summary.attachments ?? [],
   }
 
+  if (
+    current?.message &&
+    current.message.id === summary.id &&
+    isJsonSemanticallyEqual(current.message, message)
+  ) {
+    return false
+  }
   await writeJson(messageCachePath(workspaceId, summary.id), {
     cachedAt: new Date().toISOString(),
     detailCached,
     message,
   } satisfies CachedMailMessage)
+  return true
 }
 
 export async function readCachedMessages(workspaceId: string) {
+  await ensureMailAccountCache(workspaceId)
   let entries: string[]
   try {
     entries = await readdir(messageCacheDir(workspaceId))
@@ -141,11 +170,24 @@ export async function readCachedMessages(workspaceId: string) {
   )
 }
 
+export async function hasCachedMessages(workspaceId: string) {
+  await ensureMailAccountCache(workspaceId)
+  try {
+    return (await readdir(messageCacheDir(workspaceId))).some((entry) =>
+      entry.endsWith('.json'),
+    )
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false
+    throw error
+  }
+}
+
 export async function readCachedAttachment(
   workspaceId: string,
   messageId: string,
   attachmentId: string,
 ): Promise<Buffer | null> {
+  await ensureMailAccountCache(workspaceId)
   try {
     return await readFile(
       attachmentCachePath(workspaceId, messageId, attachmentId),
@@ -167,11 +209,16 @@ export async function writeCachedAttachment({
   attachmentId: string
   data: Buffer
 }) {
+  await ensureMailAccountCache(workspaceId)
   await ensureDir(attachmentCacheDir(workspaceId, messageId))
-  await writeFile(
-    attachmentCachePath(workspaceId, messageId, attachmentId),
-    data,
-  )
+  const path = attachmentCachePath(workspaceId, messageId, attachmentId)
+  const current = await readFile(path).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  if (current?.equals(data)) return false
+  await writeFile(path, data)
+  return true
 }
 
 function applyLabelChanges<T extends MailMessageDetail>(
@@ -197,6 +244,7 @@ export async function updateCachedMessageLabels(
   id: string,
   changes: { addLabelIds?: string[]; removeLabelIds?: string[] },
 ) {
+  await ensureMailAccountCache(workspaceId)
   const cached = await readJson<CachedMailMessage | null>(
     messageCachePath(workspaceId, id),
     null,
@@ -204,11 +252,15 @@ export async function updateCachedMessageLabels(
 
   if (!cached?.message || cached.message.id !== id) return
 
+  const message = applyLabelChanges(cached.message, changes)
+  if (isJsonSemanticallyEqual(cached.message, message)) return false
+
   await writeJson(messageCachePath(workspaceId, id), {
     ...cached,
     cachedAt: new Date().toISOString(),
-    message: applyLabelChanges(cached.message, changes),
+    message,
   } satisfies CachedMailMessage)
+  return true
 }
 
 export async function updateCachedThreadLabels(
@@ -216,6 +268,7 @@ export async function updateCachedThreadLabels(
   threadId: string,
   changes: { addLabelIds?: string[]; removeLabelIds?: string[] },
 ) {
+  await ensureMailAccountCache(workspaceId)
   let entries: string[]
   try {
     entries = await readdir(messageCacheDir(workspaceId))
@@ -234,10 +287,12 @@ export async function updateCachedThreadLabels(
         const message = cached?.message
         if (!cached || !message || message.threadId !== threadId) return
 
+        const nextMessage = applyLabelChanges(message, changes)
+        if (isJsonSemanticallyEqual(message, nextMessage)) return
         await writeJson(filePath, {
           ...cached,
           cachedAt: new Date().toISOString(),
-          message: applyLabelChanges(message, changes),
+          message: nextMessage,
         } satisfies CachedMailMessage)
         changed += 1
       }),
@@ -257,6 +312,7 @@ export async function reconcileCachedFolderPage({
   freshMessages: MailMessageSummary[]
   nextPageToken?: string
 }) {
+  await ensureMailAccountCache(workspaceId)
   const freshIds = new Set(freshMessages.map((message) => message.id))
   const oldestFreshDate = Math.min(
     ...freshMessages.map((message) => message.internalDate),
@@ -302,6 +358,15 @@ export async function reconcileCachedFolderPage({
   )
 
   return changed
+}
+
+export async function removeCachedMessage(workspaceId: string, id: string) {
+  await ensureMailAccountCache(workspaceId)
+  const removals = await Promise.all([
+    rm(messageCachePath(workspaceId, id), { force: true }),
+    rm(attachmentCacheDir(workspaceId, id), { recursive: true, force: true }),
+  ])
+  return removals.length === 2
 }
 
 export function mergeCachedBodyIntoSummary(

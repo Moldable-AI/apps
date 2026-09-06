@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -19,10 +19,13 @@ interface MockDraft {
   updatedAt: number
 }
 
-const { mockGmailDrafts, sentMessages } = vi.hoisted(() => ({
-  mockGmailDrafts: new Map<string, MockDraft>(),
-  sentMessages: [] as Array<Record<string, unknown>>,
-}))
+const { mockGmailDrafts, sentMessages, messageActions, unsubscribedMessages } =
+  vi.hoisted(() => ({
+    mockGmailDrafts: new Map<string, MockDraft>(),
+    sentMessages: [] as Array<Record<string, unknown>>,
+    messageActions: [] as Array<{ id: string; action: string }>,
+    unsubscribedMessages: [] as string[],
+  }))
 
 vi.mock('./gmail-service', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./gmail-service')>()
@@ -81,6 +84,16 @@ vi.mock('./gmail-service', async (importOriginal) => {
     ) => {
       sentMessages.push(input)
       return { id: 'sent-message', threadId: 'sent-thread' }
+    },
+    applyMessageAction: async (
+      _workspaceId: string,
+      id: string,
+      action: string,
+    ) => {
+      messageActions.push({ id, action })
+    },
+    unsubscribeAndArchive: async (_workspaceId: string, id: string) => {
+      unsubscribedMessages.push(id)
     },
   }
 })
@@ -393,80 +406,85 @@ describe('Mail drive contract', () => {
     expect(invalidBody.error.code).toBe('invalid_params')
   })
 
-  it('aligns NativeUI mutation risks and destructive confirmation with the app manifest', async () => {
-    const appPackage = JSON.parse(
-      await readFile(new URL('../../native-ui.json', import.meta.url), 'utf8'),
-    ) as {
-      actions: Array<{
-        id: string
-        method: string
-        risk: string
-        refreshRoute?: string
-        confirmation?: { title: string; message: string }
-      }>
-      routes: Array<{
-        id: string
-        components: Array<Record<string, unknown>>
-      }>
-    }
-    const manifest = JSON.parse(
-      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
-    ) as {
-      appApi: {
-        capabilities: Array<{
-          scopes: Array<{ id: string; risk: string }>
-        }>
-      }
-    }
-    const manifestRisk = new Map(
-      manifest.appApi.capabilities.flatMap((capability) =>
-        capability.scopes.map((scope) => [scope.id, scope.risk] as const),
-      ),
-    )
-    for (const action of appPackage.actions) {
-      expect(action.risk).toBe(manifestRisk.get(action.method))
-      if (action.risk === 'destructive') {
-        expect(action.confirmation?.title).toBeTruthy()
-        expect(action.confirmation?.message).toBeTruthy()
-      }
-    }
+  it('exposes supported spam and unsubscribe mutations through the Mail RPC', async () => {
+    const markSpam = await rpc('mail.messages.spam', { messageId: MESSAGE_ID })
+    expect(markSpam.status).toBe(200)
+    expect(await markSpam.json()).toMatchObject({ result: { ok: true } })
+    expect(messageActions.at(-1)).toEqual({ id: MESSAGE_ID, action: 'spam' })
 
-    expect(
-      appPackage.actions.find((action) => action.id === 'archive-message-row'),
-    ).toMatchObject({ refreshRoute: 'inbox-mailbox' })
-    expect(
-      appPackage.actions.find((action) => action.id === 'trash-message-row'),
-    ).toMatchObject({ refreshRoute: 'inbox-mailbox' })
-    expect(
-      appPackage.actions.find((action) => action.id === 'delete-draft'),
-    ).toMatchObject({
-      risk: 'destructive',
-      refreshRoute: 'drafts',
-      confirmation: {
-        title: ['Delete draft “', { $context: 'draftName' }, '”?'],
-        message: [
-          'This permanently removes the Gmail draft “',
-          { $context: 'draftName' },
-          '”. It does not affect any sent message.',
-        ],
-        confirmLabel: 'Delete Draft',
+    const unsubscribe = await rpc('mail.messages.unsubscribe', {
+      messageId: MESSAGE_ID,
+    })
+    expect(unsubscribe.status).toBe(200)
+    expect(await unsubscribe.json()).toMatchObject({
+      result: { ok: true, archived: true },
+    })
+    expect(unsubscribedMessages.at(-1)).toBe(MESSAGE_ID)
+
+    const invalid = await rpc('mail.messages.spam', {})
+    expect(invalid.status).toBe(400)
+  })
+
+  it('manages native archive filters through the Mail RPC', async () => {
+    const create = await rpc('mail.filters.create', {
+      name: 'Coinbase noise',
+      match: {
+        fromDomains: ['mail.coinbase.com'],
+        subjectContains: ['statement'],
+      },
+      applyExisting: false,
+    })
+    expect(create.status).toBe(200)
+    const created = (await create.json()) as {
+      result: {
+        filter: {
+          id: string
+          enabled: boolean
+          match: { fromDomains: string[] }
+        }
+      }
+    }
+    expect(created.result.filter).toMatchObject({
+      enabled: true,
+      match: { fromDomains: ['mail.coinbase.com'] },
+    })
+
+    const list = await rpc('mail.filters.list', {})
+    expect(list.status).toBe(200)
+    expect((await list.json()) as unknown).toMatchObject({
+      result: {
+        filters: [expect.objectContaining({ id: created.result.filter.id })],
       },
     })
 
-    const searchComponents = appPackage.routes.find(
-      (route) => route.id === 'search',
-    )?.components
-    expect(
-      searchComponents?.find((component) => component.id === 'search-field'),
-    ).toMatchObject({ label: 'Search mail' })
+    const update = await rpc('mail.filters.update', {
+      id: created.result.filter.id,
+      enabled: false,
+    })
+    expect(update.status).toBe(200)
+    expect((await update.json()) as unknown).toMatchObject({
+      result: { filter: { id: created.result.filter.id, enabled: false } },
+    })
 
-    for (const routeId of ['compose', 'edit-draft', 'reply']) {
-      const fields = appPackage.routes
-        .find((route) => route.id === routeId)
-        ?.components.filter((component) =>
-          ['TextField', 'TextArea'].includes(String(component.component)),
-        )
-      expect(fields?.every((field) => Boolean(field.label))).toBe(true)
+    const remove = await rpc('mail.filters.delete', {
+      id: created.result.filter.id,
+    })
+    expect(remove.status).toBe(200)
+    expect(await remove.json()).toMatchObject({ result: { deleted: true } })
+  })
+
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
+    const manifest = JSON.parse(
+      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
+    ) as {
+      nativeUI?: string
+      mobile?: { type: string }
     }
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

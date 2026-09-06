@@ -79,7 +79,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -90,6 +89,7 @@ import {
   Separator,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -3170,7 +3170,7 @@ export default function GitFlowPage() {
 
   if (loading && !data) {
     return (
-      <div className="bg-background flex h-screen flex-col">
+      <div className="flex h-screen flex-col bg-transparent">
         <Toolbar
           position="top"
           variant="plain"
@@ -3189,52 +3189,60 @@ export default function GitFlowPage() {
     const homeActions = (
       <div className="flex items-center justify-end gap-0.5">
         {!allClean && (
-          <button
+          <ToolbarButton
+            material="ultra-thin"
+            size="icon-xl"
             onClick={handleShipAll}
             disabled={isShippingAll}
             title="Commit & ship all dirty repos"
             aria-label="Commit & ship all dirty repos"
-            className="text-primary hover:bg-accent flex size-8 cursor-pointer items-center justify-center rounded-md transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            className="text-primary hover:bg-accent flex cursor-pointer items-center justify-center transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isShippingAll ? (
               <RefreshCw className="size-4 animate-spin" />
             ) : (
               <ArrowUpFromLine className="size-4" />
             )}
-          </button>
+          </ToolbarButton>
         )}
-        <button
+        <ToolbarButton
+          material="ultra-thin"
+          size="icon-xl"
           onClick={handlePickFolder}
           disabled={repositoryControlsDisabled}
           title="Open a local repository"
           aria-label="Open a local repository"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-md transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex cursor-pointer items-center justify-center transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <FolderOpen className="size-4" />
-        </button>
-        <button
+        </ToolbarButton>
+        <ToolbarButton
+          material="ultra-thin"
+          size="icon-xl"
           onClick={() => void createSection().catch(() => undefined)}
           disabled={repoOrganizationMutation.isPending}
           title="New repository section"
           aria-label="New repository section"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-md transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex cursor-pointer items-center justify-center transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <FolderPlus className="size-4" />
-        </button>
-        <button
+        </ToolbarButton>
+        <ToolbarButton
+          material="ultra-thin"
+          size="icon-xl"
           onClick={() => fetchData()}
           disabled={loading}
           title="Refresh"
           aria-label="Refresh"
-          className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-md transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground flex cursor-pointer items-center justify-center transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
-        </button>
+        </ToolbarButton>
       </div>
     )
 
     return (
-      <div className="bg-background text-foreground flex h-screen flex-col overflow-hidden">
+      <div className="text-foreground flex h-screen flex-col overflow-hidden bg-transparent">
         <AppHeader
           title="Git"
           desktop={false}
@@ -3504,7 +3512,7 @@ export default function GitFlowPage() {
   }
 
   return (
-    <div className="bg-background text-foreground flex h-screen flex-col overflow-hidden">
+    <div className="text-foreground flex h-screen flex-col overflow-hidden bg-transparent">
       <AppHeader
         title={
           data?.repoName || data?.repoPath?.split('/').pop() || 'Repository'
@@ -3579,20 +3587,22 @@ export default function GitFlowPage() {
       {/* Header */}
       <Toolbar
         position="top"
-        variant="panel"
+        variant="plain"
         material="none"
         className="git-flow-web-toolbar"
       >
         <div className="flex min-w-0 items-center gap-1.5">
-          <button
+          <ToolbarButton
+            material="ultra-thin"
+            size="icon-xl"
             type="button"
             onClick={handleRepoBack}
             title="Back to repositories"
             aria-label="Back to repositories"
-            className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground flex shrink-0 cursor-pointer items-center justify-center transition-colors"
           >
             <ArrowLeft className="size-4" />
-          </button>
+          </ToolbarButton>
           <div className="flex min-w-0 items-center gap-2">
             <Select
               value={data?.repoPath || undefined}
@@ -3621,14 +3631,15 @@ export default function GitFlowPage() {
               </SelectTrigger>
               <SelectContent>
                 <div className="bg-muted/10 border-b p-1">
-                  <button
+                  <ToolbarButton
+                    material="ultra-thin"
                     onClick={handlePickFolder}
                     disabled={repositoryControlsDisabled}
-                    className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-[11px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                    className="text-muted-foreground hover:bg-accent hover:text-foreground flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <FolderOpen className="size-3.5" />
                     Open Local Repository...
-                  </button>
+                  </ToolbarButton>
                 </div>
                 {data?.recentRepos?.map((repo) => (
                   <SelectItem key={repo.path} value={repo.path}>
@@ -3735,7 +3746,8 @@ export default function GitFlowPage() {
 
         <ToolbarActions className="gap-3">
           {canViewPullRequest || canOpenPullRequest ? (
-            <button
+            <ToolbarButton
+              material="ultra-thin"
               onClick={() => {
                 if (existingPullRequest?.url) {
                   sendToMoldable({
@@ -3749,7 +3761,7 @@ export default function GitFlowPage() {
               }}
               disabled={repositoryControlsDisabled && !canViewPullRequest}
               title={pullRequestTitle}
-              className="hover:bg-primary/10 text-primary flex h-8 cursor-pointer items-center gap-2 rounded-md px-3 text-xs font-bold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="hover:bg-primary/10 text-primary flex cursor-pointer items-center gap-2 px-3 text-xs font-bold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {openPullRequestMutation.isPending ? (
                 <RefreshCw className="size-3.5 shrink-0 animate-spin" />
@@ -3757,13 +3769,14 @@ export default function GitFlowPage() {
                 <GitPullRequest className="size-3.5 shrink-0" />
               )}
               {canViewPullRequest ? 'View PR' : 'Open PR'}
-            </button>
+            </ToolbarButton>
           ) : null}
-          <button
+          <ToolbarButton
+            material="ultra-thin"
             onClick={() => pushMutation.mutate()}
             disabled={repositoryControlsDisabled || !hasUnpushedCommits}
             title={hasUnpushedCommits ? 'Push to Remote' : 'No commits to push'}
-            className="hover:bg-primary/10 text-primary flex h-8 cursor-pointer items-center gap-2 rounded-md px-3 text-xs font-bold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+            className="hover:bg-primary/10 text-primary flex cursor-pointer items-center gap-2 px-3 text-xs font-bold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {pushMutation.isPending ? (
               <RefreshCw className="size-3.5 animate-spin" />
@@ -3771,15 +3784,17 @@ export default function GitFlowPage() {
               <ArrowUp className="size-3.5" />
             )}
             Push
-          </button>
+          </ToolbarButton>
           <div className="bg-border/60 h-4 w-px" />
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button
+                <ToolbarButton
+                  material="ultra-thin"
+                  size="icon-xl"
                   onClick={() => fetchData()}
                   disabled={repositoryControlsDisabled || loading}
-                  className="hover:bg-accent text-muted-foreground flex size-8 cursor-pointer items-center justify-center rounded-md transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="hover:bg-accent text-muted-foreground flex cursor-pointer items-center justify-center transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
                   aria-label="Refresh status"
                 >
                   <RefreshCw
@@ -3788,7 +3803,7 @@ export default function GitFlowPage() {
                       loading && 'text-primary animate-spin',
                     )}
                   />
-                </button>
+                </ToolbarButton>
               </TooltipTrigger>
               <TooltipContent side="bottom">
                 <p>Refresh status</p>

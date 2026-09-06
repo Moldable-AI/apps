@@ -52,7 +52,111 @@ export async function completion(body: Record<string, unknown>) {
     throw new Error(`LLM completion failed with status ${res.status}`)
   }
 
-  return res.json() as Promise<{ text: string; model: string; usage?: unknown }>
+  return res.json() as Promise<{
+    text: string
+    model: string
+    usage?: unknown
+  }>
+}
+
+export interface ProactiveEventPayload {
+  schemaVersion: 1
+  eventId: string
+  workspaceId: string
+  source: {
+    sourceId: string
+    kind: 'app'
+    appId: 'mail'
+    accountId: string
+  }
+  eventType: 'mail.message.received'
+  resource: {
+    resourceType: 'mail.message'
+    resourceId: string
+    resourceVersion?: string
+    dataRef: string
+  }
+  occurredAt: string
+  observedAt: string
+  sequence?: string
+  providerCursor?: string
+  deduplicationKey: string
+  matchDocument: {
+    title: string
+    summary: string
+    fields: Array<{ name: string; value: string }>
+    contentExcerpt?: string
+  }
+}
+
+export async function emitProactiveEvents(input: {
+  workspaceId: string
+  events: ProactiveEventPayload[]
+}) {
+  return postAuthenticatedAppJson<{
+    accepted: number
+    deduplicated: number
+    acceptedEventIds: string[]
+  }>('/api/proactive/events', input)
+}
+
+export async function reportProactiveSourceHealth(input: {
+  workspaceId: string
+  accountId: string
+  displayName: string
+  status: 'healthy' | 'degraded' | 'blocked'
+  issueCode?:
+    | 'authentication_required'
+    | 'permission_required'
+    | 'configuration_required'
+    | 'source_unavailable'
+    | 'catching_up'
+  error?: string
+}) {
+  return postAuthenticatedAppJson<{ recorded: true }>(
+    '/api/proactive/sources/health',
+    {
+      workspaceId: input.workspaceId,
+      source: {
+        sourceId: `mail:gmail:${input.accountId}`,
+        kind: 'app',
+        appId: 'mail',
+        accountId: input.accountId,
+      },
+      displayName: input.displayName,
+      status: input.status,
+      ...(input.issueCode ? { issueCode: input.issueCode } : {}),
+      ...(input.error ? { error: input.error } : {}),
+    },
+  )
+}
+
+async function postAuthenticatedAppJson<T>(
+  pathname: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  const aiServerUrl = process.env.MOLDABLE_AI_SERVER_URL
+  const appId = process.env.MOLDABLE_APP_ID
+  const appToken = process.env.MOLDABLE_APP_TOKEN
+  if (!aiServerUrl || !appId || !appToken) {
+    throw new Error('Moldable AI server environment is not configured')
+  }
+  const response = await fetch(new URL(pathname, aiServerUrl), {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-moldable-app-id': appId,
+      'x-moldable-app-token': appToken,
+    },
+    body: JSON.stringify({ appId, ...body }),
+  })
+  const raw = await response.text()
+  if (!response.ok) {
+    throw new Error(
+      `Moldable proactive request failed (${response.status})${raw ? `: ${raw.slice(0, 1_000)}` : ''}`,
+    )
+  }
+  return JSON.parse(raw) as T
 }
 
 function previewText(value: string, maxLength = 1_000) {

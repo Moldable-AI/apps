@@ -25,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell title="Git">
+            <AppShell nativeMaterial={{ background: true }} title="Git">
               <AppFrameContent scrollable={false} chatSafe={false}>
                 <GitFlowPage />
               </AppFrameContent>

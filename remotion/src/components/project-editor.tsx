@@ -24,6 +24,7 @@ import {
   MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarDescription,
   ToolbarTitle,
@@ -237,15 +238,15 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
           inset={sidebarOpen ? 'none' : 'auto'}
           className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
         >
-          <Button
-            variant="ghost"
-            size="icon"
+          <ToolbarButton
+            material="ultra-thin"
+            size="icon-xl"
             className="cursor-pointer"
             onClick={onBack}
             aria-label="Back to projects"
           >
             <ArrowLeft className="size-4" />
-          </Button>
+          </ToolbarButton>
         </Toolbar>
         <div className="flex min-h-0 flex-1 items-center justify-center">
           <div className="text-muted-foreground">Project not found</div>
@@ -279,22 +280,24 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
         ]}
         desktop={
           <Toolbar
+            variant="plain"
+            material="none"
             position="top"
             inset={sidebarOpen ? 'none' : 'auto'}
             className="min-h-[max(3.25rem,var(--window-titlebar-height,0px))]"
           >
-            <Button
-              variant="ghost"
-              size="icon"
+            <ToolbarButton
+              material="ultra-thin"
+              size="icon-xl"
               className="cursor-pointer"
               onClick={onBack}
               aria-label="Back to projects"
             >
               <ArrowLeft className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
+            </ToolbarButton>
+            <ToolbarButton
+              material="ultra-thin"
+              size="icon-xl"
               className="cursor-pointer"
               onClick={onToggleSidebar}
               aria-label={
@@ -306,7 +309,7 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
               ) : (
                 <PanelLeftOpen className="size-4" />
               )}
-            </Button>
+            </ToolbarButton>
             <ToolbarContent>
               <ToolbarTitle>{project.name}</ToolbarTitle>
               <ToolbarDescription>
@@ -316,18 +319,23 @@ When the user asks to make changes to the video, edit the Composition.tsx file. 
             </ToolbarContent>
 
             <ToolbarActions className="gap-2">
-              <Button
-                variant="outline"
-                size="sm"
+              <ToolbarButton
+                material="ultra-thin"
+                className="cursor-pointer"
                 onClick={handleExport}
                 disabled={renderProject.isPending}
               >
                 <Download className="mr-1.5 h-4 w-4" />
                 Export
-              </Button>
-              <Button variant="ghost" size="icon" onClick={openSettings}>
+              </ToolbarButton>
+              <ToolbarButton
+                material="ultra-thin"
+                className="cursor-pointer"
+                size="icon-xl"
+                onClick={openSettings}
+              >
                 <Settings className="h-4 w-4" />
-              </Button>
+              </ToolbarButton>
             </ToolbarActions>
           </Toolbar>
         }

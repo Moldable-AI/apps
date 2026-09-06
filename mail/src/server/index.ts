@@ -1,5 +1,5 @@
 import { app } from './app'
-import { startMailBackgroundServices } from './mail-background'
+import { startMailBackgroundServicesForAllWorkspaces } from './mail-background'
 import { resolveStaticFilePath } from './static'
 import fs from 'node:fs/promises'
 import {
@@ -73,11 +73,18 @@ function toWebRequest(req: IncomingMessage) {
   return new Request(url, init)
 }
 
-function writeWebResponse(response: Response, res: ServerResponse) {
+function writeWebResponse(
+  response: Response,
+  res: ServerResponse,
+  pathname: string,
+) {
   res.statusCode = response.status
   response.headers.forEach((value, key) => {
     res.setHeader(key, value)
   })
+  if (pathname === '/api/status') {
+    res.setHeader('Cache-Control', 'no-store')
+  }
 
   if (!response.body) {
     res.end()
@@ -120,6 +127,10 @@ async function createDevServer(server: HttpServer) {
       middlewareMode: true,
       host,
       hmr: createHmrOptions(server),
+      watch: {
+        usePolling: true,
+        interval: 100,
+      },
     },
   })
 }
@@ -151,7 +162,7 @@ async function main() {
       const url = requestUrl(req)
       if (url.pathname.startsWith('/api/')) {
         const response = await app.fetch(toWebRequest(req))
-        writeWebResponse(response, res)
+        writeWebResponse(response, res, url.pathname)
         return
       }
 
@@ -168,11 +179,11 @@ async function main() {
   server.listen(port, host, () => {
     console.log(`Mail ready at http://${host}:${port}`)
     const workspaceId = process.env.MOLDABLE_WORKSPACE_ID ?? 'personal'
-    void startMailBackgroundServices(workspaceId)
-      .then((accountCount) => {
+    void startMailBackgroundServicesForAllWorkspaces(workspaceId)
+      .then(({ accountCount, workspaceCount }) => {
         if (accountCount > 0) {
           console.log(
-            `Mail background sync started for ${accountCount} Gmail account${accountCount === 1 ? '' : 's'}`,
+            `Mail background sync started for ${accountCount} Gmail account${accountCount === 1 ? '' : 's'} across ${workspaceCount} workspace${workspaceCount === 1 ? '' : 's'}`,
           )
         }
       })

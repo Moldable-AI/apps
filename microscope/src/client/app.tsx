@@ -43,6 +43,7 @@ import {
   type AppCommand,
   AppHeader,
   Button,
+  DesktopOnly,
   Dialog,
   DialogContent,
   DialogFooter,
@@ -51,8 +52,10 @@ import {
   Slider,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarDescription,
+  ToolbarIconButton,
   ToolbarTitle,
   Tooltip,
   TooltipContent,
@@ -800,31 +803,30 @@ function WorldView({
         material="none"
         className="animate-chrome-in border-border/40 border-b"
       >
-        <Button
+        <ToolbarButton
+          material="ultra-thin"
           type="button"
-          variant="ghost"
-          size="icon"
+          size="icon-xl"
           onClick={onBack}
           aria-label="Back to worlds"
-          className="size-8 shrink-0 cursor-pointer rounded-full"
+          className="shrink-0 cursor-pointer"
         >
           <ArrowLeft className="size-4" />
-        </Button>
+        </ToolbarButton>
         <ToolbarContent>
           <ToolbarTitle>{category.name}</ToolbarTitle>
           <ToolbarDescription>{category.description}</ToolbarDescription>
         </ToolbarContent>
         <ToolbarActions>
-          <Button
+          <ToolbarButton
+            material="ultra-thin"
             type="button"
-            variant="ghost"
-            size="sm"
             onClick={onGenerate}
             className="cursor-pointer gap-1.5"
           >
             <Sparkles className="size-3.5" />
             Generate
-          </Button>
+          </ToolbarButton>
         </ToolbarActions>
       </Toolbar>
 
@@ -1116,16 +1118,16 @@ function SpecimenView({
       >
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
+            <ToolbarButton
+              material="ultra-thin"
               type="button"
-              variant="ghost"
-              size="icon"
-              className="bg-background/70 hover:bg-background/95 size-8 shrink-0 cursor-pointer rounded-full backdrop-blur-md"
+              size="icon-xl"
+              className="shrink-0 cursor-pointer"
               onClick={onBack}
               aria-label="Back"
             >
               <ArrowLeft className="size-4" />
-            </Button>
+            </ToolbarButton>
           </TooltipTrigger>
           <TooltipContent>Back to {category?.name ?? 'library'}</TooltipContent>
         </Tooltip>
@@ -1138,19 +1140,19 @@ function SpecimenView({
         <ToolbarActions>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
+              <ToolbarButton
+                material="ultra-thin"
                 type="button"
-                variant="ghost"
-                size="icon"
+                size="icon-xl"
                 className={cn(
-                  'bg-background/70 hover:bg-background/95 size-8 cursor-pointer rounded-full backdrop-blur-md',
+                  'cursor-pointer',
                   detailsButtonActive && 'text-primary',
                 )}
                 onClick={showDetailsPanel}
                 aria-label={detailsButtonLabel}
               >
                 <Info className="size-4" />
-              </Button>
+              </ToolbarButton>
             </TooltipTrigger>
             <TooltipContent>
               {detailsButtonLabel === 'Hide details'
@@ -3363,7 +3365,7 @@ export function App() {
   }
 
   return (
-    <div className="bg-background text-foreground flex h-full min-h-0 overflow-hidden">
+    <div className="text-foreground flex h-full min-h-0 overflow-hidden bg-transparent">
       <AppHeader
         title={
           view === 'specimen' && selected
@@ -3401,6 +3403,26 @@ export function App() {
       />
       {view === 'worlds' ? (
         <ViewShell direction={direction} keyId="worlds">
+          <DesktopOnly>
+            <Toolbar position="top" variant="plain" material="none">
+              <ToolbarActions>
+                <ToolbarButton
+                  material="ultra-thin"
+                  className="cursor-pointer"
+                  onClick={openGenerate}
+                >
+                  <Plus className="size-4" />
+                  Generate exploration
+                </ToolbarButton>
+                <ToolbarIconButton
+                  label="Settings"
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  <Settings className="size-4" />
+                </ToolbarIconButton>
+              </ToolbarActions>
+            </Toolbar>
+          </DesktopOnly>
           <WorldsView
             categories={data.categories}
             specimens={data.specimens}

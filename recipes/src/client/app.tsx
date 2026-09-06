@@ -35,6 +35,7 @@ import {
   MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarTitle,
   cn,
@@ -44,6 +45,7 @@ import {
   useMoldableNavigationPop,
   useWorkspace,
 } from '@moldable-ai/ui'
+import { isPlannedThisWeek } from '../lib/cooking'
 import type { Recipe } from '../lib/types'
 import type { RecipesUiIntent } from '../lib/ui-intent'
 import { FolderCard } from '@/components/folder-card'
@@ -64,6 +66,8 @@ export default function RecipesPage() {
     isLoading,
     createRecipe,
     updateRecipe,
+    setPlannedForWeek,
+    recordCooked,
     setFavorite,
     deleteRecipe,
   } = useRecipes()
@@ -94,6 +98,7 @@ export default function RecipesPage() {
     enabled: boolean
   } | null>(null)
   const seenUiIntentIds = useRef(new Set<string>())
+  const ignoredMobileNavigationPops = useRef(0)
 
   const refreshUiIntent = useCallback(async () => {
     const response = await fetchWithWorkspace('/api/moldable/ui-intent')
@@ -233,7 +238,15 @@ export default function RecipesPage() {
     setSelectedRecipe(null)
   }
   const openEditor = (recipe?: Recipe) => {
-    if (recipe && selectedRecipe?.id === recipe.id) popMoldableNavigation()
+    if (recipe && selectedRecipe?.id === recipe.id) {
+      // The mobile-web host receives top-level postMessage calls on this same
+      // window. Ignore the app-initiated pop so it cannot immediately dismiss
+      // the editor state we are about to open.
+      if (window.parent === window && 'moldableMobile' in window) {
+        ignoredMobileNavigationPops.current += 1
+      }
+      popMoldableNavigation()
+    }
     pushMoldableNavigation({
       id: recipe ? `edit:${recipe.id}` : 'create',
       title: recipe ? `Edit ${recipe.title}` : 'New recipe',
@@ -262,6 +275,10 @@ export default function RecipesPage() {
   }
 
   useMoldableNavigationPop(() => {
+    if (ignoredMobileNavigationPops.current > 0) {
+      ignoredMobileNavigationPops.current -= 1
+      return
+    }
     if (isCreating || editingRecipe) {
       setIsCreating(false)
       setEditingRecipe(null)
@@ -354,6 +371,14 @@ export default function RecipesPage() {
     }
   }
 
+  const togglePlannedForWeek = (recipe: Recipe) => {
+    void setPlannedForWeek(recipe.id, !isPlannedThisWeek(recipe.plannedForWeek))
+  }
+
+  const recordCookedToday = (recipe: Recipe) => {
+    void recordCooked(recipe.id)
+  }
+
   const confirmDelete = async () => {
     if (!pendingDeleteId) return
     const id = pendingDeleteId
@@ -396,7 +421,7 @@ export default function RecipesPage() {
 
   if (isLoading) {
     return (
-      <div className="bg-background flex h-[100dvh] min-h-0 flex-col overflow-hidden">
+      <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-transparent">
         <AppHeader
           title="Recipes"
           desktop={<Toolbar position="top" variant="plain" material="none" />}
@@ -409,7 +434,7 @@ export default function RecipesPage() {
   const emptyLibrary = liveRecipes.length === 0
 
   return (
-    <div className="bg-background text-foreground flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden">
+    <div className="text-foreground flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-transparent">
       <AppHeader
         title={openFolder?.name ?? 'Recipes'}
         back={openFolder ? exitFolder : undefined}
@@ -449,32 +474,38 @@ export default function RecipesPage() {
         }
       />
       <DesktopOnly>
-        <Toolbar position="top" className="animate-recipe-chrome-in">
+        <Toolbar
+          variant="plain"
+          material="none"
+          position="top"
+          className="animate-recipe-chrome-in"
+        >
           {openFolder ? (
             <>
-              <Button
+              <ToolbarButton
+                material="ultra-thin"
                 type="button"
-                variant="ghost"
-                size="icon"
+                size="icon-xl"
                 className="cursor-pointer"
                 aria-label="Back to all recipes"
                 onClick={exitFolder}
               >
                 <ArrowLeft className="size-4" />
-              </Button>
+              </ToolbarButton>
               <ToolbarContent>
                 <ToolbarTitle>{openFolder.name}</ToolbarTitle>
               </ToolbarContent>
             </>
           ) : null}
           <ToolbarActions>
-            <Button
+            <ToolbarButton
+              material="ultra-thin"
               onClick={() => openEditor()}
-              className="cursor-pointer rounded-full px-5"
+              className="cursor-pointer px-5"
             >
               <Plus className="mr-1.5 size-4" />
               New recipe
-            </Button>
+            </ToolbarButton>
           </ToolbarActions>
         </Toolbar>
       </DesktopOnly>
@@ -611,8 +642,8 @@ export default function RecipesPage() {
                 {hasQuery
                   ? 'Try a different title, ingredient, or tag.'
                   : scope === 'favorites'
-                    ? 'Tap the heart on any recipe to keep it here.'
-                    : 'Move recipes in using the ⋯ menu on any card.'}
+                    ? 'Open a recipe and tap the heart to keep it here.'
+                    : 'Open a recipe to move it into this folder.'}
               </p>
             </div>
           ) : (
@@ -632,14 +663,8 @@ export default function RecipesPage() {
                 <RecipeCard
                   key={recipe.id}
                   recipe={recipe}
-                  folders={folders}
-                  currentFolderId={recipeFolderById.get(recipe.id) ?? null}
                   index={showFolders ? i + folders.length : i}
                   onClick={() => openRecipe(recipe)}
-                  onToggleFavorite={() => toggleFavorite(recipe)}
-                  onMove={(folderId) => handleMove(recipe.id, folderId)}
-                  onNewFolder={() => requestNewFolder(recipe.id)}
-                  onDelete={() => setPendingDeleteId(recipe.id)}
                 />
               ))}
             </div>
@@ -662,6 +687,8 @@ export default function RecipesPage() {
             onEdit={() => openEditor(selectedRecipe)}
             onDelete={() => setPendingDeleteId(selectedRecipe.id)}
             onToggleFavorite={() => toggleFavorite(selectedRecipe)}
+            onTogglePlannedForWeek={() => togglePlannedForWeek(selectedRecipe)}
+            onRecordCooked={() => recordCookedToday(selectedRecipe)}
             onMove={(folderId) => handleMove(selectedRecipe.id, folderId)}
             onNewFolder={() => requestNewFolder(selectedRecipe.id)}
           />

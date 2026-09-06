@@ -1,5 +1,4 @@
 import { safePath } from '@moldable-ai/storage'
-import { z } from '../../node_modules/.pnpm/zod@4.4.3/node_modules/zod/index.js'
 import type { BookMeta, BookSummary, ReadingProgress } from '../shared/book'
 import {
   getBookMeta,
@@ -18,6 +17,7 @@ import {
 import { createHash } from 'node:crypto'
 import { copyFile, mkdir } from 'node:fs/promises'
 import { basename, extname } from 'node:path'
+import { z } from 'zod'
 
 const MAX_NATIVE_BOOKS = 16
 const MAX_NATIVE_CHAPTERS = 60

@@ -95,8 +95,8 @@
   display: none;
 }
 
-/* The library is a browsing surface, not a wall of oversized posters. Keep
-   enough image for recognition while reserving space for names and metadata. */
+/* Keep recipe photos large enough for recognition while leaving room for a
+   clear overlaid name. */
 .recipe-grid {
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 1.25rem;

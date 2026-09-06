@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Circle, Play, RotateCcw } from 'lucide-react'
+import { Check, Circle, Play, RotateCcw } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { useMemo, useState } from 'react'
 import {
@@ -16,6 +16,7 @@ import {
   MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
+  ToolbarBackButton,
   ToolbarContent,
   ToolbarTitle,
   cn,
@@ -100,25 +101,20 @@ export function CourseView({
           position="top"
           variant="plain"
           material="none"
-          className="border-border/40 border-b"
+          className="moldable-mobile-web-native-toolbar border-border/40 border-b"
         >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
+          <ToolbarBackButton
             onClick={onBack}
-            aria-label="Back to library"
-            className="size-8 shrink-0 cursor-pointer rounded-full"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
+            label="Back to library"
+            className="shrink-0"
+          />
           <ToolbarContent>
             <ToolbarTitle className="guitar-serif">{course.title}</ToolbarTitle>
           </ToolbarContent>
           <ToolbarActions />
         </Toolbar>
       </DesktopOnly>
-      <div className="guitar-no-scrollbar min-h-0 flex-1 overflow-y-auto">
+      <div className="guitar-course-scroll guitar-no-scrollbar min-h-0 flex-1 overflow-y-auto">
         <div
           className="mx-auto w-full max-w-3xl px-6 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-8"
           style={style}

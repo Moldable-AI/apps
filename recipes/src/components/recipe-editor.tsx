@@ -18,6 +18,7 @@ import {
   Label,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarDescription,
   ToolbarTitle,
@@ -300,7 +301,7 @@ export function RecipeEditor({ recipe, onSave, onCancel }: RecipeEditorProps) {
   const ingredientCount = ingredients.split('\n').filter((i) => i.trim()).length
 
   return (
-    <div className="bg-background flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col bg-transparent">
       <AppHeader
         title={recipe ? `Edit ${recipe.title}` : 'New recipe'}
         back={onCancel}
@@ -316,17 +317,17 @@ export function RecipeEditor({ recipe, onSave, onCancel }: RecipeEditorProps) {
         ]}
       />
       <DesktopOnly>
-        <Toolbar position="top">
-          <Button
+        <Toolbar variant="plain" material="none" position="top">
+          <ToolbarButton
+            material="ultra-thin"
             type="button"
-            variant="ghost"
-            size="icon"
+            size="icon-xl"
             className="cursor-pointer"
             onClick={onCancel}
             aria-label="Back to recipes"
           >
             <ArrowLeft className="size-4" />
-          </Button>
+          </ToolbarButton>
           <ToolbarContent>
             <ToolbarTitle>
               {recipe ? `Edit ${recipe.title}` : 'New recipe'}

@@ -186,28 +186,18 @@ describe('Clock NativeUI projections', () => {
     ).toBe(200)
   })
 
-  it('keeps every NativeUI action risk aligned with the authoritative app manifest', async () => {
-    const [nativePackage, manifest] = await Promise.all([
-      fs.readFile(path.join(process.cwd(), 'native-ui.json'), 'utf8'),
-      fs.readFile(path.join(process.cwd(), 'moldable.json'), 'utf8'),
-    ])
-    const native = JSON.parse(nativePackage) as {
-      actions: Array<{ id: string; method: string; risk: string }>
+  it('uses mobile web without a per-app NativeUI package', async () => {
+    const { readFile, access } = await import('node:fs/promises')
+    const manifest = JSON.parse(
+      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
+    ) as {
+      nativeUI?: string
+      mobile?: { type: string }
     }
-    const moldable = JSON.parse(manifest) as {
-      appApi: {
-        capabilities: Array<{
-          scopes: Array<{ id: string; risk: string }>
-        }>
-      }
-    }
-    const authoritativeRisks = new Map(
-      moldable.appApi.capabilities.flatMap((capability) =>
-        capability.scopes.map((scope) => [scope.id, scope.risk] as const),
-      ),
-    )
-    for (const action of native.actions) {
-      expect(action.risk, action.id).toBe(authoritativeRisks.get(action.method))
-    }
+    expect(manifest.nativeUI).toBeUndefined()
+    expect(manifest.mobile?.type).toBe('mobile-web')
+    await expect(
+      access(new URL('../../native-ui.json', import.meta.url)),
+    ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

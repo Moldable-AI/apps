@@ -1,6 +1,5 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
@@ -13,15 +12,7 @@ export default defineConfig({
     },
   },
   resolve: {
-    alias: [
-      { find: '@', replacement: '/src' },
-      {
-        find: /^@moldable-ai\/ui$/,
-        replacement: fileURLToPath(
-          new URL('./src/client/moldable-ui.ts', import.meta.url),
-        ),
-      },
-    ],
+    alias: [{ find: '@', replacement: '/src' }],
   },
   server: {
     host: '127.0.0.1',

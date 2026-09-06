@@ -26,10 +26,11 @@ import {
   AppShell,
   Button,
   DesktopOnly,
-  IconButton,
   SearchField,
   Skeleton,
   Toolbar,
+  ToolbarButton,
+  ToolbarIconButton,
   useWorkspace,
 } from '@moldable-ai/ui'
 import type {
@@ -313,7 +314,7 @@ export function App() {
   const motionKey = `${place}|${data?.unit ?? ''}`
 
   return (
-    <AppShell title="Weather">
+    <AppShell nativeMaterial={{ background: true }} title="Weather">
       <AppHeader
         title={place || 'Weather'}
         desktop={false}
@@ -336,57 +337,54 @@ export function App() {
           },
         ]}
       />
+      <DesktopOnly>
+        <Toolbar
+          variant="plain"
+          material="none"
+          position="top"
+          className="justify-between gap-4"
+        >
+          <div>
+            {place ? (
+              <h2 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight">
+                <MapPin className="size-4" />
+                {place}
+              </h2>
+            ) : (
+              <h2 className="text-xl font-semibold tracking-tight">
+                Local forecast & conditions
+              </h2>
+            )}
+            <p className="text-muted-foreground mt-1 text-sm">
+              Current conditions & 7-day forecast
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {!isDeepLinkedLocation && (
+              <ToolbarButton
+                material="ultra-thin"
+                type="button"
+                className="cursor-pointer gap-1.5"
+                onClick={() => setIsLocationSearchOpen((open) => !open)}
+              >
+                <Search className="size-4" />
+                Location
+              </ToolbarButton>
+            )}
+            <ToolbarIconButton
+              label="Refresh weather"
+              tooltip
+              className="cursor-pointer"
+              loading={isFetching}
+              onClick={() => refetch()}
+            >
+              <RefreshCw />
+            </ToolbarIconButton>
+          </div>
+        </Toolbar>
+      </DesktopOnly>
       <AppFrameContent>
         <div className="mx-auto w-full max-w-2xl px-5 pb-6 pt-6 sm:px-6">
-          <DesktopOnly>
-            <Toolbar
-              variant="plain"
-              material="none"
-              className="mb-6 items-start gap-4 px-0"
-            >
-              <div>
-                {place ? (
-                  <h2 className="flex items-center gap-1.5 text-xl font-semibold tracking-tight">
-                    <MapPin className="size-4" />
-                    {place}
-                  </h2>
-                ) : (
-                  <h2 className="text-xl font-semibold tracking-tight">
-                    Local forecast & conditions
-                  </h2>
-                )}
-                <p className="text-muted-foreground mt-1 text-sm">
-                  Current conditions & 7-day forecast
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {!isDeepLinkedLocation && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="cursor-pointer gap-1.5"
-                    onClick={() => setIsLocationSearchOpen((open) => !open)}
-                  >
-                    <Search className="size-4" />
-                    Location
-                  </Button>
-                )}
-                <IconButton
-                  label="Refresh weather"
-                  tooltip
-                  variant="ghost"
-                  size="default"
-                  className="cursor-pointer"
-                  loading={isFetching}
-                  onClick={() => refetch()}
-                >
-                  <RefreshCw />
-                </IconButton>
-              </div>
-            </Toolbar>
-          </DesktopOnly>
-
           <AnimatePresence initial={false}>
             {isLocationSearchOpen && !isDeepLinkedLocation && (
               <motion.section

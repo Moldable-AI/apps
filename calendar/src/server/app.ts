@@ -8,6 +8,10 @@ import {
 } from '@moldable-ai/storage'
 import { invokeAivaultJson } from '../lib/aivault'
 import {
+  getCalendarAccountContext,
+  runWithCalendarAccountContext,
+} from '../lib/calendar/account-context'
+import {
   clearTokens,
   getAuthUrl,
   isAuthenticated,
@@ -18,6 +22,12 @@ import {
   type CalendarUiIntent,
   type CalendarUiView,
 } from '../shared/ui-intent'
+import {
+  type CalendarAccount,
+  getCalendarAccountsState,
+  resolveCalendarAccount,
+  setActiveCalendarAccount,
+} from './calendar-accounts'
 import type { calendar_v3 } from 'googleapis'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -60,6 +70,8 @@ app.use('/api/moldable/today', async (c, next) => {
 })
 export interface CalendarEvent {
   id: string | null | undefined
+  accountId?: string
+  accountEmailAddress?: string
   iCalUID?: string | null | undefined
   title: string | null | undefined
   start: string | null | undefined
@@ -87,6 +99,8 @@ export interface CalendarEvent {
   conferenceProvider?: string | null
   description?: string | null
   recurrence?: string[] | null
+  recurringEventId?: string | null
+  originalStartTime?: string | null
 }
 
 function formatCalendarDate(value: string | null | undefined, allDay = false) {
@@ -135,9 +149,12 @@ function sanitizedCalendarDescription(value: string | null | undefined) {
   }
 }
 
-function calendarRecurrenceLabel(recurrence: string[] | null | undefined) {
+function calendarRecurrenceLabel(
+  recurrence: string[] | null | undefined,
+  recurringEventId?: string | null,
+) {
   const rule = recurrence?.find((item) => item.startsWith('RRULE:'))
-  if (!rule) return 'Does not repeat'
+  if (!rule) return recurringEventId ? 'Recurring event' : 'Does not repeat'
   const frequency = /(?:^RRULE:|;)FREQ=([A-Z]+)/.exec(rule)?.[1]
   const interval = Number(/(?:^|;)INTERVAL=(\d+)/.exec(rule)?.[1] ?? '1')
   const labels: Record<string, string> = {
@@ -161,13 +178,19 @@ function nativeCalendarLocation(event: CalendarEvent) {
 }
 
 function nativeCalendarEventSummary(event: CalendarEvent) {
+  const locationLabel = nativeCalendarLocation(event)
   return {
     id: event.id,
+    accountId: event.accountId,
+    accountEmailAddress: event.accountEmailAddress,
     title: event.title,
     startLabel: event.isAllDay
       ? `All day · ${formatCalendarDate(event.start, true)}`
       : formatCalendarDate(event.start),
-    locationLabel: nativeCalendarLocation(event),
+    locationLabel,
+    subtitleLabel: event.accountEmailAddress
+      ? `${event.accountEmailAddress} · ${locationLabel}`
+      : locationLabel,
     responseSummary: event.selfResponseStatus
       ? humanizeCalendarStatus(event.selfResponseStatus)
       : '',
@@ -193,8 +216,13 @@ export function nativeCalendarEvent(event: CalendarEvent) {
   }))
   return {
     id: event.id,
+    accountId: event.accountId,
+    accountEmailAddress: event.accountEmailAddress,
     title: event.title,
     isAllDay: event.isAllDay,
+    recurrence: event.recurrence ?? [],
+    recurringEventId: event.recurringEventId ?? null,
+    originalStartTime: event.originalStartTime ?? null,
     startLabel: event.isAllDay
       ? `All day · ${formatCalendarDate(event.start, true)}`
       : formatCalendarDate(event.start),
@@ -208,7 +236,10 @@ export function nativeCalendarEvent(event: CalendarEvent) {
       event.organizer?.displayName || event.organizer?.email || 'Not available',
     organizerEmail: event.organizer?.email || '',
     conferenceLabel: event.conferenceProvider || 'No video meeting',
-    recurrenceLabel: calendarRecurrenceLabel(event.recurrence),
+    recurrenceLabel: calendarRecurrenceLabel(
+      event.recurrence,
+      event.recurringEventId,
+    ),
     descriptionSections: description.text ? [{ text: description.text }] : [],
     descriptionTruncationNotice: description.truncationNotice,
     attendees: attendees.slice(0, 24),
@@ -247,6 +278,7 @@ const dateTimeParamSchema = z.string().refine((value) => {
 
 const eventsListParamsSchema = z
   .object({
+    accountId: z.string().trim().min(1).optional(),
     timeMin: dateTimeParamSchema.optional(),
     timeMax: dateTimeParamSchema.optional(),
     onlyFuture: z.boolean().optional(),
@@ -281,6 +313,7 @@ const eventsListParamsSchema = z
 
 const upcomingEventsParamsSchema = z
   .object({
+    accountId: z.string().trim().min(1).optional(),
     days: z.number().int().min(1).max(90).optional(),
     includeDeclined: z.boolean().optional(),
     maxResults: z.number().int().min(1).max(2500).optional(),
@@ -289,6 +322,7 @@ const upcomingEventsParamsSchema = z
 
 const nativeEventsParamsSchema = z
   .object({
+    accountId: z.string().trim().min(1).optional(),
     view: z.enum(['today', 'upcoming', 'range', 'search', 'picker', 'day']),
     query: z.string().trim().min(1).max(200).optional(),
     days: z.number().int().min(1).max(90).optional(),
@@ -326,15 +360,18 @@ const nativeEventsParamsSchema = z
   })
 
 const eventGetParamsSchema = z.object({
+  accountId: z.string().trim().min(1).optional(),
   id: z.string().min(1),
 })
 
 const eventFindByICalUidParamsSchema = z.object({
+  accountId: z.string().trim().min(1).optional(),
   iCalUid: z.string().min(1),
 })
 
 const eventRsvpParamsSchema = z
   .object({
+    accountId: z.string().trim().min(1).optional(),
     eventId: z.string().min(1).optional(),
     iCalUid: z.string().min(1).optional(),
     responseStatus: z.enum([
@@ -349,26 +386,135 @@ const eventRsvpParamsSchema = z
     message: 'Either eventId or iCalUid is required.',
   })
 
+const inviteeInputSchema = z
+  .object({
+    email: z.string().trim().email(),
+    displayName: z.string().trim().min(1).max(200).optional(),
+    optional: z.boolean().optional(),
+  })
+  .strict()
+
+const inviteeUpdateSchema = z
+  .object({
+    email: z.string().trim().email(),
+    newEmail: z.string().trim().email().optional(),
+    displayName: z.string().trim().min(1).max(200).nullable().optional(),
+    optional: z.boolean().optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.newEmail !== undefined ||
+      value.displayName !== undefined ||
+      value.optional !== undefined,
+    { message: 'Each invitee update must change at least one field.' },
+  )
+
+const inviteeMutationLocatorSchema = {
+  accountId: z.string().trim().min(1).optional(),
+  eventId: z.string().min(1).optional(),
+  iCalUid: z.string().min(1).optional(),
+  scope: z.enum(['event', 'series']).optional(),
+} as const
+
+const eventInviteesMutationParamsSchema = z
+  .object({
+    ...inviteeMutationLocatorSchema,
+    add: z.array(inviteeInputSchema).max(200).optional(),
+    update: z.array(inviteeUpdateSchema).max(200).optional(),
+    remove: z.array(z.string().trim().email()).max(200).optional(),
+    sendUpdates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  })
+  .strict()
+  .refine((value) => value.eventId || value.iCalUid, {
+    message: 'Either eventId or iCalUid is required.',
+  })
+  .refine(
+    (value) =>
+      Boolean(
+        value.add?.length || value.update?.length || value.remove?.length,
+      ),
+    { message: 'At least one invitee mutation is required.' },
+  )
+
+const eventInviteesAddParamsSchema = z
+  .object({
+    ...inviteeMutationLocatorSchema,
+    attendees: z.array(inviteeInputSchema).min(1).max(200),
+    sendUpdates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  })
+  .strict()
+  .refine((value) => value.eventId || value.iCalUid, {
+    message: 'Either eventId or iCalUid is required.',
+  })
+
+const eventInviteesUpdateParamsSchema = z
+  .object({
+    ...inviteeMutationLocatorSchema,
+    attendees: z.array(inviteeUpdateSchema).min(1).max(200),
+    sendUpdates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  })
+  .strict()
+  .refine((value) => value.eventId || value.iCalUid, {
+    message: 'Either eventId or iCalUid is required.',
+  })
+
+const eventInviteesRemoveParamsSchema = z
+  .object({
+    ...inviteeMutationLocatorSchema,
+    emails: z.array(z.string().trim().email()).min(1).max(200),
+    sendUpdates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  })
+  .strict()
+  .refine((value) => value.eventId || value.iCalUid, {
+    message: 'Either eventId or iCalUid is required.',
+  })
+
+const recurrenceRuleInputSchema = z
+  .object({
+    frequency: z.enum(['daily', 'weekly', 'monthly', 'yearly']),
+    interval: z.number().int().min(1).max(99).optional(),
+    byDay: z
+      .array(z.enum(['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']))
+      .min(1)
+      .max(7)
+      .optional(),
+    byMonthDay: z
+      .array(
+        z
+          .number()
+          .int()
+          .min(-31)
+          .max(31)
+          .refine((day) => day !== 0, 'Month day cannot be zero.'),
+      )
+      .min(1)
+      .max(31)
+      .optional(),
+    byMonth: z.array(z.number().int().min(1).max(12)).min(1).max(12).optional(),
+    count: z.number().int().min(1).max(2500).optional(),
+    until: dateTimeParamSchema.optional(),
+    weekStartsOn: z.enum(['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU']).optional(),
+  })
+  .strict()
+  .refine((value) => !(value.count && value.until), {
+    message: 'Use either count or until, not both.',
+  })
+
 const eventCreateParamsSchema = z
   .object({
+    accountId: z.string().trim().min(1).optional(),
     summary: z.string().trim().min(1).max(500),
     description: z.string().max(10_000).optional(),
     location: z.string().max(1_000).optional(),
     start: dateTimeParamSchema,
     end: dateTimeParamSchema,
     timeZone: z.string().trim().min(1).max(100).optional(),
-    attendees: z
-      .array(
-        z.object({
-          email: z.string().email(),
-          displayName: z.string().trim().min(1).max(200).optional(),
-          optional: z.boolean().optional(),
-        }),
-      )
-      .max(200)
-      .optional(),
+    recurrence: recurrenceRuleInputSchema.optional(),
+    attendees: z.array(inviteeInputSchema).max(200).optional(),
     sendUpdates: z.enum(['all', 'externalOnly', 'none']).optional(),
   })
+  .strict()
   .superRefine((value, context) => {
     if (Date.parse(value.start) >= Date.parse(value.end)) {
       context.addIssue({
@@ -377,6 +523,102 @@ const eventCreateParamsSchema = z
         path: ['end'],
       })
     }
+  })
+
+const recurringEventLocatorSchema = {
+  accountId: z.string().trim().min(1).optional(),
+  eventId: z.string().min(1).optional(),
+  iCalUid: z.string().min(1).optional(),
+} as const
+
+const recurringInstancesParamsSchema = z
+  .object({
+    ...recurringEventLocatorSchema,
+    timeMin: dateTimeParamSchema.optional(),
+    timeMax: dateTimeParamSchema.optional(),
+    maxResults: z.number().int().min(1).max(2500).optional(),
+  })
+  .strict()
+  .refine((value) => value.eventId || value.iCalUid, {
+    message: 'Either eventId or iCalUid is required.',
+  })
+  .superRefine((value, context) => {
+    if (
+      value.timeMin &&
+      value.timeMax &&
+      Date.parse(value.timeMin) >= Date.parse(value.timeMax)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'timeMin must be before timeMax.',
+        path: ['timeMax'],
+      })
+    }
+  })
+
+const recurringEventChangesSchema = z
+  .object({
+    summary: z.string().trim().min(1).max(500).optional(),
+    description: z.string().max(10_000).nullable().optional(),
+    location: z.string().max(1_000).nullable().optional(),
+    start: dateTimeParamSchema.optional(),
+    end: dateTimeParamSchema.optional(),
+    timeZone: z.string().trim().min(1).max(100).optional(),
+    recurrence: recurrenceRuleInputSchema.nullable().optional(),
+  })
+  .strict()
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: 'At least one event change is required.',
+  })
+  .superRefine((value, context) => {
+    if (Boolean(value.start) !== Boolean(value.end)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'start and end must be changed together.',
+        path: [value.start ? 'end' : 'start'],
+      })
+    }
+    if (
+      value.start &&
+      value.end &&
+      Date.parse(value.start) >= Date.parse(value.end)
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'start must be before end.',
+        path: ['end'],
+      })
+    }
+    if (value.timeZone && !value.start) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'timeZone can only be changed together with start and end.',
+        path: ['timeZone'],
+      })
+    }
+  })
+
+const recurringEventUpdateParamsSchema = z
+  .object({
+    ...recurringEventLocatorSchema,
+    scope: z.enum(['instance', 'series']),
+    changes: recurringEventChangesSchema,
+    sendUpdates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  })
+  .strict()
+  .refine((value) => value.eventId || value.iCalUid, {
+    message: 'Either eventId or iCalUid is required.',
+  })
+
+const recurringEventDeleteParamsSchema = z
+  .object({
+    ...recurringEventLocatorSchema,
+    scope: z.enum(['instance', 'series']),
+    sendUpdates: z.enum(['all', 'externalOnly', 'none']).optional(),
+  })
+  .strict()
+  .refine((value) => value.eventId || value.iCalUid, {
+    message: 'Either eventId or iCalUid is required.',
   })
 
 const calendarDateSchema = z
@@ -407,12 +649,17 @@ const uiNavigateParamsSchema = z.object({
 })
 const uiReadParamsSchema = z
   .object({
+    accountId: z.string().trim().min(1).optional(),
     view: z.enum(CALENDAR_UI_VIEWS).optional(),
     entityId: z.string().optional(),
   })
   .optional()
 const showDayParamsSchema = z.object({ date: calendarDateSchema })
 const showMonthParamsSchema = z.object({ month: calendarMonthSchema })
+const calendarPreferencesSchema = z.object({
+  monthInspectorWidth: z.number().finite().min(224).max(480).optional(),
+})
+type CalendarPreferences = z.infer<typeof calendarPreferencesSchema>
 
 const CALENDAR_UI_DESCRIPTIONS = [
   {
@@ -435,6 +682,21 @@ const CALENDAR_UI_DESCRIPTIONS = [
 
 function uiIntentPath(workspaceId: string): string {
   return safePath(getAppDataDir(workspaceId), 'ui-intent.json')
+}
+
+function calendarPreferencesPath(workspaceId: string): string {
+  return safePath(getAppDataDir(workspaceId), 'preferences.json')
+}
+
+async function readCalendarPreferences(
+  workspaceId: string,
+): Promise<CalendarPreferences> {
+  const stored = await readJson<unknown>(
+    calendarPreferencesPath(workspaceId),
+    {},
+  )
+  const parsed = calendarPreferencesSchema.safeParse(stored)
+  return parsed.success ? parsed.data : {}
 }
 
 async function readUiIntent(
@@ -500,7 +762,10 @@ function calendarDateValue(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-function mapGoogleEvent(event: calendar_v3.Schema$Event): CalendarEvent {
+function mapGoogleEvent(
+  event: calendar_v3.Schema$Event,
+  account?: CalendarAccount,
+): CalendarEvent {
   const selfAttendee = event.attendees?.find((attendee) => attendee.self)
   const conferenceEntryPoint = event.conferenceData?.entryPoints?.find(
     (entryPoint) =>
@@ -509,6 +774,8 @@ function mapGoogleEvent(event: calendar_v3.Schema$Event): CalendarEvent {
 
   return {
     id: event.id,
+    accountId: account?.accountId,
+    accountEmailAddress: account?.emailAddress,
     iCalUID: event.iCalUID,
     title: event.summary || 'Untitled event',
     start: event.start?.dateTime || event.start?.date,
@@ -538,6 +805,9 @@ function mapGoogleEvent(event: calendar_v3.Schema$Event): CalendarEvent {
     conferenceProvider: event.conferenceData?.conferenceSolution?.name ?? null,
     description: event.description,
     recurrence: event.recurrence,
+    recurringEventId: event.recurringEventId,
+    originalStartTime:
+      event.originalStartTime?.dateTime ?? event.originalStartTime?.date,
   }
 }
 
@@ -562,46 +832,103 @@ function visibleCalendarListEntry(item: calendar_v3.Schema$CalendarListEntry) {
   return item.hidden !== true
 }
 
-async function fetchPrimaryCalendarListEntry(workspaceId: string) {
-  if (!(await isAuthenticated(workspaceId))) {
-    const error = new Error('Calendar is not connected')
-    error.name = 'CalendarNotConnected'
-    throw error
+function calendarNotConnectedError() {
+  const error = new Error('Calendar is not connected')
+  error.name = 'CalendarNotConnected'
+  return error
+}
+
+function calendarEventNotFoundError() {
+  const error = new Error('Calendar event was not found')
+  error.name = 'CalendarEventNotFound'
+  return error
+}
+
+async function assertCalendarAccountAuthenticated(account: CalendarAccount) {
+  if (!(await isAuthenticated(account.workspaceId, account.accountId))) {
+    throw calendarNotConnectedError()
+  }
+}
+
+async function resolveSingleCalendarAccount(
+  workspaceId: string,
+  requestedAccountId?: string | null,
+) {
+  const contextAccountId = getCalendarAccountContext(workspaceId)?.accountId
+  const account = await resolveCalendarAccount(
+    workspaceId,
+    requestedAccountId ?? contextAccountId,
+  )
+  await assertCalendarAccountAuthenticated(account)
+  return account
+}
+
+async function resolveCalendarReadAccounts(
+  workspaceId: string,
+  requestedAccountId?: string | null,
+  scope: 'active' | 'all' = requestedAccountId ? 'active' : 'all',
+) {
+  if (requestedAccountId || scope === 'active') {
+    return [await resolveSingleCalendarAccount(workspaceId, requestedAccountId)]
   }
 
-  return invokeAivaultJson<calendar_v3.Schema$CalendarListEntry>(
-    workspaceId,
-    'google-calendar/lists',
-    {
-      method: 'GET',
-      path: calendarPath('/users/me/calendarList/primary'),
-    },
+  const state = await getCalendarAccountsState(workspaceId)
+  const authentication = await Promise.all(
+    state.accounts.map(async (account) => ({
+      account,
+      authenticated: await isAuthenticated(
+        workspaceId,
+        account.accountId,
+      ).catch(() => false),
+    })),
+  )
+  const accounts = authentication
+    .filter((candidate) => candidate.authenticated)
+    .map((candidate) => candidate.account)
+    .sort((left, right) => {
+      if (left.accountId === state.activeAccountId) return -1
+      if (right.accountId === state.activeAccountId) return 1
+      return left.emailAddress.localeCompare(right.emailAddress)
+    })
+  if (accounts.length === 0) throw calendarNotConnectedError()
+  return accounts
+}
+
+async function fetchPrimaryCalendarListEntryForAccount(
+  account: CalendarAccount,
+) {
+  await assertCalendarAccountAuthenticated(account)
+  return runWithCalendarAccountContext(account, () =>
+    invokeAivaultJson<calendar_v3.Schema$CalendarListEntry>(
+      account.workspaceId,
+      'google-calendar/lists',
+      {
+        method: 'GET',
+        path: calendarPath('/users/me/calendarList/primary'),
+      },
+    ),
   )
 }
 
-async function primaryCalendarIsVisible(workspaceId: string) {
-  const primary = await fetchPrimaryCalendarListEntry(workspaceId)
+async function primaryCalendarIsVisibleForAccount(account: CalendarAccount) {
+  const primary = await fetchPrimaryCalendarListEntryForAccount(account)
   return visibleCalendarListEntry(primary)
 }
 
-async function fetchCalendarEvents(
-  workspaceId: string,
-  options: {
-    timeMin?: string
-    timeMax?: string
-    includeDeclined?: boolean
-    maxResults?: number
-  } = {},
-): Promise<CalendarEvent[]> {
-  if (!(await isAuthenticated(workspaceId))) {
-    const error = new Error('Calendar is not connected')
-    error.name = 'CalendarNotConnected'
-    throw error
-  }
+interface CalendarEventFetchOptions {
+  accountId?: string
+  scope?: 'active' | 'all'
+  timeMin?: string
+  timeMax?: string
+  includeDeclined?: boolean
+  maxResults?: number
+}
 
-  if (!(await primaryCalendarIsVisible(workspaceId))) {
-    return []
-  }
+async function fetchCalendarEventsForAccount(
+  account: CalendarAccount,
+  options: CalendarEventFetchOptions,
+): Promise<CalendarEvent[]> {
+  if (!(await primaryCalendarIsVisibleForAccount(account))) return []
 
   const now = new Date()
   const defaultMin = new Date(
@@ -626,40 +953,81 @@ async function fetchCalendarEvents(
   appendParam(params, 'orderBy', 'startTime')
   appendParam(params, 'maxResults', options.maxResults ?? 2500)
 
-  const response = await invokeAivaultJson<EventListResponse>(
-    workspaceId,
-    'google-calendar/events',
-    {
-      method: 'GET',
-      path: calendarPath('/calendars/primary/events', params),
-    },
+  const response = await runWithCalendarAccountContext(account, () =>
+    invokeAivaultJson<EventListResponse>(
+      account.workspaceId,
+      'google-calendar/events',
+      {
+        method: 'GET',
+        path: calendarPath('/calendars/primary/events', params),
+      },
+    ),
   )
 
   return (response.items ?? [])
     .filter((event) => shouldIncludeGoogleEvent(event, options.includeDeclined))
-    .map(mapGoogleEvent)
+    .map((event) => mapGoogleEvent(event, account))
 }
 
-async function fetchCalendarList(workspaceId: string) {
-  if (!(await isAuthenticated(workspaceId))) {
-    const error = new Error('Calendar is not connected')
-    error.name = 'CalendarNotConnected'
-    throw error
+async function fetchCalendarEvents(
+  workspaceId: string,
+  options: CalendarEventFetchOptions = {},
+): Promise<CalendarEvent[]> {
+  const accounts = await resolveCalendarReadAccounts(
+    workspaceId,
+    options.accountId,
+    options.scope,
+  )
+  const results = await Promise.allSettled(
+    accounts.map((account) => fetchCalendarEventsForAccount(account, options)),
+  )
+  const events = results.flatMap((result) =>
+    result.status === 'fulfilled' ? result.value : [],
+  )
+  const failures = results.filter(
+    (result): result is PromiseRejectedResult => result.status === 'rejected',
+  )
+  if (failures.length === results.length && failures[0]) {
+    throw failures[0].reason
+  }
+  for (const failure of failures) {
+    console.warn(
+      'Failed to load one Google Calendar account:',
+      failure.reason instanceof Error
+        ? failure.reason.message
+        : 'Unknown error',
+    )
   }
 
-  const response = await invokeAivaultJson<CalendarListResponse>(
-    workspaceId,
-    'google-calendar/lists',
-    {
-      method: 'GET',
-      path: calendarPath('/users/me/calendarList'),
-    },
+  const limit = options.maxResults ?? 2500
+  return events
+    .sort((left, right) => {
+      const leftTime = left.start ? Date.parse(left.start) : Number.MAX_VALUE
+      const rightTime = right.start ? Date.parse(right.start) : Number.MAX_VALUE
+      return leftTime - rightTime
+    })
+    .slice(0, limit)
+}
+
+async function fetchCalendarListForAccount(account: CalendarAccount) {
+  await assertCalendarAccountAuthenticated(account)
+  const response = await runWithCalendarAccountContext(account, () =>
+    invokeAivaultJson<CalendarListResponse>(
+      account.workspaceId,
+      'google-calendar/lists',
+      {
+        method: 'GET',
+        path: calendarPath('/users/me/calendarList'),
+      },
+    ),
   )
 
   return (response.items ?? [])
     .filter(visibleCalendarListEntry)
     .map((item) => ({
       id: item.id,
+      accountId: account.accountId,
+      accountEmailAddress: account.emailAddress,
       summary: item.summary,
       description: item.description,
       primary: item.primary,
@@ -669,101 +1037,162 @@ async function fetchCalendarList(workspaceId: string) {
     }))
 }
 
-async function fetchEventById(workspaceId: string, eventId: string) {
-  if (!(await isAuthenticated(workspaceId))) {
-    const error = new Error('Calendar is not connected')
-    error.name = 'CalendarNotConnected'
-    throw error
+async function fetchCalendarList(workspaceId: string, accountId?: string) {
+  const accounts = await resolveCalendarReadAccounts(workspaceId, accountId)
+  const results = await Promise.allSettled(
+    accounts.map(fetchCalendarListForAccount),
+  )
+  const calendars = results.flatMap((result) =>
+    result.status === 'fulfilled' ? result.value : [],
+  )
+  if (calendars.length === 0) {
+    const failure = results.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    )
+    if (failure) throw failure.reason
   }
+  return calendars
+}
 
-  if (!(await primaryCalendarIsVisible(workspaceId))) {
-    const notFound = new Error('Calendar event was not found')
-    notFound.name = 'CalendarEventNotFound'
-    throw notFound
+async function fetchEventByIdForAccount(
+  account: CalendarAccount,
+  eventId: string,
+) {
+  if (!(await primaryCalendarIsVisibleForAccount(account))) {
+    throw calendarEventNotFoundError()
   }
 
   try {
-    return await invokeAivaultJson<calendar_v3.Schema$Event>(
-      workspaceId,
-      'google-calendar/events',
-      {
-        method: 'GET',
-        path: calendarPath(
-          `/calendars/primary/events/${encodeURIComponent(eventId)}`,
-        ),
-      },
+    const event = await runWithCalendarAccountContext(account, () =>
+      invokeAivaultJson<calendar_v3.Schema$Event>(
+        account.workspaceId,
+        'google-calendar/events',
+        {
+          method: 'GET',
+          path: calendarPath(
+            `/calendars/primary/events/${encodeURIComponent(eventId)}`,
+          ),
+        },
+      ),
     )
+    return { account, event }
   } catch (error) {
-    const status = (
-      error as { status?: number; response?: { status?: number } }
-    ).status
-    const responseStatus = (
-      error as { status?: number; response?: { status?: number } }
-    ).response?.status
-    if (status === 404 || responseStatus === 404) {
-      const notFound = new Error('Calendar event was not found')
-      notFound.name = 'CalendarEventNotFound'
-      throw notFound
+    const candidate = error as {
+      status?: number
+      response?: { status?: number }
+    }
+    if (candidate.status === 404 || candidate.response?.status === 404) {
+      throw calendarEventNotFoundError()
     }
     throw error
   }
 }
 
-async function fetchGoogleEventsByICalUid(
+async function fetchEventById(
   workspaceId: string,
+  eventId: string,
+  accountId?: string,
+) {
+  const accounts = await resolveCalendarReadAccounts(workspaceId, accountId)
+  for (const account of accounts) {
+    try {
+      return await fetchEventByIdForAccount(account, eventId)
+    } catch (error) {
+      if (error instanceof Error && error.name === 'CalendarEventNotFound') {
+        continue
+      }
+      throw error
+    }
+  }
+  throw calendarEventNotFoundError()
+}
+
+async function fetchGoogleEventsByICalUidForAccount(
+  account: CalendarAccount,
   iCalUid: string,
 ) {
-  if (!(await isAuthenticated(workspaceId))) {
-    const error = new Error('Calendar is not connected')
-    error.name = 'CalendarNotConnected'
-    throw error
-  }
-
-  if (!(await primaryCalendarIsVisible(workspaceId))) {
-    return []
-  }
+  if (!(await primaryCalendarIsVisibleForAccount(account))) return []
 
   const params = new URLSearchParams()
   appendParam(params, 'iCalUID', iCalUid)
   appendParam(params, 'maxResults', 10)
   appendParam(params, 'showDeleted', false)
 
-  const response = await invokeAivaultJson<EventListResponse>(
-    workspaceId,
-    'google-calendar/events',
-    {
-      method: 'GET',
-      path: calendarPath('/calendars/primary/events', params),
-    },
+  const response = await runWithCalendarAccountContext(account, () =>
+    invokeAivaultJson<EventListResponse>(
+      account.workspaceId,
+      'google-calendar/events',
+      {
+        method: 'GET',
+        path: calendarPath('/calendars/primary/events', params),
+      },
+    ),
   )
-
   return response.items ?? []
 }
 
-async function findGoogleEventByICalUid(workspaceId: string, iCalUid: string) {
-  const events = await fetchGoogleEventsByICalUid(workspaceId, iCalUid)
-  return (
-    events.find((event) => event.status !== 'cancelled') ?? events[0] ?? null
-  )
+async function findGoogleEventByICalUid(
+  workspaceId: string,
+  iCalUid: string,
+  accountId?: string,
+) {
+  const accounts = await resolveCalendarReadAccounts(workspaceId, accountId)
+  for (const account of accounts) {
+    const events = await fetchGoogleEventsByICalUidForAccount(account, iCalUid)
+    const event =
+      events.find((candidate) => candidate.status !== 'cancelled') ??
+      events[0] ??
+      null
+    if (event) return { account, event }
+  }
+  return null
+}
+
+type RecurrenceRuleInput = z.infer<typeof recurrenceRuleInputSchema>
+
+function rruleUtcDateTime(value: string) {
+  return new Date(value)
+    .toISOString()
+    .replaceAll('-', '')
+    .replaceAll(':', '')
+    .replace(/\.\d{3}Z$/, 'Z')
+}
+
+export function buildGoogleRecurrenceLines(rule: RecurrenceRuleInput) {
+  const fields = [`FREQ=${rule.frequency.toUpperCase()}`]
+  if (rule.interval && rule.interval !== 1) {
+    fields.push(`INTERVAL=${rule.interval}`)
+  }
+  if (rule.byDay?.length) fields.push(`BYDAY=${rule.byDay.join(',')}`)
+  if (rule.byMonthDay?.length) {
+    fields.push(`BYMONTHDAY=${rule.byMonthDay.join(',')}`)
+  }
+  if (rule.byMonth?.length) {
+    fields.push(`BYMONTH=${rule.byMonth.join(',')}`)
+  }
+  if (rule.count) fields.push(`COUNT=${rule.count}`)
+  if (rule.until) fields.push(`UNTIL=${rruleUtcDateTime(rule.until)}`)
+  if (rule.weekStartsOn) fields.push(`WKST=${rule.weekStartsOn}`)
+  return [`RRULE:${fields.join(';')}`]
 }
 
 async function createGoogleEvent(
   workspaceId: string,
   options: z.infer<typeof eventCreateParamsSchema>,
 ) {
-  if (!(await isAuthenticated(workspaceId))) {
-    const error = new Error('Calendar is not connected')
-    error.name = 'CalendarNotConnected'
-    throw error
+  const account = await resolveSingleCalendarAccount(
+    workspaceId,
+    options.accountId,
+  )
+  if (!(await primaryCalendarIsVisibleForAccount(account))) {
+    throw calendarNotConnectedError()
   }
 
-  if (!(await primaryCalendarIsVisible(workspaceId))) {
-    const error = new Error('Primary calendar is not available')
-    error.name = 'CalendarNotConnected'
-    throw error
-  }
-
-  const timeZone = options.timeZone
+  const timeZone =
+    options.timeZone ??
+    (options.recurrence
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : undefined)
   const event: calendar_v3.Schema$Event = {
     summary: options.summary,
     description: options.description,
@@ -781,46 +1210,389 @@ async function createGoogleEvent(
       displayName: attendee.displayName,
       optional: attendee.optional,
     })),
+    recurrence: options.recurrence
+      ? buildGoogleRecurrenceLines(options.recurrence)
+      : undefined,
   }
 
   const params = new URLSearchParams()
   appendParam(params, 'sendUpdates', options.sendUpdates ?? 'none')
 
-  return invokeAivaultJson<calendar_v3.Schema$Event>(
-    workspaceId,
-    'google-calendar/events',
-    {
-      method: 'POST',
-      path: calendarPath('/calendars/primary/events', params),
-      body: event as unknown as Record<string, unknown>,
-    },
+  const created = await runWithCalendarAccountContext(account, () =>
+    invokeAivaultJson<calendar_v3.Schema$Event>(
+      workspaceId,
+      'google-calendar/events',
+      {
+        method: 'POST',
+        path: calendarPath('/calendars/primary/events', params),
+        body: event as unknown as Record<string, unknown>,
+      },
+    ),
   )
+  return { account, event: created }
+}
+
+type LocatedGoogleEvent = {
+  account: CalendarAccount
+  event: calendar_v3.Schema$Event
+}
+
+async function locateGoogleEvent(
+  workspaceId: string,
+  locator: {
+    accountId?: string
+    eventId?: string
+    iCalUid?: string
+  },
+): Promise<LocatedGoogleEvent> {
+  const found = locator.eventId
+    ? await fetchEventById(workspaceId, locator.eventId, locator.accountId)
+    : locator.iCalUid
+      ? await findGoogleEventByICalUid(
+          workspaceId,
+          locator.iCalUid,
+          locator.accountId,
+        )
+      : null
+  if (!found?.event.id) throw calendarEventNotFoundError()
+  return found
+}
+
+async function eventMutationTarget(
+  found: LocatedGoogleEvent,
+  scope: 'event' | 'instance' | 'series',
+): Promise<LocatedGoogleEvent> {
+  if (scope === 'event') return found
+
+  if (scope === 'instance') {
+    if (found.event.recurrence?.length && !found.event.recurringEventId) {
+      const error = new Error(
+        'Choose a concrete recurring-event instance before changing one occurrence.',
+      )
+      error.name = 'CalendarRecurringInstanceRequired'
+      throw error
+    }
+    return found
+  }
+
+  const seriesId = found.event.recurringEventId
+  if (!seriesId || seriesId === found.event.id) return found
+  return fetchEventByIdForAccount(found.account, seriesId)
+}
+
+async function fetchRecurringInstances(
+  workspaceId: string,
+  options: z.infer<typeof recurringInstancesParamsSchema>,
+) {
+  const found = await locateGoogleEvent(workspaceId, options)
+  const series = await eventMutationTarget(found, 'series')
+  if (!series.event.id || !series.event.recurrence?.length) {
+    const error = new Error('Calendar event is not a recurring series.')
+    error.name = 'CalendarRecurringSeriesRequired'
+    throw error
+  }
+
+  const params = new URLSearchParams()
+  appendParam(params, 'timeMin', options.timeMin)
+  appendParam(params, 'timeMax', options.timeMax)
+  appendParam(params, 'maxResults', options.maxResults ?? 2500)
+  appendParam(params, 'showDeleted', false)
+  const response = await runWithCalendarAccountContext(series.account, () =>
+    invokeAivaultJson<EventListResponse>(
+      workspaceId,
+      'google-calendar/events',
+      {
+        method: 'GET',
+        path: calendarPath(
+          `/calendars/primary/events/${encodeURIComponent(series.event.id!)}/instances`,
+          params,
+        ),
+      },
+    ),
+  )
+  return (response.items ?? [])
+    .filter((event) => shouldIncludeGoogleEvent(event, true))
+    .map((event) => mapGoogleEvent(event, series.account))
+}
+
+async function updateRecurringGoogleEvent(
+  workspaceId: string,
+  options: z.infer<typeof recurringEventUpdateParamsSchema>,
+) {
+  const found = await locateGoogleEvent(workspaceId, options)
+  const target = await eventMutationTarget(found, options.scope)
+  if (!target.event.id) throw calendarEventNotFoundError()
+  if (
+    options.scope === 'instance' &&
+    options.changes.recurrence !== undefined
+  ) {
+    const error = new Error(
+      'Recurrence can only be changed for the entire series.',
+    )
+    error.name = 'CalendarRecurringScopeConflict'
+    throw error
+  }
+
+  const changes = options.changes
+  const patch: calendar_v3.Schema$Event = {}
+  if (changes.summary !== undefined) patch.summary = changes.summary
+  if (changes.description !== undefined) {
+    patch.description = changes.description
+  }
+  if (changes.location !== undefined) patch.location = changes.location
+  if (changes.start && changes.end) {
+    const timeZone =
+      changes.timeZone ??
+      target.event.start?.timeZone ??
+      (target.event.recurrence?.length || changes.recurrence
+        ? Intl.DateTimeFormat().resolvedOptions().timeZone
+        : undefined)
+    patch.start = {
+      dateTime: changes.start,
+      ...(timeZone ? { timeZone } : {}),
+    }
+    patch.end = {
+      dateTime: changes.end,
+      ...(timeZone ? { timeZone } : {}),
+    }
+  }
+  if (changes.recurrence !== undefined) {
+    patch.recurrence = changes.recurrence
+      ? buildGoogleRecurrenceLines(changes.recurrence)
+      : []
+  }
+
+  const params = new URLSearchParams()
+  appendParam(params, 'sendUpdates', options.sendUpdates ?? 'all')
+  const updated = await runWithCalendarAccountContext(target.account, () =>
+    invokeAivaultJson<calendar_v3.Schema$Event>(
+      workspaceId,
+      'google-calendar/events',
+      {
+        method: 'PATCH',
+        path: calendarPath(
+          `/calendars/primary/events/${encodeURIComponent(target.event.id!)}`,
+          params,
+        ),
+        body: patch as unknown as Record<string, unknown>,
+      },
+    ),
+  )
+  return { account: target.account, event: updated }
+}
+
+async function deleteRecurringGoogleEvent(
+  workspaceId: string,
+  options: z.infer<typeof recurringEventDeleteParamsSchema>,
+) {
+  const found = await locateGoogleEvent(workspaceId, options)
+  const target = await eventMutationTarget(found, options.scope)
+  if (!target.event.id) throw calendarEventNotFoundError()
+
+  const params = new URLSearchParams()
+  appendParam(params, 'sendUpdates', options.sendUpdates ?? 'all')
+  await runWithCalendarAccountContext(target.account, () =>
+    invokeAivaultJson<unknown>(workspaceId, 'google-calendar/events', {
+      method: 'DELETE',
+      path: calendarPath(
+        `/calendars/primary/events/${encodeURIComponent(target.event.id!)}`,
+        params,
+      ),
+    }),
+  )
+  return {
+    accountId: target.account.accountId,
+    deletedEventId: target.event.id,
+    scope: options.scope,
+    recurringEventId:
+      found.event.recurringEventId ??
+      (target.event.recurrence?.length ? target.event.id : null),
+  }
+}
+
+type InviteeInput = z.infer<typeof inviteeInputSchema>
+type InviteeUpdate = z.infer<typeof inviteeUpdateSchema>
+
+type InviteeMutations = {
+  add?: InviteeInput[]
+  update?: InviteeUpdate[]
+  remove?: string[]
+  protectedEmails?: string[]
+}
+
+function attendeeEmailKey(email: string | null | undefined) {
+  return email?.trim().toLocaleLowerCase() ?? ''
+}
+
+function calendarInviteeError(name: string, message: string) {
+  const error = new Error(message)
+  error.name = name
+  return error
+}
+
+export function applyInviteeMutations(
+  attendees: calendar_v3.Schema$EventAttendee[],
+  mutations: InviteeMutations,
+) {
+  const result = attendees.map((attendee) => ({ ...attendee }))
+  const protectedEmails = new Set(
+    (mutations.protectedEmails ?? []).map(attendeeEmailKey).filter(Boolean),
+  )
+  const findIndex = (email: string) => {
+    const key = attendeeEmailKey(email)
+    return result.findIndex(
+      (attendee) => attendeeEmailKey(attendee.email) === key,
+    )
+  }
+  const assertMutable = (attendee: calendar_v3.Schema$EventAttendee) => {
+    if (
+      attendee.self ||
+      attendee.organizer ||
+      protectedEmails.has(attendeeEmailKey(attendee.email))
+    ) {
+      throw calendarInviteeError(
+        'CalendarProtectedInvitee',
+        `${attendee.email ?? 'This attendee'} is the organizer or connected user and cannot be edited as an invitee.`,
+      )
+    }
+  }
+
+  for (const email of mutations.remove ?? []) {
+    const index = findIndex(email)
+    if (index === -1) continue
+    assertMutable(result[index]!)
+    result.splice(index, 1)
+  }
+
+  for (const update of mutations.update ?? []) {
+    const index = findIndex(update.email)
+    if (index === -1) {
+      throw calendarInviteeError(
+        'CalendarInviteeNotFound',
+        `Calendar could not find ${update.email} on this event.`,
+      )
+    }
+
+    const current = result[index]!
+    assertMutable(current)
+    const nextEmail = update.newEmail?.trim()
+    if (nextEmail) {
+      const conflictingIndex = findIndex(nextEmail)
+      if (conflictingIndex !== -1 && conflictingIndex !== index) {
+        throw calendarInviteeError(
+          'CalendarInviteeConflict',
+          `${nextEmail} is already an invitee on this event.`,
+        )
+      }
+    }
+
+    const emailChanged =
+      Boolean(nextEmail) &&
+      attendeeEmailKey(nextEmail) !== attendeeEmailKey(current.email)
+    result[index] = {
+      ...current,
+      ...(nextEmail ? { email: nextEmail } : {}),
+      ...(update.displayName !== undefined
+        ? { displayName: update.displayName ?? undefined }
+        : {}),
+      ...(update.optional !== undefined ? { optional: update.optional } : {}),
+      ...(emailChanged ? { responseStatus: 'needsAction' } : {}),
+    }
+  }
+
+  for (const addition of mutations.add ?? []) {
+    const existingIndex = findIndex(addition.email)
+    if (existingIndex !== -1) {
+      const current = result[existingIndex]!
+      const changesExisting =
+        addition.displayName !== undefined || addition.optional !== undefined
+      if (changesExisting) assertMutable(current)
+      result[existingIndex] = {
+        ...current,
+        ...(addition.displayName !== undefined
+          ? { displayName: addition.displayName }
+          : {}),
+        ...(addition.optional !== undefined
+          ? { optional: addition.optional }
+          : {}),
+      }
+      continue
+    }
+
+    result.push({
+      email: addition.email.trim(),
+      ...(addition.displayName
+        ? { displayName: addition.displayName.trim() }
+        : {}),
+      ...(addition.optional !== undefined
+        ? { optional: addition.optional }
+        : {}),
+    })
+  }
+
+  return result
+}
+
+async function mutateGoogleEventInvitees(
+  workspaceId: string,
+  options: z.infer<typeof eventInviteesMutationParamsSchema>,
+) {
+  const located = await locateGoogleEvent(workspaceId, options)
+  const found = await eventMutationTarget(
+    located,
+    options.scope === 'series' ? 'series' : 'event',
+  )
+  if (!found.event.id) throw calendarEventNotFoundError()
+
+  const existingAttendees = found.event.attendees ?? []
+  const attendees = applyInviteeMutations(existingAttendees, {
+    add: options.add,
+    update: options.update,
+    remove: options.remove,
+    protectedEmails: [found.event.organizer?.email ?? ''],
+  })
+  if (JSON.stringify(attendees) === JSON.stringify(existingAttendees)) {
+    return found
+  }
+  const params = new URLSearchParams()
+  appendParam(params, 'sendUpdates', options.sendUpdates ?? 'all')
+
+  const updated = await runWithCalendarAccountContext(found.account, () =>
+    invokeAivaultJson<calendar_v3.Schema$Event>(
+      workspaceId,
+      'google-calendar/events',
+      {
+        method: 'PATCH',
+        path: calendarPath(
+          `/calendars/primary/events/${encodeURIComponent(found.event.id!)}`,
+          params,
+        ),
+        body: { attendees },
+      },
+    ),
+  )
+
+  return { account: found.account, event: updated }
 }
 
 async function rsvpToGoogleEvent(
   workspaceId: string,
-  options: {
-    eventId?: string
-    iCalUid?: string
-    responseStatus: 'accepted' | 'tentative' | 'declined' | 'needsAction'
-    sendUpdates?: 'all' | 'externalOnly' | 'none'
-  },
+  options: z.infer<typeof eventRsvpParamsSchema>,
 ) {
-  const event = options.eventId
-    ? await fetchEventById(workspaceId, options.eventId)
+  const found = options.eventId
+    ? await fetchEventById(workspaceId, options.eventId, options.accountId)
     : options.iCalUid
-      ? await findGoogleEventByICalUid(workspaceId, options.iCalUid)
+      ? await findGoogleEventByICalUid(
+          workspaceId,
+          options.iCalUid,
+          options.accountId,
+        )
       : null
 
-  if (!event?.id) {
-    const error = new Error('Calendar event was not found')
-    error.name = 'CalendarEventNotFound'
-    throw error
-  }
+  if (!found?.event.id) throw calendarEventNotFoundError()
 
-  const attendees = event.attendees ?? []
+  const attendees = found.event.attendees ?? []
   const selfIndex = attendees.findIndex((attendee) => attendee.self)
-
   if (selfIndex === -1) {
     const error = new Error(
       'Calendar event does not identify your attendee record',
@@ -834,26 +1606,24 @@ async function rsvpToGoogleEvent(
       ? { ...attendee, responseStatus: options.responseStatus }
       : attendee,
   )
-
   const params = new URLSearchParams()
   appendParam(params, 'sendUpdates', options.sendUpdates ?? 'all')
 
-  const updated = await invokeAivaultJson<calendar_v3.Schema$Event>(
-    workspaceId,
-    'google-calendar/events',
-    {
-      method: 'PATCH',
-      path: calendarPath(
-        `/calendars/primary/events/${encodeURIComponent(event.id)}`,
-        params,
-      ),
-      body: {
-        attendees: updatedAttendees,
+  const updated = await runWithCalendarAccountContext(found.account, () =>
+    invokeAivaultJson<calendar_v3.Schema$Event>(
+      workspaceId,
+      'google-calendar/events',
+      {
+        method: 'PATCH',
+        path: calendarPath(
+          `/calendars/primary/events/${encodeURIComponent(found.event.id!)}`,
+          params,
+        ),
+        body: { attendees: updatedAttendees },
       },
-    },
+    ),
   )
-
-  return updated
+  return { account: found.account, event: updated }
 }
 
 function calendarPath(pathname: string, params?: URLSearchParams) {
@@ -1041,7 +1811,12 @@ function authPageStyles() {
   `
 }
 
-function authSuccessHtml() {
+function authSuccessHtml(account: CalendarAccount) {
+  const successMessage = JSON.stringify({
+    type: 'oauth-success',
+    accountId: account.accountId,
+    emailAddress: account.emailAddress,
+  }).replaceAll('<', '\\u003c')
   return `<!DOCTYPE html>
     <html lang="en">
       <head>
@@ -1054,10 +1829,10 @@ function authSuccessHtml() {
         <div class="card">
           <div class="badge ok">✓</div>
           <h1>Calendar connected</h1>
-          <p>Redirecting you back…</p>
+          <p>${escapeHtml(account.emailAddress)}</p>
           <script>
             if (window.opener) {
-              window.opener.postMessage({ type: 'oauth-success' }, '*');
+              window.opener.postMessage(${successMessage}, '*');
               setTimeout(() => window.close(), 1000);
             } else {
               setTimeout(() => window.location.href = '/', 1000);
@@ -1115,6 +1890,38 @@ app.get('/api/moldable/health', (c) => {
   )
 })
 
+app.get('/api/preferences', async (c) => {
+  const workspaceId = workspaceIdFromRequest(c.req.raw)
+  if (!workspaceId) return c.json(workspaceRequiredResponse(), 400)
+
+  return c.json(await readCalendarPreferences(workspaceId))
+})
+
+app.post('/api/preferences', async (c) => {
+  const workspaceId = workspaceIdFromRequest(c.req.raw)
+  if (!workspaceId) return c.json(workspaceRequiredResponse(), 400)
+
+  try {
+    const updates = calendarPreferencesSchema.parse(await c.req.json())
+    const current = await readCalendarPreferences(workspaceId)
+    const preferences = { ...current, ...updates }
+    await writeJson(calendarPreferencesPath(workspaceId), preferences)
+    return c.json(preferences)
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return c.json(
+        {
+          error: 'Invalid Calendar preferences',
+          detail: error.flatten(),
+        },
+        400,
+      )
+    }
+    console.error('Failed to save Calendar preferences:', error)
+    return c.json({ error: 'Failed to save Calendar preferences' }, 500)
+  }
+})
+
 app.get('/api/auth/login', async (c) => {
   try {
     const workspaceId = workspaceIdFromRequest(c.req.raw)
@@ -1145,8 +1952,8 @@ app.get('/api/auth/callback', async (c) => {
   }
 
   try {
-    await saveTokens(code, state)
-    return c.html(authSuccessHtml())
+    const { account } = await saveTokens(code, state)
+    return c.html(authSuccessHtml(account))
   } catch (error) {
     console.error('Auth error:', error)
     const errorMessage =
@@ -1162,11 +1969,97 @@ app.post('/api/auth/logout', async (c) => {
       return c.json(workspaceRequiredResponse(), 400)
     }
 
-    await clearTokens(workspaceId)
-    return c.json({ success: true })
+    const account = await resolveCalendarAccount(
+      workspaceId,
+      c.req.query('accountId'),
+    )
+    const result = await clearTokens(workspaceId, account.accountId)
+    return c.json({ success: true, ...result })
   } catch (error) {
     console.error('Logout error:', error)
     return c.json({ error: 'Failed to logout' }, 500)
+  }
+})
+
+app.get('/api/accounts', async (c) => {
+  const workspaceId = workspaceIdFromRequest(c.req.raw)
+  if (!workspaceId) return c.json(workspaceRequiredResponse(), 400)
+  const state = await getCalendarAccountsState(workspaceId)
+  return c.json({
+    activeAccountId: state.activeAccountId,
+    accounts: state.accounts.map(({ accountId, emailAddress }) => ({
+      id: accountId,
+      emailAddress,
+    })),
+  })
+})
+
+app.post('/api/accounts/active', async (c) => {
+  const workspaceId = workspaceIdFromRequest(c.req.raw)
+  if (!workspaceId) return c.json(workspaceRequiredResponse(), 400)
+  const input = z
+    .object({ accountId: z.string().trim().min(1) })
+    .strict()
+    .parse(await c.req.json())
+  const account = await setActiveCalendarAccount(workspaceId, input.accountId)
+  return c.json({
+    activeAccountId: account.accountId,
+    account: { id: account.accountId, emailAddress: account.emailAddress },
+  })
+})
+
+app.get('/api/status', async (c) => {
+  const workspaceId = workspaceIdFromRequest(c.req.raw)
+  if (!workspaceId) return c.json(workspaceRequiredResponse(), 400)
+
+  try {
+    const state = await getCalendarAccountsState(workspaceId)
+    const authentication = await Promise.all(
+      state.accounts.map(async (account) => ({
+        account,
+        authenticated: await isAuthenticated(
+          workspaceId,
+          account.accountId,
+        ).catch(() => false),
+      })),
+    )
+    let activeAccount = authentication.find(
+      (candidate) =>
+        candidate.account.accountId === state.activeAccountId &&
+        candidate.authenticated,
+    )?.account
+    activeAccount ??= authentication.find(
+      (candidate) => candidate.authenticated,
+    )?.account
+    if (activeAccount && activeAccount.accountId !== state.activeAccountId) {
+      activeAccount = await setActiveCalendarAccount(
+        workspaceId,
+        activeAccount.accountId,
+      )
+    }
+
+    return c.json({
+      authenticated: Boolean(activeAccount),
+      activeAccountId: activeAccount?.accountId ?? state.activeAccountId,
+      accounts: authentication.map(({ account, authenticated }) => ({
+        id: account.accountId,
+        emailAddress: account.emailAddress,
+        authenticated,
+      })),
+    })
+  } catch (error) {
+    if (
+      (error instanceof Error && error.name === 'CalendarNotConnected') ||
+      isCalendarAuthError(error)
+    ) {
+      return c.json({
+        authenticated: false,
+        activeAccountId: null,
+        accounts: [],
+      })
+    }
+    console.error('Failed to load Calendar status:', error)
+    return c.json({ error: 'Failed to load Calendar status' }, 500)
   }
 })
 
@@ -1178,8 +2071,11 @@ app.post('/api/rsvp', async (c) => {
     }
 
     const eventParams = eventRsvpParamsSchema.parse(await c.req.json())
-    const event = await rsvpToGoogleEvent(workspaceId, eventParams)
-    return c.json({ ok: true, event: mapGoogleEvent(event) })
+    const result = await rsvpToGoogleEvent(workspaceId, eventParams)
+    return c.json({
+      ok: true,
+      event: mapGoogleEvent(result.event, result.account),
+    })
   } catch (error) {
     if (error instanceof z.ZodError) {
       return c.json(
@@ -1255,6 +2151,141 @@ app.post('/api/rsvp', async (c) => {
   }
 })
 
+app.patch('/api/events/invitees', async (c) => {
+  try {
+    const workspaceId = workspaceIdFromRequest(c.req.raw)
+    if (!workspaceId) {
+      return c.json(workspaceRequiredResponse(), 400)
+    }
+
+    const params = eventInviteesMutationParamsSchema.parse(await c.req.json())
+    const result = await mutateGoogleEventInvitees(workspaceId, params)
+    return c.json({
+      ok: true,
+      event: mapGoogleEvent(result.event, result.account),
+    })
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Calendar received invalid invitee changes.',
+            detail: error.flatten(),
+          },
+        },
+        400,
+      )
+    }
+
+    if (error instanceof Error && error.name === 'CalendarEventNotFound') {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'event_not_found',
+            message: 'Calendar event was not found.',
+          },
+        },
+        404,
+      )
+    }
+
+    if (error instanceof Error && error.name === 'CalendarInviteeNotFound') {
+      return c.json(
+        {
+          ok: false,
+          error: { code: 'invitee_not_found', message: error.message },
+        },
+        404,
+      )
+    }
+
+    if (
+      error instanceof Error &&
+      ['CalendarProtectedInvitee', 'CalendarInviteeConflict'].includes(
+        error.name,
+      )
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: { code: 'invitee_conflict', message: error.message },
+        },
+        409,
+      )
+    }
+
+    if (
+      error instanceof Error &&
+      [
+        'CalendarRecurringInstanceRequired',
+        'CalendarRecurringScopeConflict',
+      ].includes(error.name)
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'recurring_event_scope_conflict',
+            message: error.message,
+          },
+        },
+        409,
+      )
+    }
+
+    if (
+      (error instanceof Error && error.name === 'CalendarNotConnected') ||
+      isCalendarAuthError(error)
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'calendar_not_connected',
+            message: 'Connect Calendar before updating invitees.',
+          },
+        },
+        401,
+      )
+    }
+
+    const candidate = error as {
+      status?: number
+      response?: { status?: number }
+    }
+    if (candidate.status === 403 || candidate.response?.status === 403) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invitees_forbidden',
+            message: 'Only an event organizer can change its invitees.',
+          },
+        },
+        403,
+      )
+    }
+
+    console.error('Calendar invitee update failed:', error)
+    return c.json(
+      {
+        ok: false,
+        error: {
+          code: 'calendar_invitee_update_failed',
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Calendar could not update event invitees.',
+        },
+      },
+      500,
+    )
+  }
+})
+
 app.get('/api/events', async (c) => {
   try {
     const workspaceId = workspaceIdFromRequest(c.req.raw)
@@ -1263,10 +2294,13 @@ app.get('/api/events', async (c) => {
     }
 
     const params = eventsListParamsSchema.parse({
+      accountId: c.req.query('accountId'),
       timeMin: c.req.query('timeMin'),
       timeMax: c.req.query('timeMax'),
     })
     const events = await fetchCalendarEvents(workspaceId, {
+      accountId: params?.accountId,
+      scope: c.req.query('scope') === 'active' ? 'active' : 'all',
       timeMin: params?.timeMin,
       timeMax: params?.timeMax,
       includeDeclined: true,
@@ -1384,7 +2418,11 @@ app.get('/api/moldable/today', async (c) => {
         type: 'rpc',
         label: 'Accept',
         method: 'calendar.events.rsvp',
-        params: { eventId: next.id, responseStatus: 'accepted' },
+        params: {
+          accountId: next.accountId,
+          eventId: next.id,
+          responseStatus: 'accepted',
+        },
       })
     }
 
@@ -1395,12 +2433,15 @@ app.get('/api/moldable/today', async (c) => {
       ...(next.link ? { deepLink: next.link } : {}),
     })
 
-    const subtitle =
+    const eventSubtitle =
       next.location ??
       (next.conferenceUrl ? `Video call · ${timeLabel}` : timeLabel)
+    const subtitle = next.accountEmailAddress
+      ? `${next.accountEmailAddress} · ${eventSubtitle}`
+      : eventSubtitle
 
     const item = {
-      id: `event:${next.id}`,
+      id: `event:${next.accountId ?? 'active'}:${next.id}`,
       kind: 'timely',
       surface: 'nudge',
       title: `${title} ${when}`,
@@ -1515,6 +2556,7 @@ app.post('/api/moldable/rpc', async (c) => {
       const range = calendarReadRange(view, entityId)
       try {
         const events = await fetchCalendarEvents(workspaceId, {
+          accountId: params.accountId,
           ...range,
           includeDeclined: true,
           maxResults: 2500,
@@ -1547,6 +2589,7 @@ app.post('/api/moldable/rpc', async (c) => {
       const params = eventsListParamsSchema.parse(rawParams)
       const { timeMin, timeMax } = todayRange(params?.onlyFuture ?? true)
       const events = await fetchCalendarEvents(workspaceId, {
+        accountId: params?.accountId,
         timeMin,
         timeMax,
         includeDeclined: params?.includeDeclined,
@@ -1600,6 +2643,7 @@ app.post('/api/moldable/rpc', async (c) => {
       try {
         const events = filterEventsByQuery(
           await fetchCalendarEvents(workspaceId, {
+            accountId: params.accountId,
             timeMin,
             timeMax,
             includeDeclined: true,
@@ -1664,6 +2708,7 @@ app.post('/api/moldable/rpc', async (c) => {
       const end = new Date(now)
       end.setDate(end.getDate() + (upcomingParams?.days ?? 7))
       const events = await fetchCalendarEvents(workspaceId, {
+        accountId: upcomingParams?.accountId,
         timeMin: now.toISOString(),
         timeMax: end.toISOString(),
         includeDeclined: upcomingParams?.includeDeclined,
@@ -1679,6 +2724,7 @@ app.post('/api/moldable/rpc', async (c) => {
     ) {
       const params = eventsListParamsSchema.parse(rawParams)
       const events = await fetchCalendarEvents(workspaceId, {
+        accountId: params?.accountId,
         timeMin: params?.timeMin,
         timeMax: params?.timeMax,
         includeDeclined: params?.includeDeclined,
@@ -1693,9 +2739,13 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (body.method === 'calendar.events.get') {
       const eventParams = eventGetParamsSchema.parse(rawParams)
-      const event = await fetchEventById(workspaceId, eventParams.id)
+      const found = await fetchEventById(
+        workspaceId,
+        eventParams.id,
+        eventParams.accountId,
+      )
 
-      if (!event?.id) {
+      if (!found.event.id) {
         return c.json(
           {
             ok: false,
@@ -1710,62 +2760,150 @@ app.post('/api/moldable/rpc', async (c) => {
 
       return c.json({
         ok: true,
-        result: nativeCalendarEvent(mapGoogleEvent(event)),
+        result: nativeCalendarEvent(mapGoogleEvent(found.event, found.account)),
       })
     }
 
     if (body.method === 'calendar.events.findByICalUid') {
       const eventParams = eventFindByICalUidParamsSchema.parse(rawParams)
-      const event = await findGoogleEventByICalUid(
+      const found = await findGoogleEventByICalUid(
         workspaceId,
         eventParams.iCalUid,
+        eventParams.accountId,
       )
 
       return c.json({
         ok: true,
-        result: event ? mapGoogleEvent(event) : null,
+        result: found ? mapGoogleEvent(found.event, found.account) : null,
       })
     }
 
     if (body.method === 'calendar.events.create') {
       const eventParams = eventCreateParamsSchema.parse(rawParams)
-      const event = await createGoogleEvent(workspaceId, eventParams)
+      const created = await createGoogleEvent(workspaceId, eventParams)
 
       return c.json({
         ok: true,
-        result: mapGoogleEvent(event),
+        result: mapGoogleEvent(created.event, created.account),
+      })
+    }
+
+    if (body.method === 'calendar.events.recurring.instances') {
+      const eventParams = recurringInstancesParamsSchema.parse(rawParams)
+      return c.json({
+        ok: true,
+        result: await fetchRecurringInstances(workspaceId, eventParams),
+      })
+    }
+
+    if (body.method === 'calendar.events.update') {
+      const eventParams = recurringEventUpdateParamsSchema.parse(rawParams)
+      const updated = await updateRecurringGoogleEvent(workspaceId, eventParams)
+      return c.json({
+        ok: true,
+        result: mapGoogleEvent(updated.event, updated.account),
+      })
+    }
+
+    if (body.method === 'calendar.events.delete') {
+      const eventParams = recurringEventDeleteParamsSchema.parse(rawParams)
+      return c.json({
+        ok: true,
+        result: await deleteRecurringGoogleEvent(workspaceId, eventParams),
+      })
+    }
+
+    if (body.method === 'calendar.events.invitees.add') {
+      const params = eventInviteesAddParamsSchema.parse(rawParams)
+      const updated = await mutateGoogleEventInvitees(workspaceId, {
+        accountId: params.accountId,
+        eventId: params.eventId,
+        iCalUid: params.iCalUid,
+        scope: params.scope,
+        add: params.attendees,
+        sendUpdates: params.sendUpdates,
+      })
+
+      return c.json({
+        ok: true,
+        result: mapGoogleEvent(updated.event, updated.account),
+      })
+    }
+
+    if (body.method === 'calendar.events.invitees.update') {
+      const params = eventInviteesUpdateParamsSchema.parse(rawParams)
+      const updated = await mutateGoogleEventInvitees(workspaceId, {
+        accountId: params.accountId,
+        eventId: params.eventId,
+        iCalUid: params.iCalUid,
+        scope: params.scope,
+        update: params.attendees,
+        sendUpdates: params.sendUpdates,
+      })
+
+      return c.json({
+        ok: true,
+        result: mapGoogleEvent(updated.event, updated.account),
+      })
+    }
+
+    if (body.method === 'calendar.events.invitees.remove') {
+      const params = eventInviteesRemoveParamsSchema.parse(rawParams)
+      const updated = await mutateGoogleEventInvitees(workspaceId, {
+        accountId: params.accountId,
+        eventId: params.eventId,
+        iCalUid: params.iCalUid,
+        scope: params.scope,
+        remove: params.emails,
+        sendUpdates: params.sendUpdates,
+      })
+
+      return c.json({
+        ok: true,
+        result: mapGoogleEvent(updated.event, updated.account),
       })
     }
 
     if (body.method === 'calendar.events.rsvp') {
       const eventParams = eventRsvpParamsSchema.parse(rawParams)
-      const event = await rsvpToGoogleEvent(workspaceId, eventParams)
+      const updated = await rsvpToGoogleEvent(workspaceId, eventParams)
 
       return c.json({
         ok: true,
-        result: mapGoogleEvent(event),
+        result: mapGoogleEvent(updated.event, updated.account),
       })
     }
 
     if (body.method === 'calendar.status') {
-      try {
-        await fetchCalendarEvents(workspaceId, { maxResults: 1 })
-        return c.json({ ok: true, result: { connected: true } })
-      } catch (error) {
-        if (
-          (error instanceof Error && error.name === 'CalendarNotConnected') ||
-          isCalendarAuthError(error)
-        ) {
-          return c.json({ ok: true, result: { connected: false } })
-        }
-        throw error
-      }
+      const state = await getCalendarAccountsState(workspaceId)
+      const accounts = await Promise.all(
+        state.accounts.map(async (account) => ({
+          id: account.accountId,
+          emailAddress: account.emailAddress,
+          authenticated: await isAuthenticated(
+            workspaceId,
+            account.accountId,
+          ).catch(() => false),
+        })),
+      )
+      return c.json({
+        ok: true,
+        result: {
+          connected: accounts.some((account) => account.authenticated),
+          accounts,
+          activeAccountId: state.activeAccountId,
+        },
+      })
     }
 
     if (body.method === 'calendar.calendars.list') {
+      const params = z
+        .object({ accountId: z.string().trim().min(1).optional() })
+        .optional()
+        .parse(rawParams)
       return c.json({
         ok: true,
-        result: await fetchCalendarList(workspaceId),
+        result: await fetchCalendarList(workspaceId, params?.accountId),
       })
     }
 
@@ -1793,6 +2931,31 @@ app.post('/api/moldable/rpc', async (c) => {
       )
     }
 
+    if (error instanceof Error && error.name === 'CalendarInviteeNotFound') {
+      return c.json(
+        {
+          ok: false,
+          error: { code: 'invitee_not_found', message: error.message },
+        },
+        404,
+      )
+    }
+
+    if (
+      error instanceof Error &&
+      ['CalendarProtectedInvitee', 'CalendarInviteeConflict'].includes(
+        error.name,
+      )
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: { code: 'invitee_conflict', message: error.message },
+        },
+        409,
+      )
+    }
+
     if (error instanceof Error && error.name === 'CalendarAttendeeNotFound') {
       return c.json(
         {
@@ -1801,6 +2964,26 @@ app.post('/api/moldable/rpc', async (c) => {
             code: 'attendee_not_found',
             message:
               'Calendar could not find your attendee record for this event.',
+          },
+        },
+        409,
+      )
+    }
+
+    if (
+      error instanceof Error &&
+      [
+        'CalendarRecurringInstanceRequired',
+        'CalendarRecurringSeriesRequired',
+        'CalendarRecurringScopeConflict',
+      ].includes(error.name)
+    ) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'recurring_event_scope_conflict',
+            message: error.message,
           },
         },
         409,
@@ -1831,6 +3014,23 @@ app.post('/api/moldable/rpc', async (c) => {
           },
         },
         400,
+      )
+    }
+
+    const candidate = error as {
+      status?: number
+      response?: { status?: number }
+    }
+    if (candidate.status === 403 || candidate.response?.status === 403) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invitees_forbidden',
+            message: 'Only an event organizer can change its invitees.',
+          },
+        },
+        403,
       )
     }
 

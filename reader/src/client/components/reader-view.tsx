@@ -17,6 +17,7 @@ import {
   Spinner,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   ToolbarContent,
   ToolbarDescription,
   ToolbarTitle,
@@ -2033,28 +2034,20 @@ function ChromeButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
+        <ToolbarButton
+          material="ultra-thin"
+          size={small ? 'icon-lg' : 'icon-xl'}
           type="button"
           aria-label={label}
           onClick={onClick}
           disabled={disabled}
-          className={`flex items-center justify-center rounded-md transition-colors ${
-            small ? 'size-8' : 'size-9'
-          } ${disabled ? 'cursor-not-allowed opacity-30' : 'cursor-pointer'}`}
+          className="cursor-pointer"
           style={{
             color: theme.fg,
-            backgroundColor: 'transparent',
-          }}
-          onMouseEnter={(e) => {
-            if (!disabled)
-              e.currentTarget.style.backgroundColor = `${theme.muted}22`
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'transparent'
           }}
         >
           {children}
-        </button>
+        </ToolbarButton>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>

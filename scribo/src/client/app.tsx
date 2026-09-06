@@ -23,12 +23,12 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
   AppHeader,
-  Button,
   Input,
   MoldableLoadingScreen,
   ScrollArea,
   Toolbar,
   ToolbarActions,
+  ToolbarButton,
   cn,
   popMoldableNavigation,
   pushMoldableNavigation,
@@ -527,7 +527,7 @@ export default function Home() {
   // Show loading state
   if (isLoading) {
     return (
-      <div className="bg-background flex h-screen flex-col">
+      <div className="flex h-screen flex-col bg-transparent">
         <Toolbar
           position="top"
           variant="plain"
@@ -542,7 +542,7 @@ export default function Home() {
   // Show full-width empty state when no entries
   if (entries.length === 0) {
     return (
-      <div className="bg-background flex h-screen w-full flex-col overflow-x-hidden">
+      <div className="flex h-screen w-full flex-col overflow-x-hidden bg-transparent">
         <AppHeader
           title="Scribo"
           desktop={false}
@@ -557,13 +557,13 @@ export default function Home() {
           className="scribo-web-toolbar border-0"
         >
           <ToolbarActions>
-            <Button
-              size="sm"
+            <ToolbarButton
+              material="ultra-thin"
               onClick={createNewEntry}
               className="cursor-pointer"
             >
               New Entry
-            </Button>
+            </ToolbarButton>
           </ToolbarActions>
         </Toolbar>
         <EmptyState
@@ -575,7 +575,7 @@ export default function Home() {
   }
 
   return (
-    <div className="bg-background flex h-screen w-full flex-col overflow-x-hidden">
+    <div className="flex h-screen w-full flex-col overflow-x-hidden bg-transparent">
       <AppHeader
         title={currentEntry?.title || 'Scribo'}
         back={currentEntry ? closeEntry : undefined}
@@ -630,15 +630,17 @@ export default function Home() {
       >
         {currentEntry ? (
           <>
-            <button
+            <ToolbarButton
+              material="ultra-thin"
+              size="icon-xl"
               type="button"
               onClick={closeEntry}
               title="Back to entries"
               aria-label="Back to entries"
-              className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors"
+              className="text-muted-foreground hover:bg-muted hover:text-foreground flex shrink-0 cursor-pointer items-center justify-center transition-colors"
             >
               <ArrowLeft className="size-4" />
-            </button>
+            </ToolbarButton>
             <Input
               value={currentEntry.title ?? ''}
               onChange={(e) => handleTitleChange(e.target.value)}
@@ -660,13 +662,15 @@ export default function Home() {
                   onChange={handleSourceLanguageChange}
                   excludeLanguage={targetLanguage}
                 />
-                <button
+                <ToolbarButton
+                  material="ultra-thin"
+                  size="icon-xl"
                   onClick={handleSwapLanguages}
-                  className="text-muted-foreground hover:bg-muted hover:text-foreground flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors"
+                  className="text-muted-foreground hover:bg-muted hover:text-foreground flex cursor-pointer items-center justify-center transition-colors"
                   title="Swap languages"
                 >
                   <ArrowLeftRight className="size-4" />
-                </button>
+                </ToolbarButton>
                 <LanguagePicker
                   value={targetLanguage}
                   onChange={handleTargetLanguageChange}
@@ -677,7 +681,9 @@ export default function Home() {
                 )}
               </div>
               <div className="bg-border h-5 w-px" />
-              <button
+              <ToolbarButton
+                material="ultra-thin"
+                size="icon-xl"
                 onClick={() => {
                   if (isSpeaking) {
                     stopTTS()
@@ -692,7 +698,7 @@ export default function Home() {
                   !!translationError
                 }
                 className={cn(
-                  'flex size-8 cursor-pointer items-center justify-center rounded-full transition-colors',
+                  'flex cursor-pointer items-center justify-center transition-colors',
                   isSpeaking
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -711,16 +717,16 @@ export default function Home() {
                 ) : (
                   <Volume2 className="size-4" />
                 )}
-              </button>
+              </ToolbarButton>
             </>
           ) : null}
-          <Button
-            size="sm"
+          <ToolbarButton
+            material="ultra-thin"
             onClick={createNewEntry}
             className={cn('cursor-pointer', currentEntry && 'max-sm:hidden')}
           >
             New Entry
-          </Button>
+          </ToolbarButton>
         </ToolbarActions>
       </Toolbar>
       <div className="flex min-h-0 flex-1 overflow-x-hidden">

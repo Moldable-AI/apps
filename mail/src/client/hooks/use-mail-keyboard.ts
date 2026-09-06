@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { mailMessageKey } from '../lib/mail-identity'
 import type {
   MailMessageDetail,
   MailMessageSummary,
@@ -22,7 +23,7 @@ function hasOpenTransientSurface() {
 export function useMailKeyboard({
   disabled,
   messages,
-  selectedId,
+  selectedMessageKey,
   selectedMessage,
   currentMessage,
   onSelect,
@@ -31,11 +32,11 @@ export function useMailKeyboard({
 }: {
   disabled: boolean
   messages: MailMessageSummary[]
-  selectedId: string | null
+  selectedMessageKey: string | null
   selectedMessage?: MailMessageSummary
   currentMessage?: MailMessageDetail
-  onSelect: (id: string | null) => void
-  onAction: (id: string, action: MessageAction) => void
+  onSelect: (message: MailMessageSummary | null) => void
+  onAction: (message: MailMessageSummary, action: MessageAction) => void
   onReply: (message: MailMessageDetail) => void
 }) {
   useEffect(() => {
@@ -53,49 +54,50 @@ export function useMailKeyboard({
 
       if (event.metaKey || event.ctrlKey || event.altKey) return
 
-      if (event.key === 'Escape' && selectedId && !hasOpenTransientSurface()) {
+      if (
+        event.key === 'Escape' &&
+        selectedMessageKey &&
+        !hasOpenTransientSurface()
+      ) {
         event.preventDefault()
         onSelect(null)
         return
       }
 
       const currentIndex = messages.findIndex(
-        (message) => message.id === selectedId,
+        (message) => mailMessageKey(message) === selectedMessageKey,
       )
-      const previousId =
-        currentIndex > 0 ? messages[currentIndex - 1]?.id : null
-      const nextId =
+      const previousMessage =
+        currentIndex > 0 ? messages[currentIndex - 1] : undefined
+      const nextMessage =
         currentIndex >= 0 && currentIndex < messages.length - 1
-          ? messages[currentIndex + 1]?.id
-          : null
+          ? messages[currentIndex + 1]
+          : undefined
 
-      if (event.key === 'ArrowLeft' && selectedId) {
+      if (event.key === 'ArrowLeft' && selectedMessageKey) {
         event.preventDefault()
-        if (previousId) onSelect(previousId)
+        if (previousMessage) onSelect(previousMessage)
       }
 
-      if (event.key === 'ArrowRight' && selectedId) {
+      if (event.key === 'ArrowRight' && selectedMessageKey) {
         event.preventDefault()
-        if (nextId) onSelect(nextId)
+        if (nextMessage) onSelect(nextMessage)
       }
 
-      if (event.key === 'e' && selectedId) {
+      if (event.key === 'e' && selectedMessage) {
         event.preventDefault()
-        onAction(selectedId, 'archive')
+        onAction(selectedMessage, 'archive')
       }
 
       if (event.key === 's' && selectedMessage) {
         event.preventDefault()
-        onAction(
-          selectedMessage.id,
-          selectedMessage.starred ? 'unstar' : 'star',
-        )
+        onAction(selectedMessage, selectedMessage.starred ? 'unstar' : 'star')
       }
 
       if (event.key === 'u' && selectedMessage) {
         event.preventDefault()
         onAction(
-          selectedMessage.id,
+          selectedMessage,
           selectedMessage.unread ? 'markRead' : 'markUnread',
         )
       }
@@ -115,7 +117,7 @@ export function useMailKeyboard({
     onAction,
     onReply,
     onSelect,
-    selectedId,
+    selectedMessageKey,
     selectedMessage,
   ])
 }

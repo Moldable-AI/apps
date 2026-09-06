@@ -101,6 +101,7 @@ import {
   Toolbar,
   ToolbarActions,
   ToolbarContent,
+  ToolbarIconButton,
   ToolbarTitle,
   Tooltip,
   TooltipContent,
@@ -4592,21 +4593,34 @@ function WikiSidebar({
           <ToolbarTitle>{activeVault?.name ?? 'Wiki'}</ToolbarTitle>
         </ToolbarContent>
         <ToolbarActions>
-          <IconButton
+          <ToolbarIconButton
+            className="cursor-pointer"
             label={searchOpen ? 'Hide search' : 'Search wiki'}
             onClick={onToggleSearch}
           >
             <Search />
-          </IconButton>
-          <IconButton label="New note" onClick={onStartNewEntry}>
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            className="cursor-pointer"
+            label="New note"
+            onClick={onStartNewEntry}
+          >
             <Plus />
-          </IconButton>
-          <IconButton label="New folder" onClick={onStartNewFolder}>
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            className="cursor-pointer"
+            label="New folder"
+            onClick={onStartNewFolder}
+          >
             <FolderPlus />
-          </IconButton>
-          <IconButton label="Refresh wiki" onClick={onRefresh}>
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            className="cursor-pointer"
+            label="Refresh wiki"
+            onClick={onRefresh}
+          >
             <RefreshCw className={cn(loading && 'animate-spin')} />
-          </IconButton>
+          </ToolbarIconButton>
         </ToolbarActions>
       </Toolbar>
 

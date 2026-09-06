@@ -29,7 +29,6 @@ import {
 } from 'react'
 import { MarkdownEditor } from '@moldable-ai/editor'
 import {
-  AppHeader,
   DesktopOnly,
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +59,7 @@ import {
   taskToForm,
 } from '../lib/forms'
 import { AppButton } from './app-button'
+import { AppTitlebar } from './app-titlebar'
 import { AttachmentList, AttachmentUpload } from './attachment-upload'
 import { LabelPicker } from './label-picker'
 import { LabelPill, STATUS_META } from './status'
@@ -107,11 +107,12 @@ export function ProjectEditorScreen({
   const submitLabel = mode === 'edit' ? 'Save Changes' : 'Create Project'
 
   return (
-    <div className="tasks-editor mx-auto max-w-7xl p-6">
-      <AppHeader
+    <div className="tasks-editor w-full">
+      <AppTitlebar
         title={mode === 'edit' && project ? project.name : 'New Project'}
         back={onCancel}
-        desktop={false}
+        variant="plain"
+        material="none"
         actions={[
           {
             id: 'tasks.save-project',
@@ -125,7 +126,7 @@ export function ProjectEditorScreen({
       <form
         ref={formRef}
         id="project-form"
-        className="space-y-6"
+        className="mx-auto max-w-7xl space-y-6 p-6"
         onSubmit={(event: FormEvent) => {
           event.preventDefault()
           onSubmit(form)
@@ -435,11 +436,12 @@ export function TaskEditorScreen({
   }, [task])
 
   return (
-    <div className="tasks-editor mx-auto max-w-7xl p-6">
-      <AppHeader
+    <div className="tasks-editor w-full">
+      <AppTitlebar
         title={mode === 'edit' && task ? task.title : 'New Task'}
         back={onCancel}
-        desktop={false}
+        variant="plain"
+        material="none"
         actions={[
           {
             id: 'tasks.save-task',
@@ -453,7 +455,7 @@ export function TaskEditorScreen({
       <form
         ref={formRef}
         id="task-form"
-        className="space-y-6"
+        className="mx-auto max-w-7xl space-y-6 p-6"
         onSubmit={(event: FormEvent) => {
           event.preventDefault()
           onSubmit(form)
@@ -675,11 +677,12 @@ export function TaskDetailScreen({
   }
 
   return (
-    <div className="tasks-detail mx-auto max-w-7xl p-6">
-      <AppHeader
+    <div className="tasks-detail w-full">
+      <AppTitlebar
         title={task.title}
         back={onBack}
-        desktop={false}
+        variant="plain"
+        material="none"
         actions={[
           {
             id: 'tasks.edit-task',
@@ -697,7 +700,7 @@ export function TaskDetailScreen({
         ]}
       />
       <DesktopOnly>
-        <div className="mb-6 flex items-center gap-2 text-sm">
+        <div className="mx-auto mb-6 flex max-w-7xl items-center gap-2 px-6 pt-6 text-sm">
           <button
             type="button"
             onClick={onBack}
@@ -731,7 +734,7 @@ export function TaskDetailScreen({
         </div>
       </DesktopOnly>
 
-      <div className="space-y-6">
+      <div className="mx-auto max-w-7xl space-y-6 px-6 pb-6">
         <DesktopOnly>
           <div className="flex items-start justify-between gap-4">
             <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">

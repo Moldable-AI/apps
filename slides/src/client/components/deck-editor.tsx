@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   Check,
   ChevronDown,
   ChevronUp,
@@ -408,7 +407,7 @@ export function DeckEditor({
   }
 
   return (
-    <div className="slides-deck-editor bg-background flex h-screen flex-col pb-[var(--chat-safe-padding)]">
+    <div className="slides-deck-editor flex h-screen flex-col bg-transparent pb-[var(--chat-safe-padding)]">
       <DesktopOnly>
         <Toolbar
           position="top"
@@ -469,13 +468,13 @@ export function DeckEditor({
             </ToolbarControlGroup>
 
             <ToolbarButton
+              material="ultra-thin"
               type="button"
               disabled={slides.length === 0}
               onClick={() => {
                 setPresentationIndex(clampedSelected)
                 setPresenting(true)
               }}
-              variant="default"
               className="rounded-pill cursor-pointer"
             >
               <Play className="size-4" /> Present

@@ -15,11 +15,14 @@ export interface MailStatus {
 export interface MailAccount {
   id: string
   emailAddress: string
+  authenticated?: boolean
 }
 
 export interface MailMessageSummary {
   id: string
   threadId: string
+  accountId?: string
+  accountEmailAddress?: string
   from: string
   to: string
   subject: string
@@ -91,9 +94,17 @@ export interface MessagesResponse {
   messages: MailMessageSummary[]
   nextPageToken?: string
   resultSizeEstimate: number
-  source?: 'cache' | 'gmail'
+  source?: 'cache' | 'gmail' | 'mixed'
   syncing?: boolean
   syncedAt?: string
+  scope?: 'account' | 'unified'
+  accountErrors?: MailAccountError[]
+}
+
+export interface MailAccountError {
+  accountId: string
+  emailAddress: string
+  message: string
 }
 
 export interface GeneratedMailSearchQuery {
@@ -105,6 +116,7 @@ export interface GeneratedMailSearchQuery {
 
 export interface ComposerState {
   mode: 'new' | 'reply'
+  accountId?: string
   replyToMessageId?: string
   draftId?: string
   to: string
@@ -120,6 +132,12 @@ export interface MailDraft {
   composer: ComposerState
   createdAt: number
   updatedAt: number
+}
+
+export interface MailDraftsResponse {
+  drafts: MailDraft[]
+  scope?: 'account' | 'unified'
+  accountErrors?: MailAccountError[]
 }
 
 export type MessageAction =

@@ -14,8 +14,13 @@ import {
   upsertGroupSecret,
   upsertWorkspaceSecret,
 } from './aivault'
-import type { MailAccountContext } from './mail-account-context'
+import {
+  type MailAccountContext,
+  getMailAccountCacheDirForAccount,
+  getMailAccountDataDirForAccount,
+} from './mail-account-context'
 import { createHash } from 'node:crypto'
+import { rm } from 'node:fs/promises'
 
 export const GMAIL_VAULT_SECRET_NAME = 'GOOGLE_GMAIL_OAUTH'
 
@@ -38,6 +43,16 @@ const EMPTY_STORE: MailAccountsStore = {
 }
 
 const accountUpdates = new Map<string, Promise<void>>()
+const LEGACY_PRIVATE_DATA_ENTRIES = [
+  'attachments',
+  'contacts.json',
+  'gmail-event-cursor-v1.json',
+  'messages',
+  'profile.json',
+  'snooze.json',
+  'today.json',
+  'ui-intent.json',
+] as const
 
 function accountsPath(workspaceId: string) {
   return safePath(getAppDataDir(workspaceId), 'mail-accounts.json')
@@ -225,6 +240,7 @@ export async function registerMailAccount({
   vaultPayload: string
 }) {
   const candidateGroupId = `gmail-account-${candidateAccountId}`
+  await ensureLegacyAccount(workspaceId)
   await upsertGroupSecret(
     workspaceId,
     candidateGroupId,
@@ -244,13 +260,34 @@ export async function registerMailAccount({
       throw new Error('Gmail profile did not include an email address')
     }
 
-    const existingStore = await ensureLegacyAccount(workspaceId)
-    const existing = existingStore.accounts.find(
-      (account) =>
-        account.emailAddress.toLowerCase() === emailAddress.toLowerCase(),
-    )
+    const registration = await updateStore(workspaceId, (store) => {
+      const existing = store.accounts.find(
+        (account) =>
+          account.emailAddress.toLowerCase() === emailAddress.toLowerCase(),
+      )
+      if (existing) {
+        existing.lastUsedAt = new Date().toISOString()
+        store.activeAccountId = existing.accountId
+        return { account: existing, created: false as const }
+      }
 
-    if (existing) {
+      const now = new Date().toISOString()
+      const account: MailAccount = {
+        accountId: candidateAccountId,
+        workspaceId,
+        emailAddress,
+        vaultGroupId: candidateGroupId,
+        connectedAt: now,
+        lastUsedAt: now,
+      }
+      store.accounts.push(account)
+      store.activeAccountId = account.accountId
+      return { account, created: true as const }
+    })
+
+    if (!registration.created) {
+      const existing = registration.account
+      if (existing.vaultGroupId === candidateGroupId) return existing
       if (existing.vaultGroupId) {
         await upsertGroupSecret(
           workspaceId,
@@ -270,23 +307,9 @@ export async function registerMailAccount({
         candidateGroupId,
         GMAIL_VAULT_SECRET_NAME,
       )
-      return setActiveMailAccount(workspaceId, existing.accountId)
+      return existing
     }
-
-    return updateStore(workspaceId, (store) => {
-      const now = new Date().toISOString()
-      const account: MailAccount = {
-        accountId: candidateAccountId,
-        workspaceId,
-        emailAddress,
-        vaultGroupId: candidateGroupId,
-        connectedAt: now,
-        lastUsedAt: now,
-      }
-      store.accounts.push(account)
-      store.activeAccountId = account.accountId
-      return account
-    })
+    return registration.account
   } catch (error) {
     await deleteGroupSecret(
       workspaceId,
@@ -302,6 +325,10 @@ export async function removeMailAccount(
   accountId: string,
 ) {
   const account = await resolveMailAccount(workspaceId, accountId)
+  // Clear cached bodies and attachments before revoking the credential, then
+  // clear once more after removing the registry entry to catch an in-flight
+  // sync that was already winding down when disconnect began.
+  await purgeMailAccountPrivateData(account)
   if (account.vaultGroupId) {
     await deleteGroupSecret(
       workspaceId,
@@ -312,7 +339,7 @@ export async function removeMailAccount(
     await deleteWorkspaceSecret(workspaceId, GMAIL_VAULT_SECRET_NAME)
   }
 
-  return updateStore(workspaceId, (store) => {
+  const result = await updateStore(workspaceId, (store) => {
     store.accounts = store.accounts.filter(
       (candidate) => candidate.accountId !== account.accountId,
     )
@@ -321,4 +348,22 @@ export async function removeMailAccount(
     }
     return { activeAccountId: store.activeAccountId }
   })
+  await purgeMailAccountPrivateData(account)
+  return result
+}
+
+async function purgeMailAccountPrivateData(account: MailAccount) {
+  const accountDataDir = getMailAccountDataDirForAccount(account)
+  const accountCacheDir = getMailAccountCacheDirForAccount(account)
+  await rm(accountCacheDir, { recursive: true, force: true })
+  if (!account.useLegacyStorage) {
+    await rm(accountDataDir, { recursive: true, force: true })
+    return
+  }
+
+  await Promise.all(
+    LEGACY_PRIVATE_DATA_ENTRIES.map((entry) =>
+      rm(safePath(accountDataDir, entry), { recursive: true, force: true }),
+    ),
+  )
 }

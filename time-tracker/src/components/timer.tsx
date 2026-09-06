@@ -4,11 +4,11 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Play, Plus, Settings, Square } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Button,
   Input,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  ToolbarButton,
   useWorkspace,
 } from '@moldable-ai/ui'
 import { formatDuration } from '@/lib/types'
@@ -151,8 +151,8 @@ export function Timer({
       {/* Project selector */}
       <Popover open={projectOpen} onOpenChange={setProjectOpen}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
+          <ToolbarButton
+            material="ultra-thin"
             className={cn(
               'time-tracker-project-trigger justify-between',
               compact ? 'w-full min-w-0' : 'w-48',
@@ -173,7 +173,7 @@ export function Timer({
               )}
             </div>
             <ChevronDown className="text-muted-foreground size-4 shrink-0" />
-          </Button>
+          </ToolbarButton>
         </PopoverTrigger>
         <PopoverContent className="w-48 p-1" align="start">
           {activeProjects.length === 0 ? (
@@ -250,24 +250,28 @@ export function Timer({
 
       {/* Start/Stop button */}
       {timer?.isRunning ? (
-        <Button
+        <ToolbarButton
+          material="none"
+          aria-label="Stop timer"
           onClick={handleStop}
           variant="destructive"
           size="icon"
-          className="rounded-full"
+          className=""
           disabled={stopMutation.isPending}
         >
           <Square className="size-4" />
-        </Button>
+        </ToolbarButton>
       ) : (
-        <Button
+        <ToolbarButton
+          material="ultra-thin"
+          aria-label="Start timer"
           onClick={handleStart}
-          size="icon"
-          className="rounded-full"
+          size="icon-xl"
+          className=""
           disabled={!selectedProjectId || startMutation.isPending}
         >
           <Play className="size-4" />
-        </Button>
+        </ToolbarButton>
       )}
     </div>
   )

@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   BookOpen,
   Check,
   ListChecks,
@@ -28,6 +27,7 @@ import {
   PopoverTrigger,
   Toolbar,
   ToolbarActions,
+  ToolbarBackButton,
   ToolbarContent,
   ToolbarTitle,
   cn,
@@ -592,7 +592,7 @@ export function PracticeView({
   const [controlsVisible, setControlsVisible] = useState(true)
   const [isScrubbing, setIsScrubbing] = useState(false)
   const cursor = usePlaybackCursor(timeline, isPlaying, controlsVisible)
-  const { activeMidi, activeNoteIds, upcomingMidi } = usePlaybackMidiState(
+  const { activeNoteIds, upcomingMidi } = usePlaybackMidiState(
     practiceNotes,
     timeline,
     1.5,
@@ -856,25 +856,20 @@ export function PracticeView({
           position="top"
           variant="plain"
           material="none"
-          className="animate-guitar-chrome-in border-border/40 bg-background/85 gap-3 border-b backdrop-blur-xl"
+          className="guitar-practice-toolbar animate-guitar-chrome-in border-border/40 bg-background/85 gap-3 border-b backdrop-blur-xl"
         >
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
+          <ToolbarBackButton
             onClick={onBack}
-            aria-label={courseContext ? 'Back to course' : 'Back to library'}
-            className="size-8 shrink-0 cursor-pointer rounded-full"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-          <ToolbarContent>
+            label={courseContext ? 'Back to course' : 'Back to library'}
+            className="moldable-mobile-web-native-navigation shrink-0"
+          />
+          <ToolbarContent className="moldable-mobile-web-native-navigation">
             <ToolbarTitle className="guitar-serif font-semibold tracking-tight">
               {song.title}
             </ToolbarTitle>
           </ToolbarContent>
           <ToolbarActions className="gap-3">
-            <div className="text-muted-foreground/80 guitar-mono hidden text-[11px] sm:block">
+            <div className="guitar-practice-secondary text-muted-foreground/80 guitar-mono hidden text-[11px] sm:block">
               {song.notes.length} notes · {getTempoLabel(song)} ·{' '}
               {getMeterLabel(song)}
             </div>

@@ -380,7 +380,7 @@ export function App() {
   }
 
   return (
-    <main className="slides-library-scroll bg-background text-foreground h-full overflow-y-auto">
+    <main className="slides-library-scroll text-foreground h-full overflow-y-auto bg-transparent">
       <AppHeader
         title="Slides"
         desktop={false}

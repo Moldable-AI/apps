@@ -28,13 +28,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  IconButton,
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
   Toolbar,
   ToolbarActions,
   ToolbarGroup,
+  ToolbarIconButton,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -1622,7 +1622,7 @@ export function App() {
   const showingDashboard = sidebarMode === 'dashboards'
 
   return (
-    <div className="bg-background text-foreground h-full min-h-0 overflow-hidden">
+    <div className="text-foreground h-full min-h-0 overflow-hidden bg-transparent">
       <AppHeader
         title={
           showingDashboard
@@ -1656,7 +1656,7 @@ export function App() {
       <div className="flex h-full min-h-0 flex-col">
         <Toolbar
           position="top"
-          variant="panel"
+          variant="plain"
           material="none"
           className="db-browser-toolbar"
         >
@@ -1688,15 +1688,13 @@ export function App() {
           <ToolbarActions>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <IconButton
+                <ToolbarIconButton
                   label="Connection actions"
                   type="button"
-                  variant="ghost"
-                  size="sm"
                   className="text-muted-foreground cursor-pointer"
                 >
                   <MoreVertical className="size-4" />
-                </IconButton>
+                </ToolbarIconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem
@@ -2135,16 +2133,14 @@ function PanelToggleButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <IconButton
+        <ToolbarIconButton
           label={label}
           type="button"
-          variant="ghost"
-          size="sm"
           className="text-muted-foreground hover:text-foreground cursor-pointer"
           onClick={onClick}
         >
           {children}
-        </IconButton>
+        </ToolbarIconButton>
       </TooltipTrigger>
       <TooltipContent side="bottom">{label}</TooltipContent>
     </Tooltip>

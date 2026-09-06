@@ -1,13 +1,14 @@
-Calendar connects securely to your Google Calendar and pairs a full month grid with a focused daily agenda, so you always see both the big picture and what's next. Sign in once and your whole schedule lives in a fast, local-first view.
+Calendar connects securely to one or more Google Calendar accounts and pairs a full month grid with a focused daily agenda, so you always see both the big picture and what's next. Your whole schedule lives in a fast, local-first view with account-specific filtering when you need it.
 
 **Highlights**
 
-- Month grid showing every day's events side by side with a timeline-style agenda for the selected day
+- Full-bleed month grid with a compact mini calendar, focused daily agenda, and Moldable-native toolbar controls
 - Color-coded events that mirror Google Calendar's color labels, with all-day events pinned to the top
-- Click any event for a popover with full time range, location, and a direct "View in Google Calendar" link
+- A unified All Calendars view plus fast switching, reconnection, and targeted disconnect for each Google account
+- Click any event for a detail card with RSVP controls, attendee status, and organizer-safe add/edit/remove invitee tools
 - Navigate months by buttons, mouse wheel, or touch swipe, with a one-tap Today jump
 - Past events automatically dim and strike through so the day's remaining schedule stands out
 
 **Connects to:** Google Calendar via OAuth. Your tokens and calendar data are stored locally on your device and never leave your machine.
 
-Beyond its own views, Calendar can share your schedule with other Moldable apps you approve, exposing today's events, upcoming events, date-range and keyword search, and RSVP responses so your other tools can act on your real availability. Install it for a private, polished calendar that doubles as schedule context for everything else you build.
+Beyond its own views, Calendar can share your schedule with other Moldable apps you approve, exposing today's events, upcoming events, date-range and keyword search, RSVP responses, and explicit invitee add/edit/remove RPCs so your other tools can act on your real availability. Install it for a private, polished calendar that doubles as schedule context for everything else you build.

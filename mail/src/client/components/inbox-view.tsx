@@ -26,28 +26,31 @@ import {
   initials,
   senderName,
 } from '../lib/mail-format'
-import type { MailMessageSummary } from '../types'
+import { mailMessageKey } from '../lib/mail-identity'
+import type { MailAccountError, MailMessageSummary } from '../types'
 import { SnoozeMenu } from './snooze-menu'
 
 interface InboxViewProps {
   messages: MailMessageSummary[]
-  selectedId: string | null
+  selectedMessageKey: string | null
+  showAccount?: boolean
   loading: boolean
   searchLoading?: boolean
   error: unknown
   folderId: string
   query: string
   actionError: unknown
-  onSelect: (id: string) => void
-  onReply: (id: string) => void
-  onArchive: (id: string) => void
-  onUnsubscribeArchive: (id: string) => void
-  onSnooze: (id: string, until: number) => void
-  onUnsnooze: (id: string) => void
-  onSpam: (id: string) => void
+  accountErrors?: MailAccountError[]
+  onSelect: (message: MailMessageSummary) => void
+  onReply: (message: MailMessageSummary) => void
+  onArchive: (message: MailMessageSummary) => void
+  onUnsubscribeArchive: (message: MailMessageSummary) => void
+  onSnooze: (message: MailMessageSummary, until: number) => void
+  onUnsnooze: (message: MailMessageSummary) => void
+  onSpam: (message: MailMessageSummary) => void
   selectedMessageIds: Set<string>
   selectionActive: boolean
-  onToggleMessageSelected: (id: string) => void
+  onToggleMessageSelected: (message: MailMessageSummary) => void
   hasMoreMessages?: boolean
   loadingMore?: boolean
   onLoadMore?: () => void
@@ -55,13 +58,15 @@ interface InboxViewProps {
 
 export function InboxView({
   messages,
-  selectedId,
+  selectedMessageKey,
+  showAccount = false,
   loading,
   searchLoading = false,
   error,
   folderId,
   query,
   actionError,
+  accountErrors = [],
   onSelect,
   onReply,
   onArchive,
@@ -157,6 +162,18 @@ export function InboxView({
           </div>
         ) : null}
 
+        {accountErrors.length > 0 ? (
+          <div className="border-warning/30 bg-warning/10 text-foreground rounded-xl border px-4 py-2 text-xs">
+            <span className="font-medium">
+              {accountErrors.length === 1
+                ? accountErrors[0]?.emailAddress
+                : `${accountErrors.length} Gmail accounts`}{' '}
+              need attention.
+            </span>{' '}
+            Mail from the other connected accounts is still shown.
+          </div>
+        ) : null}
+
         {groups.map((group) => (
           <section key={group.key}>
             <h2 className="text-muted-foreground/80 mb-2 pl-4 text-xs font-medium uppercase tracking-wider">
@@ -165,21 +182,22 @@ export function InboxView({
             <div className="border-border/70 bg-muted/30 dark:bg-muted/20 overflow-hidden rounded-2xl border">
               {group.messages.map((message, index) => (
                 <MessageRow
-                  key={message.id}
+                  key={mailMessageKey(message)}
                   message={message}
-                  selected={message.id === selectedId}
-                  bulkSelected={selectedMessageIds.has(message.id)}
+                  selected={mailMessageKey(message) === selectedMessageKey}
+                  bulkSelected={selectedMessageIds.has(mailMessageKey(message))}
                   selectionActive={selectionActive}
                   selectionEnabled={folderId !== 'DRAFTS'}
+                  showAccount={showAccount}
                   showSeparator={index < group.messages.length - 1}
-                  onSelect={() => onSelect(message.id)}
-                  onToggleSelected={() => onToggleMessageSelected(message.id)}
-                  onReply={() => onReply(message.id)}
-                  onArchive={() => onArchive(message.id)}
-                  onUnsubscribeArchive={() => onUnsubscribeArchive(message.id)}
-                  onSnooze={(until) => onSnooze(message.id, until)}
-                  onUnsnooze={() => onUnsnooze(message.id)}
-                  onSpam={() => onSpam(message.id)}
+                  onSelect={() => onSelect(message)}
+                  onToggleSelected={() => onToggleMessageSelected(message)}
+                  onReply={() => onReply(message)}
+                  onArchive={() => onArchive(message)}
+                  onUnsubscribeArchive={() => onUnsubscribeArchive(message)}
+                  onSnooze={(until) => onSnooze(message, until)}
+                  onUnsnooze={() => onUnsnooze(message)}
+                  onSpam={() => onSpam(message)}
                   showActions={folderId !== 'DRAFTS'}
                   showSnoozedUntil={folderId === 'SNOOZED'}
                 />
@@ -333,6 +351,7 @@ function MessageRow({
   bulkSelected,
   selectionActive,
   selectionEnabled,
+  showAccount,
   showSeparator,
   onSelect,
   onToggleSelected,
@@ -350,6 +369,7 @@ function MessageRow({
   bulkSelected: boolean
   selectionActive: boolean
   selectionEnabled: boolean
+  showAccount: boolean
   showSeparator: boolean
   onSelect: () => void
   onToggleSelected: () => void
@@ -485,6 +505,11 @@ function MessageRow({
               : formatMessageTime(message)}
           </span>
           {message.starred ? <span className="text-warning">★</span> : null}
+          {showAccount && message.accountEmailAddress ? (
+            <span className="text-muted-foreground/70 max-w-32 truncate text-[9.5px] font-medium">
+              {message.accountEmailAddress}
+            </span>
+          ) : null}
         </div>
       </button>
       {showActions && !selectionActive ? (

@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ArrowLeft,
   BookOpen,
   Folder as FolderIcon,
   FolderPlus,
@@ -36,6 +35,8 @@ import {
   MoldableLoadingScreen,
   Toolbar,
   ToolbarActions,
+  ToolbarBackButton,
+  ToolbarButton,
   ToolbarContent,
   cn,
   useWorkspace,
@@ -1146,54 +1147,58 @@ export function LibraryView({
             : undefined
         }
         desktop={false}
-        actions={[
-          {
-            id: 'guitar.search',
-            label: 'Find guitar pieces',
-            icon: Search,
-            onPress: () => setCatalogOpen(true),
-          },
-          {
-            id: 'guitar.new-folder',
-            label: 'New folder',
-            icon: FolderPlus,
-            onPress: () => setNewFolderOpen(true),
-            placement: 'overflow',
-          },
-          ...(openFolder
+        actions={
+          openFolder
             ? [
                 {
+                  id: 'guitar.search',
+                  icon: Search,
+                  label: 'Find guitar pieces',
+                  onPress: () => setCatalogOpen(true),
+                },
+                {
                   id: 'guitar.delete-folder',
-                  label: 'Delete folder',
                   icon: Trash2,
+                  label: 'Delete folder',
+                  placement: 'overflow',
                   onPress: () => setFolderPendingDelete(openFolder),
-                  placement: 'overflow' as const,
                 },
               ]
-            : []),
-        ]}
+            : view === 'library'
+              ? [
+                  {
+                    id: 'guitar.search',
+                    icon: Search,
+                    label: 'Find guitar pieces',
+                    onPress: () => setCatalogOpen(true),
+                  },
+                  {
+                    id: 'guitar.new-folder',
+                    icon: FolderPlus,
+                    label: 'New folder',
+                    placement: 'overflow',
+                    onPress: handleNewFolderClick,
+                  },
+                ]
+              : []
+        }
       />
-      {openFolder ? (
-        <DesktopOnly>
+      <DesktopOnly>
+        {openFolder ? (
           <Toolbar
             position="top"
             variant="plain"
             material="none"
-            className="animate-guitar-chrome-in border-border/40 border-b"
+            className="moldable-mobile-web-native-toolbar animate-guitar-chrome-in !absolute inset-x-0 top-0 border-0"
           >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
+            <ToolbarBackButton
               onClick={() => {
                 setFilter('')
                 onCloseFolder()
               }}
-              aria-label="Back to library"
-              className="size-8 shrink-0 cursor-pointer rounded-full"
-            >
-              <ArrowLeft className="size-4" />
-            </Button>
+              label="Back to library"
+              className="shrink-0"
+            />
             <ToolbarContent>
               <EditableFolderTitle
                 compact
@@ -1204,32 +1209,70 @@ export function LibraryView({
               />
             </ToolbarContent>
             <ToolbarActions className="gap-2">
-              <Button
+              <ToolbarButton
                 type="button"
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground hover:text-destructive cursor-pointer gap-1.5 rounded-full px-3 text-[12px]"
+                material="ultra-thin"
+                className="guitar-mobile-toolbar-action text-muted-foreground hover:text-destructive cursor-pointer"
+                aria-label="Delete folder"
                 onClick={() => setFolderPendingDelete(openFolder)}
               >
-                <Trash2 className="size-3.5" />
+                <Trash2 className="size-4" />
                 Delete
-              </Button>
-              <Button
+              </ToolbarButton>
+              <ToolbarButton
                 type="button"
-                variant="outline"
-                size="sm"
-                className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
+                material="ultra-thin"
+                className="guitar-mobile-toolbar-action cursor-pointer"
+                aria-label="Find guitar pieces"
                 onClick={() => setCatalogOpen(true)}
               >
-                <Search className="size-3.5" />
+                <Search className="size-4" />
                 Find guitar pieces
-              </Button>
+              </ToolbarButton>
             </ToolbarActions>
           </Toolbar>
-        </DesktopOnly>
-      ) : null}
-      <div className="guitar-no-scrollbar min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto min-h-full w-full max-w-5xl px-4 pb-[calc(var(--chat-safe-padding,0px)+4rem)] pt-10 sm:px-6">
+        ) : (
+          <Toolbar
+            position="top"
+            variant="plain"
+            material="none"
+            className="moldable-mobile-web-native-toolbar animate-guitar-chrome-in"
+          >
+            <ToolbarContent />
+            {view === 'library' ? (
+              <ToolbarActions className="gap-2">
+                <ToolbarButton
+                  type="button"
+                  material="ultra-thin"
+                  className="guitar-mobile-toolbar-action cursor-pointer"
+                  aria-label="New folder"
+                  onClick={handleNewFolderClick}
+                >
+                  <FolderPlus className="size-4" />
+                  New folder
+                </ToolbarButton>
+                <ToolbarButton
+                  type="button"
+                  material="ultra-thin"
+                  className="guitar-mobile-toolbar-action cursor-pointer"
+                  aria-label="Find guitar pieces"
+                  onClick={() => setCatalogOpen(true)}
+                >
+                  <Search className="size-4" />
+                  Find guitar pieces
+                </ToolbarButton>
+              </ToolbarActions>
+            ) : null}
+          </Toolbar>
+        )}
+      </DesktopOnly>
+      <div className="guitar-library-scroll guitar-no-scrollbar min-h-0 flex-1 overflow-y-auto">
+        <div
+          className={cn(
+            'mx-auto min-h-full w-full max-w-5xl px-6 pb-[calc(var(--chat-safe-padding,0px)+4rem)]',
+            openFolder ? 'pt-24' : 'pt-4',
+          )}
+        >
           {!openFolder && courseSummaries.length > 0 ? (
             <div className="animate-guitar-chrome-in mb-8 flex items-center gap-1">
               <button
@@ -1279,37 +1322,15 @@ export function LibraryView({
           ) : null}
 
           {!openFolder && view !== 'courses' ? (
-            <section className="animate-guitar-chrome-in mb-10 flex flex-col items-start gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-              <div className="w-full min-w-0">
-                <h2 className="guitar-serif text-foreground text-2xl font-semibold tracking-tight sm:text-3xl">
+            <section className="guitar-library-intro animate-guitar-chrome-in mb-10">
+              <div className="min-w-0">
+                <h2 className="guitar-serif text-foreground text-3xl font-semibold tracking-tight">
                   Tap a song to play it.
                 </h2>
-                <p className="text-muted-foreground mt-2 max-w-xl text-sm leading-6">
+                <p className="guitar-library-intro-copy text-muted-foreground mt-2 max-w-xl text-sm leading-6">
                   Search public-domain solo-guitar pieces from the Mutopia
                   Project or drop MIDI files here to convert them automatically.
                 </p>
-              </div>
-              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:flex-nowrap">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
-                  onClick={handleNewFolderClick}
-                >
-                  <FolderPlus className="size-3.5" />
-                  New folder
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="cursor-pointer gap-1.5 rounded-full px-3.5 text-[12px]"
-                  onClick={() => setCatalogOpen(true)}
-                >
-                  <Search className="size-3.5" />
-                  Find guitar pieces
-                </Button>
               </div>
             </section>
           ) : null}

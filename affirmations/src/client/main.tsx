@@ -25,7 +25,10 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell title="Affirmations">
+            <AppShell
+              nativeMaterial={{ background: true }}
+              title="Affirmations"
+            >
               <AppFrameContent scrollable chatSafe={false}>
                 <Home />
               </AppFrameContent>
