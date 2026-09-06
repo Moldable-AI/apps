@@ -1,13 +1,13 @@
 {
   "$schema": "https://moldable.sh/schemas/manifest.json",
   "version": "1",
-  "generatedAt": "2026-08-25T20:02:37.846Z",
+  "generatedAt": "2026-09-06T17:46:53.780Z",
   "registry": "moldable-ai/apps",
   "apps": [
     {
       "id": "affirmations",
       "name": "Affirmations",
-      "version": "0.1.15",
+      "version": "0.1.16",
       "description": "A soothing, daily affirmation app to improve mental health and positivity.",
       "tagline": "Daily affirmations across ten themes, saved to your favorites",
       "author": "Moldable",
@@ -24,15 +24,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "artifacts",
       "name": "Artifacts",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "description": "Turn a chat into a beautiful, self-contained, publishable web page or slide deck — dashboards, landing pages, specs, charts, data stories, games, and 3D scenes.",
       "tagline": "Turn a chat into a beautiful, self-contained, publishable web page or slide deck — dashboards, landing pages, specs, charts, data stories, games, and 3D scenes.",
       "author": "Moldable",
@@ -56,10 +56,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "browser",
@@ -87,12 +87,12 @@
         "@moldable-ai/ui": "^0.2.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "calculator",
       "name": "Calculator",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "description": "Everyday, scientific, and unit/currency calculator with history",
       "tagline": "Everyday, scientific, and unit/currency math — with history",
       "author": "Moldable",
@@ -115,16 +115,16 @@
       "credentials": [],
       "moldableDependencies": {
         "@moldable-ai/storage": "^0.1.8",
-        "@moldable-ai/ui": "^0.2.57"
+        "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "calendar",
       "name": "Calendar",
-      "version": "0.1.14",
-      "description": "Integrated calendar with Google Calendar connection",
-      "tagline": "Your Google Calendar, clean month view plus daily agenda",
+      "version": "0.1.17",
+      "description": "Integrated multi-account calendar with Google Calendar connections",
+      "tagline": "Your Google Calendars, one clean month view and daily agenda",
       "author": "Moldable",
       "official": true,
       "icon": "🗓️",
@@ -132,7 +132,7 @@
       "screenshots": [
         "https://raw.githubusercontent.com/moldable-ai/apps/main/calendar/public/screenshots/1.png"
       ],
-      "about": "Calendar connects securely to your Google Calendar and pairs a full month grid with a focused daily agenda, so you always see both the big picture and what's next. Sign in once and your whole schedule lives in a fast, local-first view.\n\n**Highlights**\n\n- Month grid showing every day's events side by side with a timeline-style agenda for the selected day\n- Color-coded events that mirror Google Calendar's color labels, with all-day events pinned to the top\n- Click any event for a popover with full time range, location, and a direct \"View in Google Calendar\" link\n- Navigate months by buttons, mouse wheel, or touch swipe, with a one-tap Today jump\n- Past events automatically dim and strike through so the day's remaining schedule stands out\n\n**Connects to:** Google Calendar via OAuth. Your tokens and calendar data are stored locally on your device and never leave your machine.\n\nBeyond its own views, Calendar can share your schedule with other Moldable apps you approve, exposing today's events, upcoming events, date-range and keyword search, and RSVP responses so your other tools can act on your real availability. Install it for a private, polished calendar that doubles as schedule context for everything else you build.",
+      "about": "Calendar connects securely to one or more Google Calendar accounts and pairs a full month grid with a focused daily agenda, so you always see both the big picture and what's next. Your whole schedule lives in a fast, local-first view with account-specific filtering when you need it.\n\n**Highlights**\n\n- Full-bleed month grid with a compact mini calendar, focused daily agenda, and Moldable-native toolbar controls\n- Color-coded events that mirror Google Calendar's color labels, with all-day events pinned to the top\n- A unified All Calendars view plus fast switching, reconnection, and targeted disconnect for each Google account\n- Click any event for a detail card with RSVP controls, attendee status, and organizer-safe add/edit/remove invitee tools\n- Navigate months by buttons, mouse wheel, or touch swipe, with a one-tap Today jump\n- Past events automatically dim and strike through so the day's remaining schedule stands out\n\n**Connects to:** Google Calendar via OAuth. Your tokens and calendar data are stored locally on your device and never leave your machine.\n\nBeyond its own views, Calendar can share your schedule with other Moldable apps you approve, exposing today's events, upcoming events, date-range and keyword search, RSVP responses, and explicit invitee add/edit/remove RPCs so your other tools can act on your real availability. Install it for a private, polished calendar that doubles as schedule context for everything else you build.",
       "category": "productivity",
       "tags": [
         "calendar",
@@ -144,15 +144,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "clock",
       "name": "Clock",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "description": "Alarms, multiple timers, a stopwatch, and world clocks — all local.",
       "tagline": "Alarms, timers, stopwatch, and world clocks — local-first",
       "author": "Moldable",
@@ -175,14 +175,14 @@
       "credentials": [],
       "moldableDependencies": {
         "@moldable-ai/storage": "^0.1.8",
-        "@moldable-ai/ui": "^0.2.57"
+        "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "code-editor",
       "name": "Code",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "description": "A lightweight, VS Code-like IDE for exploring and editing local codebases with integrated AI context and browser preview.",
       "tagline": "A VS Code-style IDE with live preview, built in",
       "author": "Moldable",
@@ -199,15 +199,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "db-browser",
       "name": "Database",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "description": "Connect to PostgreSQL databases and browse schemas, tables, and read-only query results",
       "tagline": "Browse, query, and chart your Postgres databases locally",
       "author": "Moldable",
@@ -224,15 +224,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "git-flow",
       "name": "Git",
-      "version": "0.1.18",
+      "version": "0.1.19",
       "description": "Simple Git client for branch management, staging, and diffing",
       "tagline": "A clean Git client with AI commits and review, built in",
       "author": "Moldable",
@@ -254,15 +254,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "guitar",
       "name": "Guitar",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "description": "A local-first guitar song library with 88-key playback and falling-note practice visualization.",
       "tagline": "Practice guitar with falling notes and a full 88-key library",
       "author": "Moldable",
@@ -277,10 +277,10 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "hello-moldables",
@@ -306,12 +306,12 @@
       "moldableDependencies": {
         "@moldable-ai/ui": "^0.2.19"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "images",
       "name": "Images",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "description": "Generate and iterate images with GPT Image 2",
       "tagline": "Generate, edit, and branch images with GPT Image 2",
       "author": "Moldable",
@@ -340,15 +340,15 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "mail",
       "name": "Mail",
-      "version": "0.2.13",
+      "version": "0.2.18",
       "description": "Fast multi-account Gmail client for search, reading, replies, forwarding, and sending email",
       "tagline": "A fast, keyboard-driven Gmail client for all your accounts",
       "author": "Moldable",
@@ -370,15 +370,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "meetings",
       "name": "Meetings",
-      "version": "0.1.15",
+      "version": "0.1.16",
       "description": "Record, transcribe, and summarize meetings with real-time transcription",
       "tagline": "Record, transcribe, and summarize every meeting locally",
       "author": "Moldable",
@@ -409,16 +409,16 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/editor": "^0.1.55",
+        "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8",
-        "@moldable-ai/ui": "^0.2.57"
+        "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "microscope",
       "name": "Microscope",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "description": "Explore the natural world through generated images, transparent 2D relief layers, procedural 3D models, and optional fal Hunyuan3D or Tripo renders.",
       "tagline": "Explore anything in science as interactive 3D",
       "author": "Moldable",
@@ -439,15 +439,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "notes",
       "name": "Notes",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "description": "A Google Keep-style note taking app with pinning and markdown support",
       "tagline": "A Google Keep-style notebook with markdown and pinning",
       "author": "Moldable",
@@ -469,16 +469,16 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
-        "@moldable-ai/editor": "^0.1.55",
+        "@moldable-ai/ui": "^0.2.59",
+        "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "piano",
       "name": "Piano",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "description": "A local-first piano song library with 88-key playback and falling-note practice visualization.",
       "tagline": "Practice piano with falling notes and a full 88-key library",
       "author": "Moldable",
@@ -493,15 +493,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "plants",
       "name": "Plants",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "description": "Keep plants alive, identify them, follow watering and care guidance, and save future plants to a wishlist.",
       "tagline": "Keep plants alive, identify them, follow watering and care guidance, and save future plants to a wishlist.",
       "author": "Moldable",
@@ -516,15 +516,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "reader",
       "name": "Reader",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "description": "A local-first ebook reader. Open EPUB and text files, organize a library into folders, read with fully configurable typography and themes, or speed-read with an RSVP word-by-word mode.",
       "tagline": "Read EPUBs your way, or speed-read them",
       "author": "Moldable",
@@ -544,15 +544,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "recipes",
       "name": "Recipes",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "description": "A photo-centric recipes app with beautiful cards, folders, rich Markdown steps, and a hands-free cook mode.",
       "tagline": "A photo-centric recipes app with beautiful cards, folders, rich Markdown steps, and a hands-free cook mode.",
       "author": "",
@@ -567,14 +567,14 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57"
+        "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "redecorate",
       "name": "Redecorate",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "description": "Reimagine your home, inside and out — a folder-based playground for AI room, exterior, backyard, and floorplan redesigns.",
       "tagline": "Reimagine every room, facade, and backyard — in one tap",
       "author": "Moldable",
@@ -607,16 +607,16 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/editor": "^0.1.55",
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/editor": "^0.1.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "remotion",
       "name": "Remotion",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "description": "Create programmatic videos with Remotion - manage projects, preview compositions, and render videos",
       "tagline": "Make videos by describing them, powered by code",
       "author": "Moldable",
@@ -633,15 +633,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "scribo",
       "name": "Scribo Languages",
-      "version": "0.1.14",
+      "version": "0.1.15",
       "description": "Language learning journal with AI-powered translations",
       "tagline": "Write in any language, translate and learn as you go",
       "author": "Moldable",
@@ -672,16 +672,16 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
-        "@moldable-ai/editor": "^0.1.55",
+        "@moldable-ai/ui": "^0.2.59",
+        "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "slides",
       "name": "Slides",
-      "version": "0.1.9",
+      "version": "0.1.10",
       "description": "Generate and publish beautiful, animation-rich presentations, edited entirely from chat.",
       "tagline": "Generate and publish beautiful, animation-rich presentations, edited entirely from chat.",
       "author": "Moldable",
@@ -703,15 +703,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "tasks",
       "name": "Tasks",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "description": "Linear-style local project and task management",
       "tagline": "A Linear-style task manager that lives on your machine",
       "author": "Moldable",
@@ -726,15 +726,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "time-tracker",
       "name": "Time Tracker",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "description": "Track time for work projects with weekly views and export",
       "tagline": "One-click time tracking with weekly views and export",
       "author": "Moldable",
@@ -751,15 +751,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "todo",
       "name": "Todo",
-      "version": "0.1.13",
+      "version": "0.1.14",
       "description": "Simple task management with quick add and completion tracking",
       "tagline": "Keyboard-fast task management that lives on your machine",
       "author": "Moldable",
@@ -781,15 +781,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "translate",
       "name": "Translate",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "description": "Fast, private text translation across dozens of languages",
       "tagline": "Translate anything, privately",
       "author": "Moldable",
@@ -818,15 +818,15 @@
         }
       ],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "weather",
       "name": "Weather",
-      "version": "0.1.8",
+      "version": "0.1.9",
       "description": "Local forecast and current conditions, at a glance. Keyless and local-first.",
       "tagline": "Local forecast and current conditions, at a glance. Keyless and local-first.",
       "author": "Moldable",
@@ -845,15 +845,15 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     },
     {
       "id": "wiki",
       "name": "Wiki",
-      "version": "0.1.12",
+      "version": "0.1.13",
       "description": "Create, edit, and organize a Markdown knowledge base.",
       "tagline": "A linked, local-first Markdown knowledge base",
       "author": "Moldable",
@@ -873,11 +873,11 @@
       "requiredEnv": [],
       "credentials": [],
       "moldableDependencies": {
-        "@moldable-ai/editor": "^0.1.55",
-        "@moldable-ai/ui": "^0.2.57",
+        "@moldable-ai/editor": "^0.1.57",
+        "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "9dd2ac590a7b79b93ca6662f670757e1659597eb"
+      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
     }
   ],
   "categories": [
