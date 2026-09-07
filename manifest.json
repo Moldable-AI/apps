@@ -1,7 +1,7 @@
 {
   "$schema": "https://moldable.sh/schemas/manifest.json",
   "version": "1",
-  "generatedAt": "2026-09-06T17:46:53.780Z",
+  "generatedAt": "2026-09-07T19:33:55.812Z",
   "registry": "moldable-ai/apps",
   "apps": [
     {
@@ -27,7 +27,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "artifacts",
@@ -59,35 +59,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
-    },
-    {
-      "id": "browser",
-      "name": "Browser",
-      "version": "0.1.1",
-      "description": "A browser with Arc-style spaces the Moldable agent can drive.",
-      "tagline": "Browse in calm, focused spaces",
-      "author": "Rob Phillips",
-      "official": false,
-      "icon": "🧭",
-      "iconUrl": "https://raw.githubusercontent.com/moldable-ai/apps/main/browser/public/app-icon=browser.png",
-      "screenshots": [],
-      "about": null,
-      "category": "productivity",
-      "tags": [
-        "browser",
-        "web",
-        "tabs",
-        "spaces"
-      ],
-      "path": "browser",
-      "requiredEnv": [],
-      "credentials": [],
-      "moldableDependencies": {
-        "@moldable-ai/ui": "^0.2.57",
-        "@moldable-ai/storage": "^0.1.8"
-      },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "calculator",
@@ -117,7 +89,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "calendar",
@@ -147,7 +119,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "clock",
@@ -177,7 +149,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "code-editor",
@@ -202,7 +174,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "db-browser",
@@ -227,7 +199,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "git-flow",
@@ -257,7 +229,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "guitar",
@@ -280,7 +252,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "hello-moldables",
@@ -306,7 +278,7 @@
       "moldableDependencies": {
         "@moldable-ai/ui": "^0.2.19"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "images",
@@ -343,7 +315,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "mail",
@@ -373,7 +345,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "meetings",
@@ -413,7 +385,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "microscope",
@@ -442,7 +414,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "notes",
@@ -473,7 +445,7 @@
         "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "piano",
@@ -496,7 +468,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "plants",
@@ -519,7 +491,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "reader",
@@ -547,7 +519,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "recipes",
@@ -569,7 +541,7 @@
       "moldableDependencies": {
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "redecorate",
@@ -611,7 +583,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "remotion",
@@ -636,7 +608,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "scribo",
@@ -676,7 +648,7 @@
         "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "slides",
@@ -706,7 +678,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "tasks",
@@ -729,7 +701,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "time-tracker",
@@ -754,7 +726,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "todo",
@@ -784,7 +756,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "translate",
@@ -821,7 +793,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "weather",
@@ -848,7 +820,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     },
     {
       "id": "wiki",
@@ -877,7 +849,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "28f8111291ec078977a6c080a216db4cf86a7244"
+      "commit": "7c449a6795d5e8e64ae19e8992a90537ac909fcc"
     }
   ],
   "categories": [
