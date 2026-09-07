@@ -11,6 +11,7 @@ import {
   SheetTitle,
   cn,
 } from '@moldable-ai/ui'
+import { categoryLabel } from '../../product/lib/categories'
 import { formatDate, formatMoney } from '../lib/format'
 import type {
   EvaluatedCard,
@@ -18,7 +19,7 @@ import type {
   TransactionFilters,
 } from '../lib/types'
 import { MerchantChip } from '../cards/MerchantChip'
-import { useCardTransactionsQuery } from '../data/hooks'
+import { useCardTransactionsQuery } from '../data-access/hooks'
 
 type Direction = 'all' | 'income' | 'expense' | 'transfer'
 
@@ -210,7 +211,7 @@ export function TransactionDrilldown({
 
 function TransactionRow({ tx }: { tx: MoneyTransactionRow }) {
   const label = tx.merchantName || tx.name
-  const subtitle = tx.userCategory || tx.category?.[0]
+  const subtitle = categoryLabel(tx)
   const money = formatMoney(Math.abs(tx.amount), {
     currency: tx.isoCurrencyCode,
     cents: true,

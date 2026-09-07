@@ -11,7 +11,7 @@ import type {
 } from '../lib/types'
 import { CardRenderer, CardShell } from '../cards'
 import { valueShape } from '../cards'
-import { useCardsQuery, useDataModeQuery } from '../data/hooks'
+import { useCardsQuery, useDataModeQuery } from '../data-access/hooks'
 import { Bento } from './Bento'
 import { SectionHeader } from './Shell'
 import { TransactionDrilldown } from './TransactionDrilldown'

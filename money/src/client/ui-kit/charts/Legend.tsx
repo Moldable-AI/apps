@@ -31,7 +31,7 @@ export function Legend({ items, className }: LegendProps) {
             <span className="uk-nums text-foreground/90">{it.value}</span>
           ) : null}
           {it.percent !== undefined ? (
-            <span className="uk-nums text-muted-foreground w-10 text-right text-xs">
+            <span className="uk-nums text-muted-foreground min-w-[2.75rem] text-right tabular-nums">
               {Math.round(it.percent * 100)}%
             </span>
           ) : null}

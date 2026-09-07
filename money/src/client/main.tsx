@@ -2,24 +2,31 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
+  AppShell,
   ThemeProvider,
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
 import { Root } from './Root'
 import './globals.css'
-import './moldable-chat-safe-area'
 import { QueryProvider } from './query-provider'
+
+const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
 
 installMoldableFrameLifecycle()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppErrorBoundary appName="Money">
-      <ThemeProvider>
+      <ThemeProvider
+        platform={isMobileWeb ? 'ios' : 'macos'}
+        platformVersion={isMobileWeb ? '26' : '27'}
+      >
         <WorkspaceProvider>
           <QueryProvider>
-            <Root />
+            <AppShell nativeMaterial={{ background: true }} title="Money">
+              <Root />
+            </AppShell>
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

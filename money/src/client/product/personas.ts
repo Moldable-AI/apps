@@ -1,9 +1,9 @@
 /**
- * Persona-flavored "best practices" dashboards. Each speaks to a financial
- * identity ("that's me") and composes a curated set of the real card definitions
+ * Job-flavored "best practices" dashboards. Each speaks to a thing the user
+ * wants Money to help with and composes a curated set of the real card definitions
  * (`/api/cards/templates` ids) into a coherent view. These drive three things:
  *
- *  1. The onboarding "which of these is you?" chooser.
+ *  1. The onboarding "what should Money help with?" chooser.
  *  2. Provisioning real dashboards via `PATCH /api/dashboards/:id`.
  *  3. The Dashboards home tiles.
  *
@@ -17,12 +17,10 @@ export interface PersonaDashboard {
   id: string
   /** Short dashboard name (host header shows it; we never render our own). */
   name: string
-  /** One-line identity hook used in the onboarding chooser. */
-  tagline: string
-  /** Who this is for — the "that's me" descriptor. */
+  /** The user job this dashboard supports. */
   audience: string
-  /** lucide icon name (resolved in the UI). */
-  icon: string
+  /** Default emoji icon (same style as categories; user-overridable). */
+  emoji: string
   /** Ordered real card definition ids. */
   cardIds: string[]
 }
@@ -31,72 +29,82 @@ export const PERSONA_DASHBOARDS: PersonaDashboard[] = [
   {
     id: 'overview',
     name: 'Overview',
-    tagline: 'The whole picture — net worth, savings, and where it goes.',
-    audience: 'I want one screen that tells me if I’m okay.',
-    icon: 'LayoutDashboard',
+    audience: 'Know if I’m okay.',
+    emoji: '🧭',
     cardIds: [
       'net-worth',
-      'liquid-vs-illiquid',
-      'income-saved',
+      'spend-change-vs-last-month',
       'monthly-cash-flow',
       'savings-health',
       'runway',
-      'financial-independence-projection',
-      'credit-utilization',
+      'transaction-activity',
+    ],
+  },
+  {
+    id: 'cashflow',
+    name: 'Spending Control',
+    audience: 'Understand where my money is going.',
+    emoji: '💸',
+    cardIds: [
+      'monthly-spend',
+      'expense-trend',
       'expense-breakdown',
+      'category-drift',
+      'top-merchants',
+      'monthly-merchant-spend',
       'largest-expenses',
+      'income-sources',
+    ],
+  },
+  {
+    id: 'bills',
+    name: 'Bills & Subscriptions',
+    audience: 'Track recurring charges before they surprise me.',
+    emoji: '🔁',
+    cardIds: [
+      'subscription-cost',
+      'active-subscriptions',
+      'upcoming-subscriptions',
+      'upcoming-recurring-obligations',
+      'recurring-spend-by-need',
+      'credit-card-payment-volume',
+    ],
+  },
+  {
+    id: 'networth',
+    name: 'Net Worth & Accounts',
+    audience: 'Track accounts, wealth, and balances.',
+    emoji: '🏦',
+    cardIds: [
+      'net-worth-trend',
+      'liquid-vs-illiquid',
+      'investments',
+      'investment-allocation',
+      'investment-trend',
     ],
   },
   {
     id: 'fire',
     name: 'FIRE / Freedom',
-    tagline:
-      'Net worth, freedom age, and the savings rate that gets you there.',
-    audience: 'I’m optimizing for financial independence and early retirement.',
-    icon: 'Flame',
+    audience: 'Build wealth and track financial independence.',
+    emoji: '🔥',
     cardIds: [
-      'net-worth',
-      'liquid-vs-illiquid',
       'financial-independence-projection',
-      'runway',
-      'savings-health',
-      'investments',
-      'investment-allocation',
       'tax-advantaged-contributions',
       'income-saved',
     ],
   },
   {
-    id: 'cashflow',
-    name: 'Cash Flow & Spending',
-    tagline: 'Income vs outflow, category drift, and lifestyle creep.',
-    audience: 'I budget like a YNAB/Copilot user and watch every category.',
-    icon: 'ArrowLeftRight',
-    cardIds: [
-      'monthly-cash-flow',
-      'income-saved',
-      'expense-breakdown',
-      'recurring-spend-by-need',
-      'income-sources',
-      'largest-expenses',
-      'top-merchants',
-      'monthly-merchant-spend',
-    ],
-  },
-  {
     id: 'debt',
     name: 'Debt & Obligations',
-    tagline: 'Payoff strategy, utilization, and the bills that sneak up.',
-    audience: 'I’m paying down debt and never want a surprise bill.',
-    icon: 'CreditCard',
+    audience: 'Pay down debt and avoid surprise obligations.',
+    emoji: '💳',
     cardIds: [
       'debt-payoff-optimizer',
+      'interest-drag',
+      'high-apr-debts',
       'credit-utilization',
       'card-account-spend',
-      'upcoming-recurring-obligations',
-      'subscription-cost',
-      'active-subscriptions',
-      'monthly-cash-flow',
     ],
   },
 ]

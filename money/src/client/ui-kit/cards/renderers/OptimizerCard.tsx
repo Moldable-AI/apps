@@ -64,7 +64,7 @@ export function OptimizerCard({
         {hero !== null ? (
           <HeroValue value={hero} format={card.format} size="card" countUp />
         ) : (
-          <div className="uk-nums text-[1.9rem] font-semibold">
+          <div className="uk-nums text-[1.9rem] font-semibold tracking-tight">
             {card.displayValue}
           </div>
         )}

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node ./scripts/moldable-dev.mjs",
     "build": "vite build",
+    "build:mobile": "vite build --config vite.mobile.config.ts",
     "start": "NODE_ENV=production tsx src/server/index.ts",
     "lint": "eslint . --max-warnings 0",
     "check-types": "tsc --noEmit",
@@ -14,13 +15,15 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.14",
-    "@moldable-ai/storage": "^0.1.6",
-    "@moldable-ai/ui": "^0.2.17",
+    "@moldable-ai/storage": "^0.1.8",
+    "@moldable-ai/ui": "^0.2.59",
     "@monaco-editor/react": "^4.7.0",
     "@tanstack/react-query": "^5.99.2",
     "@vitejs/plugin-react": "^6.0.1",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
+    "date-fns": "^4.4.0",
+    "frimousse": "^0.3.0",
     "hono": "^4.12.14",
     "langium": "^4.2.4",
     "lucide-react": "^1.8.0",
@@ -32,18 +35,20 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@moldable-ai/eslint-config": "0.1.5",
-    "@moldable-ai/typescript-config": "0.1.4",
+    "@moldable-ai/eslint-config": "0.1.7",
+    "@moldable-ai/typescript-config": "0.1.6",
     "@tailwindcss/typography": "^0.5.19",
     "@tailwindcss/vite": "^4.2.2",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^25.6.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "chokidar": "^5.0.0",
     "eslint": "^9.39.2",
     "tailwindcss": "^4.2.2",
     "tsx": "^4.21.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.4"
-  }
+  },
+  "packageManager": "pnpm@10.28.0"
 }

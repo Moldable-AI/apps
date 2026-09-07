@@ -2,6 +2,7 @@ import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@moldable-ai/ui'
+import { FOCUS_RING } from '../../ui-kit/lib/styles'
 
 /**
  * A tiny, dependency-free toast system (sonner isn't installed). Module-level
@@ -62,7 +63,9 @@ const TONE: Record<ToastTone, { icon: typeof Info; cls: string }> = {
   success: { icon: CheckCircle2, cls: 'text-success' },
   warning: { icon: AlertTriangle, cls: 'text-warning' },
   error: { icon: XCircle, cls: 'text-destructive' },
-  info: { icon: Info, cls: 'text-[var(--chart-1)]' },
+  // Neutral, not the brand orange — orange next to the amber `warning` tone read
+  // as a second caution state rather than plain information.
+  info: { icon: Info, cls: 'text-foreground' },
 }
 
 /** Mount once at the app root. */
@@ -98,13 +101,17 @@ function ToastRow({ toast }: { toast: ToastItem }) {
   return (
     <div
       className={cn(
-        'border-border/60 bg-card pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-xl border px-3.5 py-2.5 shadow-lg shadow-black/20 transition-all duration-200',
-        shown ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0',
+        'border-border/60 bg-card pointer-events-auto flex w-full max-w-sm items-start gap-2.5 rounded-xl border px-3.5 py-2.5 shadow-lg shadow-black/20 transition-all duration-200 motion-reduce:transition-none',
+        shown
+          ? 'translate-y-0 opacity-100'
+          : 'translate-y-2 opacity-0 motion-reduce:translate-y-0',
       )}
     >
       <Icon className={cn('mt-0.5 size-4 shrink-0', cls)} />
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium">{toast.title}</div>
+        <div className="text-sm font-medium [overflow-wrap:anywhere]">
+          {toast.title}
+        </div>
         {toast.description ? (
           <div className="text-muted-foreground text-xs">
             {toast.description}
@@ -115,7 +122,10 @@ function ToastRow({ toast }: { toast: ToastItem }) {
         type="button"
         onClick={() => dismissToast(toast.id)}
         aria-label="Dismiss"
-        className="text-muted-foreground/60 hover:text-foreground -mr-1 shrink-0 rounded-md p-0.5"
+        className={cn(
+          'text-muted-foreground/60 hover:text-foreground -m-1 shrink-0 rounded-md p-1.5 transition-colors',
+          FOCUS_RING,
+        )}
       >
         <X className="size-3.5" />
       </button>

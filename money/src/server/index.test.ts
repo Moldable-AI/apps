@@ -411,9 +411,7 @@ describe('money routes', () => {
       transactions: Array<{ id: string; date: string }>
     }
     const transactionId = search.transactions[0]?.id
-    const dirtyMonth = search.transactions[0]?.date.slice(0, 7)
     expect(transactionId).toBeTruthy()
-    expect(dirtyMonth).toBeTruthy()
 
     const patchResponse = await app.request(
       `/api/transactions/${transactionId}`,
@@ -469,16 +467,15 @@ describe('money routes', () => {
     expect(dirtyRebuild).toEqual(
       expect.objectContaining({
         ok: true,
-        scope: 'dirty',
+        scope: 'full',
         requestedScope: 'dirty',
-        dirtyMonths: expect.arrayContaining([dirtyMonth]),
+        dirtyMonths: [],
       }),
     )
     expect(dirtyRebuild.dirtyBefore).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           scope: 'transactions',
-          partition: dirtyMonth,
         }),
       ]),
     )
@@ -558,7 +555,7 @@ describe('money routes', () => {
       }),
     )
     expect(asyncRebuild.job).toEqual(
-      expect.objectContaining({ scope: 'dirty', requestedScope: 'dirty' }),
+      expect.objectContaining({ scope: 'full', requestedScope: 'dirty' }),
     )
 
     type WarehouseStatusForTest = {
@@ -822,9 +819,9 @@ describe('money routes', () => {
     expect(rpcTransaction).toEqual(
       expect.objectContaining({
         ok: true,
-        result: {
+        result: expect.objectContaining({
           transaction: expect.objectContaining({ id: transactionId }),
-        },
+        }),
       }),
     )
 
@@ -902,6 +899,87 @@ describe('money routes', () => {
     expect(
       cursorBody.transactions.map((transaction) => transaction.id),
     ).toEqual(['seed-income-payroll'])
+  })
+
+  it('hides pending zero-dollar probe transactions from visible activity', async () => {
+    const importResponse = await app.request('/api/import/raw', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        accounts: [],
+        transactions: [
+          {
+            id: 'pending-zero-probe',
+            source: 'plaid',
+            name: 'CHROME TEMP g.co/helppay#',
+            merchantName: 'Chrome Temp',
+            amount: 0,
+            direction: 'transfer',
+            category: ['Other services'],
+            date: '2026-06-19',
+            isoCurrencyCode: 'CAD',
+            pending: true,
+            recurring: false,
+          },
+          {
+            id: 'pending-real-transfer',
+            source: 'plaid',
+            name: 'NBX',
+            merchantName: 'NBX',
+            amount: 345,
+            direction: 'transfer',
+            category: ['Nola'],
+            date: '2026-06-19',
+            isoCurrencyCode: 'CAD',
+            pending: true,
+            recurring: false,
+          },
+        ],
+      }),
+    })
+    expect(importResponse.status).toBe(200)
+
+    const listResponse = await app.request('/api/transactions?limit=20')
+    expect(listResponse.status).toBe(200)
+    const list = (await listResponse.json()) as {
+      transactions: Array<{ id: string }>
+      total: number
+    }
+    expect(list.total).toBe(1)
+    expect(list.transactions.map((transaction) => transaction.id)).toEqual([
+      'pending-real-transfer',
+    ])
+
+    const rollupsResponse = await app.request('/api/transactions/categories')
+    expect(rollupsResponse.status).toBe(200)
+    const rollups = (await rollupsResponse.json()) as {
+      total: number
+      categories: Array<{ category: string; transactionCount: number }>
+    }
+    expect(rollups.total).toBe(1)
+    expect(rollups.categories).toEqual([
+      expect.objectContaining({ category: 'Nola', transactionCount: 1 }),
+    ])
+
+    const rebuildResponse = await app.request('/api/warehouse/rebuild', {
+      method: 'POST',
+    })
+    expect(rebuildResponse.status).toBe(200)
+
+    const indexedResponse = await app.request('/api/transactions?category=Nola')
+    expect(indexedResponse.status).toBe(200)
+    const indexed = (await indexedResponse.json()) as {
+      transactions: Array<{ id: string }>
+      total: number
+      warehouse?: { indexed?: boolean }
+    }
+    expect(indexed.warehouse).toEqual(
+      expect.objectContaining({ indexed: true }),
+    )
+    expect(indexed.total).toBe(1)
+    expect(indexed.transactions.map((transaction) => transaction.id)).toEqual([
+      'pending-real-transfer',
+    ])
   })
 
   it('stores balance snapshots from imports and exposes snapshot-backed formulas', async () => {
@@ -1412,6 +1490,106 @@ describe('money routes', () => {
     )
   })
 
+  it('re-windows card evaluation by requested period', async () => {
+    const importResponse = await app.request('/api/import/raw', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        accounts: [
+          {
+            id: 'test-checking',
+            source: 'manual',
+            name: 'Test Checking',
+            type: 'cash',
+            currentBalance: 1000,
+            isoCurrencyCode: 'USD',
+            asOf: '2026-06-30T00:00:00.000Z',
+          },
+        ],
+        transactions: [
+          {
+            id: 'expense-june',
+            source: 'manual',
+            accountId: 'test-checking',
+            name: 'June Expense',
+            amount: 10,
+            direction: 'expense',
+            category: ['Test'],
+            date: '2026-06-30',
+            isoCurrencyCode: 'USD',
+            recurring: false,
+          },
+          {
+            id: 'expense-may',
+            source: 'manual',
+            accountId: 'test-checking',
+            name: 'May Expense',
+            amount: 20,
+            direction: 'expense',
+            category: ['Test'],
+            date: '2026-05-30',
+            isoCurrencyCode: 'USD',
+            recurring: false,
+          },
+        ],
+      }),
+    })
+    expect(importResponse.status).toBe(200)
+
+    const liveModeResponse = await app.request('/api/data-mode', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ dataMode: 'live' }),
+    })
+    expect(liveModeResponse.status).toBe(200)
+
+    const monthResponse = await app.request(
+      '/api/cards/monthly-spend/evaluate?period=1M',
+    )
+    expect(monthResponse.status).toBe(200)
+    const month = (await monthResponse.json()) as {
+      value: number
+      formula: string
+      scope: { period?: string; label: string }
+    }
+    expect(month).toEqual(
+      expect.objectContaining({
+        value: 10,
+        formula: 'Expenses.ThisMonth().Sum()',
+        scope: expect.objectContaining({ period: '1M', label: 'This month' }),
+      }),
+    )
+
+    const allResponse = await app.request(
+      '/api/cards/monthly-spend/evaluate?period=ALL',
+    )
+    expect(allResponse.status).toBe(200)
+    const all = (await allResponse.json()) as {
+      value: number
+      formula: string
+      scope: { period?: string; label: string }
+    }
+    expect(all).toEqual(
+      expect.objectContaining({
+        value: 30,
+        formula: 'Expenses.Sum()',
+        scope: expect.objectContaining({ period: 'ALL', label: 'All time' }),
+      }),
+    )
+
+    const allCardsResponse = await app.request('/api/cards?period=1M')
+    expect(allCardsResponse.status).toBe(200)
+    const allCards = (await allCardsResponse.json()) as {
+      cards: Array<{ id: string; value: number; scope?: { period?: string } }>
+    }
+    expect(allCards.cards.find((card) => card.id === 'monthly-spend')).toEqual(
+      expect.objectContaining({
+        value: 10,
+        scope: expect.objectContaining({ period: '1M' }),
+      }),
+    )
+  })
+
   it('normalizes structured credit card payments as transfers for cash flow', async () => {
     const importResponse = await app.request('/api/import/raw', {
       method: 'POST',
@@ -1785,7 +1963,8 @@ describe('money routes', () => {
           category: 'overview',
           referencedCollections: expect.arrayContaining(['Transactions']),
           definition: expect.objectContaining({
-            formula: 'Transactions.GroupBy(direction).PercentOfTotal()',
+            formula:
+              'Transactions.Rolling(6mo).GroupBy(direction).PercentOfTotal()',
           }),
           test: expect.objectContaining({
             ok: true,
@@ -1798,7 +1977,7 @@ describe('money routes', () => {
           referencedCollections: expect.arrayContaining(['Transactions']),
           definition: expect.objectContaining({
             formula:
-              'Transactions.GroupBy(providerCategoryPrimary).PercentOfTotal()',
+              'Transactions.Rolling(6mo).GroupBy(providerCategoryPrimary).PercentOfTotal()',
           }),
           test: expect.objectContaining({
             ok: true,
@@ -3549,6 +3728,257 @@ describe('money routes', () => {
     ])
   })
 
+  it('keeps the legacy budget classifier idle during raw import', async () => {
+    process.env.MOLDABLE_AI_SERVER_URL = 'http://ai-server.test'
+    process.env.MOLDABLE_APP_ID = 'money'
+    process.env.MOLDABLE_APP_TOKEN = 'test-token'
+
+    const ruleResponse = await app.request('/api/labels/rules', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        namespace: 'budget',
+        values: { need: 'optional', goal: 'coffee' },
+        match: { merchantNames: ['Known Coffee'], direction: 'expense' },
+        applyExisting: false,
+      }),
+    })
+    expect(ruleResponse.status).toBe(200)
+
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const importResponse = await app.request('/api/import/raw', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        accounts: [],
+        transactions: [
+          {
+            id: 'tx-provider-context',
+            source: 'plaid',
+            name: 'NEW CAFE',
+            merchantName: 'New Cafe',
+            amount: 18,
+            direction: 'expense',
+            category: ['Food and Drink'],
+            providerCategoryPrimary: 'FOOD_AND_DRINK',
+            providerCategoryDetailed: 'FOOD_AND_DRINK_COFFEE',
+            date: '2026-06-12',
+            isoCurrencyCode: 'USD',
+            recurring: false,
+          },
+        ],
+      }),
+    })
+    expect(importResponse.status).toBe(200)
+    const imported = (await importResponse.json()) as {
+      categorization: {
+        applied: number
+        proposed: number
+        total: number
+        namespaces: string[]
+      }
+    }
+    expect(imported.categorization).toEqual(
+      expect.objectContaining({
+        total: 0,
+        applied: 0,
+        proposed: 0,
+        namespaces: [],
+      }),
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    const extensionsResponse = await app.request(
+      '/api/extensions/values?entity=transaction&namespace=budget',
+    )
+    expect(extensionsResponse.status).toBe(200)
+    const extensions = (await extensionsResponse.json()) as {
+      extensions: Array<{
+        entityId: string
+        values: { need?: string }
+        confidence?: number
+      }>
+    }
+    expect(extensions.extensions).toEqual([])
+  })
+
+  it('does not save import-time budget proposals when auto-accept is off', async () => {
+    const patchResponse = await app.request('/api/sync/settings', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ autoAcceptCategorization: false }),
+    })
+    expect(patchResponse.status).toBe(200)
+
+    process.env.MOLDABLE_AI_SERVER_URL = 'http://ai-server.test'
+    process.env.MOLDABLE_APP_ID = 'money'
+    process.env.MOLDABLE_APP_TOKEN = 'test-token'
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const importResponse = await app.request('/api/import/raw', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        accounts: [],
+        transactions: [
+          {
+            id: 'tx-propose-only',
+            source: 'plaid',
+            name: 'Dev Tool',
+            merchantName: 'Dev Tool',
+            amount: 40,
+            direction: 'expense',
+            category: ['Service'],
+            providerCategoryPrimary: 'GENERAL_SERVICES',
+            date: '2026-06-13',
+            isoCurrencyCode: 'USD',
+            recurring: false,
+          },
+        ],
+      }),
+    })
+    expect(importResponse.status).toBe(200)
+    const imported = (await importResponse.json()) as {
+      categorization: { applied: number; proposed: number }
+    }
+    expect(imported.categorization).toEqual(
+      expect.objectContaining({ applied: 0, proposed: 0 }),
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    const extensionsResponse = await app.request(
+      '/api/extensions/values?entity=transaction&namespace=budget',
+    )
+    expect(extensionsResponse.status).toBe(200)
+    expect(await extensionsResponse.json()).toEqual(
+      expect.objectContaining({ total: 0 }),
+    )
+
+    const proposalsResponse = await app.request(
+      '/api/extensions/proposals?entity=transaction&namespace=budget&status=pending',
+    )
+    expect(proposalsResponse.status).toBe(200)
+    const proposals = (await proposalsResponse.json()) as {
+      proposals: Array<{
+        entityId: string
+        status: string
+        confidence?: number
+      }>
+    }
+    expect(proposals.proposals).toEqual([])
+  })
+
+  it('surfaces low-confidence accepted labels as high-leverage review groups', async () => {
+    const importResponse = await app.request('/api/import/raw', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        accounts: [],
+        transactions: [
+          {
+            id: 'tx-low-confidence-one',
+            source: 'manual',
+            name: 'Ambiguous Store',
+            merchantName: 'Ambiguous Store',
+            amount: 250,
+            direction: 'expense',
+            category: ['General Merchandise'],
+            providerCategoryPrimary: 'GENERAL_MERCHANDISE',
+            date: '2026-06-01',
+            isoCurrencyCode: 'USD',
+            recurring: false,
+          },
+        ],
+      }),
+    })
+    expect(importResponse.status).toBe(200)
+
+    const extensionResponse = await app.request('/api/extensions/values', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        extensions: [
+          {
+            entity: 'transaction',
+            entityId: 'tx-low-confidence-one',
+            namespace: 'budget',
+            source: 'agent',
+            confidence: 0.55,
+            values: { need: 'optional' },
+          },
+        ],
+      }),
+    })
+    expect(extensionResponse.status).toBe(200)
+
+    const groupsResponse = await app.request(
+      '/api/transactions/review/groups?reason=low_confidence&namespace=budget&confidenceCeiling=0.8&minCount=1',
+    )
+    expect(groupsResponse.status).toBe(200)
+    const groups = (await groupsResponse.json()) as {
+      total: number
+      groups: Array<{
+        merchantId: string
+        confidence?: number
+        suggested?: { source: string; values: { need?: string } }
+        suggestedLabelAction?: {
+          applyRequest: {
+            selector: { missingNamespace?: string }
+            values: { need?: string }
+          }
+        }
+      }>
+    }
+    expect(groups.total).toBe(1)
+    expect(groups.groups[0]).toEqual(
+      expect.objectContaining({
+        merchantId: 'ambiguous-store',
+        confidence: 0.55,
+        suggested: expect.objectContaining({
+          source: 'label',
+          values: expect.objectContaining({ need: 'optional' }),
+        }),
+        suggestedLabelAction: expect.objectContaining({
+          applyRequest: expect.objectContaining({
+            values: expect.objectContaining({ need: 'optional' }),
+          }),
+        }),
+      }),
+    )
+    expect(
+      groups.groups[0]?.suggestedLabelAction?.applyRequest.selector
+        .missingNamespace,
+    ).toBeUndefined()
+
+    const healthResponse = await app.request('/api/data-health')
+    expect(healthResponse.status).toBe(200)
+    const health = (await healthResponse.json()) as {
+      review: { highLeverage: { count: number; aggregateImpact: number } }
+    }
+    expect(health.review.highLeverage).toEqual(
+      expect.objectContaining({ count: 1, aggregateImpact: 3000 }),
+    )
+
+    const applyResponse = await app.request('/api/labels/transactions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(
+        groups.groups[0]?.suggestedLabelAction?.applyRequest,
+      ),
+    })
+    expect(applyResponse.status).toBe(200)
+
+    const afterApplyResponse = await app.request(
+      '/api/transactions/review/groups?reason=low_confidence&namespace=budget&confidenceCeiling=0.8&minCount=1',
+    )
+    expect(afterApplyResponse.status).toBe(200)
+    const afterApply = (await afterApplyResponse.json()) as { total: number }
+    expect(afterApply.total).toBe(0)
+  })
+
   it('uses stored FX rates as reporting-currency fallback for money flows', async () => {
     const importResponse = await app.request('/api/import/raw', {
       method: 'POST',
@@ -4956,12 +5386,12 @@ describe('money routes', () => {
     )
     expect(groups.groups).toEqual([
       expect.objectContaining({
-        merchantId: 'wise',
+        merchantId: 'transfer-provider',
         name: 'Transfer Provider',
         count: 2,
         totalAmount: 28000,
         labelSelector: expect.objectContaining({
-          merchantIds: ['wise'],
+          merchantIds: ['transfer-provider'],
           missingNamespace: 'moneyFlow',
         }),
         transactions: [
@@ -4972,10 +5402,14 @@ describe('money routes', () => {
           expect.objectContaining({
             action: 'money-flow-transfer',
             previewRequest: expect.objectContaining({
-              selector: expect.objectContaining({ merchantIds: ['wise'] }),
+              selector: expect.objectContaining({
+                merchantIds: ['transfer-provider'],
+              }),
             }),
             applyRequest: expect.objectContaining({
-              selector: expect.objectContaining({ merchantIds: ['wise'] }),
+              selector: expect.objectContaining({
+                merchantIds: ['transfer-provider'],
+              }),
             }),
           }),
         ]),
@@ -5009,7 +5443,7 @@ describe('money routes', () => {
     )
     expect(summaryGroups.groups).toEqual([
       expect.objectContaining({
-        merchantId: 'wise',
+        merchantId: 'transfer-provider',
         count: 2,
         totalAmount: 28000,
       }),
@@ -5058,7 +5492,12 @@ describe('money routes', () => {
         ok: true,
         result: expect.objectContaining({
           total: 1,
-          groups: [expect.objectContaining({ merchantId: 'wise', count: 2 })],
+          groups: [
+            expect.objectContaining({
+              merchantId: 'transfer-provider',
+              count: 2,
+            }),
+          ],
         }),
       }),
     )
@@ -6181,6 +6620,9 @@ describe('money routes', () => {
   })
 
   it('evaluates shared-expense reimbursement rollups and due aging', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-10T12:00:00.000Z'))
+
     const importResponse = await app.request('/api/import/raw', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -9523,6 +9965,8 @@ describe('money routes', () => {
   })
 
   it('derives recurring extension facts from repeated transactions', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-20T12:00:00.000Z'))
     const importResponse = await app.request('/api/import/raw', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -9732,7 +10176,94 @@ describe('money routes', () => {
     )
   })
 
+  it('does not infer variable retail purchases as subscriptions', async () => {
+    const importResponse = await app.request('/api/import/raw', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        accounts: [],
+        transactions: [
+          {
+            id: 'amazon-week-1',
+            source: 'manual',
+            name: 'Amazon Marketplace',
+            merchantName: 'Amazon',
+            amount: 117.42,
+            direction: 'expense',
+            category: ['Shopping', 'Retail'],
+            date: '2026-06-01',
+            isoCurrencyCode: 'USD',
+            recurring: false,
+          },
+          {
+            id: 'amazon-week-2',
+            source: 'manual',
+            name: 'Amazon Marketplace',
+            merchantName: 'Amazon',
+            amount: 130.93,
+            direction: 'expense',
+            category: ['Shopping', 'Retail'],
+            date: '2026-06-08',
+            isoCurrencyCode: 'USD',
+            recurring: false,
+          },
+          {
+            id: 'amazon-week-3',
+            source: 'manual',
+            name: 'Amazon Marketplace',
+            merchantName: 'Amazon',
+            amount: 145.19,
+            direction: 'expense',
+            category: ['Shopping', 'Retail'],
+            date: '2026-06-15',
+            isoCurrencyCode: 'USD',
+            recurring: false,
+          },
+        ],
+      }),
+    })
+    expect(importResponse.status).toBe(200)
+
+    const recurringSeriesResponse = await app.request(
+      '/api/recurring/series?namespace=subscription&status=all',
+    )
+    expect(recurringSeriesResponse.status).toBe(200)
+    const recurringSeries = (await recurringSeriesResponse.json()) as {
+      total: number
+      series: Array<{ key: string }>
+    }
+    expect(recurringSeries.total).toBe(0)
+    expect(recurringSeries.series).toEqual([])
+
+    const transactionsResponse = await app.request('/api/transactions?q=amazon')
+    expect(transactionsResponse.status).toBe(200)
+    const transactions = (await transactionsResponse.json()) as {
+      total: number
+      transactions: Array<{
+        id: string
+        recurring: boolean
+        extensions?: Record<string, Record<string, unknown>>
+      }>
+    }
+    expect(transactions.total).toBe(3)
+    expect(transactions.transactions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'amazon-week-3',
+          recurring: false,
+        }),
+      ]),
+    )
+    expect(
+      transactions.transactions.some(
+        (transaction) => transaction.extensions?.subscription,
+      ),
+    ).toBe(false)
+  })
+
   it('marks stale recurring series separately and keeps active formulas current', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-20T12:00:00.000Z'))
     const importResponse = await app.request('/api/import/raw', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -9892,6 +10423,8 @@ describe('money routes', () => {
   })
 
   it('lets merchant-level review states dismiss inferred subscriptions', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-20T12:00:00.000Z'))
     const importResponse = await app.request('/api/import/raw', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -10183,6 +10716,8 @@ describe('money routes', () => {
   })
 
   it('re-derives recurring subscriptions after merchantGroup canonicalization', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-20T12:00:00.000Z'))
     const importResponse = await app.request('/api/import/raw', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -10932,6 +11467,111 @@ describe('money routes', () => {
     expect(body.total).toBe(1)
     expect(body.transactions.map((transaction) => transaction.id)).toEqual([
       'jan-food',
+    ])
+  })
+
+  it('bulk patches every transaction matching category filters', async () => {
+    const importResponse = await app.request('/api/import/raw', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        accounts: [],
+        transactions: [
+          {
+            id: 'chloe-1',
+            source: 'manual',
+            name: 'Les Chocolats De Chloe',
+            amount: 27,
+            direction: 'expense',
+            category: ['Food'],
+            date: '2026-06-11',
+            isoCurrencyCode: 'CAD',
+            recurring: false,
+          },
+          {
+            id: 'chloe-2',
+            source: 'manual',
+            name: 'Les Chocolats De Chloe',
+            amount: 26.56,
+            direction: 'expense',
+            category: ['Food'],
+            date: '2026-06-08',
+            isoCurrencyCode: 'CAD',
+            recurring: false,
+          },
+          {
+            id: 'chloe-3',
+            source: 'manual',
+            name: 'Les Chocolats De Chloe',
+            amount: 39.09,
+            direction: 'expense',
+            category: ['Food'],
+            date: '2026-05-18',
+            isoCurrencyCode: 'CAD',
+            recurring: false,
+          },
+          {
+            id: 'other-food',
+            source: 'manual',
+            name: 'Other Food',
+            amount: 18,
+            direction: 'expense',
+            category: ['Food'],
+            date: '2026-05-17',
+            isoCurrencyCode: 'CAD',
+            recurring: false,
+          },
+        ],
+      }),
+    })
+    expect(importResponse.status).toBe(200)
+
+    const patchResponse = await app.request('/api/transactions/category', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        filters: { q: 'chloe' },
+        excludeTransactionIds: ['chloe-2'],
+        userCategory: 'Dining out',
+      }),
+    })
+    expect(patchResponse.status).toBe(200)
+    expect(await patchResponse.json()).toEqual(
+      expect.objectContaining({
+        matched: 2,
+        updated: 2,
+      }),
+    )
+
+    const diningResponse = await app.request(
+      '/api/transactions?q=chloe&category=Dining%20out',
+    )
+    expect(diningResponse.status).toBe(200)
+    const diningBody = (await diningResponse.json()) as {
+      transactions: Array<{ id: string; userCategory?: string }>
+      total: number
+    }
+    expect(diningBody.total).toBe(2)
+    expect(
+      diningBody.transactions.map((transaction) => transaction.id),
+    ).toEqual(['chloe-1', 'chloe-3'])
+    expect(
+      diningBody.transactions.every(
+        (transaction) => transaction.userCategory === 'Dining out',
+      ),
+    ).toBe(true)
+
+    const foodResponse = await app.request(
+      '/api/transactions?q=chloe&category=Food',
+    )
+    expect(foodResponse.status).toBe(200)
+    const foodBody = (await foodResponse.json()) as {
+      transactions: Array<{ id: string }>
+      total: number
+    }
+    expect(foodBody.total).toBe(1)
+    expect(foodBody.transactions.map((transaction) => transaction.id)).toEqual([
+      'chloe-2',
     ])
   })
 
@@ -12742,7 +13382,7 @@ describe('money routes', () => {
     }
   })
 
-  it('surfaces Plaid sync errors in Today', async () => {
+  it('suppresses Money Today items even when Plaid sync errors exist', async () => {
     await fs.writeFile(
       path.join(dataDir, 'connections.json'),
       JSON.stringify([
@@ -12773,21 +13413,11 @@ describe('money routes', () => {
       items: Array<{ id: string; title: string; subtitle: string }>
       resume: { title: string } | null
     }
-    expect(today.items).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'money-sync-error',
-          title: 'Money sync failed',
-          subtitle: 'Error Bank: Plaid credentials are unavailable',
-        }),
-      ]),
-    )
-    expect(today.resume).toEqual(
-      expect.objectContaining({ title: 'Review Money' }),
-    )
+    expect(today.items).toEqual([])
+    expect(today.resume).toBeNull()
   })
 
-  it('persists attention settings and only surfaces opt-in budget Today items', async () => {
+  it('persists attention settings without surfacing Money Today items', async () => {
     await app.request('/api/dev/seed', { method: 'POST' })
 
     const initialResponse = await app.request('/api/attention/settings')
@@ -12841,23 +13471,10 @@ describe('money routes', () => {
         kind: string
       }>
     }
-    expect(
-      today.items.some((item) =>
-        item.id.startsWith('money-large-transaction-'),
-      ),
-    ).toBe(false)
-    expect(today.items).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'money-category-thresholds',
-          kind: 'attention',
-          title: 'Food is over budget',
-        }),
-      ]),
-    )
+    expect(today.items).toEqual([])
   })
 
-  it('surfaces due recurring obligations in Today', async () => {
+  it('suppresses due recurring obligations in Today', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-06-08T12:00:00.000Z'))
 
@@ -12921,17 +13538,10 @@ describe('money routes', () => {
         kind: string
       }>
     }
-    expect(today.items).toEqual([
-      expect.objectContaining({
-        id: 'money-due-recurringobligation-rent',
-        kind: 'attention',
-        title: 'Rent due Thursday',
-        subtitle: '$2,100 · Wells Fargo',
-      }),
-    ])
+    expect(today.items).toEqual([])
   })
 
-  it('skips already-overdue obligations and softens shouty names in Today', async () => {
+  it('suppresses upcoming and overdue obligations in Today', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-06-08T12:00:00.000Z'))
 
@@ -13024,17 +13634,42 @@ describe('money routes', () => {
         kind: string
       }>
     }
-    // Overdue mortgage is dropped; the upcoming utility bill surfaces with a
-    // title-cased name and a non-redundant subtitle.
-    expect(today.items).toEqual([
+    expect(today.items).toEqual([])
+  })
+
+  it('stores Moldable Today dismissals per workspace', async () => {
+    const dismissResponse = await app.request('/api/moldable/today/dismiss', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        id: 'money-due-recurringobligation-patreon',
+        dismissalKey: 'money:money-due-recurringobligation-patreon',
+        materialDismissalKey:
+          'material\u001emoney\u001eattention\u001etext\u001epatreon due tomorrow\u001e$13\u001e\u001e',
+        dismissedAt: '2026-06-08T12:00:00.000Z',
+        item: {
+          kind: 'attention',
+          title: 'Patreon due tomorrow',
+          subtitle: '$13',
+        },
+      }),
+    })
+
+    expect(dismissResponse.status).toBe(200)
+    expect(await dismissResponse.json()).toEqual({
+      ok: true,
+      dismissals: 1,
+    })
+
+    const stored = JSON.parse(
+      await fs.readFile(path.join(dataDir, 'today-dismissals.json'), 'utf8'),
+    ) as Array<{ id: string; dismissalKey: string }>
+    expect(stored).toEqual([
       expect.objectContaining({
-        id: 'money-due-recurringobligation-utilities',
-        kind: 'attention',
-        title: 'Acme Utilities due tomorrow',
-        subtitle: '$140',
+        id: 'money-due-recurringobligation-patreon',
+        dismissalKey: 'money:money-due-recurringobligation-patreon',
       }),
     ])
-    expect(today.items.some((item) => /mortgage/i.test(item.title))).toBe(false)
   })
 
   it('checks Plaid readiness through aivault without returning the Link token', async () => {
@@ -13656,6 +14291,8 @@ describe('money routes', () => {
   })
 
   it('previews and persists formula-backed cards and dashboards', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-20T12:00:00.000Z'))
     await app.request('/api/dev/seed', { method: 'POST' })
 
     const collectionsResponse = await app.request('/api/collections')
@@ -16047,6 +16684,44 @@ describe('money routes', () => {
     )
   })
 
+  it('clears abandoned syncing state when no sync lock is active', async () => {
+    await fs.writeFile(
+      path.join(dataDir, 'sync-state.json'),
+      JSON.stringify({
+        generatedAt: '2026-06-18T13:35:36.440Z',
+        status: 'syncing',
+        itemCursors: {},
+        lastAttemptAt: '2026-06-18T13:35:36.440Z',
+        lastTrigger: 'manual',
+        lastSyncAt: '2026-06-17T00:55:41.989Z',
+      }),
+    )
+
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-06-18T14:10:36.440Z'))
+    const response = await app.request('/api/sync/status')
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as {
+      syncState: { status: string; lastSyncAt?: string }
+    }
+    expect(body.syncState).toEqual(
+      expect.objectContaining({
+        status: 'idle',
+        lastSyncAt: '2026-06-17T00:55:41.989Z',
+      }),
+    )
+
+    const persisted = JSON.parse(
+      await fs.readFile(path.join(dataDir, 'sync-state.json'), 'utf8'),
+    ) as { status: string; lastSyncAt?: string }
+    expect(persisted).toEqual(
+      expect.objectContaining({
+        status: 'idle',
+        lastSyncAt: '2026-06-17T00:55:41.989Z',
+      }),
+    )
+  })
+
   it('runs scheduled sync when due and advances the next scheduled run', async () => {
     const fakeAivaultPath = path.join(dataDir, 'fake-aivault-scheduled.mjs')
     await fs.writeFile(
@@ -16477,6 +17152,8 @@ describe('money routes', () => {
         '  result = { accounts: [{ account_id: `acc-${itemId}`, name: `${itemId} Checking`, type: "depository", subtype: "checking", balances: { current: itemId === "item-alpha" ? 1000 : 2000, iso_currency_code: "USD" } }] }',
         '} else if (capability === "plaid/transactions-sync") {',
         '  result = { added: [{ transaction_id: `tx-${itemId}`, account_id: `acc-${itemId}`, name: `${itemId} Spend`, amount: itemId === "item-alpha" ? 10 : 20, date: "2026-06-03", iso_currency_code: "USD", pending: false, personal_finance_category: { primary: "GENERAL_MERCHANDISE", detailed: "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE" } }], modified: [], removed: [], next_cursor: `cursor-${itemId}`, has_more: false }',
+        '} else if (capability === "plaid/transactions-recurring") {',
+        '  result = { outflow_streams: [{ stream_id: `stream-${itemId}`, merchant_name: `${itemId} Monthly`, frequency: "MONTHLY", is_active: true, first_date: "2026-05-03", last_date: "2026-06-03", predicted_next_date: "2026-07-03", average_amount: { amount: itemId === "item-alpha" ? 10 : 20, iso_currency_code: "USD" }, last_amount: { amount: itemId === "item-alpha" ? 10 : 20, iso_currency_code: "USD" }, personal_finance_category: { primary: "GENERAL_MERCHANDISE", detailed: "GENERAL_MERCHANDISE_OTHER_GENERAL_MERCHANDISE", confidence_level: "HIGH" }, transaction_ids: [`tx-${itemId}`] }], inflow_streams: [] }',
         '} else {',
         '  process.stderr.write(`unexpected capability ${capability}`)',
         '  process.exit(2)',
@@ -16652,6 +17329,34 @@ describe('money routes', () => {
       'item-beta': 'cursor-item-beta',
     })
 
+    const recurringResponse = await app.request(
+      '/api/recurring/series?namespace=subscription&status=all',
+    )
+    expect(recurringResponse.status).toBe(200)
+    const recurringBody = (await recurringResponse.json()) as {
+      total: number
+      series: Array<{
+        name: string
+        confidence?: number
+        transactionCount: number
+      }>
+    }
+    expect(recurringBody.total).toBe(2)
+    expect(recurringBody.series).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'item-alpha Monthly',
+          confidence: 0.9,
+          transactionCount: 1,
+        }),
+        expect.objectContaining({
+          name: 'item-beta Monthly',
+          confidence: 0.9,
+          transactionCount: 1,
+        }),
+      ]),
+    )
+
     const calls = (await fs.readFile(fakeAivaultLogPath, 'utf8'))
       .trim()
       .split('\n')
@@ -16676,6 +17381,12 @@ describe('money routes', () => {
         }),
       }),
       expect.objectContaining({
+        capability: 'plaid/transactions-recurring',
+        body: expect.objectContaining({
+          credentialRef: 'plaid:item:item-alpha',
+        }),
+      }),
+      expect.objectContaining({
         capability: 'plaid/accounts-sync',
         body: expect.objectContaining({
           credentialRef: 'plaid:item:item-beta',
@@ -16683,6 +17394,12 @@ describe('money routes', () => {
       }),
       expect.objectContaining({
         capability: 'plaid/transactions-sync',
+        body: expect.objectContaining({
+          credentialRef: 'plaid:item:item-beta',
+        }),
+      }),
+      expect.objectContaining({
+        capability: 'plaid/transactions-recurring',
         body: expect.objectContaining({
           credentialRef: 'plaid:item:item-beta',
         }),

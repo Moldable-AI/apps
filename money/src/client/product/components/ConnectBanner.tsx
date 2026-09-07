@@ -1,11 +1,10 @@
-import { Landmark, Sparkles } from 'lucide-react'
+import { Landmark } from 'lucide-react'
 import { Badge, Button } from '@moldable-ai/ui'
 
 /** The small DEMO chip shown on dashboards that are still on sample data. */
 export function DemoBadge() {
   return (
-    <Badge variant="secondary" className="gap-1 uppercase tracking-wide">
-      <Sparkles className="size-3" />
+    <Badge variant="secondary" className="uppercase tracking-wide">
       Demo
     </Badge>
   )
@@ -26,7 +25,6 @@ export function ConnectBanner({
   return (
     <div className="border-border/60 from-[var(--chart-1)]/12 to-[var(--chart-4)]/12 border-b bg-gradient-to-r">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
-        <Sparkles className="size-4 shrink-0 text-[var(--chart-1)]" />
         <span className="text-sm">
           <span className="text-foreground font-medium">
             You’re viewing sample data.

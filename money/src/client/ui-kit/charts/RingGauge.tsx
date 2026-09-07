@@ -11,6 +11,8 @@ interface RingGaugeProps {
   center?: ReactNode
   className?: string
   animate?: boolean
+  /** Accessible summary (e.g. "22% saved"). Omit for a purely decorative ring. */
+  ariaLabel?: string
 }
 
 /**
@@ -26,6 +28,7 @@ export function RingGauge({
   center,
   className,
   animate = true,
+  ariaLabel,
 }: RingGaugeProps) {
   const reduced = useReducedMotion()
   const v = Math.max(0, Math.min(1, Number.isFinite(value) ? value : 0))
@@ -42,8 +45,9 @@ export function RingGauge({
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        role="img"
-        aria-hidden
+        {...(ariaLabel
+          ? { role: 'img', 'aria-label': ariaLabel }
+          : { 'aria-hidden': true })}
       >
         <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
           <circle

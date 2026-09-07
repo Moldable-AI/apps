@@ -108,6 +108,7 @@ function heroParts(value: number, format: MoneyValueFormat): HeroParts {
 const HERO_SIZES = {
   hero: 'text-[clamp(2.4rem,5vw,3.4rem)] leading-[1.02]',
   card: 'text-[1.9rem] leading-[1.05]',
+  mini: 'text-[1.6rem] leading-[1.05]',
   inline: 'text-xl leading-tight',
 } as const
 

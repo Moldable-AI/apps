@@ -3,6 +3,7 @@ import {
   type MoneyFormulaData,
   buildCollections,
   diagnoseFormula,
+  evaluateCardForPeriod,
   evaluateCards,
   evaluateFormula,
   evaluateFormulaValue,
@@ -3052,6 +3053,89 @@ describe('money formulas', () => {
         ]),
       }),
     )
+  })
+
+  it('emits authoritative card scopes', () => {
+    const data = createSeedMoneyData(new Date('2026-06-03T12:00:00Z'))
+    const cards = evaluateCards(data)
+
+    expect(cards.find((card) => card.id === 'net-worth')?.scope).toMatchObject({
+      kind: 'point',
+      rangeable: false,
+    })
+    expect(
+      cards.find((card) => card.id === 'monthly-cash-flow')?.scope,
+    ).toMatchObject({
+      kind: 'window',
+      label: 'This month',
+      period: '1M',
+      rangeable: true,
+    })
+    expect(
+      cards.find((card) => card.id === 'expense-breakdown')?.scope,
+    ).toMatchObject({
+      kind: 'window',
+      label: 'Last 6 months',
+      period: '6M',
+      rangeable: true,
+    })
+    expect(
+      cards.find((card) => card.id === 'upcoming-recurring-obligations')?.scope,
+    ).toMatchObject({
+      kind: 'forecast',
+      label: 'Next 45 days',
+      rangeable: false,
+    })
+  })
+
+  it('re-windows a card formula through the formula engine', () => {
+    const data: RawMoneyData = {
+      accounts: [],
+      transactions: [
+        transaction('anchor', '2026-06-30', 1),
+        transaction('june', '2026-06-15', 2),
+        transaction('may', '2026-05-15', 4),
+        transaction('january-boundary', '2026-01-02', 8),
+        transaction('before-window', '2026-01-01', 16),
+      ],
+    }
+    const definition = {
+      id: 'rewindow-spend',
+      title: 'Rewindow Spend',
+      kind: 'metric' as const,
+      formula: 'Expenses.Sum()',
+      format: 'currency' as const,
+    }
+
+    expect(evaluateCardForPeriod(data, definition, 'ALL')).toMatchObject({
+      value: 31,
+      scope: { period: 'ALL', label: 'All time', rangeable: true },
+    })
+    expect(evaluateCardForPeriod(data, definition, '1M')).toMatchObject({
+      value: 3,
+      formula: 'Expenses.ThisMonth().Sum()',
+      scope: { period: '1M', label: 'This month', rangeable: true },
+    })
+    expect(evaluateCardForPeriod(data, definition, '6M')).toMatchObject({
+      value: 15,
+      formula: 'Expenses.Rolling(6mo).Sum()',
+      scope: { period: '6M', label: 'Last 6 months', rangeable: true },
+    })
+
+    expect(
+      evaluateCardForPeriod(
+        data,
+        {
+          ...definition,
+          id: 'rewindow-filtered-spend',
+          formula: 'Expenses.Where(category = "expense").Sum()',
+        },
+        '1M',
+      ),
+    ).toMatchObject({
+      value: 3,
+      formula: 'Expenses.Where(category = "expense").ThisMonth().Sum()',
+    })
   })
 
   it('evaluates every default primary and secondary card formula', () => {

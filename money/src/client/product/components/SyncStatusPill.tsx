@@ -1,6 +1,7 @@
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import { cn } from '@moldable-ai/ui'
-import type { SyncModel } from '../data/accounts'
+import { FOCUS_RING } from '../../ui-kit/lib/styles'
+import type { SyncModel } from '../data-access/accounts'
 
 /**
  * The always-visible "is anything happening?" signal, sized for the dashboards
@@ -45,7 +46,8 @@ export function SyncStatusPill({
       }
       title={busy ? model.label : isError ? model.label : 'Sync now'}
       className={cn(
-        'group inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium transition-colors',
+        'group inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
+        FOCUS_RING,
         isError
           ? 'border-destructive/40 bg-destructive/5 text-destructive hover:bg-destructive/10'
           : 'border-border/60 bg-card text-muted-foreground hover:text-foreground',

@@ -1,37 +1,23 @@
 import {
-  ArrowLeftRight,
   ArrowRight,
   Check,
   ChevronLeft,
   ChevronRight,
-  CreditCard,
-  Flame,
-  LayoutDashboard,
   Plus,
-  Sparkles,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ComponentType } from 'react'
-import { Badge, Button, cn } from '@moldable-ai/ui'
+import { Button, cn } from '@moldable-ai/ui'
+import { FOCUS_RING } from '../../ui-kit/lib/styles'
 import { MiniCard } from '../components/MiniCard'
-import { DEMO_DASHBOARD_BY_ID } from '../data/demo'
+import { DEMO_DASHBOARD_BY_ID } from '../data-access/demo'
 import { PERSONA_DASHBOARDS } from '../personas'
-
-const ICONS: Record<string, ComponentType<{ className?: string }>> = {
-  LayoutDashboard,
-  Flame,
-  ArrowLeftRight,
-  CreditCard,
-}
 
 const PREVIEW_CARDS = 6
 
 /**
- * First-run onboarding as an "install a dashboard" carousel. Each slide is a
- * real dashboard previewed with the demo persona's data so the user sees
- * themselves in it, with an Install toggle. They continue into the app with the
- * dashboards they installed — still on sample data — then connect a bank to go
- * live. Built for FIRE / YNAB / Copilot-type users.
+ * First-run onboarding as a "what should Money help with?" carousel. Each
+ * choice installs a real dashboard previewed with sample data; users can pick
+ * one or several jobs and connect a bank when they're ready.
  */
 export function OnboardingCarousel({
   installed,
@@ -74,17 +60,16 @@ export function OnboardingCarousel({
   return (
     <div className="flex min-h-[100dvh] flex-col">
       <header className="mx-auto w-full max-w-5xl px-4 pt-9 sm:px-6">
-        <div className="bg-muted text-muted-foreground mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium">
-          <Sparkles className="size-3.5" />
+        <div className="bg-muted text-muted-foreground mb-2 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium">
           Welcome to Money
         </div>
         <h1 className="text-3xl font-semibold tracking-tight">
-          Install your first dashboard
+          What should Money help with first?
         </h1>
         <p className="text-muted-foreground mt-2 max-w-2xl text-base">
-          Each one is a complete view of your money, previewed here with sample
-          data. Install the ones that look like you — you’ll explore them now
-          and connect a bank when you’re ready.
+          Pick the starting views that match what you care about. You’ll see
+          them with sample data now, then connect a bank when you’re ready to go
+          live.
         </p>
       </header>
 
@@ -106,7 +91,6 @@ export function OnboardingCarousel({
           className="focus-visible:ring-ring flex snap-x snap-mandatory overflow-x-auto scroll-smooth outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-inset [&::-webkit-scrollbar]:hidden"
         >
           {PERSONA_DASHBOARDS.map((persona) => {
-            const Icon = ICONS[persona.icon] ?? LayoutDashboard
             const demo = DEMO_DASHBOARD_BY_ID[persona.id]
             const isInstalled = installed.includes(persona.id)
             return (
@@ -114,23 +98,13 @@ export function OnboardingCarousel({
                 <div className="mx-auto max-w-5xl px-4 sm:px-6">
                   <div className="border-border/60 bg-card/60 mb-4 flex flex-wrap items-start justify-between gap-3 rounded-2xl border p-4">
                     <div className="flex items-center gap-3">
-                      <span className="bg-muted text-foreground/80 flex size-10 items-center justify-center rounded-xl">
-                        <Icon className="size-5" />
+                      <span className="bg-muted flex size-10 items-center justify-center rounded-xl text-xl">
+                        {persona.emoji}
                       </span>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h2 className="text-lg font-semibold tracking-tight">
-                            {persona.name}
-                          </h2>
-                          {isInstalled ? (
-                            <Badge
-                              variant="secondary"
-                              className="gap-1 text-[10px] uppercase"
-                            >
-                              <Check className="size-3" /> Installed
-                            </Badge>
-                          ) : null}
-                        </div>
+                        <h2 className="text-lg font-semibold tracking-tight">
+                          {persona.name}
+                        </h2>
                         <p className="text-muted-foreground text-sm">
                           “{persona.audience}”
                         </p>
@@ -147,7 +121,7 @@ export function OnboardingCarousel({
                         </>
                       ) : (
                         <>
-                          <Plus className="size-4" /> Install dashboard
+                          <Plus className="size-4" /> Add view
                         </>
                       )}
                     </Button>
@@ -172,7 +146,10 @@ export function OnboardingCarousel({
           onClick={() => goTo(active - 1)}
           disabled={active === 0}
           aria-label="Previous"
-          className="border-border/60 bg-card text-muted-foreground hover:text-foreground absolute left-1 top-24 hidden size-9 items-center justify-center rounded-full border shadow-sm disabled:opacity-0 sm:flex"
+          className={cn(
+            'border-border/60 bg-card text-muted-foreground hover:text-foreground absolute left-1 top-1/2 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm transition-colors disabled:opacity-0 sm:flex',
+            FOCUS_RING,
+          )}
         >
           <ChevronLeft className="size-5" />
         </button>
@@ -181,7 +158,10 @@ export function OnboardingCarousel({
           onClick={() => goTo(active + 1)}
           disabled={active === count - 1}
           aria-label="Next"
-          className="border-border/60 bg-card text-muted-foreground hover:text-foreground absolute right-1 top-24 hidden size-9 items-center justify-center rounded-full border shadow-sm disabled:opacity-0 sm:flex"
+          className={cn(
+            'border-border/60 bg-card text-muted-foreground hover:text-foreground absolute right-1 top-1/2 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm transition-colors disabled:opacity-0 sm:flex',
+            FOCUS_RING,
+          )}
         >
           <ChevronRight className="size-5" />
         </button>
@@ -197,8 +177,10 @@ export function OnboardingCarousel({
                 type="button"
                 onClick={() => goTo(i)}
                 aria-label={`Go to ${p.name}`}
+                aria-current={i === active}
                 className={cn(
-                  'h-1.5 rounded-full transition-all',
+                  'relative h-1.5 rounded-full transition-all before:absolute before:-inset-2 before:content-[""]',
+                  FOCUS_RING,
                   i === active
                     ? 'bg-foreground w-5'
                     : 'bg-muted-foreground/40 hover:bg-muted-foreground w-1.5',
@@ -212,8 +194,8 @@ export function OnboardingCarousel({
             onClick={onContinue}
           >
             {installedCount === 0
-              ? 'Install one to continue'
-              : `Continue with ${installedCount} dashboard${installedCount > 1 ? 's' : ''}`}
+              ? 'Choose one to continue'
+              : `Continue with ${installedCount} view${installedCount > 1 ? 's' : ''}`}
             <ArrowRight className="size-4" />
           </Button>
         </div>

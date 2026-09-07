@@ -14,6 +14,12 @@ import type {
   FormulaTableValue,
   MoneyValueFormat,
 } from './types'
+import {
+  differenceInSeconds,
+  format as formatDateFns,
+  isValid,
+  parseISO,
+} from 'date-fns'
 
 /* ------------------------------------------------------------------ guards */
 
@@ -147,14 +153,66 @@ export function formatDate(
   iso: string,
   opts: Intl.DateTimeFormatOptions = {},
 ): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    ...opts,
-  })
+  return formatDateValue(iso, opts)
+}
+
+export function formatMonthYear(iso: string): string {
+  const d = parseDisplayDate(iso)
+  if (!isValid(d)) return iso
+  return formatDateFns(d, 'MMM yyyy')
+}
+
+function formatDateValue(
+  value: string | number,
+  opts: Intl.DateTimeFormatOptions = {},
+): string {
+  const d =
+    typeof value === 'number' ? new Date(value) : parseDisplayDate(value)
+  if (!isValid(d)) return String(value)
+  return formatDateFns(d, datePattern(opts))
+}
+
+function parseDisplayDate(iso: string): Date {
+  const parsed = parseISO(iso)
+  return isValid(parsed) ? parsed : new Date(iso)
+}
+
+function datePattern(opts: Intl.DateTimeFormatOptions): string {
+  const month = monthToken(opts.month ?? 'short')
+  const day = dayToken(opts.day ?? 'numeric')
+  const year = yearToken('year' in opts ? opts.year : 'numeric')
+  const weekday = weekdayToken(opts.weekday)
+  const monthDay = [month, day].filter(Boolean).join(' ')
+  const body = year ? `${monthDay}, ${year}` : monthDay
+  return [weekday, body].filter(Boolean).join(', ') || 'MMM d, yyyy'
+}
+
+function monthToken(value?: Intl.DateTimeFormatOptions['month']): string {
+  if (value === 'long') return 'MMMM'
+  if (value === 'short') return 'MMM'
+  if (value === 'narrow') return 'MMMMM'
+  if (value === '2-digit') return 'MM'
+  if (value === 'numeric') return 'M'
+  return ''
+}
+
+function dayToken(value?: Intl.DateTimeFormatOptions['day']): string {
+  if (value === '2-digit') return 'dd'
+  if (value === 'numeric') return 'd'
+  return ''
+}
+
+function yearToken(value?: Intl.DateTimeFormatOptions['year']): string {
+  if (value === '2-digit') return 'yy'
+  if (value === 'numeric') return 'yyyy'
+  return ''
+}
+
+function weekdayToken(value?: Intl.DateTimeFormatOptions['weekday']): string {
+  if (value === 'long') return 'EEEE'
+  if (value === 'short') return 'EEE'
+  if (value === 'narrow') return 'EEEEE'
+  return ''
 }
 
 /**
@@ -164,9 +222,9 @@ export function formatDate(
  */
 export function timeAgo(iso?: string, now: number = Date.now()): string {
   if (!iso) return 'never'
-  const then = new Date(iso).getTime()
-  if (Number.isNaN(then)) return 'never'
-  const secs = Math.max(0, Math.round((now - then) / 1000))
+  const then = parseDisplayDate(iso)
+  if (!isValid(then)) return 'never'
+  const secs = Math.max(0, differenceInSeconds(new Date(now), then))
   if (secs < 45) return 'just now'
   const mins = Math.round(secs / 60)
   if (mins < 60) return `${mins}m ago`
@@ -174,10 +232,7 @@ export function timeAgo(iso?: string, now: number = Date.now()): string {
   if (hours < 24) return `${hours}h ago`
   const days = Math.round(hours / 24)
   if (days < 30) return `${days}d ago`
-  return new Date(then).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatDateFns(then, 'MMM d')
 }
 
 /* ------------------------------------------------------------------ durations */
@@ -246,7 +301,7 @@ export function formatScalar(
     case 'duration':
       return formatDuration(value)
     case 'date':
-      return formatDate(new Date(value).toISOString())
+      return formatDateValue(value)
     case 'number':
     default:
       return Number.isInteger(value) ? formatCount(value) : formatNumber(value)

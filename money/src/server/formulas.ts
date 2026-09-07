@@ -25,6 +25,8 @@ import type {
   MoneyAllocationTarget,
   MoneyBalanceSnapshot,
   MoneyCardDefinition,
+  MoneyCardScope,
+  MoneyCardScopePeriod,
   MoneyDebt,
   MoneyExtensionPrimitive,
   MoneyExtensionRegistry,
@@ -42,6 +44,7 @@ import type {
   MoneyTransaction,
   RawMoneyData,
 } from './money-types'
+import { format as formatDateFns, isValid, parseISO } from 'date-fns'
 import type { AstNode } from 'langium'
 import { createServicesForGrammar } from 'langium/grammar'
 
@@ -570,13 +573,17 @@ export const DEFAULT_CARD_DEFINITIONS: MoneyCardDefinition[] = [
     id: 'transaction-direction-mix',
     title: 'Transaction Direction Mix',
     kind: 'breakdown',
-    formula: 'Transactions.GroupBy(direction).PercentOfTotal()',
+    formula: 'Transactions.Rolling(6mo).GroupBy(direction).PercentOfTotal()',
     outputType: 'table',
     secondaryFormulas: {
-      incomeCount: 'Transactions.Where(direction = "income").Count()',
-      expenseCount: 'Transactions.Where(direction = "expense").Count()',
-      transferCount: 'Transactions.Where(direction = "transfer").Count()',
+      incomeCount:
+        'Transactions.Rolling(6mo).Where(direction = "income").Count()',
+      expenseCount:
+        'Transactions.Rolling(6mo).Where(direction = "expense").Count()',
+      transferCount:
+        'Transactions.Rolling(6mo).Where(direction = "transfer").Count()',
     },
+    timeWindow: '6M',
     format: 'number',
     description:
       'Breakdown of income, expense, and transfer rows in the imported data.',
@@ -585,13 +592,16 @@ export const DEFAULT_CARD_DEFINITIONS: MoneyCardDefinition[] = [
     id: 'provider-category-mix',
     title: 'Provider Category Mix',
     kind: 'breakdown',
-    formula: 'Transactions.GroupBy(providerCategoryPrimary).PercentOfTotal()',
+    formula:
+      'Transactions.Rolling(6mo).GroupBy(providerCategoryPrimary).PercentOfTotal()',
     outputType: 'table',
     secondaryFormulas: {
-      uncategorized: 'Transactions.Where(providerCategoryPrimary = "").Count()',
+      uncategorized:
+        'Transactions.Rolling(6mo).Where(providerCategoryPrimary = "").Count()',
       topDetailedCategories:
-        'Transactions.GroupBy(providerCategoryDetailed).PercentOfTotal()',
+        'Transactions.Rolling(6mo).GroupBy(providerCategoryDetailed).PercentOfTotal()',
     },
+    timeWindow: '6M',
     format: 'number',
     description:
       'Provider category coverage for reviewing imported transaction classification.',
@@ -632,11 +642,12 @@ export const DEFAULT_CARD_DEFINITIONS: MoneyCardDefinition[] = [
     id: 'transfer-reasons',
     title: 'Transfer Reasons',
     kind: 'breakdown',
-    formula: 'Transfers.GroupBy(transferReason).PercentOfTotal()',
+    formula: 'Transfers.Rolling(6mo).GroupBy(transferReason).PercentOfTotal()',
     secondaryFormulas: {
-      transferVolume: 'Transfers.Sum()',
-      transferCount: 'Transfers.Count()',
+      transferVolume: 'Transfers.Rolling(6mo).Sum()',
+      transferCount: 'Transfers.Rolling(6mo).Count()',
     },
+    timeWindow: '6M',
     format: 'number',
     outputType: 'table',
     description:
@@ -646,12 +657,13 @@ export const DEFAULT_CARD_DEFINITIONS: MoneyCardDefinition[] = [
     id: 'money-flow-volume',
     title: 'Money Flow Volume',
     kind: 'metric',
-    formula: 'MoneyFlows.Where(role != "fee").Sum()',
+    formula: 'MoneyFlows.Rolling(6mo).Where(role != "fee").Sum()',
     secondaryFormulas: {
-      flowCount: 'MoneyFlows.Where(role != "fee").Count()',
-      fees: 'MoneyFlows.Where(role = "fee").Sum()',
-      roles: 'MoneyFlows.GroupBy(role).PercentOfTotal()',
+      flowCount: 'MoneyFlows.Rolling(6mo).Where(role != "fee").Count()',
+      fees: 'MoneyFlows.Rolling(6mo).Where(role = "fee").Sum()',
+      roles: 'MoneyFlows.Rolling(6mo).GroupBy(role).PercentOfTotal()',
     },
+    timeWindow: '6M',
     format: 'currency',
     outputType: 'money',
     description:
@@ -661,11 +673,12 @@ export const DEFAULT_CARD_DEFINITIONS: MoneyCardDefinition[] = [
     id: 'money-flow-fees',
     title: 'Money Flow Fees',
     kind: 'metric',
-    formula: 'MoneyFlows.Where(role = "fee").Sum()',
+    formula: 'MoneyFlows.Rolling(6mo).Where(role = "fee").Sum()',
     secondaryFormulas: {
-      feeCount: 'MoneyFlows.Where(role = "fee").Count()',
-      flowVolume: 'MoneyFlows.Where(role != "fee").Sum()',
+      feeCount: 'MoneyFlows.Rolling(6mo).Where(role = "fee").Count()',
+      flowVolume: 'MoneyFlows.Rolling(6mo).Where(role != "fee").Sum()',
     },
+    timeWindow: '6M',
     format: 'currency',
     outputType: 'money',
     description:
@@ -985,23 +998,26 @@ export const DEFAULT_CARD_DEFINITIONS: MoneyCardDefinition[] = [
     id: 'income-sources',
     title: 'Income Sources',
     kind: 'status',
-    formula: 'Income.Count()',
+    formula: 'Income.Rolling(6mo).Count()',
     secondaryFormulas: {
       monthlyIncome: 'Income.Rolling(6mo).Monthly().PeriodAverage(6)',
-      incomeTrend: 'Income.Trend()',
+      incomeTrend: 'Income.Rolling(6mo).Trend()',
     },
+    timeWindow: '6M',
     format: 'number',
   },
   {
     id: 'joy-reviewed-spend',
     title: 'Joy-Reviewed Spend',
     kind: 'comparison',
-    formula: 'JoyReview.Where(rating = "negative").Sum()',
+    formula: 'JoyReview.Rolling(6mo).Where(rating = "negative").Sum()',
     secondaryFormulas: {
-      positiveSpend: 'JoyReview.Where(rating = "positive").Sum()',
-      unreviewedSpend: 'Expenses.Where(joy = "").Sum()',
-      discretionaryTop: 'JoyReview.Where(rating = "negative").Top(5)',
+      positiveSpend: 'JoyReview.Rolling(6mo).Where(rating = "positive").Sum()',
+      unreviewedSpend: 'Expenses.Rolling(6mo).Where(joy = "").Sum()',
+      discretionaryTop:
+        'JoyReview.Rolling(6mo).Where(rating = "negative").Top(5)',
     },
+    timeWindow: '6M',
     format: 'currency',
   },
   {
@@ -1112,12 +1128,13 @@ export const DEFAULT_CARD_DEFINITIONS: MoneyCardDefinition[] = [
     id: 'top-merchants',
     title: 'Top Merchants',
     kind: 'entity-list',
-    formula: 'Merchants.Top(5, expenses)',
+    formula: 'Merchants.Rolling(6mo).Top(5, expenses)',
     outputType: 'entity-list',
     secondaryFormulas: {
-      merchantCount: 'Merchants.Count()',
-      totalMerchantSpend: 'Merchants.Sum()',
+      merchantCount: 'Merchants.Rolling(6mo).Count()',
+      totalMerchantSpend: 'Merchants.Rolling(6mo).Sum()',
     },
+    timeWindow: '6M',
     format: 'currency',
     description:
       'Canonical merchant rollup using provider merchant/name plus merchantGroup overrides.',
@@ -2302,6 +2319,7 @@ export function evaluateCards(
         data.settings?.currency.reportingCurrency,
       ),
       referencedCollections: primaryCollections,
+      scope: deriveCardScope(card, ast, primaryOutputType, data),
       secondaryResults:
         Object.keys(secondaryResults).length > 0 ? secondaryResults : undefined,
       secondaryReferencedCollections:
@@ -2310,6 +2328,37 @@ export function evaluateCards(
           : undefined,
     }
   })
+}
+
+export function evaluateCardForPeriod(
+  data: MoneyFormulaData,
+  card: MoneyCardDefinition,
+  period: MoneyCardScopePeriod,
+): EvaluatedMoneyCard {
+  if (!CARD_SCOPE_PERIODS.has(period)) {
+    throw new Error(`Unsupported card period: ${period}`)
+  }
+  const collections = buildCollections(data)
+  const rewindowed: MoneyCardDefinition = {
+    ...card,
+    formula: rewindowFormula(card.formula, period, collections, data),
+    primaryFormula: card.primaryFormula
+      ? rewindowFormula(card.primaryFormula, period, collections, data)
+      : undefined,
+    secondaryFormulas: card.secondaryFormulas
+      ? Object.fromEntries(
+          Object.entries(card.secondaryFormulas).map(([key, formula]) => [
+            key,
+            rewindowFormula(formula, period, collections, data),
+          ]),
+        )
+      : undefined,
+    timeWindow: period,
+  }
+  const [evaluated] = evaluateCards(data, [rewindowed])
+  if (!evaluated)
+    throw new Error(`Card evaluation returned no result: ${card.id}`)
+  return evaluated
 }
 
 function evaluateFormulaAstValue(
@@ -2379,6 +2428,54 @@ const MONEY_SCALAR_COLLECTIONS = new Set([
   'taxcontributions',
   'sharedexpenses',
   'cardaccounts',
+])
+
+const CARD_SCOPE_PERIODS = new Set<MoneyCardScopePeriod>([
+  '1M',
+  '3M',
+  '6M',
+  'YTD',
+  '1Y',
+  'ALL',
+])
+
+const FLOW_COLLECTION_ENTITIES = new Set([
+  'transaction',
+  'recurring',
+  'merchant',
+  'person',
+])
+
+const OPEN_COLLECTION_IDS = new Set([
+  'ReviewActions',
+  'SharedExpenses',
+  'Warnings',
+  'Opportunities',
+])
+
+const FORECAST_METHODS = new Set([
+  'DueSoon',
+  'Forecast',
+  'Runway',
+  'FreedomAge',
+])
+const WINDOW_METHODS = new Set([
+  'ThisMonth',
+  'LastMonth',
+  'YTD',
+  'ThisYear',
+  'LastYear',
+  'Between',
+  'Rolling',
+])
+const PERIOD_WINDOW_METHODS = new Set([
+  'ThisMonth',
+  'LastMonth',
+  'YTD',
+  'ThisYear',
+  'LastYear',
+  'Between',
+  'Rolling',
 ])
 
 const NON_MONEY_AGGREGATE_METHODS = new Set([
@@ -3488,6 +3585,347 @@ export function referencedCollections(ast: MoneyFormulaAst): Set<string> {
     }
   })
   return collections
+}
+
+function deriveCardScope(
+  card: MoneyCardDefinition,
+  ast: MoneyFormulaAst,
+  outputType: FormulaOutputType,
+  data: MoneyFormulaData,
+): MoneyCardScope {
+  const aggregateCalls = aggregateCallsInExpression(ast.expression)
+  const firstWindow = firstAggregateWindow(aggregateCalls)
+  const firstForecast = firstForecastDescriptor(ast.expression)
+  if (firstForecast) {
+    return firstForecast
+  }
+
+  if (
+    outputType === 'series' ||
+    aggregateCalls.some((call) => call.methods.some((m) => m.name === 'Trend'))
+  ) {
+    const windowScope = firstWindow
+      ? scopeForWindowMethod(firstWindow)
+      : card.timeWindow
+        ? scopeForPeriod(card.timeWindow)
+        : undefined
+    return {
+      kind: 'trend',
+      label: windowScope?.label ?? 'Trend',
+      period: windowScope?.period,
+      rangeable: true,
+      asOf: asOfDate(data),
+    }
+  }
+
+  if (aggregateCalls.some((call) => OPEN_COLLECTION_IDS.has(call.collection))) {
+    return { kind: 'open', label: 'Outstanding', rangeable: false }
+  }
+
+  const rangeable = aggregateCalls.some((call) =>
+    isRangeableAggregateCall(call, data),
+  )
+  if (rangeable) {
+    if (firstWindow) return scopeForWindowMethod(firstWindow)
+    if (card.timeWindow) return scopeForPeriod(card.timeWindow)
+    return {
+      kind: 'window',
+      label: 'All time',
+      period: 'ALL',
+      rangeable: true,
+    }
+  }
+
+  return {
+    kind: 'point',
+    label: asOfLabel(data),
+    rangeable: false,
+    asOf: asOfDate(data),
+  }
+}
+
+function rewindowFormula(
+  formula: string,
+  period: MoneyCardScopePeriod,
+  collections: CollectionMetric[],
+  data: MoneyFormulaData,
+): string {
+  const ast = parseFormula(formula, collections)
+  return serializeExpression(rewindowExpression(ast.expression, period, data))
+}
+
+function rewindowExpression(
+  expression: MoneyExpression,
+  period: MoneyCardScopePeriod,
+  data: MoneyFormulaData,
+): MoneyExpression {
+  if (isAggregateCall(expression))
+    return rewindowAggregateCall(expression, period, data)
+  if (isFunctionCall(expression)) {
+    return {
+      ...expression,
+      args: expression.args.map((arg) => rewindowExpression(arg, period, data)),
+    }
+  }
+  if (isUnaryExpression(expression)) {
+    return {
+      ...expression,
+      value: rewindowExpression(expression.value, period, data),
+    }
+  }
+  if (isBinaryExpression(expression)) {
+    return {
+      ...expression,
+      left: rewindowExpression(expression.left, period, data),
+      right: rewindowExpression(expression.right, period, data),
+    }
+  }
+  return expression
+}
+
+function rewindowAggregateCall(
+  expression: MoneyAggregateCall,
+  period: MoneyCardScopePeriod,
+  data: MoneyFormulaData,
+): MoneyAggregateCall {
+  const methods = expression.methods.map((method) => ({
+    ...method,
+    args: method.args.map((arg) => rewindowExpression(arg, period, data)),
+  }))
+
+  if (!isRangeableAggregateCall(expression, data)) {
+    return { ...expression, methods }
+  }
+
+  const stripped = methods.filter(
+    (method) => !PERIOD_WINDOW_METHODS.has(method.name),
+  )
+  if (period === 'ALL') return { ...expression, methods: stripped }
+
+  const windowMethod = methodForPeriod(period)
+  const insertAt = firstWindowInsertIndex(stripped)
+  return {
+    ...expression,
+    methods: [
+      ...stripped.slice(0, insertAt),
+      windowMethod,
+      ...stripped.slice(insertAt),
+    ],
+  }
+}
+
+function firstWindowInsertIndex(methods: MoneyMethodCall[]): number {
+  const firstNonFilter = methods.findIndex((method) => method.name !== 'Where')
+  return firstNonFilter < 0 ? methods.length : firstNonFilter
+}
+
+function methodForPeriod(period: MoneyCardScopePeriod): MoneyMethodCall {
+  if (period === '1M') return { name: 'ThisMonth', args: [] }
+  if (period === 'YTD') return { name: 'YTD', args: [] }
+  if (period === '1Y') {
+    return {
+      name: 'Rolling',
+      args: [{ value: '12mo' } as MoneyDurationLiteral],
+    }
+  }
+  if (period === '3M') {
+    return {
+      name: 'Rolling',
+      args: [{ value: '3mo' } as MoneyDurationLiteral],
+    }
+  }
+  return { name: 'Rolling', args: [{ value: '6mo' } as MoneyDurationLiteral] }
+}
+
+function serializeExpression(expression: MoneyExpression): string {
+  if (isAggregateCall(expression)) {
+    return `${expression.collection}${expression.methods.map(serializeMethod).join('')}`
+  }
+  if (isFunctionCall(expression)) {
+    return `${expression.name}(${expression.args.map(serializeExpression).join(', ')})`
+  }
+  if (isUnaryExpression(expression)) {
+    return `${expression.operator} ${serializeChildExpression(expression.value)}`
+  }
+  if (isBinaryExpression(expression)) {
+    return `${serializeChildExpression(expression.left)} ${expression.operator} ${serializeChildExpression(expression.right)}`
+  }
+  if (isStringLiteral(expression)) return JSON.stringify(expression.value)
+  if (isBooleanLiteral(expression)) return String(expression.value)
+  if (isDateLiteral(expression)) return expression.value
+  if (isDurationLiteral(expression)) return expression.value
+  if (isFieldReference(expression)) return expression.name
+  return String(expression.value)
+}
+
+function serializeChildExpression(expression: MoneyExpression): string {
+  return isBinaryExpression(expression)
+    ? `(${serializeExpression(expression)})`
+    : serializeExpression(expression)
+}
+
+function serializeMethod(method: MoneyMethodCall): string {
+  return `.${method.name}(${method.args.map(serializeExpression).join(', ')})`
+}
+
+function aggregateCallsInExpression(
+  expression: MoneyExpression,
+): MoneyAggregateCall[] {
+  const calls: MoneyAggregateCall[] = []
+  visitExpression(expression, (node) => {
+    if (isAggregateCall(node)) calls.push(node)
+  })
+  return calls
+}
+
+function firstAggregateWindow(
+  calls: MoneyAggregateCall[],
+): MoneyMethodCall | undefined {
+  for (const call of calls) {
+    const method = call.methods.find((candidate) =>
+      WINDOW_METHODS.has(candidate.name),
+    )
+    if (method) return method
+  }
+  return undefined
+}
+
+function firstForecastDescriptor(
+  expression: MoneyExpression,
+): MoneyCardScope | undefined {
+  let scope: MoneyCardScope | undefined
+  visitExpression(expression, (node) => {
+    if (scope) return
+    if (isFunctionCall(node) && FORECAST_METHODS.has(node.name)) {
+      scope = { kind: 'forecast', label: 'Projection', rangeable: false }
+    }
+    if (isAggregateCall(node)) {
+      const dueSoon = node.methods.find((method) => method.name === 'DueSoon')
+      if (dueSoon) {
+        const label = dueSoon.args[0]
+          ? durationScopeLabel(dueSoon.args[0])
+          : 'Next 30 days'
+        scope = { kind: 'forecast', label, rangeable: false }
+      }
+    }
+  })
+  return scope
+}
+
+function scopeForWindowMethod(method: MoneyMethodCall): MoneyCardScope {
+  if (method.name === 'ThisMonth') return scopeForPeriod('1M')
+  if (method.name === 'YTD') return scopeForPeriod('YTD')
+  if (method.name === 'ThisYear') return scopeForPeriod('1Y')
+  if (method.name === 'Rolling') {
+    const duration = method.args[0]
+    if (duration && isDurationLiteral(duration)) {
+      const period = periodForDuration(duration.value)
+      return {
+        kind: 'window',
+        label: durationWindowLabel(duration.value),
+        period,
+        rangeable: true,
+      }
+    }
+  }
+  if (method.name === 'LastMonth') {
+    return { kind: 'window', label: 'Last month', rangeable: true }
+  }
+  if (method.name === 'LastYear') {
+    return { kind: 'window', label: 'Last year', rangeable: true }
+  }
+  if (method.name === 'Between') {
+    return { kind: 'window', label: 'Custom range', rangeable: true }
+  }
+  return { kind: 'window', label: 'All time', period: 'ALL', rangeable: true }
+}
+
+function scopeForPeriod(period: MoneyCardScopePeriod): MoneyCardScope {
+  if (period === '1M')
+    return { kind: 'window', label: 'This month', period, rangeable: true }
+  if (period === '3M')
+    return { kind: 'window', label: 'Last 3 months', period, rangeable: true }
+  if (period === '6M')
+    return { kind: 'window', label: 'Last 6 months', period, rangeable: true }
+  if (period === 'YTD')
+    return { kind: 'window', label: 'Year to date', period, rangeable: true }
+  if (period === '1Y')
+    return { kind: 'window', label: 'Last 12 months', period, rangeable: true }
+  return { kind: 'window', label: 'All time', period, rangeable: true }
+}
+
+function durationScopeLabel(expression: MoneyExpression): string {
+  return isDurationLiteral(expression)
+    ? durationWindowLabel(expression.value).replace(/^Last /, 'Next ')
+    : 'Next period'
+}
+
+function durationWindowLabel(value: string): string {
+  const parsed =
+    /^(\d+(?:\.\d+)?)(d|day|days|w|week|weeks|mo|month|months|y|year|years)$/.exec(
+      value,
+    )
+  if (!parsed) return `Last ${value}`
+  const amount = Number(parsed[1])
+  const unit = parsed[2]
+  if (unit.startsWith('d'))
+    return amount === 1 ? 'Last 1 day' : `Last ${amount} days`
+  if (unit.startsWith('w'))
+    return amount === 1 ? 'Last 1 week' : `Last ${amount} weeks`
+  if (unit === 'mo' || unit.startsWith('month')) {
+    return amount === 1 ? 'This month' : `Last ${amount} months`
+  }
+  return amount === 1 ? 'Last 12 months' : `Last ${amount} years`
+}
+
+function periodForDuration(value: string): MoneyCardScopePeriod | undefined {
+  const normalized = value.toLowerCase()
+  if (/^1(month|months|mo)$/.test(normalized)) return '1M'
+  if (/^3(month|months|mo)$/.test(normalized)) return '3M'
+  if (/^6(month|months|mo)$/.test(normalized)) return '6M'
+  if (
+    /^12(month|months|mo)$/.test(normalized) ||
+    /^1(y|year|years)$/.test(normalized)
+  )
+    return '1Y'
+  if (/^3[01](d|day|days)$/.test(normalized)) return '1M'
+  return undefined
+}
+
+function isRangeableAggregateCall(
+  call: MoneyAggregateCall,
+  data: MoneyFormulaData,
+): boolean {
+  if (call.methods.some((method) => method.name === 'DueSoon')) return false
+  const entity = collectionEntity(call.collection, data)
+  return Boolean(
+    entity &&
+      FLOW_COLLECTION_ENTITIES.has(entity) &&
+      !OPEN_COLLECTION_IDS.has(call.collection),
+  )
+}
+
+function collectionEntity(
+  collectionId: string,
+  data: MoneyFormulaData,
+): string | undefined {
+  const definition = DEFAULT_COLLECTION_DEFINITIONS.find(
+    (collection) => collection.id === collectionId,
+  )
+  if (definition) return definition.entity
+  return extensionCollectionSpecs(data.extensionRegistry).find(
+    (collection) => collection.id === collectionId,
+  )?.entity
+}
+
+function asOfDate(data: MoneyFormulaData): string | undefined {
+  const date = dataAnchorDate(data)
+  return date ? isoDate(date) : undefined
+}
+
+function asOfLabel(data: MoneyFormulaData): string {
+  const date = asOfDate(data)
+  return date ? `As of ${date}` : 'As of latest data'
 }
 
 export function referencedExtensionRequirements(
@@ -7330,6 +7768,12 @@ function titleFromField(field: string): string {
     .replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 
+function formatFormulaDate(value: string | number): string {
+  const parsed = typeof value === 'string' ? parseISO(value) : new Date(value)
+  const date = isValid(parsed) ? parsed : new Date(value)
+  return isValid(date) ? formatDateFns(date, 'M/d/yyyy') : String(value)
+}
+
 export function formatValue(
   value: FormulaResultValue,
   format: MoneyCardDefinition['format'],
@@ -7338,7 +7782,7 @@ export function formatValue(
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
   if (typeof value === 'string') return value
   if (isFormulaDateValue(value)) {
-    return new Date(`${value.isoDate}T00:00:00Z`).toLocaleDateString('en-US')
+    return formatFormulaDate(value.isoDate)
   }
   if (isFormulaDurationValue(value)) {
     return formatDuration(value)
@@ -7372,7 +7816,7 @@ export function formatValue(
     }).format(value)
   }
   if (format === 'date') {
-    return new Date(value).toLocaleDateString('en-US')
+    return formatFormulaDate(value)
   }
   return new Intl.NumberFormat('en-US').format(value)
 }

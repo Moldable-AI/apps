@@ -1,6 +1,8 @@
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { cn } from '@moldable-ai/ui'
 import { formatDate, formatScalar } from '../../lib/format'
+import { FOCUS_RING } from '../../lib/styles'
 import type { EntityListEntity, MoneyValueFormat } from '../../lib/types'
 import { CardShell } from '../CardShell'
 import { MerchantChip } from '../MerchantChip'
@@ -57,7 +59,7 @@ export function EntityListCard({
       ) : (
         <ul className="divide-border/50 -mx-1 divide-y">
           {shown.map((e) => (
-            <li key={e.id} className="flex items-center gap-3 px-1 py-2.5">
+            <li key={e.id} className="flex items-center gap-3 px-1 py-2">
               <MerchantChip
                 name={e.label}
                 size={34}
@@ -86,7 +88,10 @@ export function EntityListCard({
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
-          className="text-muted-foreground hover:text-foreground mt-2 inline-flex items-center gap-0.5 self-start text-xs font-medium"
+          className={cn(
+            'text-muted-foreground hover:text-foreground mt-2 inline-flex items-center gap-0.5 self-start rounded text-xs font-medium transition-colors',
+            FOCUS_RING,
+          )}
         >
           {expanded ? 'Show less' : `View all ${entities.length}`}
           <ChevronRight

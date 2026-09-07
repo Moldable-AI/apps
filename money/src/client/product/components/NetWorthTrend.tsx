@@ -1,8 +1,12 @@
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { cn } from '@moldable-ai/ui'
-import { formatMoney } from '../../ui-kit/lib/format'
-import { type BalanceSnapshot, useBalanceSnapshots } from '../data/accounts'
+import { formatMoney, formatMonthYear } from '../../ui-kit/lib/format'
+import { FOCUS_RING } from '../../ui-kit/lib/styles'
+import {
+  type BalanceSnapshot,
+  useBalanceSnapshots,
+} from '../data-access/accounts'
 
 type Metric = { kind: string; label: string }
 
@@ -73,6 +77,7 @@ export function NetWorthTrend({ enabled = true }: { enabled?: boolean }) {
               aria-pressed={metric === m.kind}
               className={cn(
                 'rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors',
+                FOCUS_RING,
                 metric === m.kind
                   ? 'bg-muted text-foreground'
                   : 'text-muted-foreground hover:text-foreground',
@@ -137,7 +142,7 @@ function Sparkline({ points }: { points: BalanceSnapshot[] }) {
           ) : (
             <TrendingDown className="size-3.5" />
           )}
-          <span className="uk-nums tabular-nums">
+          <span className="uk-nums">
             {up ? '+' : '−'}
             {formatMoney(Math.abs(delta))}
           </span>
@@ -149,7 +154,7 @@ function Sparkline({ points }: { points: BalanceSnapshot[] }) {
           ) : null}
         </div>
         <span className="text-muted-foreground text-[11px]">
-          since {fmtDate(points[0].date)}
+          since {formatMonthYear(points[0].date)}
         </span>
       </div>
       <svg
@@ -170,10 +175,4 @@ function Sparkline({ points }: { points: BalanceSnapshot[] }) {
       </svg>
     </>
   )
-}
-
-function fmtDate(iso: string): string {
-  const d = new Date(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
 }

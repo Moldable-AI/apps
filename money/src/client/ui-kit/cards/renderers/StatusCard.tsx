@@ -78,7 +78,8 @@ export function StatusCard({
           <RingGauge
             value={Math.min(1, Math.abs(pct))}
             color={tone}
-            size={116}
+            size={152}
+            ariaLabel={`${formatPercent(pct)} ${negative ? 'deficit' : 'saved'}`}
             center={
               <>
                 <div
@@ -103,7 +104,12 @@ export function StatusCard({
       icon={iconForCard(card)}
     >
       {secs.length ? (
-        <div className="grid grid-cols-3 gap-3 py-1">
+        <div
+          className="grid gap-3 py-1"
+          style={{
+            gridTemplateColumns: `repeat(${Math.min(secs.length, 3)}, minmax(0, 1fr))`,
+          }}
+        >
           {secs.slice(0, 3).map((s, i) => (
             <div key={s.key} className="flex flex-col gap-1.5">
               <StatusDot tone={toneForKey(s.key, i)} size={9} />

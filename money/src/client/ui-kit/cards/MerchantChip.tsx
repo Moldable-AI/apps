@@ -1,4 +1,4 @@
-import { cn } from '@moldable-ai/ui'
+import { Avatar, AvatarFallback, AvatarImage, cn } from '@moldable-ai/ui'
 import { categoryColor } from '../lib/colors'
 
 /** Deterministic name → chart-hue index so a merchant is always one color. */
@@ -20,55 +20,63 @@ interface MerchantChipProps {
   logoUrl?: string
   /** Explicit brand color; otherwise a deterministic hue from the name. */
   color?: string
+  /**
+   * Category emoji to show instead of the monogram (falls back to the monogram
+   * when omitted).
+   */
+  emoji?: string
+  /**
+   * Use a neutral muted background instead of the per-merchant hue. Preferred in
+   * dense lists (e.g. the transactions feed) where per-row colors add noise.
+   */
+  muted?: boolean
   size?: number
   className?: string
 }
 
 /**
- * A 36px rounded-SQUARE brand/app identity chip (squares read as brand, circles
- * read as people). Logo when available, else a monogram on a tinted hue.
+ * A circular merchant/app identity chip built on the ui `Avatar`. Shows the
+ * brand logo when available, else a category emoji (when given) or a monogram.
+ * Background is a deterministic per-merchant hue, or a neutral muted fill when
+ * `muted` is set.
  */
 export function MerchantChip({
   name,
   logoUrl,
   color,
+  emoji,
+  muted = false,
   size = 36,
   className,
 }: MerchantChipProps) {
   const hue = color ?? hashHue(name)
-  const radius = Math.round(size * 0.26)
 
   return (
-    <span
-      className={cn(
-        'relative inline-flex shrink-0 items-center justify-center overflow-hidden',
-        className,
-      )}
-      style={{
-        width: size,
-        height: size,
-        borderRadius: radius,
-        backgroundColor: logoUrl
-          ? 'var(--muted)'
-          : `color-mix(in oklch, ${hue} 18%, transparent)`,
-      }}
+    <Avatar
+      className={cn('shrink-0', className)}
+      style={{ width: size, height: size }}
       aria-hidden
     >
       {logoUrl ? (
-        <img
-          src={logoUrl}
-          alt=""
-          className="size-full object-cover"
-          loading="lazy"
-        />
-      ) : (
-        <span
-          className="font-semibold"
-          style={{ color: hue, fontSize: Math.round(size * 0.42) }}
-        >
-          {monogram(name)}
-        </span>
-      )}
-    </span>
+        <AvatarImage src={logoUrl} alt="" className="object-cover" />
+      ) : null}
+      <AvatarFallback
+        // When muted, fall through to AvatarFallback's default `bg-muted
+        // text-muted-foreground`; otherwise tint by the merchant hue.
+        className="font-semibold"
+        style={{
+          ...(muted
+            ? {}
+            : {
+                backgroundColor: `color-mix(in oklch, ${hue} 18%, transparent)`,
+                color: hue,
+              }),
+          fontSize: Math.round(size * (emoji ? 0.52 : 0.42)),
+          lineHeight: 1,
+        }}
+      >
+        {emoji || monogram(name)}
+      </AvatarFallback>
+    </Avatar>
   )
 }

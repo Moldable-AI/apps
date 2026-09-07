@@ -2,7 +2,7 @@ import { durationParts, formatScalar, isDurationValue } from '../../lib/format'
 import { CardShell } from '../CardShell'
 import { DeltaBadge } from '../DeltaBadge'
 import { MerchantChip } from '../MerchantChip'
-import { HeroValue, MicroLabel, ValuePill } from '../atoms'
+import { HeroValue, MicroLabel, SecondaryStat, ValuePill } from '../atoms'
 import {
   firstEntityList,
   humanizeKey,
@@ -112,17 +112,13 @@ export function ForecastCard({
 
   // ---- projected amount (obligations, spending impact) ----
   const hero = scalarOrNull(card.value) ?? 0
-  const surprises = (firstEntityList(card) ?? []).slice(0, 3)
+  const surprises = (firstEntityList(card) ?? []).slice(0, 4)
   const secs = scalarSecondaries(card).slice(0, 2)
   return (
     <CardShell {...shell}>
       <div className="flex flex-col gap-1.5">
         <HeroValue value={hero} format={card.format} size="card" countUp />
-        {card.description ? (
-          <span className="text-muted-foreground text-sm">
-            {card.description}
-          </span>
-        ) : delta ? (
+        {delta ? (
           <DeltaBadge
             value={delta.value}
             format={delta.format ?? card.format}
@@ -153,14 +149,11 @@ export function ForecastCard({
       ) : secs.length ? (
         <div className="border-border/50 mt-3.5 flex flex-wrap gap-x-6 gap-y-2 border-t pt-3">
           {secs.map((s) => (
-            <div key={s.key} className="flex flex-col gap-0.5">
-              <span className="text-muted-foreground/80 text-[11px] font-medium uppercase tracking-wide">
-                {humanizeKey(s.key)}
-              </span>
-              <span className="uk-nums text-sm font-medium">
-                {formatScalar(s.value, 'currency')}
-              </span>
-            </div>
+            <SecondaryStat
+              key={s.key}
+              label={humanizeKey(s.key)}
+              value={formatScalar(s.value, 'currency')}
+            />
           ))}
         </div>
       ) : null}

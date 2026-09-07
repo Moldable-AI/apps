@@ -20,7 +20,7 @@ import {
   openExternalUrl,
   useConnect,
   usePlaidReadiness,
-} from '../data/accounts'
+} from '../data-access/accounts'
 
 const PLAID_KEYS_URL = 'https://dashboard.plaid.com/developers/keys'
 

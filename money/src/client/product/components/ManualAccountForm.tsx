@@ -23,7 +23,7 @@ import {
   useAddManualAccount,
   useDeleteManualAccount,
   useUpdateManualAccount,
-} from '../data/accounts'
+} from '../data-access/accounts'
 
 type Kind = 'asset' | 'liability'
 

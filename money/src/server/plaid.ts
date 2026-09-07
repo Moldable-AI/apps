@@ -10,6 +10,7 @@ import type {
   MoneyAccount,
   MoneyConnection,
   MoneyDebt,
+  MoneyExtensionValue,
   MoneyHolding,
   MoneyTransaction,
 } from './money-types'
@@ -31,6 +32,9 @@ const PLAID_ACCOUNTS_SYNC_CAPABILITY =
   process.env.PLAID_ACCOUNTS_SYNC_CAPABILITY ?? 'plaid/accounts-sync'
 const PLAID_TRANSACTIONS_SYNC_CAPABILITY =
   process.env.PLAID_TRANSACTIONS_SYNC_CAPABILITY ?? 'plaid/transactions-sync'
+const PLAID_RECURRING_TRANSACTIONS_CAPABILITY =
+  process.env.PLAID_RECURRING_TRANSACTIONS_CAPABILITY ??
+  'plaid/transactions-recurring'
 const PLAID_ITEM_REMOVE_CAPABILITY =
   process.env.PLAID_ITEM_REMOVE_CAPABILITY ?? 'plaid/item-remove'
 const PLAID_LIABILITIES_SYNC_CAPABILITY =
@@ -182,6 +186,43 @@ interface PlaidTransactionsResult {
   syncBatches?: number
 }
 
+interface PlaidRecurringAmount {
+  amount?: number | null
+  iso_currency_code?: string | null
+  unofficial_currency_code?: string | null
+}
+
+interface PlaidRecurringCategory {
+  primary?: string | null
+  detailed?: string | null
+  confidence_level?: string | null
+}
+
+interface PlaidRecurringStream {
+  account_id?: string | null
+  stream_id?: string | null
+  merchant_name?: string | null
+  description?: string | null
+  frequency?: string | null
+  is_active?: boolean | null
+  status?: string | null
+  first_date?: string | null
+  last_date?: string | null
+  predicted_next_date?: string | null
+  last_amount?: PlaidRecurringAmount | null
+  average_amount?: PlaidRecurringAmount | null
+  personal_finance_category?: PlaidRecurringCategory | null
+  transaction_ids?: string[] | null
+}
+
+export interface PlaidRecurringTransactionsResult {
+  inflow_streams?: PlaidRecurringStream[]
+  outflow_streams?: PlaidRecurringStream[]
+  updated_datetime?: string
+  request_id?: string
+  personal_finance_category_version?: string
+}
+
 interface PlaidCreditLiability {
   account_id: string
   aprs?: Array<{ apr_percentage?: number | null }> | null
@@ -258,6 +299,8 @@ export interface PlaidSyncResult {
   raw: {
     accounts: PlaidAccountsResult
     transactions: PlaidTransactionsResult
+    recurring?: PlaidRecurringTransactionsResult
+    recurringError?: string
     liabilities?: PlaidLiabilitiesResult
     investments?: PlaidInvestmentsResult
   }
@@ -423,6 +466,7 @@ async function describeCapability(capability: string): Promise<{
     capability === PLAID_COMPLETE_LINK_CAPABILITY ||
     capability === PLAID_ACCOUNTS_SYNC_CAPABILITY ||
     capability === PLAID_TRANSACTIONS_SYNC_CAPABILITY ||
+    capability === PLAID_RECURRING_TRANSACTIONS_CAPABILITY ||
     capability === PLAID_ITEM_REMOVE_CAPABILITY ||
     capability === PLAID_LIABILITIES_SYNC_CAPABILITY ||
     capability === PLAID_INVESTMENTS_SYNC_CAPABILITY
@@ -478,6 +522,9 @@ plaidRoutes.get('/api/plaid/status', async (c) => {
   const transactionsSyncCapability = await describeCapability(
     PLAID_TRANSACTIONS_SYNC_CAPABILITY,
   )
+  const recurringTransactionsCapability = await describeCapability(
+    PLAID_RECURRING_TRANSACTIONS_CAPABILITY,
+  )
   const liabilitiesSyncCapability = await describeCapability(
     PLAID_LIABILITIES_SYNC_CAPABILITY,
   )
@@ -505,6 +552,10 @@ plaidRoutes.get('/api/plaid/status', async (c) => {
       transactionsSync: {
         id: PLAID_TRANSACTIONS_SYNC_CAPABILITY,
         ...transactionsSyncCapability,
+      },
+      recurringTransactions: {
+        id: PLAID_RECURRING_TRANSACTIONS_CAPABILITY,
+        ...recurringTransactionsCapability,
       },
       itemRemove: {
         id: PLAID_ITEM_REMOVE_CAPABILITY,
@@ -870,6 +921,19 @@ export function isPlaidAivaultSystemError(error: unknown): boolean {
   )
 }
 
+/**
+ * Whether Plaid's response is recoverable by opening Link in update mode for the
+ * existing Item. Keep this deliberately limited to provider conditions that
+ * require the person to revisit their bank session or account selection; normal
+ * transport/API failures should remain retryable sync errors.
+ */
+export function isPlaidReconnectRequired(error: unknown): boolean {
+  const message = safePlaidErrorMessage(error)
+  return /\b(?:NO_ACCOUNTS|ITEM_LOGIN_REQUIRED|ITEM_LOCKED|ITEM_NOT_FOUND)\b/i.test(
+    message,
+  )
+}
+
 export function plaidSyncErrorMessage(error: unknown): string {
   const message = safePlaidErrorMessage(error)
   if (!isPlaidAivaultSystemError(message)) return message
@@ -1099,6 +1163,10 @@ export async function syncPlaidConnection(
     workspaceId,
     cursor,
   )
+  const recurringSync = await syncPlaidRecurringTransactions(
+    connection,
+    workspaceId,
+  )
   const transactions = [
     ...(transactionsResult.added ?? []),
     ...(transactionsResult.modified ?? []),
@@ -1148,6 +1216,8 @@ export async function syncPlaidConnection(
     raw: {
       accounts: accountsResult,
       transactions: transactionsResult,
+      recurring: recurringSync.result,
+      recurringError: recurringSync.error,
       liabilities: liabilitiesResult,
       investments: investmentsResult,
     },
@@ -1157,6 +1227,29 @@ export async function syncPlaidConnection(
     nextCursor:
       transactionsResult.next_cursor ?? transactionsResult.nextCursor ?? cursor,
     hasMore: transactionsResult.has_more ?? transactionsResult.hasMore ?? false,
+  }
+}
+
+async function syncPlaidRecurringTransactions(
+  connection: MoneyConnection,
+  workspaceId: string,
+): Promise<{ result?: PlaidRecurringTransactionsResult; error?: string }> {
+  try {
+    const response = await invokePlaidCapability(
+      PLAID_RECURRING_TRANSACTIONS_CAPABILITY,
+      '/transactions/recurring/get',
+      {
+        credentialRef: connection.credentialRef,
+        options: { include_personal_finance_category: true },
+      },
+      workspaceId,
+      60_000,
+    )
+    return {
+      result: capabilityResult<PlaidRecurringTransactionsResult>(response),
+    }
+  } catch (error) {
+    return { error: safePlaidErrorMessage(error) }
   }
 }
 
@@ -1538,6 +1631,208 @@ function mapPlaidHoldings(
       asOf: new Date().toISOString(),
     }
   })
+}
+
+const PLAID_RECURRING_OBLIGATION_PATTERN =
+  /\b(mortgage|rent|loan|insurance|utility|utilities|electric|electricity|gas|water|sewer|internet|phone|cell|mobile|tuition|medical|health|doctor|dental|tax|childcare|daycare|hoa)\b/i
+const PLAID_RECURRING_INACTIVE_STATUS_PATTERN =
+  /\b(inactive|expired|ended|cancelled|canceled)\b/i
+
+export function derivePlaidRecurringTransactionExtensions(
+  recurring: PlaidRecurringTransactionsResult | undefined,
+  transactions: MoneyTransaction[],
+  itemId: string,
+): MoneyExtensionValue[] {
+  if (!recurring) return []
+
+  const transactionsById = new Map(
+    transactions
+      .filter(
+        (transaction) =>
+          transaction.itemId === itemId &&
+          transaction.isExpense &&
+          !transaction.pending,
+      )
+      .map((transaction) => [transaction.id, transaction]),
+  )
+  const now = new Date().toISOString()
+
+  return (recurring.outflow_streams ?? [])
+    .filter(isActivePlaidRecurringStream)
+    .flatMap((stream) => {
+      const transactionIds = (stream.transaction_ids ?? []).filter((id) =>
+        transactionsById.has(id),
+      )
+      if (transactionIds.length === 0) return []
+
+      const cadence = plaidRecurringCadence(stream.frequency)
+      const intervalDays = plaidRecurringIntervalDays(cadence)
+      const averageAmount = plaidRecurringAmount(stream.average_amount)
+      const lastAmount = plaidRecurringAmount(stream.last_amount)
+      const monthlyAmount = plaidRecurringMonthlyAmount(
+        averageAmount ?? lastAmount,
+        cadence,
+      )
+      const firstDate =
+        stream.first_date ??
+        earliestDate(transactionIds.map((id) => transactionsById.get(id)?.date))
+      const lastDate =
+        stream.last_date ??
+        latestDate(transactionIds.map((id) => transactionsById.get(id)?.date))
+      const nextDueDate =
+        stream.predicted_next_date ??
+        (lastDate ? addDaysIsoDate(lastDate, intervalDays) : undefined)
+      const amountVariancePercent =
+        averageAmount && lastAmount
+          ? Math.abs(lastAmount - averageAmount) / Math.abs(averageAmount)
+          : undefined
+      const namespace = plaidRecurringNamespace(stream)
+      const confidence = plaidRecurringConfidence(stream)
+
+      return transactionIds.map((transactionId) => ({
+        entity: 'transaction' as const,
+        entityId: transactionId,
+        namespace,
+        source: 'provider' as const,
+        confidence,
+        updatedAt: now,
+        values: {
+          active: true,
+          key: plaidRecurringKey(stream),
+          name: plaidRecurringName(stream, transactionsById.get(transactionId)),
+          cadence,
+          monthlyAmount,
+          intervalDays,
+          lastDate:
+            lastDate ?? transactionsById.get(transactionId)?.date ?? null,
+          nextDueDate: nextDueDate ?? null,
+          need: namespace === 'recurringObligation' ? 'required' : 'useful',
+          status: 'active',
+          confidence,
+          observedCount: transactionIds.length,
+          firstDate:
+            firstDate ?? transactionsById.get(transactionId)?.date ?? null,
+          amountVariancePercent: amountVariancePercent ?? 0,
+        },
+      }))
+    })
+}
+
+function isActivePlaidRecurringStream(stream: PlaidRecurringStream): boolean {
+  if (stream.is_active === false) return false
+  if (
+    stream.status &&
+    PLAID_RECURRING_INACTIVE_STATUS_PATTERN.test(stream.status)
+  ) {
+    return false
+  }
+  return true
+}
+
+function plaidRecurringNamespace(
+  stream: PlaidRecurringStream,
+): 'subscription' | 'recurringObligation' {
+  const category = stream.personal_finance_category
+  const categoryText = `${category?.primary ?? ''} ${category?.detailed ?? ''}`
+  const merchantText = `${stream.merchant_name ?? ''} ${stream.description ?? ''}`
+  if (
+    PLAID_RECURRING_OBLIGATION_PATTERN.test(categoryText) ||
+    PLAID_RECURRING_OBLIGATION_PATTERN.test(merchantText)
+  ) {
+    return 'recurringObligation'
+  }
+  return 'subscription'
+}
+
+function plaidRecurringCadence(
+  frequency: string | null | undefined,
+): 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'irregular' {
+  const normalized = frequency?.toLowerCase().replace(/[^a-z]/g, '') ?? ''
+  if (normalized === 'weekly') return 'weekly'
+  if (normalized === 'monthly') return 'monthly'
+  if (normalized === 'quarterly') return 'quarterly'
+  if (normalized === 'annually' || normalized === 'yearly') return 'yearly'
+  return 'irregular'
+}
+
+function plaidRecurringIntervalDays(
+  cadence: 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'irregular',
+): number {
+  if (cadence === 'weekly') return 7
+  if (cadence === 'quarterly') return 91
+  if (cadence === 'yearly') return 365
+  return 30
+}
+
+function plaidRecurringMonthlyAmount(
+  amount: number | undefined,
+  cadence: 'weekly' | 'monthly' | 'quarterly' | 'yearly' | 'irregular',
+): number {
+  if (!amount) return 0
+  if (cadence === 'weekly') return Math.round((amount * 52 * 100) / 12) / 100
+  if (cadence === 'quarterly') return Math.round((amount * 100) / 3) / 100
+  if (cadence === 'yearly') return Math.round((amount * 100) / 12) / 100
+  return amount
+}
+
+function plaidRecurringAmount(
+  amount: PlaidRecurringAmount | null | undefined,
+): number | undefined {
+  const value = amount?.amount
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined
+  return Math.abs(value)
+}
+
+function plaidRecurringConfidence(stream: PlaidRecurringStream): number {
+  const confidence = stream.personal_finance_category?.confidence_level
+  if (confidence === 'VERY_HIGH') return 0.95
+  if (confidence === 'HIGH') return 0.9
+  if (confidence === 'MEDIUM') return 0.82
+  if (confidence === 'LOW') return 0.7
+  return 0.88
+}
+
+function plaidRecurringKey(stream: PlaidRecurringStream): string {
+  if (stream.stream_id) return `plaid-${stream.stream_id}`
+  return `plaid-${slugPart(stream.merchant_name ?? stream.description ?? 'stream')}`
+}
+
+function plaidRecurringName(
+  stream: PlaidRecurringStream,
+  transaction: MoneyTransaction | undefined,
+): string {
+  return (
+    stream.merchant_name?.trim() ||
+    stream.description?.trim() ||
+    transaction?.merchantName ||
+    transaction?.name ||
+    'Recurring charge'
+  )
+}
+
+function earliestDate(values: Array<string | undefined>): string | undefined {
+  return values.filter(Boolean).sort()[0]
+}
+
+function latestDate(values: Array<string | undefined>): string | undefined {
+  return values.filter(Boolean).sort().at(-1)
+}
+
+function addDaysIsoDate(date: string, days: number): string | undefined {
+  const millis = Date.parse(`${date.slice(0, 10)}T00:00:00Z`)
+  if (!Number.isFinite(millis)) return undefined
+  return new Date(millis + days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10)
+}
+
+function slugPart(value: string): string {
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'stream'
+  )
 }
 
 function mapAccountType(type: string, subtype?: string) {

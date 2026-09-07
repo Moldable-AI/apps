@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Loader2, Plus, Save, Sparkles } from 'lucide-react'
+import { Check, CircleAlert, Loader2, Plus, Save } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Badge,
@@ -29,7 +29,7 @@ import {
   usePreviewMutation,
   useSaveCardMutation,
   useTestCardsMutation,
-} from '../data/hooks'
+} from '../data-access/hooks'
 import { FormulaEditor } from './FormulaEditor'
 import { SectionHeader } from './Shell'
 
@@ -375,9 +375,7 @@ export function Author() {
             >
               {test.isPending ? (
                 <Loader2 className="size-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="size-3.5" />
-              )}
+              ) : null}
               Test card
             </Button>
             <Button

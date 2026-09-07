@@ -8,6 +8,7 @@ import {
   SheetTitle,
   cn,
 } from '@moldable-ai/ui'
+import { FOCUS_RING } from '../../ui-kit/lib/styles'
 import { MerchantChip } from '../../ui-kit/cards/MerchantChip'
 
 export type DrillTone = 'default' | 'positive' | 'negative' | 'muted'
@@ -97,12 +98,15 @@ export function DrilldownDrawer({
                 type="button"
                 onClick={pop}
                 aria-label="Back"
-                className="text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md"
+                className={cn(
+                  'text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 inline-flex size-8 shrink-0 items-center justify-center rounded-md transition-colors',
+                  FOCUS_RING,
+                )}
               >
                 <ChevronLeft className="size-4.5" />
               </button>
             ) : null}
-            <SheetTitle className="min-w-0 truncate text-base">
+            <SheetTitle className="min-w-0 flex-1 truncate text-base">
               {current?.title ?? ''}
             </SheetTitle>
             {loading ? (
@@ -126,7 +130,7 @@ export function DrilldownDrawer({
         <div
           className={cn(
             'min-h-0 flex-1 overflow-y-auto pb-[var(--chat-safe-padding,0px)] transition-opacity',
-            loading && 'opacity-60',
+            loading && 'pointer-events-none opacity-60',
           )}
         >
           {!current || current.rows.length === 0 ? (
@@ -194,7 +198,11 @@ function Row({ row, onDrill }: { row: DrillRow; onDrill: () => void }) {
         <button
           type="button"
           onClick={onDrill}
-          className="hover:bg-muted/40 flex w-full items-center gap-3 px-5 py-3 text-left transition-colors"
+          className={cn(
+            'hover:bg-muted/40 flex w-full items-center gap-3 px-5 py-3 text-left transition-colors',
+            FOCUS_RING,
+            'focus-visible:ring-inset',
+          )}
         >
           {inner}
         </button>

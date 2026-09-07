@@ -9,8 +9,8 @@ export interface MasonryCell {
   node: ReactNode
 }
 
-const ROW_PX = 88 // base row height — a "small" tile is 2 of these (≈192px)
-const GAP = 16
+const ROW_PX = 88 // base row height — a "small" tile is 2 of these (≈196px)
+const GAP = 20 // matches the card's sm padding so gaps ≥ inner padding
 
 function colCount(w: number): number {
   if (w < 640) return 1
@@ -26,9 +26,11 @@ function colCount(w: number): number {
  * backfills holes perfectly, which a natural-height masonry can never do (its
  * pieces are all slightly incompatible sizes, so gaps are unavoidable).
  *
- * Cards fill their tile (`h-full`); any slack reads as padding inside a card,
- * not a gap between cards. The size palette is chosen by the caller per card
- * kind — see `tileSize` in DashboardGrid.
+ * Cards fill their tile (`h-full`) on multi-column layouts; any slack reads as
+ * padding inside a card, not a gap between cards. On a single-column mobile
+ * layout, cards return to their natural height so detailed legends and lists
+ * cannot be cut off by the desktop bento row spans. The size palette is chosen
+ * by the caller per card kind — see `tileSize` in DashboardGrid.
  */
 export function MasonryGrid({ cells }: { cells: MasonryCell[] }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -49,8 +51,12 @@ export function MasonryGrid({ cells }: { cells: MasonryCell[] }) {
       style={{
         display: 'grid',
         gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-        gridAutoRows: `${ROW_PX}px`,
-        gridAutoFlow: 'row dense',
+        ...(cols > 1
+          ? {
+              gridAutoRows: `${ROW_PX}px`,
+              gridAutoFlow: 'row dense',
+            }
+          : {}),
         gap: GAP,
       }}
     >
@@ -58,8 +64,12 @@ export function MasonryGrid({ cells }: { cells: MasonryCell[] }) {
         <div
           key={cell.key}
           style={{
-            gridColumn: `span ${Math.min(cell.colSpan ?? 1, cols)}`,
-            gridRow: `span ${cell.rowSpan ?? 2}`,
+            ...(cols > 1
+              ? {
+                  gridColumn: `span ${Math.min(cell.colSpan ?? 1, cols)}`,
+                  gridRow: `span ${cell.rowSpan ?? 2}`,
+                }
+              : {}),
           }}
         >
           {cell.node}

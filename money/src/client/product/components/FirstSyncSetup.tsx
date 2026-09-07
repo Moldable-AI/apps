@@ -1,4 +1,4 @@
-import { Loader2, Sparkles } from 'lucide-react'
+import { Landmark, Loader2 } from 'lucide-react'
 
 /**
  * The first-run ETL moment: a user just connected their first institution and
@@ -13,7 +13,7 @@ export function FirstSyncSetup({ label }: { label?: string }) {
     <div className="mx-auto max-w-6xl px-4 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-10 sm:px-6">
       <div className="mb-8 flex flex-col items-center text-center">
         <div className="bg-[var(--chart-1)]/12 mb-4 flex size-14 items-center justify-center rounded-2xl text-[var(--chart-1)]">
-          <Sparkles className="size-7" />
+          <Landmark className="size-7" />
         </div>
         <h1 className="text-2xl font-semibold tracking-tight">
           Setting up your money

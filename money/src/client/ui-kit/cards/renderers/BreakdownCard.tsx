@@ -74,6 +74,7 @@ export function BreakdownCard({
   onRetry,
   action,
   onDrillRow,
+  categoryEmoji,
 }: RendererProps) {
   const table = firstTable(card)
   const rows = table ? extractRows(table) : []
@@ -92,17 +93,40 @@ export function BreakdownCard({
           size="card"
         />
       ) : useDonut ? (
-        <DonutBreakdown rows={rows} total={total} />
+        <DonutBreakdown
+          rows={rows}
+          total={total}
+          categoryEmoji={categoryEmoji}
+        />
       ) : (
-        <BarBreakdown rows={rows} total={total} onDrillRow={onDrillRow} />
+        <BarBreakdown
+          rows={rows}
+          total={total}
+          onDrillRow={onDrillRow}
+          categoryEmoji={categoryEmoji}
+        />
       )}
     </CardShell>
   )
 }
 
-function DonutBreakdown({ rows, total }: { rows: Row[]; total: number }) {
+/** Prefix a row label with its category emoji when a resolver is supplied. */
+function withEmoji(row: Row, categoryEmoji?: (key: string) => string): string {
+  const emoji = row.key ? categoryEmoji?.(row.key)?.trim() : ''
+  return emoji ? `${emoji}  ${row.label}` : row.label
+}
+
+function DonutBreakdown({
+  rows,
+  total,
+  categoryEmoji,
+}: {
+  rows: Row[]
+  total: number
+  categoryEmoji?: (key: string) => string
+}) {
   const segments = resolveSegments(
-    rows.map((r) => ({ label: r.label, value: r.value })),
+    rows.map((r) => ({ label: withEmoji(r, categoryEmoji), value: r.value })),
     6,
   )
   const legend: LegendItem[] = segments.map((s, i) => ({
@@ -116,6 +140,7 @@ function DonutBreakdown({ rows, total }: { rows: Row[]; total: number }) {
       <Donut
         segments={segments}
         size={150}
+        ariaLabel={`Breakdown, total ${formatScalar(total, 'currency')}`}
         center={
           <>
             <div className="uk-nums text-xl font-semibold tracking-tight">
@@ -136,17 +161,19 @@ function BarBreakdown({
   rows,
   total,
   onDrillRow,
+  categoryEmoji,
 }: {
   rows: Row[]
   total: number
   onDrillRow?: (key: string, label: string) => void
+  categoryEmoji?: (key: string) => string
 }) {
   // Summary card: show the top few + a bucketed "Other" so it fits its tile;
   // the full breakdown is one tap away via the drilldown.
   const top = rows.slice(0, 4)
   const restValue = rows.slice(4).reduce((sum, r) => sum + r.value, 0)
   const items: BarItem[] = top.map((r) => ({
-    label: r.label,
+    label: withEmoji(r, categoryEmoji),
     value: r.value,
     displayValue: formatScalar(r.value, 'currency'),
     caption:
@@ -165,8 +192,8 @@ function BarBreakdown({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between">
-        <MicroLabel>Total spend</MicroLabel>
-        <span className="uk-nums text-lg font-semibold tracking-tight">
+        <MicroLabel>Total</MicroLabel>
+        <span className="uk-nums text-xl font-semibold tracking-tight">
           {formatScalar(total, 'currency')}
         </span>
       </div>

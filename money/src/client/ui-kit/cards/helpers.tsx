@@ -102,6 +102,44 @@ function normalizeKind(kind: CardKind, card?: EvaluatedCard): RendererKey {
   }
 }
 
+/* ---------------------------------------------------- renderer flavors */
+// The bento grid sizes a tile from the card's renderer kind, but two kinds have
+// a compact flavor AND a tall flavor. These predicates let the grid and the
+// renderer agree on which flavor a card is, so a tall card never gets a short
+// tile (which `overflow-hidden` would then slice).
+
+export type ForecastFlavor = 'duration' | 'age' | 'amount'
+
+/** Which of the three layouts ForecastCard will render for this card. */
+export function forecastFlavor(card: EvaluatedCard): ForecastFlavor {
+  const durationDays = isDurationValue(card.value)
+    ? card.value.days
+    : card.format === 'duration'
+      ? scalarOrNull(card.value)
+      : null
+  if (durationDays !== null && Number.isFinite(durationDays)) return 'duration'
+  if (
+    /freedom|independence|age|fire/i.test(`${card.id} ${card.title}`) &&
+    card.format === 'number'
+  )
+    return 'age'
+  return 'amount'
+}
+
+/** The tall forecast flavor: a projected amount plus a "largest upcoming" list. */
+export function forecastHasList(card: EvaluatedCard): boolean {
+  return (
+    forecastFlavor(card) === 'amount' &&
+    (firstEntityList(card)?.length ?? 0) > 0
+  )
+}
+
+/** The tall status flavor: the percent ring gauge (vs dotted stats / hero / drawdown). */
+export function statusIsRing(card: EvaluatedCard): boolean {
+  if (drawdownInfo(card)) return false
+  return card.format === 'percent' && scalarOrNull(card.value) !== null
+}
+
 /* ------------------------------------------------------- secondary access */
 
 export interface SecondaryScalar {

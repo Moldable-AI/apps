@@ -121,6 +121,13 @@ export interface CardDefinition {
 export interface EvaluatedCard extends CardDefinition {
   value: FormulaResultValue
   displayValue: string
+  scope?: {
+    kind: 'window' | 'trend' | 'point' | 'forecast' | 'open'
+    label: string
+    period?: '1M' | '3M' | '6M' | 'YTD' | '1Y' | 'ALL'
+    rangeable: boolean
+    asOf?: string
+  }
   /** Collections the card's formulas reference, when the backend supplies them. */
   referencedCollections?: string[]
   secondaryReferencedCollections?: Record<string, string[]>
@@ -318,6 +325,9 @@ export interface MoneyTransactionRow {
   direction: 'income' | 'expense' | 'transfer'
   category: string[]
   userCategory?: string
+  providerCategoryPrimary?: string
+  providerCategoryDetailed?: string
+  providerPaymentChannel?: string
   date: string
   isoCurrencyCode: string
   pending?: boolean
@@ -343,6 +353,23 @@ export interface TransactionsPage {
   nextCursor?: string
 }
 
+export interface TransactionCategoryRollup {
+  key: string
+  category: string
+  filterCategory: string
+  kind: 'custom' | 'provider' | 'uncategorized'
+  transactionCount: number
+  totalAmount: number
+  currencyCode: string
+  lastUsedAt?: string
+}
+
+export interface TransactionCategoryRollupsResponse {
+  categories: TransactionCategoryRollup[]
+  total: number
+  generatedAt: string
+}
+
 /**
  * `GET /api/cards/:id/transactions` — the card-scoped drilldown. Same paged
  * envelope as `TransactionsPage`, plus what the backend resolved the card down
@@ -363,6 +390,8 @@ export interface CardTransactionsPage extends TransactionsPage {
 export interface DashboardDefinition {
   id: string
   name: string
+  /** Emoji icon shown in the rail/header (same style as categories). */
+  icon?: string
   cardIds: string[]
   createdAt?: string
   updatedAt?: string

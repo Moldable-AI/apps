@@ -152,6 +152,7 @@ const DEFAULT_SETTINGS: MoneySettings = {
   sync: {
     scheduledRefreshEnabled: false,
     intervalMinutes: 360,
+    autoAcceptCategorization: true,
     updatedAt: new Date(0).toISOString(),
   },
   attention: {
@@ -160,7 +161,20 @@ const DEFAULT_SETTINGS: MoneySettings = {
     categoryThresholds: [],
     updatedAt: new Date(0).toISOString(),
   },
+  cardRanges: {
+    ranges: {},
+    updatedAt: new Date(0).toISOString(),
+  },
 }
+
+const CARD_RANGE_PERIODS = new Set<string>([
+  '1M',
+  '3M',
+  '6M',
+  'YTD',
+  '1Y',
+  'ALL',
+])
 
 const MONEY_ASSET_CLASSES = [
   'stocks',
@@ -731,6 +745,7 @@ type PartialMoneySettings = {
   currency?: Partial<MoneySettings['currency']>
   sync?: Partial<MoneySettings['sync']>
   attention?: Partial<MoneySettings['attention']>
+  cardRanges?: Partial<MoneySettings['cardRanges']>
 }
 
 export interface VisibleMoneyState {
@@ -890,6 +905,10 @@ export function balanceSnapshotShardPath(dataDir: string, month: string) {
 
 export function syncStatePath(dataDir: string) {
   return safePath(dataDir, 'sync-state.json')
+}
+
+export function todayDismissalsPath(dataDir: string) {
+  return safePath(dataDir, 'today-dismissals.json')
 }
 
 export function settingsPath(dataDir: string) {
@@ -1741,20 +1760,37 @@ export async function readVisibleHoldings(c: Context): Promise<MoneyHolding[]> {
   return (await readVisibleMoneyState(c)).holdings
 }
 
-export async function writeMoneyData(c: Context, data: RawMoneyData) {
+interface WriteMoneyDataOptions {
+  providerTransactionExtensions?: MoneyExtensionValue[]
+  replaceProviderRecurringItemIds?: string[]
+}
+
+export async function writeMoneyData(
+  c: Context,
+  data: RawMoneyData,
+  options: WriteMoneyDataOptions = {},
+) {
   const normalized = normalizeRawMoneyData(data)
   const [existingTransactionExtensions, transactionLabelRules] =
     await Promise.all([
       readTransactionExtensions(c),
       readTransactionLabelRules(c),
     ])
-  const nextTransactionExtensions = mergeDerivedTransactionExtensions(
+  const baseTransactionExtensions = filterReplacedProviderRecurringExtensions(
     existingTransactionExtensions,
-    deriveTransactionExtensions(
-      normalized.transactions,
-      existingTransactionExtensions,
-      transactionLabelRules,
-    ),
+    normalized.transactions,
+    options.replaceProviderRecurringItemIds ?? [],
+  )
+  const nextTransactionExtensions = mergeDerivedTransactionExtensions(
+    baseTransactionExtensions,
+    [
+      ...deriveTransactionExtensions(
+        normalized.transactions,
+        baseTransactionExtensions,
+        transactionLabelRules,
+      ),
+      ...(options.providerTransactionExtensions ?? []),
+    ],
     transactionLabelRules.map((rule) => rule.namespace),
   )
   await Promise.all([
@@ -1765,6 +1801,29 @@ export async function writeMoneyData(c: Context, data: RawMoneyData) {
     writeRecommendations(c, deriveRecommendationFacts(normalized)),
     writeEntityExtensionValues(c, 'transaction', nextTransactionExtensions),
   ])
+}
+
+function filterReplacedProviderRecurringExtensions(
+  extensions: MoneyExtensionValue[],
+  transactions: MoneyTransaction[],
+  itemIds: string[],
+): MoneyExtensionValue[] {
+  if (itemIds.length === 0) return extensions
+  const itemIdSet = new Set(itemIds)
+  const transactionItemIds = new Map(
+    transactions.map((transaction) => [transaction.id, transaction.itemId]),
+  )
+  return extensions.filter((extension) => {
+    if (
+      extension.entity !== 'transaction' ||
+      extension.source !== 'provider' ||
+      !RECURRING_RULE_NAMESPACES.has(extension.namespace)
+    ) {
+      return true
+    }
+    const itemId = transactionItemIds.get(extension.entityId)
+    return !itemId || !itemIdSet.has(itemId)
+  })
 }
 
 export async function refreshDerivedTransactionExtensions(
@@ -1831,8 +1890,10 @@ export function filterVisibleMoneyState(
       accounts: raw.accounts.filter((account) =>
         sourceMatchesDataMode(account.source, dataMode),
       ),
-      transactions: raw.transactions.filter((transaction) =>
-        sourceMatchesDataMode(transaction.source, dataMode),
+      transactions: raw.transactions.filter(
+        (transaction) =>
+          sourceMatchesDataMode(transaction.source, dataMode) &&
+          isVisibleMoneyTransaction(transaction),
       ),
     },
     debts: normalizedDebts.filter((debt) =>
@@ -1843,6 +1904,20 @@ export function filterVisibleMoneyState(
     ),
     dataMode,
   }
+}
+
+export function isVisibleMoneyTransaction(
+  transaction: MoneyTransaction,
+): boolean {
+  return !isPendingZeroAmountTransaction(transaction)
+}
+
+function isPendingZeroAmountTransaction(
+  transaction: MoneyTransaction,
+): boolean {
+  if (!transaction.pending) return false
+  const amount = Math.abs(transaction.valueForSum ?? transaction.amount ?? 0)
+  return amount < 0.005
 }
 
 function sourceMatchesDataMode(
@@ -3041,6 +3116,10 @@ const DISCRETIONARY_SPEND_PATTERN =
   /\b(restaurant|dining|bar|coffee|shopping|retail|travel|hotel|airline|entertainment|concert|ticket|gaming|app store|luxury)\b/i
 const ESSENTIAL_SPEND_PATTERN =
   /\b(rent|mortgage|utility|utilities|insurance|grocery|groceries|pharmacy|medical|doctor|childcare|daycare|tuition|tax)\b/i
+const VARIABLE_RETAIL_PATTERN =
+  /\b(amazon|walmart|target|costco|warehouse|grocery|groceries|market|store|shop|shopping|retail|supermarket|instacart|doordash|uber eats)\b/i
+const SUBSCRIPTION_SIGNAL_PATTERN =
+  /\b(subscription|membership|member|recurring|plan|premium|prime|plus|pro|basic|standard|annual|monthly)\b/i
 
 export function deriveRecurringExtensions(
   transactions: MoneyTransaction[],
@@ -3551,6 +3630,19 @@ function inferRecurringSeries(
   if (!cadence) return null
 
   const namespace = recurringNamespaceForTransactions(sorted)
+  const amountVariancePercent = relativeAmountVariance(amounts)
+  if (
+    namespace === 'subscription' &&
+    isLikelyVariableRetailSeries(
+      sorted,
+      cadence,
+      amountVariancePercent,
+      explicitRecurring,
+    )
+  ) {
+    return null
+  }
+
   const intervalDays = cadenceIntervalDays(cadence)
   const lastDate = uniqueDates.at(-1) ?? sorted.at(-1)?.date
   if (!lastDate) return null
@@ -3558,7 +3650,6 @@ function inferRecurringSeries(
   const observedCount = uniqueDates.length
   const firstDate = uniqueDates[0] ?? sorted[0]?.date
   if (!firstDate) return null
-  const amountVariancePercent = relativeAmountVariance(amounts)
   const confidence = clamp(
     (explicitRecurring ? 0.72 : 0.58) +
       Math.min(observedCount, 6) * 0.06 +
@@ -3630,6 +3721,21 @@ function recurringNamespaceForTransactions(
   return OBLIGATION_PATTERN.test(haystack)
     ? 'recurringObligation'
     : 'subscription'
+}
+
+function isLikelyVariableRetailSeries(
+  transactions: MoneyTransaction[],
+  cadence: RecurringCadence,
+  amountVariancePercent: number,
+  explicitRecurring: boolean,
+): boolean {
+  if (explicitRecurring) return false
+  const haystack = transactions.map(transactionText).join(' ')
+  if (SUBSCRIPTION_SIGNAL_PATTERN.test(haystack)) return false
+  if (!VARIABLE_RETAIL_PATTERN.test(haystack)) return false
+
+  if (cadence === 'weekly') return true
+  return amountVariancePercent > 0.05
 }
 
 function inferCadence(
@@ -3758,6 +3864,24 @@ export function normalizeSettings(
         .slice(0, 50)
     : DEFAULT_SETTINGS.attention.categoryThresholds
 
+  const rawCardRanges =
+    settings.cardRanges?.ranges &&
+    typeof settings.cardRanges.ranges === 'object'
+      ? settings.cardRanges.ranges
+      : {}
+  const normalizedCardRanges: MoneySettings['cardRanges']['ranges'] = {}
+  for (const [cardId, period] of Object.entries(rawCardRanges).slice(0, 200)) {
+    if (
+      typeof cardId === 'string' &&
+      cardId.trim() &&
+      typeof period === 'string' &&
+      CARD_RANGE_PERIODS.has(period)
+    ) {
+      normalizedCardRanges[cardId] =
+        period as MoneySettings['cardRanges']['ranges'][string]
+    }
+  }
+
   return {
     display: {
       dataMode,
@@ -3779,6 +3903,10 @@ export function normalizeSettings(
           ? sync.scheduledRefreshEnabled
           : DEFAULT_SETTINGS.sync.scheduledRefreshEnabled,
       intervalMinutes,
+      autoAcceptCategorization:
+        typeof sync.autoAcceptCategorization === 'boolean'
+          ? sync.autoAcceptCategorization
+          : DEFAULT_SETTINGS.sync.autoAcceptCategorization,
       updatedAt:
         typeof sync.updatedAt === 'string' && sync.updatedAt.trim()
           ? sync.updatedAt
@@ -3792,6 +3920,14 @@ export function normalizeSettings(
         typeof attention.updatedAt === 'string' && attention.updatedAt.trim()
           ? attention.updatedAt
           : DEFAULT_SETTINGS.attention.updatedAt,
+    },
+    cardRanges: {
+      ranges: normalizedCardRanges,
+      updatedAt:
+        typeof settings.cardRanges?.updatedAt === 'string' &&
+        settings.cardRanges.updatedAt.trim()
+          ? settings.cardRanges.updatedAt
+          : DEFAULT_SETTINGS.cardRanges.updatedAt,
     },
   }
 }
@@ -4094,8 +4230,10 @@ export async function searchVisibleTransactions(
       )
 
   return searchTransactions(
-    transactions.filter((transaction) =>
-      sourceMatchesDataMode(transaction.source, settings.display.dataMode),
+    transactions.filter(
+      (transaction) =>
+        sourceMatchesDataMode(transaction.source, settings.display.dataMode) &&
+        isVisibleMoneyTransaction(transaction),
     ),
     filters,
   )
@@ -4169,6 +4307,104 @@ export async function patchTransaction(
   return updated
 }
 
+export async function patchTransactions(
+  c: Context,
+  ids: string[],
+  patch: Partial<
+    Pick<
+      MoneyTransaction,
+      | 'name'
+      | 'merchantName'
+      | 'direction'
+      | 'category'
+      | 'userCategory'
+      | 'notes'
+      | 'recurring'
+    >
+  >,
+): Promise<MoneyTransaction[]> {
+  const remaining = new Set([...new Set(ids)].filter(Boolean))
+  if (remaining.size === 0) return []
+
+  const dataDir = getDataDir(c)
+  const dir = transactionsDir(dataDir)
+  const [extensions, settings, fxRates] = await Promise.all([
+    readTransactionExtensions(c),
+    readSettings(c),
+    readFxRates(c),
+  ])
+  const updatedById = new Map<string, MoneyTransaction>()
+  const returned: MoneyTransaction[] = []
+  const entries = await fs.readdir(dir).catch(() => [])
+  const shards = entries
+    .filter((entry) => /^\d{4}-\d{2}\.json$/.test(entry))
+    .sort()
+
+  for (const shard of shards) {
+    if (remaining.size === 0) break
+    const shardPath = safePath(dir, shard)
+    const transactions = normalizeTransactions(
+      await readJson<MoneyTransaction[]>(shardPath, []),
+    )
+    let changed = false
+    const next = transactions.map((transaction) => {
+      if (!remaining.has(transaction.id)) return transaction
+      const updated = normalizeTransactions([{ ...transaction, ...patch }])[0]
+      remaining.delete(transaction.id)
+      updatedById.set(transaction.id, updated)
+      returned.push(
+        applyTransactionExtensions([updated], extensions, {
+          settings,
+          fxRates,
+        })[0],
+      )
+      changed = true
+      return updated
+    })
+    if (changed) {
+      await writeJson(
+        shardPath,
+        normalizeTransactions(next)
+          .map(stripTransactionRuntimeExtensions)
+          .sort(compareTransactions),
+      )
+    }
+  }
+
+  const raw = await readRawMoneyData(c)
+  const normalizedRaw = normalizeRawMoneyData(raw)
+  let rawChanged = false
+  const rawTransactions = normalizedRaw.transactions.map((transaction) => {
+    const shardUpdate = updatedById.get(transaction.id)
+    if (shardUpdate) {
+      rawChanged = true
+      return stripTransactionRuntimeExtensions(shardUpdate)
+    }
+    if (!remaining.has(transaction.id)) return transaction
+    const updated = normalizeTransactions([{ ...transaction, ...patch }])[0]
+    remaining.delete(transaction.id)
+    rawChanged = true
+    returned.push(
+      applyTransactionExtensions([updated], extensions, {
+        settings,
+        fxRates,
+      })[0],
+    )
+    return stripTransactionRuntimeExtensions(updated)
+  })
+  if (rawChanged) {
+    await writeRawMoneyData(
+      c,
+      normalizeRawMoneyData({
+        accounts: raw.accounts,
+        transactions: rawTransactions,
+      }),
+    )
+  }
+
+  return returned
+}
+
 export function searchTransactions(
   transactions: MoneyTransaction[],
   filters: TransactionSearchFilters,
@@ -4217,14 +4453,14 @@ export function searchTransactions(
     }
     if (filters.startDate && transaction.date < filters.startDate) return false
     if (filters.endDate && transaction.date > filters.endDate) return false
-    if (
-      category &&
-      !transaction.category.some((entry) =>
-        entry.toLowerCase().includes(category),
-      ) &&
-      transaction.userCategory?.toLowerCase() !== category
-    ) {
-      return false
+    if (category) {
+      const userCategory = transaction.userCategory?.trim().toLowerCase()
+      const matchesCategory = userCategory
+        ? userCategory === category
+        : transaction.category.some((entry) =>
+            entry.toLowerCase().includes(category),
+          )
+      if (!matchesCategory) return false
     }
     if (query) {
       const haystack = [
@@ -4390,6 +4626,89 @@ export async function readSyncState(c: Context): Promise<SyncState> {
 
 export async function writeSyncState(c: Context, syncState: SyncState) {
   await writeJson(syncStatePath(getDataDir(c)), syncState)
+}
+
+export interface MoneyTodayDismissal {
+  id: string
+  dismissalKey?: string
+  materialDismissalKey?: string
+  dismissedAt: string
+  item?: {
+    kind?: string
+    title?: string
+    subtitle?: string
+    groupHint?: string
+  }
+}
+
+export async function readTodayDismissals(
+  c: Context,
+): Promise<MoneyTodayDismissal[]> {
+  const dismissals = await readJson<MoneyTodayDismissal[]>(
+    todayDismissalsPath(getDataDir(c)),
+    [],
+  )
+  return dismissals.filter((dismissal) => dismissal.id.trim().length > 0)
+}
+
+export async function recordTodayDismissal(
+  c: Context,
+  dismissal: MoneyTodayDismissal,
+): Promise<MoneyTodayDismissal[]> {
+  const current = await readTodayDismissals(c)
+  const key = dismissal.dismissalKey ?? dismissal.id
+  const next = [
+    ...current.filter((entry) => (entry.dismissalKey ?? entry.id) !== key),
+    dismissal,
+  ].sort((a, b) => a.id.localeCompare(b.id))
+  await writeJson(todayDismissalsPath(getDataDir(c)), next)
+  return next
+}
+
+export function filterDismissedTodayItems<
+  T extends {
+    id: string
+    title: string
+    subtitle?: string
+    kind?: string
+    groupHint?: string
+  },
+>(items: T[], dismissals: MoneyTodayDismissal[]): T[] {
+  const dismissedIds = new Set(dismissals.map((dismissal) => dismissal.id))
+  const dismissedMaterial = new Set(
+    dismissals
+      .map((dismissal) => dismissal.materialDismissalKey)
+      .filter((key): key is string => Boolean(key)),
+  )
+  return items.filter(
+    (item) =>
+      !dismissedIds.has(item.id) &&
+      !dismissedMaterial.has(moneyTodayMaterialKey(item)),
+  )
+}
+
+function moneyTodayMaterialKey(item: {
+  title: string
+  subtitle?: string
+  kind?: string
+  groupHint?: string
+}) {
+  return [
+    'material',
+    'money',
+    item.kind ?? '',
+    'text',
+    normalizeTodayText(item.title),
+    normalizeTodayText(item.subtitle),
+    item.groupHint ?? '',
+    '',
+  ].join('\u001e')
+}
+
+function normalizeTodayText(value: unknown): string {
+  return typeof value === 'string'
+    ? value.trim().replace(/\s+/g, ' ').toLowerCase()
+    : ''
 }
 
 export async function readSettings(c: Context): Promise<MoneySettings> {

@@ -16,6 +16,8 @@ interface DonutProps {
   center?: ReactNode
   className?: string
   animate?: boolean
+  /** Accessible summary (e.g. "Spending by category, total $6,729"). */
+  ariaLabel?: string
 }
 
 /** Resolve segments → colored, capped, sorted slices (largest first). */
@@ -55,6 +57,7 @@ export function Donut({
   center,
   className,
   animate = true,
+  ariaLabel,
 }: DonutProps) {
   const reduced = useReducedMotion()
   const slices = resolveSegments(segments, maxSlices)
@@ -91,8 +94,9 @@ export function Donut({
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        role="img"
-        aria-hidden
+        {...(ariaLabel
+          ? { role: 'img', 'aria-label': ariaLabel }
+          : { 'aria-hidden': true })}
       >
         <g transform={`rotate(-90 ${size / 2} ${size / 2})`}>
           <circle

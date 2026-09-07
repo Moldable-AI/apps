@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { DeltaSpec, EvaluatedCard } from '../lib/types'
 import type { CardState } from './CardShell'
+import { cardScope } from './cardScope'
 
 export interface RendererProps {
   card: EvaluatedCard
@@ -12,6 +13,12 @@ export interface RendererProps {
   action?: ReactNode
   /** Tap a rolled-up row (e.g. a breakdown category) to drill into its values. */
   onDrillRow?: (key: string, label: string) => void
+  /**
+   * Optional category-emoji resolver, supplied by the host app for category
+   * breakdowns. Maps a row key → emoji (or '' for none). Kept out of the kit's
+   * defaults so the kit stays portable; emoji are off unless provided.
+   */
+  categoryEmoji?: (key: string) => string
 }
 
 /** Shared CardShell props derived from a card (title, formula back, states). */
@@ -22,11 +29,22 @@ export function shellPropsFor(
   onRetry?: () => void,
   action?: ReactNode,
 ) {
+  // Surface the card's time scope as a header badge so a number is never shown
+  // without saying *what range* it covers ("As of today", "Next 45 days",
+  // "Outstanding"…). Trend cards carry their own range switcher, and rangeable
+  // cards get an interactive range control (which shows the period) injected by
+  // the dashboard — so we don't statically double-label either of those.
+  const scope = cardScope(card)
+  const kindBadge =
+    scope.kind !== 'trend' && !scope.rangeable && scope.label
+      ? scope.label
+      : undefined
   return {
     title: card.title,
     formula: card.formula ?? card.primaryFormula,
     secondaryFormulas: card.secondaryFormulas,
     formulaExplain: card.description,
+    kindBadge,
     index,
     state,
     onRetry,

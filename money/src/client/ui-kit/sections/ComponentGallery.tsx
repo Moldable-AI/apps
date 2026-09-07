@@ -12,7 +12,7 @@ import {
   Sparkline,
   StackedBar,
 } from '../charts'
-import { GALLERY_CARDS } from '../data/demo'
+import { GALLERY_CARDS } from '../data-access/demo'
 import { Bento } from './Bento'
 import { GalleryTile, SectionHeader } from './Shell'
 

@@ -11,7 +11,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, useWorkspace } from '@moldable-ai/ui'
+import { AppFrameContent, Button, useWorkspace } from '@moldable-ai/ui'
 import { navigate } from './ui-kit/router'
 
 interface PlaidStatus {
@@ -871,7 +871,10 @@ export function App() {
   }
 
   return (
-    <main className="bg-background text-foreground min-h-screen p-8 pb-[var(--chat-safe-padding)]">
+    <AppFrameContent
+      chatSafe={false}
+      className="bg-background text-foreground p-8 pb-[var(--chat-safe-padding)]"
+    >
       <div className="mx-auto flex max-w-4xl flex-col gap-6">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -1447,7 +1450,7 @@ export function App() {
           </h2>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
             <input
-              className="border-input bg-background text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring min-h-10 flex-1 rounded-md border px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2"
+              className="border-input bg-background text-foreground ring-offset-background placeholder:text-muted-foreground focus-visible:ring-ring h-8 flex-1 rounded-md border px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2"
               value={formula}
               onChange={(event) => setFormula(event.target.value)}
             />
@@ -1548,7 +1551,7 @@ export function App() {
           </section>
         ) : null}
       </div>
-    </main>
+    </AppFrameContent>
   )
 }
 
@@ -1664,7 +1667,10 @@ function PlaidExternalConnect({
   }, [receivedRedirectUri, sessionId])
 
   return (
-    <main className="bg-background text-foreground flex min-h-screen items-center justify-center p-8">
+    <AppFrameContent
+      chatSafe={false}
+      className="bg-background text-foreground flex items-center justify-center p-8"
+    >
       <section className="border-border bg-card w-full max-w-lg rounded-lg border p-6">
         <div className="flex items-center gap-3">
           {status === 'complete' ? (
@@ -1709,7 +1715,7 @@ function PlaidExternalConnect({
           ) : null}
         </div>
       </section>
-    </main>
+    </AppFrameContent>
   )
 }
 

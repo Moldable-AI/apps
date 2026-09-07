@@ -1,10 +1,4 @@
-import {
-  ArrowRight,
-  CheckCircle2,
-  Receipt,
-  Sparkles,
-  Wallet,
-} from 'lucide-react'
+import { ArrowRight, CheckCircle2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@moldable-ai/ui'
 
@@ -50,12 +44,8 @@ async function fireConfetti() {
  * transition feel earned instead of letting the DEMO badges silently vanish.
  */
 export function PostConnectCelebration({
-  accounts,
-  transactions,
   onDismiss,
 }: {
-  accounts?: number
-  transactions?: number
   onDismiss: () => void
 }) {
   // Tiny entrance: mount → next frame → animate in (no animation lib needed).
@@ -63,7 +53,11 @@ export function PostConnectCelebration({
   const ctaRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true))
-    void fireConfetti()
+    // Respect reduced-motion: skip the ~2s particle burst entirely.
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (!reduced) void fireConfetti()
     // Move focus into the dialog and let Escape dismiss it (this is a custom
     // overlay, so it doesn't get the ui-kit Dialog's focus handling for free).
     ctaRef.current?.focus()
@@ -77,9 +71,6 @@ export function PostConnectCelebration({
     }
   }, [onDismiss])
 
-  const fmt = (n?: number) =>
-    typeof n === 'number' ? n.toLocaleString('en-US') : '—'
-
   return (
     <div
       role="dialog"
@@ -89,10 +80,10 @@ export function PostConnectCelebration({
     >
       <div
         className={[
-          'border-border/60 bg-card relative w-full max-w-md overflow-hidden rounded-2xl border p-7 text-center shadow-2xl transition-all duration-500',
+          'border-border/60 bg-card relative w-full max-w-md overflow-hidden rounded-2xl border p-7 text-center shadow-2xl transition-all duration-500 motion-reduce:transition-none',
           shown
             ? 'translate-y-0 scale-100 opacity-100'
-            : 'translate-y-3 scale-95 opacity-0',
+            : 'translate-y-3 scale-95 opacity-0 motion-reduce:translate-y-0 motion-reduce:scale-100',
         ].join(' ')}
       >
         {/* warm glow behind the seal */}
@@ -106,8 +97,7 @@ export function PostConnectCelebration({
             <CheckCircle2 className="size-9" />
           </div>
 
-          <div className="mb-1 flex items-center justify-center gap-1.5 text-xs font-medium uppercase tracking-wide text-[var(--chart-1)]">
-            <Sparkles className="size-3.5" />
+          <div className="mb-1 flex items-center justify-center text-xs font-medium uppercase tracking-wide text-[var(--chart-1)]">
             Your real numbers are in
           </div>
           <h2 className="text-2xl font-semibold tracking-tight">You’re live</h2>
@@ -115,19 +105,6 @@ export function PostConnectCelebration({
             Your dashboards just refreshed with your actual accounts and
             spending — no more sample data.
           </p>
-
-          <div className="mt-6 grid grid-cols-2 gap-3">
-            <Stat
-              icon={<Wallet className="size-4" />}
-              value={fmt(accounts)}
-              label={accounts === 1 ? 'account' : 'accounts'}
-            />
-            <Stat
-              icon={<Receipt className="size-4" />}
-              value={fmt(transactions)}
-              label="transactions"
-            />
-          </div>
 
           <Button
             ref={ctaRef}
@@ -143,28 +120,6 @@ export function PostConnectCelebration({
           </p>
         </div>
       </div>
-    </div>
-  )
-}
-
-function Stat({
-  icon,
-  value,
-  label,
-}: {
-  icon: React.ReactNode
-  value: string
-  label: string
-}) {
-  return (
-    <div className="border-border/60 bg-background/50 rounded-xl border px-3 py-3">
-      <div className="text-muted-foreground mb-1 flex items-center justify-center">
-        {icon}
-      </div>
-      <div className="text-xl font-semibold tabular-nums tracking-tight">
-        {value}
-      </div>
-      <div className="text-muted-foreground text-xs">{label}</div>
     </div>
   )
 }

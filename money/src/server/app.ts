@@ -1,10 +1,9 @@
-import { buildMoneyAttentionItems } from './attention'
-import { buildRecurringSeriesList, moneyRoutes } from './money-routes'
+import { moneyRoutes } from './money-routes'
 import {
+  filterDismissedTodayItems,
   readConnections,
-  readSettings,
-  readSyncState,
-  readVisibleTransactions,
+  readTodayDismissals,
+  recordTodayDismissal,
 } from './money-storage'
 import { plaidRoutes } from './plaid'
 import { Hono } from 'hono'
@@ -25,77 +24,79 @@ app.get('/api/moldable/health', (c) => {
 })
 
 app.get('/api/moldable/today', async (c) => {
-  try {
-    const [connections, syncState, settings, transactions, dueObligations] =
-      await Promise.all([
-        readConnections(c),
-        readSyncState(c),
-        readSettings(c),
-        readVisibleTransactions(c),
-        buildRecurringSeriesList(c, {
-          namespace: 'recurringObligation',
-          status: 'active',
-          dueWithinDays: 7,
-          includeTransactionIds: false,
-          includeReviewActions: false,
-          limit: 3,
-          offset: 0,
-        }),
-      ])
-    const needsReauth = connections.filter(
-      (connection) => connection.status === 'needs_reauth',
-    )
-    const items = needsReauth.map((connection) => ({
-      id: `money-reauth-${connection.itemId}`,
-      appId: 'money',
-      kind: 'blocked',
-      title: `Reconnect ${connection.institutionName}`,
-      subtitle: 'Plaid needs reauthorization before Money can sync.',
-      icon: '💵',
-    }))
+  const dismissals = await readTodayDismissals(c)
+  return c.json({
+    items: filterDismissedTodayItems([], dismissals),
+    resume: null,
+    generatedAt: new Date().toISOString(),
+  })
+})
 
-    if (syncState.status === 'error') {
-      items.push({
-        id: 'money-sync-error',
-        appId: 'money',
-        kind: 'blocked',
-        title: 'Money sync failed',
-        subtitle:
-          syncState.lastError?.split('\n')[0] ??
-          'Open Money to review the latest Plaid sync error.',
-        icon: '💵',
-      })
-    }
-
-    items.push(
-      ...buildMoneyAttentionItems(
-        transactions,
-        settings.attention,
-        dueObligations.series,
-      ),
-    )
-
-    return c.json({
-      items,
-      resume: connections.length
-        ? {
-            title: 'Review Money',
-            subtitle: `${connections.length} connected institution${connections.length === 1 ? '' : 's'}`,
-            icon: '💵',
-          }
-        : null,
-      generatedAt: new Date().toISOString(),
-    })
-  } catch {
-    return c.json({
-      items: [],
-      resume: null,
-      generatedAt: new Date().toISOString(),
-    })
+app.post('/api/moldable/today/dismiss', async (c) => {
+  const body = await c.req.json().catch(() => null)
+  if (!isTodayDismissalRequest(body)) {
+    return c.json({ error: 'Invalid Today dismissal payload.' }, 400)
   }
+
+  const dismissals = await recordTodayDismissal(c, {
+    id: body.id,
+    dismissalKey: body.dismissalKey,
+    materialDismissalKey: body.materialDismissalKey,
+    dismissedAt: body.dismissedAt ?? new Date().toISOString(),
+    item: body.item,
+  })
+
+  return c.json({ ok: true, dismissals: dismissals.length })
 })
 
 app.get('/api/connections', async (c) => {
   const connections = await readConnections(c)
   return c.json(connections)
 })
+
+function isTodayDismissalRequest(value: unknown): value is {
+  id: string
+  dismissalKey?: string
+  materialDismissalKey?: string
+  dismissedAt?: string
+  item?: {
+    kind?: string
+    title?: string
+    subtitle?: string
+    groupHint?: string
+  }
+} {
+  if (!isRecord(value)) return false
+  if (typeof value.id !== 'string' || value.id.trim().length === 0) {
+    return false
+  }
+  return (
+    optionalString(value.dismissalKey) &&
+    optionalString(value.materialDismissalKey) &&
+    optionalString(value.dismissedAt) &&
+    (value.item === undefined || isTodayDismissalItem(value.item))
+  )
+}
+
+function isTodayDismissalItem(value: unknown): value is {
+  kind?: string
+  title?: string
+  subtitle?: string
+  groupHint?: string
+} {
+  if (!isRecord(value)) return false
+  return (
+    optionalString(value.kind) &&
+    optionalString(value.title) &&
+    optionalString(value.subtitle) &&
+    optionalString(value.groupHint)
+  )
+}
+
+function optionalString(value: unknown): boolean {
+  return value === undefined || typeof value === 'string'
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}

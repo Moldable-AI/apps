@@ -25,9 +25,11 @@ import {
   cn,
 } from '@moldable-ai/ui'
 import { formatMoney, timeAgo } from '../../ui-kit/lib/format'
+import { FOCUS_RING } from '../../ui-kit/lib/styles'
 import { ManualAccountForm } from '../components/ManualAccountForm'
 import { NetWorthTrend } from '../components/NetWorthTrend'
 import { CardShell } from '../../ui-kit/cards'
+import { MicroLabel } from '../../ui-kit/cards/atoms'
 import {
   type MoneyAccount,
   type MoneyConnection,
@@ -36,24 +38,26 @@ import {
   useConnections,
   useDisconnect,
   useReconnect,
-} from '../data/accounts'
+} from '../data-access/accounts'
 import {
   accountCurrency,
   assetKindLabel,
   nativeValue,
   normalizedValue,
-} from '../data/assets'
+} from '../data-access/assets'
 
 /** Accounts & connections management: status, last-synced, per-account sync, disconnect, add. */
 export function AccountsScreen({
+  demo = false,
   onConnect,
   sync,
 }: {
+  demo?: boolean
   onConnect?: () => void
   sync?: SyncModel
 }) {
-  const connectionsQuery = useConnections()
-  const accountsQuery = useAccountsList()
+  const connectionsQuery = useConnections(!demo)
+  const accountsQuery = useAccountsList(!demo)
   const disconnect = useDisconnect()
   const reconnect = useReconnect()
   const [pendingDisconnect, setPendingDisconnect] =
@@ -83,6 +87,35 @@ export function AccountsScreen({
   const loading = connectionsQuery.isLoading || accountsQuery.isLoading
   const busy = Boolean(sync?.busy)
   const hasReauth = connections.some((c) => c.status === 'needs_reauth')
+
+  if (demo) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-6 sm:px-6">
+        <div className="mb-6 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight">Accounts</h1>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Demo mode is showing sample money instead of connected accounts.
+            </p>
+          </div>
+        </div>
+
+        <div className="border-border/70 bg-card/40 flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center">
+          <Building2 className="text-muted-foreground size-8" />
+          <div>
+            <p className="font-medium">Demo accounts are active</p>
+            <p className="text-muted-foreground text-sm">
+              Switch demo mode off in Settings to view your connected accounts.
+            </p>
+          </div>
+          <Button onClick={onConnect}>
+            <Plus className="size-4" />
+            Connect another account
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-4 pb-[calc(var(--chat-safe-padding,0px)+5rem)] pt-6 sm:px-6">
@@ -160,10 +193,8 @@ export function AccountsScreen({
       ) : (
         <div className="space-y-3">
           <div className="border-border/60 bg-card rounded-2xl border p-4">
-            <div className="text-muted-foreground/70 text-[11px] font-semibold uppercase tracking-wide">
-              Net worth
-            </div>
-            <div className="uk-nums mt-0.5 text-[1.9rem] font-semibold tabular-nums tracking-tight">
+            <MicroLabel>Net worth</MicroLabel>
+            <div className="uk-nums mt-1 text-[1.9rem] font-semibold tracking-tight">
               {formatMoney(netWorth)}
             </div>
             <div className="text-muted-foreground mt-1 flex flex-wrap gap-x-5 gap-y-1 text-xs">
@@ -198,6 +229,7 @@ export function AccountsScreen({
               reconnecting={
                 reconnect.isPending && reconnect.variables === conn.itemId
               }
+              awaitingReconnect={reconnect.isAwaiting(conn.itemId)}
               reconnectError={
                 reconnect.isError && reconnect.variables === conn.itemId
                   ? (reconnect.error as Error).message
@@ -209,7 +241,10 @@ export function AccountsScreen({
           <button
             type="button"
             onClick={onConnect}
-            className="border-border/70 bg-card/40 text-muted-foreground hover:border-border hover:text-foreground flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-4 text-sm font-medium transition-colors"
+            className={cn(
+              'border-border/70 bg-card/40 text-muted-foreground hover:border-border hover:text-foreground flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-4 text-sm font-medium transition-colors',
+              FOCUS_RING,
+            )}
           >
             <Plus className="size-4" />
             Connect another account
@@ -229,7 +264,10 @@ export function AccountsScreen({
                 <button
                   type="button"
                   onClick={() => setAddAssetOpen(true)}
-                  className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1 text-xs font-medium"
+                  className={cn(
+                    'text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded text-xs font-medium transition-colors',
+                    FOCUS_RING,
+                  )}
                 >
                   <Plus className="size-3.5" /> Add
                 </button>
@@ -245,7 +283,11 @@ export function AccountsScreen({
                       key={a.id}
                       type="button"
                       onClick={() => setEditAsset(a)}
-                      className="hover:bg-muted/40 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors"
+                      className={cn(
+                        'hover:bg-muted/40 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors',
+                        FOCUS_RING,
+                        'focus-visible:ring-inset',
+                      )}
                     >
                       <span className="bg-muted text-foreground/80 flex size-9 shrink-0 items-center justify-center rounded-lg">
                         <Wallet className="size-4.5" />
@@ -276,7 +318,10 @@ export function AccountsScreen({
               <button
                 type="button"
                 onClick={() => setAddAssetOpen(true)}
-                className="border-border/70 bg-card/40 text-muted-foreground hover:border-border hover:text-foreground flex w-full items-center justify-center gap-2 rounded-xl border border-dashed py-4 text-sm font-medium transition-colors"
+                className={cn(
+                  'border-border/70 bg-card/40 text-muted-foreground hover:border-border hover:text-foreground flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed py-4 text-sm font-medium transition-colors',
+                  FOCUS_RING,
+                )}
               >
                 <Plus className="size-4" />
                 Add a manual account (home, mortgage, …)
@@ -349,7 +394,8 @@ export function AccountsScreen({
 
 const SYNC_BTN =
   'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors ' +
-  'hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40'
+  'hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 ' +
+  FOCUS_RING
 
 function ConnectionCard({
   connection,
@@ -360,6 +406,7 @@ function ConnectionCard({
   onDisconnect,
   onReconnect,
   reconnecting,
+  awaitingReconnect,
   reconnectError,
 }: {
   connection: MoneyConnection
@@ -370,10 +417,14 @@ function ConnectionCard({
   onDisconnect: () => void
   onReconnect?: () => void
   reconnecting?: boolean
+  awaitingReconnect?: boolean
   reconnectError?: string | null
 }) {
+  const errorMessage = connection.lastError ?? connection.error?.message
+  const noEligibleAccounts = /\bNO_ACCOUNTS\b/i.test(errorMessage ?? '')
   const needsReauth = connection.status === 'needs_reauth'
-  const errored = connection.status === 'error' || Boolean(connection.error)
+  const needsReconnect = needsReauth || noEligibleAccounts
+  const errored = connection.status === 'error' || Boolean(errorMessage)
   const firstWarning =
     connection.warnings
       ?.map((w) => (typeof w === 'string' ? w : w?.message))
@@ -400,7 +451,7 @@ function ConnectionCard({
                 <Badge variant="secondary" className="gap-1 text-[10px]">
                   <Loader2 className="size-3 animate-spin" /> Syncing…
                 </Badge>
-              ) : needsReauth ? (
+              ) : needsReconnect ? (
                 <Badge variant="destructive" className="gap-1 text-[10px]">
                   <AlertCircle className="size-3" /> Reconnect needed
                 </Badge>
@@ -424,20 +475,20 @@ function ConnectionCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          {needsReauth ? (
+          {needsReconnect ? (
             <Button
               variant="outline"
               size="sm"
               className="h-7 px-2 text-xs"
               onClick={onReconnect}
-              disabled={reconnecting}
+              disabled={reconnecting || awaitingReconnect}
             >
-              {reconnecting ? (
+              {reconnecting || awaitingReconnect ? (
                 <Loader2 className="size-3.5 animate-spin" />
               ) : (
                 <RotateCcw className="size-3.5" />
               )}
-              Reconnect
+              {awaitingReconnect ? 'Waiting for bank…' : 'Reconnect'}
             </Button>
           ) : onSync ? (
             <button
@@ -461,22 +512,48 @@ function ConnectionCard({
             type="button"
             onClick={onDisconnect}
             aria-label={`Disconnect ${connection.institutionName ?? 'this institution'}`}
-            className="text-muted-foreground hover:bg-muted hover:text-destructive inline-flex size-7 items-center justify-center rounded-md"
+            className={cn(
+              'text-muted-foreground hover:bg-muted hover:text-destructive inline-flex size-7 items-center justify-center rounded-md transition-colors',
+              FOCUS_RING,
+            )}
           >
             <Unplug className="size-4" />
           </button>
         </div>
       </div>
 
-      {needsReauth ? (
+      {needsReconnect ? (
+        <div
+          role="alert"
+          className="border-destructive/30 bg-destructive/5 mt-3 flex gap-2.5 rounded-xl border p-3"
+        >
+          <AlertCircle className="text-destructive mt-0.5 size-4 shrink-0" />
+          <div className="min-w-0">
+            <p className="text-sm font-medium">
+              {noEligibleAccounts
+                ? 'No eligible accounts are available'
+                : 'Reconnect this institution'}
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-xs leading-5">
+              {reconnectError
+                ? `Couldn’t start reconnect: ${reconnectError}`
+                : awaitingReconnect
+                  ? 'Finish in the secure browser window. This page will update and sync automatically.'
+                  : noEligibleAccounts
+                    ? 'Plaid could not find an account it can access. Reconnect to sign in and confirm an eligible account is selected at your bank.'
+                    : `${connection.institutionName ?? 'This institution'} needs you to sign in again to keep syncing.`}
+            </p>
+            {!awaitingReconnect && !reconnectError ? (
+              <p className="text-muted-foreground mt-2 text-[11px]">
+                Reconnecting keeps your existing account history. It does not
+                disconnect this institution.
+              </p>
+            ) : null}
+          </div>
+        </div>
+      ) : errored && (errorMessage || firstWarning) ? (
         <p className="text-destructive mt-2 text-xs">
-          {reconnectError
-            ? `Couldn’t start reconnect: ${reconnectError}`
-            : `${connection.institutionName ?? 'This institution'} needs you to sign in again to keep syncing.`}
-        </p>
-      ) : errored && (connection.error?.message || firstWarning) ? (
-        <p className="text-destructive mt-2 text-xs">
-          {connection.error?.message ?? firstWarning}
+          {errorMessage ?? firstWarning}
         </p>
       ) : null}
 

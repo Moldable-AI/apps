@@ -1,10 +1,22 @@
-import { readJson, safePath } from '@moldable-ai/storage'
+import { readJson, safePath, writeJson } from '@moldable-ai/storage'
+import {
+  applyCategoryRules,
+  buildCategoriesResponse,
+  createCategoryRule,
+  createUserCategory,
+  deleteCategory,
+  deleteCategoryRule,
+  mergeCategories,
+  recordCategoryRecent,
+  updateCategory,
+} from './category-settings'
 import { convertMoney, normalizeCurrencyCode } from './currency'
 import {
   DEFAULT_CARD_DEFINITIONS,
   DEFAULT_COLLECTION_DEFINITIONS,
   buildCollections,
   diagnoseFormula,
+  evaluateCardForPeriod,
   evaluateCards,
   evaluateFormulaTransactionRows,
   evaluateFormulaValue,
@@ -23,11 +35,13 @@ import {
   deleteMaterializedMetric,
   deriveBalanceSnapshots,
   deriveRecommendationFacts,
+  isVisibleMoneyTransaction,
   mergeMerchants,
   mergePersons,
   mergeRawMoneyData,
   paginateItems,
   patchTransaction,
+  patchTransactions,
   readAccounts,
   readAllocationTargets,
   readCardDefinitions,
@@ -121,7 +135,9 @@ import type {
 } from './money-types'
 import {
   createPlaidBrowserConnectSession,
+  derivePlaidRecurringTransactionExtensions,
   isPlaidAivaultSystemError,
+  isPlaidReconnectRequired,
   plaidSyncErrorMessage,
   removePlaidConnection,
   syncPlaidConnection,
@@ -129,6 +145,7 @@ import {
 import { createSeedMoneyData } from './seed-data'
 import { Hono } from 'hono'
 import type { Context } from 'hono'
+import { randomUUID } from 'node:crypto'
 import type { Dirent } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -142,6 +159,7 @@ const WAREHOUSE_SCHEMA_VERSION = 1
 const syncLocks = new Set<string>()
 const warehouseRebuildLocks = new Set<string>()
 const importLocks = new Set<string>()
+const classificationJobs = new Map<string, ClassificationJobStatus>()
 let warehouseAtomicWriteCounter = 0
 const readResponseCache = new Map<
   string,
@@ -155,6 +173,7 @@ type ImportJobPhase =
   | 'queued'
   | 'writing-facts'
   | 'refreshing-derived'
+  | 'categorizing'
   | 'rebuilding-warehouse'
   | 'complete'
   | 'error'
@@ -227,8 +246,27 @@ interface ImportJobStatus {
   incomingTransactions?: number
   accounts?: number
   transactions?: number
+  categoryRules?: { matched: number; updated: number }
   refreshedMetrics?: number
   warehouseJob?: WarehouseJobStatus | null
+}
+
+interface ClassificationJobStatus {
+  classifying: boolean
+  id: string
+  state: WarehouseJobState
+  startedAt?: string
+  completedAt?: string
+  failedAt?: string
+  error?: string
+  processed: number
+  total: number
+  applied: number
+  proposed: number
+  skipped: number
+  namespaces: string[]
+  autoAccept: boolean
+  source: 'sync' | 'import' | 'manual'
 }
 
 interface WarehouseMonthlyAggregateEnvelope {
@@ -303,6 +341,8 @@ interface WarehouseTransactionIndexEntry {
   date: string
   amount: number
   reportingValue?: number
+  valueForSum?: number
+  pending?: boolean
   direction: TransactionDirection
   accountId?: string
   merchantName?: string
@@ -459,6 +499,7 @@ const transactionSchema = z.object({
   transferReason: z.string().optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   isoCurrencyCode: z.string().min(1),
+  pending: z.boolean().optional(),
   recurring: z.boolean(),
 })
 
@@ -719,6 +760,21 @@ const cardTemplateQuerySchema = z.object({
 
 const timeWindowSchema = z.enum(['1M', '3M', '6M', 'YTD', '1Y', 'ALL'])
 
+// A merge-patch of per-card window choices: a period sets the card's saved range;
+// `null` clears it (back to the card's default).
+const cardRangesPatchSchema = z.object({
+  ranges: z.record(z.string().min(1), timeWindowSchema.nullable()),
+})
+
+const cardListQuerySchema = z.object({
+  period: timeWindowSchema.optional(),
+})
+
+const cardEvaluateQuerySchema = z.object({
+  cardId: z.string().min(1),
+  period: timeWindowSchema,
+})
+
 const cardDefinitionSchema = z.object({
   id: z.string().min(1).optional(),
   title: z.string().min(1),
@@ -776,6 +832,7 @@ const cardPatchSchema = cardDefinitionSchema.partial().extend({
 
 const dashboardPatchSchema = z.object({
   name: z.string().min(1).optional(),
+  icon: z.string().max(32).optional(),
   cardIds: z.array(z.string().min(1)).optional(),
   order: z.number().int().min(0).optional(),
 })
@@ -796,6 +853,68 @@ const patchTransactionSchema = z.object({
   userCategory: z.string().optional(),
   notes: z.string().optional(),
   recurring: z.boolean().optional(),
+})
+
+const bulkCategoryFilterSchema = z.object({
+  q: z.string().trim().optional(),
+  accountId: z.string().trim().optional(),
+  direction: z.enum(['income', 'expense', 'transfer']).optional(),
+  category: z.string().trim().optional(),
+  currencyCode: z.string().trim().optional(),
+  minAmount: z.number().optional(),
+  maxAmount: z.number().optional(),
+  startDate: z.string().trim().optional(),
+  endDate: z.string().trim().optional(),
+})
+
+const bulkCategoryPatchSchema = z
+  .object({
+    transactionIds: z.array(z.string().min(1)).max(10_000).optional(),
+    filters: bulkCategoryFilterSchema.optional(),
+    excludeTransactionIds: z.array(z.string().min(1)).max(10_000).optional(),
+    userCategory: z.string().trim().min(1).max(64),
+  })
+  .refine(
+    (request) =>
+      Boolean(request.transactionIds?.length || request.filters !== undefined),
+    {
+      message: 'Bulk category patch requires transactionIds or filters.',
+      path: ['transactionIds'],
+    },
+  )
+
+const createCategorySchema = z.object({
+  label: z.string().trim().min(1).max(64),
+  emoji: z.string().trim().max(16).optional(),
+})
+
+const patchCategorySchema = z.object({
+  label: z.string().trim().min(1).max(64).optional(),
+  emoji: z.string().trim().max(16).optional(),
+  hidden: z.boolean().optional(),
+  mappedTo: z.string().trim().min(1).max(64).optional(),
+})
+
+const deleteCategorySchema = z.object({
+  reassignTo: z.string().trim().min(1).max(64).optional(),
+})
+
+const mergeCategorySchema = z.object({
+  from: z.string().trim().min(1),
+  to: z.string().trim().min(1).max(64),
+})
+
+const categoryRecentSchema = z.object({
+  label: z.string().trim().min(1).max(64),
+  categoryKey: z.string().trim().min(1).optional(),
+  emoji: z.string().trim().max(16).optional(),
+})
+
+const createCategoryRuleSchema = z.object({
+  pattern: z.string().trim().min(1).max(160),
+  matchType: z.enum(['contains', 'regex']).optional(),
+  category: z.string().trim().min(1).max(64),
+  enabled: z.boolean().optional(),
 })
 
 const extensionPrimitiveSchema = z.union([
@@ -1133,6 +1252,7 @@ const transactionReviewQueueReasonSchema = z.enum([
   'has_proposals',
   'has_recommendations',
   'missing_namespace',
+  'low_confidence',
   'unlabeled',
   'recurring',
 ])
@@ -1158,6 +1278,7 @@ const transactionReviewQueueQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(100),
   offset: z.coerce.number().int().min(0).default(0),
   cursor: z.string().optional(),
+  confidenceCeiling: z.coerce.number().min(0).max(1).default(0.8),
 })
 
 const transactionReviewGroupsQuerySchema =
@@ -1308,6 +1429,127 @@ const rpcRequestSchema = z.object({
   params: z.record(z.string(), z.unknown()).optional(),
 })
 
+const moneyDriveViewSchema = z.enum(['dashboards', 'accounts', 'budget'])
+const moneyDriveMonthSchema = z.string().regex(/^\d{4}-\d{2}$/)
+const moneyDriveNavigateSchema = z
+  .object({
+    view: moneyDriveViewSchema,
+    entityId: z.never().optional(),
+    params: z
+      .object({
+        month: moneyDriveMonthSchema.optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.view !== 'budget' && value.params?.month) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'month is only supported for the budget view',
+        path: ['params', 'month'],
+      })
+    }
+  })
+const moneyDriveShowAccountsSchema = z.object({}).strict()
+const moneyDriveShowBudgetSchema = z
+  .object({ month: moneyDriveMonthSchema.optional() })
+  .strict()
+const moneyDriveReadSchema = z
+  .object({
+    view: moneyDriveViewSchema.optional(),
+    entityId: z.never().optional(),
+    month: moneyDriveMonthSchema.optional(),
+  })
+  .strict()
+
+interface MoneyUiIntent {
+  id: string
+  view: z.infer<typeof moneyDriveViewSchema>
+  params?: { month?: string }
+  createdAt: string
+}
+
+function moneyUiIntentPath(c: Context) {
+  return safePath(getDataDir(c), 'ui-intent.json')
+}
+
+async function writeMoneyUiIntent(
+  c: Context,
+  view: MoneyUiIntent['view'],
+  params?: MoneyUiIntent['params'],
+) {
+  const intent: MoneyUiIntent = {
+    id: randomUUID(),
+    view,
+    ...(params && Object.keys(params).length > 0 ? { params } : {}),
+    createdAt: new Date().toISOString(),
+  }
+  await writeJson(moneyUiIntentPath(c), intent)
+  return intent
+}
+
+function invalidDriveParams(c: Context, error: z.ZodError) {
+  return c.json(
+    {
+      ok: false,
+      error: {
+        code: 'invalid_rpc_params',
+        message: z.prettifyError(error),
+      },
+    },
+    400,
+  )
+}
+
+function moneyBudgetSummary(transactions: MoneyTransaction[], month: string) {
+  const rows = transactions.filter(
+    (transaction) =>
+      transaction.date.startsWith(month) && transaction.pending !== true,
+  )
+  const incomeRows = rows.filter(
+    (transaction) => transaction.direction === 'income',
+  )
+  const expenseRows = rows.filter(
+    (transaction) => transaction.direction === 'expense',
+  )
+  const amount = (transaction: MoneyTransaction) =>
+    Math.abs(
+      transaction.reportingValue ??
+        transaction.valueForSum ??
+        transaction.amount,
+    )
+  const income = incomeRows.reduce(
+    (total, transaction) => total + amount(transaction),
+    0,
+  )
+  const expenses = expenseRows.reduce(
+    (total, transaction) => total + amount(transaction),
+    0,
+  )
+  const categoryTotals = new Map<string, { amount: number; count: number }>()
+  for (const transaction of expenseRows) {
+    const category =
+      transaction.userCategory ?? transaction.category.at(-1) ?? 'Uncategorized'
+    const current = categoryTotals.get(category) ?? { amount: 0, count: 0 }
+    categoryTotals.set(category, {
+      amount: current.amount + amount(transaction),
+      count: current.count + 1,
+    })
+  }
+  return {
+    month,
+    income,
+    expenses,
+    cashFlow: income - expenses,
+    transactionCount: rows.length,
+    categories: [...categoryTotals.entries()]
+      .map(([category, totals]) => ({ category, ...totals }))
+      .sort((a, b) => b.amount - a.amount),
+  }
+}
+
 const formulaPreviewRpcParamsSchema = formulaRequestSchema.extend({
   format: moneyValueFormatSchema.default('number'),
   outputType: formulaOutputTypeSchema.optional(),
@@ -1348,6 +1590,13 @@ const connectionDeleteRpcParamsSchema = z.object({
   itemId: z.string().min(1),
 })
 
+const nativeTransactionCategoryRpcParamsSchema = z.object({
+  transactionId: z.string().min(1),
+  categoryChoice: z
+    .array(z.string().regex(/^choice-(?:[0-9]|1[01])$/))
+    .length(1),
+})
+
 const debtPatchRpcParamsSchema = debtPatchSchema.extend({
   id: z.string().min(1),
 })
@@ -1360,6 +1609,7 @@ const syncSettingsPatchSchema = z.object({
     .min(MIN_SYNC_INTERVAL_MINUTES)
     .max(MAX_SYNC_INTERVAL_MINUTES)
     .optional(),
+  autoAcceptCategorization: z.boolean().optional(),
 })
 
 const attentionSettingsPatchSchema = z.object({
@@ -2221,6 +2471,23 @@ moneyRoutes.get('/api/money/snapshot', async (c) => {
 })
 
 moneyRoutes.get('/api/cards', async (c) => {
+  const parsed = cardListQuerySchema.safeParse(c.req.query())
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_card_query',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  if (parsed.data.period) {
+    return c.json(await buildCardsList(c, { period: parsed.data.period }))
+  }
+
   return c.json(
     await cachedReadResponse(c, 'cards', () => readOrBuildCardsProjection(c)),
   )
@@ -2258,6 +2525,61 @@ moneyRoutes.get('/api/cards/templates', async (c) => {
   }
 
   return c.json(await buildCardTemplateList(c, parsed.data))
+})
+
+moneyRoutes.get('/api/cards/:id/evaluate', async (c) => {
+  const parsed = cardEvaluateQuerySchema.safeParse({
+    ...c.req.query(),
+    cardId: c.req.param('id'),
+  })
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_card_evaluate_query',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  const [formulaData, definitions] = await Promise.all([
+    readVisibleFormulaData(c),
+    readCardDefinitions(c, DEFAULT_CARD_DEFINITIONS),
+  ])
+  const definition = definitions.find((card) => card.id === parsed.data.cardId)
+  if (!definition) return jsonError(c, 'card not found', 404)
+
+  try {
+    const card = evaluateCardForPeriod(
+      formulaData,
+      definition,
+      parsed.data.period,
+    )
+    return c.json({
+      id: card.id,
+      formula: card.formula,
+      value: card.value,
+      displayValue: card.displayValue,
+      outputType: card.outputType,
+      referencedCollections: card.referencedCollections,
+      scope: card.scope,
+      card,
+      generatedAt: new Date().toISOString(),
+    })
+  } catch (error) {
+    return c.json(
+      {
+        error: {
+          code: 'card_evaluation_failed',
+          message:
+            error instanceof Error ? error.message : 'Card evaluation failed',
+        },
+      },
+      400,
+    )
+  }
 })
 
 moneyRoutes.get('/api/cards/:id/transactions', async (c) => {
@@ -2660,7 +2982,11 @@ moneyRoutes.patch('/api/cards/:id', async (c) => {
   const existing = definitions.find((card) => card.id === id)
   if (!existing) return jsonError(c, 'card not found', 404)
 
-  const saved = await saveCardDefinition(c, { ...existing, ...parsed.data, id })
+  const saved = await saveCardDefinition(c, {
+    ...existing,
+    ...parsed.data,
+    id,
+  })
   if (!saved.ok)
     return c.json(
       cardRepairPayload(saved, { ...existing, ...parsed.data, id }),
@@ -3681,6 +4007,157 @@ moneyRoutes.get('/api/transactions', async (c) => {
   return c.json(result)
 })
 
+moneyRoutes.get('/api/transactions/categories', async (c) => {
+  const filters = transactionFiltersFromQuery(c.req.query())
+  return c.json(await buildTransactionCategoryRollups(c, filters))
+})
+
+moneyRoutes.get('/api/categories', async (c) => {
+  return c.json(await buildCategoriesResponse(c))
+})
+
+moneyRoutes.post('/api/categories', async (c) => {
+  const parsed = createCategorySchema.safeParse(
+    await c.req.json().catch(() => ({})),
+  )
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_category',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  const category = await createUserCategory(c, parsed.data)
+  return c.json({ category }, 201)
+})
+
+moneyRoutes.patch('/api/categories/:id', async (c) => {
+  const parsed = patchCategorySchema.safeParse(
+    await c.req.json().catch(() => ({})),
+  )
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_category_patch',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  const result = await updateCategory(c, c.req.param('id'), parsed.data)
+  return c.json(result)
+})
+
+moneyRoutes.delete('/api/categories/:id', async (c) => {
+  const parsed = deleteCategorySchema.safeParse(
+    await c.req.json().catch(() => ({})),
+  )
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_category_delete',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  const result = await deleteCategory(c, c.req.param('id'), parsed.data)
+  return c.json(result)
+})
+
+moneyRoutes.post('/api/categories/merge', async (c) => {
+  const parsed = mergeCategorySchema.safeParse(
+    await c.req.json().catch(() => ({})),
+  )
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_category_merge',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  const result = await mergeCategories(c, parsed.data)
+  return c.json(result)
+})
+
+moneyRoutes.post('/api/categories/recents', async (c) => {
+  const parsed = categoryRecentSchema.safeParse(
+    await c.req.json().catch(() => ({})),
+  )
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_category_recent',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  return c.json({ recents: await recordCategoryRecent(c, parsed.data) })
+})
+
+moneyRoutes.post('/api/categories/rules', async (c) => {
+  const parsed = createCategoryRuleSchema.safeParse(
+    await c.req.json().catch(() => ({})),
+  )
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_category_rule',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  try {
+    const rule = await createCategoryRule(c, parsed.data)
+    await refreshMaterializedMetricsAfterMutation(
+      c,
+      TRANSACTION_FACT_COLLECTIONS,
+      {
+        refreshCardsProjection: true,
+      },
+    )
+    return c.json({ rule }, 201)
+  } catch (error) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_category_rule',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      },
+      400,
+    )
+  }
+})
+
+moneyRoutes.delete('/api/categories/rules/:id', async (c) => {
+  return c.json(await deleteCategoryRule(c, c.req.param('id')))
+})
+
 moneyRoutes.get('/api/transactions/label-plan', async (c) => {
   const parsed = transactionLabelPlanQuerySchema.safeParse(c.req.query())
   if (!parsed.success) {
@@ -3744,6 +4221,66 @@ moneyRoutes.get('/api/transactions/:id', async (c) => {
   return c.json({ transaction })
 })
 
+moneyRoutes.patch('/api/transactions/category', async (c) => {
+  const parsed = bulkCategoryPatchSchema.safeParse(
+    await c.req.json().catch(() => ({})),
+  )
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_bulk_category_patch',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  const userCategory = parsed.data.userCategory
+  const transactionIds =
+    parsed.data.filters !== undefined
+      ? await transactionIdsMatchingCategoryPatchFilters(
+          c,
+          parsed.data.filters,
+          parsed.data.excludeTransactionIds,
+        )
+      : uniqueBulkTransactionIds(
+          parsed.data.transactionIds ?? [],
+          parsed.data.excludeTransactionIds,
+        )
+  if (transactionIds.length === 0) {
+    return c.json(
+      {
+        error: {
+          code: 'no_matching_transactions',
+          message: 'No transactions matched this category update.',
+        },
+      },
+      400,
+    )
+  }
+
+  await createUserCategory(c, { label: userCategory })
+  const transactions = await patchTransactions(c, transactionIds, {
+    userCategory,
+  })
+  await refreshMaterializedMetricsAfterMutation(
+    c,
+    TRANSACTION_FACT_COLLECTIONS,
+    {
+      refreshCardsProjection: true,
+    },
+  )
+
+  return c.json({
+    matched: transactionIds.length,
+    updated: transactions.length,
+    transactions,
+    refreshQueued: true,
+  })
+})
+
 moneyRoutes.patch('/api/transactions/:id', async (c) => {
   const parsed = patchTransactionSchema.safeParse(
     await c.req.json().catch(() => ({})),
@@ -3762,18 +4299,59 @@ moneyRoutes.patch('/api/transactions/:id', async (c) => {
 
   const transaction = await patchTransaction(c, c.req.param('id'), parsed.data)
   if (!transaction) return jsonError(c, 'transaction not found', 404)
-  const refreshedMetrics = await refreshMaterializedMetrics(
+  if (parsed.data.userCategory?.trim()) {
+    await createUserCategory(c, { label: parsed.data.userCategory })
+  }
+  await refreshMaterializedMetricsAfterMutation(
     c,
     TRANSACTION_FACT_COLLECTIONS,
-    { markWarehouseDirty: false },
+    {
+      refreshCardsProjection: true,
+    },
   )
-  await markWarehouseDirty(c, {
-    scope: 'transactions',
-    partition: transaction.date.slice(0, 7),
-    reason: 'transaction-patched',
-  })
 
-  return c.json({ transaction, refreshedMetrics })
+  return c.json({ transaction, refreshQueued: true })
+})
+
+// Per-card chosen time windows (the dashboard range pills), workspace-scoped so a
+// card reloads with the user's last range. Stored in settings.json (not browser
+// storage) per the Moldable storage pattern.
+moneyRoutes.get('/api/card-ranges', async (c) => {
+  const settings = await readSettings(c)
+  return c.json({
+    ranges: settings.cardRanges.ranges,
+    generatedAt: new Date().toISOString(),
+  })
+})
+
+moneyRoutes.patch('/api/card-ranges', async (c) => {
+  const parsed = cardRangesPatchSchema.safeParse(
+    await c.req.json().catch(() => ({})),
+  )
+  if (!parsed.success) {
+    return c.json(
+      {
+        error: {
+          code: 'invalid_card_ranges',
+          message: z.prettifyError(parsed.error),
+        },
+      },
+      400,
+    )
+  }
+
+  const settings = await readSettings(c)
+  const ranges = { ...settings.cardRanges.ranges }
+  for (const [cardId, period] of Object.entries(parsed.data.ranges)) {
+    if (period === null) delete ranges[cardId]
+    else ranges[cardId] = period
+  }
+  const nextSettings: MoneySettings = {
+    ...settings,
+    cardRanges: { ranges, updatedAt: new Date().toISOString() },
+  }
+  await writeSettings(c, nextSettings)
+  return c.json({ ranges: nextSettings.cardRanges.ranges })
 })
 
 moneyRoutes.get('/api/data-mode', async (c) => {
@@ -3809,11 +4387,11 @@ moneyRoutes.patch('/api/data-mode', async (c) => {
     },
   }
   await writeSettings(c, nextSettings)
-  const refreshedMetrics = await refreshMaterializedMetrics(c)
+  await refreshMaterializedMetricsAfterMutation(c)
 
   return c.json({
     dataMode: nextSettings.display.dataMode,
-    refreshedMetrics,
+    refreshQueued: true,
     generatedAt: new Date().toISOString(),
   })
 })
@@ -4162,11 +4740,370 @@ moneyRoutes.post('/api/connections/:itemId/sync', async (c) => {
   return c.json(result.body, result.status)
 })
 
+moneyRoutes.get('/api/moldable/ui-intent', async (c) => {
+  return c.json(
+    await readJson<MoneyUiIntent | null>(moneyUiIntentPath(c), null),
+  )
+})
+
+moneyRoutes.delete('/api/moldable/ui-intent', async (c) => {
+  const intent = await readJson<MoneyUiIntent | null>(
+    moneyUiIntentPath(c),
+    null,
+  )
+  const intentId = c.req.query('id')
+  if (intent && intentId && intent.id !== intentId) {
+    return c.json(
+      {
+        ok: false,
+        error: { code: 'intent_mismatch', message: 'Intent changed.' },
+      },
+      409,
+    )
+  }
+  if (!intentId || intent?.id === intentId) {
+    await writeJson(moneyUiIntentPath(c), null)
+  }
+  return c.json({ ok: true })
+})
+
 moneyRoutes.post('/api/moldable/rpc', async (c) => {
   const parsed = rpcRequestSchema.safeParse(
     await c.req.json().catch(() => ({})),
   )
   if (!parsed.success) return jsonError(c, 'RPC method is required', 400)
+
+  if (parsed.data.method === 'money.ui.describe') {
+    const params = moneyDriveShowAccountsSchema.safeParse(
+      parsed.data.params ?? {},
+    )
+    if (!params.success) return invalidDriveParams(c, params.error)
+    return c.json({
+      ok: true,
+      result: {
+        appId: 'money',
+        views: [
+          {
+            id: 'dashboards',
+            description:
+              'The dashboard overview with financial cards and trends.',
+          },
+          {
+            id: 'accounts',
+            description:
+              'The accounts screen with balances, institutions, and account details.',
+          },
+          {
+            id: 'budget',
+            description:
+              'The Spending Control dashboard for a monthly income, expense, cash-flow, and category budget summary.',
+            params: {
+              month: 'Optional YYYY-MM month; defaults to the current month.',
+            },
+          },
+        ],
+      },
+    })
+  }
+
+  if (parsed.data.method === 'money.ui.navigate') {
+    const params = moneyDriveNavigateSchema.safeParse(parsed.data.params ?? {})
+    if (!params.success) return invalidDriveParams(c, params.error)
+    const intent = await writeMoneyUiIntent(
+      c,
+      params.data.view,
+      params.data.params,
+    )
+    return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+  }
+
+  if (parsed.data.method === 'money.ui.showAccounts') {
+    const params = moneyDriveShowAccountsSchema.safeParse(
+      parsed.data.params ?? {},
+    )
+    if (!params.success) return invalidDriveParams(c, params.error)
+    const intent = await writeMoneyUiIntent(c, 'accounts')
+    return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+  }
+
+  if (parsed.data.method === 'money.ui.showBudget') {
+    const params = moneyDriveShowBudgetSchema.safeParse(
+      parsed.data.params ?? {},
+    )
+    if (!params.success) return invalidDriveParams(c, params.error)
+    const intent = await writeMoneyUiIntent(c, 'budget', params.data)
+    return c.json({ ok: true, result: { ok: true, intentId: intent.id } })
+  }
+
+  if (parsed.data.method === 'money.ui.read') {
+    const params = moneyDriveReadSchema.safeParse(parsed.data.params ?? {})
+    if (!params.success) return invalidDriveParams(c, params.error)
+    const state = await readVisibleMoneyState(c)
+    const view = params.data.view ?? 'dashboards'
+    const month = params.data.month ?? new Date().toISOString().slice(0, 7)
+    const summary = buildMoneySummary(state.raw, state.debts, state.holdings)
+    const settings = await readSettings(c)
+    const reportingCurrency = settings.currency.reportingCurrency
+    const formatMoney = (value: number, currency = reportingCurrency) =>
+      new Intl.NumberFormat('en-CA', {
+        style: 'currency',
+        currency,
+        maximumFractionDigits: 0,
+      }).format(value)
+    const formatDate = (value: string | null | undefined) => {
+      if (!value) return 'Balance date unavailable'
+      const date = new Date(value)
+      if (Number.isNaN(date.getTime())) return 'Balance date unavailable'
+      return `Updated ${date.toLocaleDateString('en-CA', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })}`
+    }
+    const accounts = state.raw.accounts.map((account) => ({
+      id: account.id,
+      name: account.name,
+      institutionName: account.institutionName ?? null,
+      type: account.type,
+      currentBalance: account.currentBalance,
+      valueForSum: account.valueForSum ?? account.currentBalance,
+      currency:
+        account.currencyCode ??
+        account.isoCurrencyCode ??
+        account.balance?.currencyCode ??
+        null,
+      isAsset: account.isAsset ?? null,
+      isLiability: account.isLiability ?? null,
+      asOf: account.asOf,
+    }))
+    const budget = moneyBudgetSummary(state.raw.transactions, month)
+    const accountRows = accounts.map((account) => ({
+      ...account,
+      displayBalance: formatMoney(
+        account.valueForSum,
+        account.currency ?? reportingCurrency,
+      ),
+      subtitle: [
+        account.institutionName,
+        account.type.charAt(0).toUpperCase() + account.type.slice(1),
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      updatedLabel: formatDate(account.asOf),
+    }))
+    const budgetCategories = budget.categories.map((category) => ({
+      ...category,
+      displayAmount: formatMoney(category.amount),
+      detail: `${category.count} transaction${category.count === 1 ? '' : 's'}`,
+    }))
+    const hasAccounts = accountRows.length > 0
+    const hasBudgetActivity = budget.transactionCount > 0
+    const [netWorthSnapshots, connectionList] =
+      view === 'dashboards'
+        ? await Promise.all([
+            readVisibleBalanceSnapshots(c, { kind: 'netWorth' }),
+            buildConnectionList(c),
+          ])
+        : [[], null]
+    const trendSnapshots = [...netWorthSnapshots]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-24)
+    const latestAsOf = [...state.raw.accounts]
+      .map((account) => account.asOf)
+      .filter((value): value is string => Boolean(value))
+      .sort()
+      .at(-1)
+    const asOfCaption = latestAsOf
+      ? formatDate(latestAsOf).replace(/^Updated /, 'As of ')
+      : 'As-of date unavailable'
+    const activityCount = state.raw.transactions.length
+    const destinationRows = [
+      {
+        title: 'Activity',
+        subtitle: 'Transactions',
+        trailingText: `${activityCount} stored`,
+        routeId: 'activity',
+        displayLabel: 'Open transaction activity',
+      },
+      {
+        title: 'Accounts',
+        subtitle: 'Balances',
+        trailingText: `${summary.accountCount} account${summary.accountCount === 1 ? '' : 's'}`,
+        routeId: 'accounts',
+        displayLabel: 'Open accounts',
+      },
+      {
+        title: 'Budget',
+        subtitle: budget.month,
+        trailingText: formatMoney(budget.cashFlow),
+        routeId: 'budget',
+        displayLabel: 'Open monthly cash flow',
+      },
+      {
+        title: 'Connections',
+        subtitle: 'Institutions',
+        trailingText: `${connectionList?.total ?? 0} connected`,
+        routeId: 'connections',
+        displayLabel: 'Open institution connections',
+      },
+    ]
+    const destinationSummaries = {
+      activity: destinationRows[0]!.trailingText,
+      accounts: destinationRows[1]!.trailingText,
+      budget: destinationRows[2]!.trailingText,
+      connections: destinationRows[3]!.trailingText,
+    }
+    return c.json({
+      ok: true,
+      result: {
+        view,
+        dataMode: state.dataMode,
+        dataModeLabel: state.dataMode === 'live' ? 'Live data' : 'Demo data',
+        reportingCurrency,
+        summary,
+        overviewHero:
+          hasAccounts || hasBudgetActivity
+            ? [
+                {
+                  label: 'Net worth',
+                  value: formatMoney(summary.netWorth),
+                  detail: reportingCurrency,
+                },
+              ]
+            : [],
+        netWorthTrends:
+          trendSnapshots.length > 0
+            ? [
+                {
+                  title: 'Net worth trend',
+                  values: trendSnapshots.map(
+                    (snapshot) => snapshot.reportingValue ?? snapshot.value,
+                  ),
+                  labels: trendSnapshots.map((snapshot) =>
+                    new Date(`${snapshot.date}T12:00:00Z`).toLocaleDateString(
+                      'en-CA',
+                      {
+                        month: 'short',
+                        day: 'numeric',
+                        timeZone: 'UTC',
+                      },
+                    ),
+                  ),
+                },
+              ]
+            : hasAccounts || hasBudgetActivity
+              ? [
+                  {
+                    title: 'Net worth trend',
+                    values: [summary.netWorth],
+                    labels: ['Now'],
+                  },
+                ]
+              : [],
+        asOfCaption,
+        destinationRows,
+        destinationSummaries,
+        overviewMetrics:
+          hasAccounts || hasBudgetActivity
+            ? [
+                {
+                  label: 'Net worth',
+                  value: formatMoney(summary.netWorth),
+                  detail: `${summary.accountCount} connected account${summary.accountCount === 1 ? '' : 's'}`,
+                },
+                {
+                  label: 'Cash flow',
+                  value: formatMoney(summary.cashFlow),
+                  detail: `${formatMoney(summary.income)} in · ${formatMoney(summary.expenses)} out`,
+                },
+              ]
+            : [],
+        balanceSections: hasAccounts
+          ? [{ title: 'Balance snapshot', subtitle: reportingCurrency }]
+          : [],
+        balanceGridRows: hasAccounts
+          ? [
+              {
+                displayAssets: formatMoney(summary.assets),
+                displayLiabilities: formatMoney(summary.liabilities),
+              },
+            ]
+          : [],
+        accountSummaryRows: hasAccounts
+          ? [
+              {
+                displayNetWorth: formatMoney(summary.netWorth),
+                reportingCurrency,
+              },
+            ]
+          : [],
+        balances: {
+          accounts: accountRows,
+          totalAssets: summary.assets,
+          totalLiabilities: summary.liabilities,
+          netWorth: summary.netWorth,
+          displayAssets: formatMoney(summary.assets),
+          displayLiabilities: formatMoney(summary.liabilities),
+          displayNetWorth: formatMoney(summary.netWorth),
+        },
+        budget: {
+          ...budget,
+          monthLabel: new Date(
+            `${budget.month}-01T12:00:00Z`,
+          ).toLocaleDateString('en-CA', {
+            month: 'long',
+            year: 'numeric',
+            timeZone: 'UTC',
+          }),
+          displayIncome: formatMoney(budget.income),
+          displayExpenses: formatMoney(budget.expenses),
+          displayCashFlow: formatMoney(budget.cashFlow),
+          categories: budgetCategories,
+        },
+        budgetSummaryRows: hasBudgetActivity
+          ? [
+              {
+                displayIncome: formatMoney(budget.income),
+                displayExpenses: formatMoney(budget.expenses),
+                displayCashFlow: formatMoney(budget.cashFlow),
+              },
+            ]
+          : [],
+        budgetCategorySections:
+          budgetCategories.length > 0
+            ? [{ title: 'Spending by category', subtitle: 'Largest first' }]
+            : [],
+        accountSections: hasAccounts
+          ? [
+              {
+                title: 'Connected accounts',
+                subtitle: 'Most recent stored balances',
+              },
+            ]
+          : [],
+        emptyStates:
+          accounts.length === 0
+            ? [
+                {
+                  title: 'No accounts yet',
+                  description:
+                    'Connect or import financial data from the desktop app to see your mobile overview.',
+                },
+              ]
+            : [],
+        budgetEmptyStates:
+          budget.transactionCount === 0
+            ? [
+                {
+                  title: 'No activity this month',
+                  description:
+                    'This month has no completed transactions in the current data mode.',
+                },
+              ]
+            : [],
+      },
+    })
+  }
 
   if (parsed.data.method === 'money.summary') {
     const state = await readVisibleMoneyState(c)
@@ -4653,7 +5590,29 @@ moneyRoutes.post('/api/moldable/rpc', async (c) => {
   if (parsed.data.method === 'money.transactions.search') {
     const filters = transactionFiltersFromParams(parsed.data.params ?? {})
     const result = await searchVisibleTransactionsWithWarehouse(c, filters)
-    return c.json({ ok: true, result })
+    return c.json({
+      ok: true,
+      result: {
+        ...result,
+        transactions: result.transactions.map(nativeTransactionProjection),
+        resultLabel: filters.q?.trim()
+          ? `Results for “${filters.q.trim()}”`
+          : 'Recent activity',
+        emptyStates:
+          result.transactions.length === 0
+            ? [
+                {
+                  title: filters.q
+                    ? 'No matching transactions'
+                    : 'No transactions yet',
+                  description: filters.q
+                    ? 'Try a different merchant, note, or category.'
+                    : 'Synced transactions will appear here.',
+                },
+              ]
+            : [],
+      },
+    })
   }
 
   if (parsed.data.method === 'money.transactions.get') {
@@ -4683,7 +5642,92 @@ moneyRoutes.post('/api/moldable/rpc', async (c) => {
         404,
       )
     }
-    return c.json({ ok: true, result: { transaction } })
+    const categoryChoices = await buildNativeTransactionCategoryChoices(
+      c,
+      transaction,
+    )
+    return c.json({
+      ok: true,
+      result: {
+        transaction: nativeTransactionProjection(transaction),
+        categoryOptionLabels: categoryChoices.map((choice) => choice.label),
+        categoryChoice: [categoryChoices[0].value],
+      },
+    })
+  }
+
+  if (parsed.data.method === 'money.transactions.categorize') {
+    const params = nativeTransactionCategoryRpcParamsSchema.safeParse(
+      parsed.data.params ?? {},
+    )
+    if (!params.success) return invalidDriveParams(c, params.error)
+    const transaction = await getVisibleTransaction(
+      c,
+      params.data.transactionId,
+    )
+    if (!transaction) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'transaction_not_found',
+            message: 'Transaction not found.',
+          },
+        },
+        404,
+      )
+    }
+    const choices = await buildNativeTransactionCategoryChoices(c, transaction)
+    const selected = choices.find(
+      (choice) => choice.value === params.data.categoryChoice[0],
+    )
+    if (!selected) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_category_choice',
+            message: 'Choose one of the categories shown for this transaction.',
+          },
+        },
+        400,
+      )
+    }
+    const before = nativeTransactionProjection(transaction).categoryLabel
+    const updated = await patchTransaction(c, transaction.id, {
+      userCategory: selected.label,
+    })
+    if (!updated) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'transaction_not_found',
+            message: 'Transaction not found.',
+          },
+        },
+        404,
+      )
+    }
+    await createUserCategory(c, { label: selected.label })
+    await refreshMaterializedMetricsAfterMutation(
+      c,
+      TRANSACTION_FACT_COLLECTIONS,
+      { refreshCardsProjection: true },
+    )
+    return c.json({
+      ok: true,
+      result: {
+        transaction: nativeTransactionProjection(updated),
+        notices: [
+          {
+            title: 'Category updated',
+            message: `${before} → ${selected.label}`,
+            tone: 'success',
+          },
+        ],
+      },
+    })
   }
 
   if (parsed.data.method === 'money.dashboards.list') {
@@ -5450,6 +6494,12 @@ async function runRawImport(c: Context, data: RawMoneyData) {
   const existing = await readRawMoneyData(c)
   const next = mergeRawMoneyData(existing, data)
   await writeMoneyData(c, next)
+  const categoryRules = await applyCategoryRules(c)
+  const settings = await readSettings(c)
+  const categorization = await runAutomaticCategorization(c, {
+    source: 'import',
+    autoAccept: settings.sync.autoAcceptCategorization,
+  })
   const refreshedMetrics = await refreshMaterializedMetrics(
     c,
     dirtyCollectionsForRawData(data),
@@ -5458,6 +6508,8 @@ async function runRawImport(c: Context, data: RawMoneyData) {
     ok: true,
     accounts: next.accounts.length,
     transactions: next.transactions.length,
+    categoryRules,
+    categorization,
     refreshedMetrics,
   }
 }
@@ -5518,6 +6570,20 @@ async function runRawImportJob(
       ...warehouseDirtyForCollections(dirtyCollectionsForRawData(data)),
       reason: 'raw-import-async',
     })
+    const categoryRules = await applyCategoryRules(c)
+
+    await writeImportJob(c, {
+      ...job,
+      state: 'running',
+      phase: 'categorizing',
+      accounts: next.accounts.length,
+      transactions: next.transactions.length,
+    })
+    const settings = await readSettings(c)
+    await runAutomaticCategorization(c, {
+      source: 'import',
+      autoAccept: settings.sync.autoAcceptCategorization,
+    })
 
     await writeImportJob(c, {
       ...job,
@@ -5538,6 +6604,7 @@ async function runRawImportJob(
       phase: 'rebuilding-warehouse',
       accounts: next.accounts.length,
       transactions: next.transactions.length,
+      categoryRules,
       refreshedMetrics,
     })
     const warehouse = await rebuildWarehouseProjections(c, { scope: 'full' })
@@ -5574,7 +6641,10 @@ async function runRawImportJob(
   }
 }
 
-async function buildCardsList(c: Context) {
+async function buildCardsList(
+  c: Context,
+  options: { period?: NonNullable<MoneyCardDefinition['timeWindow']> } = {},
+) {
   const [formulaData, definitions, materialized] = await Promise.all([
     readVisibleFormulaData(c),
     readCardDefinitions(c, DEFAULT_CARD_DEFINITIONS),
@@ -5585,9 +6655,14 @@ async function buildCardsList(c: Context) {
     materialized,
     definitions,
   )
+  const period = options.period
   return {
     definitions,
-    cards: evaluateCards(formulaData, definitions),
+    cards: period
+      ? definitions.map((definition) =>
+          evaluateCardForPeriod(formulaData, definition, period),
+        )
+      : evaluateCards(formulaData, definitions),
     materialized: currentMaterialized,
   }
 }
@@ -6483,6 +7558,156 @@ async function searchVisibleTransactionsWithWarehouse(
   }
 }
 
+interface TransactionCategoryRollup {
+  key: string
+  category: string
+  filterCategory: string
+  kind: 'custom' | 'provider' | 'uncategorized'
+  transactionCount: number
+  totalAmount: number
+  currencyCode: string
+  lastUsedAt?: string
+}
+
+async function buildTransactionCategoryRollups(
+  c: Context,
+  filters: TransactionSearchFilters,
+): Promise<{
+  categories: TransactionCategoryRollup[]
+  total: number
+  generatedAt: string
+}> {
+  const rollups = new Map<string, TransactionCategoryRollup>()
+  const baseFilters: TransactionSearchFilters = {
+    ...filters,
+    category: undefined,
+    cursor: undefined,
+    offset: 0,
+    limit: 500,
+  }
+  let cursor: string | undefined
+  let total = 0
+
+  do {
+    const page = await searchVisibleTransactionsWithWarehouse(c, {
+      ...baseFilters,
+      cursor,
+    })
+    for (const transaction of page.transactions) {
+      total += 1
+      const info = transactionRollupCategory(transaction)
+      const existing = rollups.get(info.key)
+      const amount = Math.abs(transaction.valueForSum ?? transaction.amount)
+      const currencyCode =
+        transaction.currencyCode ?? transaction.isoCurrencyCode ?? 'USD'
+      if (!existing) {
+        rollups.set(info.key, {
+          ...info,
+          transactionCount: 1,
+          totalAmount: amount,
+          currencyCode,
+          lastUsedAt: transaction.date,
+        })
+        continue
+      }
+      rollups.set(info.key, {
+        ...existing,
+        transactionCount: existing.transactionCount + 1,
+        totalAmount: existing.totalAmount + amount,
+        lastUsedAt:
+          transaction.date &&
+          (!existing.lastUsedAt || transaction.date > existing.lastUsedAt)
+            ? transaction.date
+            : existing.lastUsedAt,
+      })
+    }
+    cursor = page.nextCursor
+  } while (cursor)
+
+  return {
+    categories: [...rollups.values()].sort((a, b) =>
+      a.category.localeCompare(b.category, undefined, { sensitivity: 'base' }),
+    ),
+    total,
+    generatedAt: new Date().toISOString(),
+  }
+}
+
+function transactionRollupCategory(
+  transaction: MoneyTransaction,
+): Pick<
+  TransactionCategoryRollup,
+  'key' | 'category' | 'filterCategory' | 'kind'
+> {
+  const userCategory = transaction.userCategory?.trim()
+  if (userCategory) {
+    return {
+      key: `custom:${userCategory.toLowerCase()}`,
+      category: userCategory,
+      filterCategory: userCategory,
+      kind: 'custom',
+    }
+  }
+
+  const providerCategory =
+    transaction.providerCategoryDetailed?.trim() ||
+    transaction.providerCategoryPrimary?.trim() ||
+    transaction.category.find((entry) => entry.trim().length > 0)?.trim()
+
+  if (!providerCategory || providerCategory === 'Uncategorized') {
+    return {
+      key: 'UNCATEGORIZED',
+      category: 'Uncategorized',
+      filterCategory: 'Uncategorized',
+      kind: 'uncategorized',
+    }
+  }
+
+  return {
+    key: providerCategory,
+    category: providerCategory,
+    filterCategory: providerCategory,
+    kind: 'provider',
+  }
+}
+
+function uniqueBulkTransactionIds(
+  ids: string[],
+  excludeIds: string[] | undefined,
+): string[] {
+  const exclude = new Set(excludeIds ?? [])
+  return [...new Set(ids)].filter((id) => id && !exclude.has(id))
+}
+
+async function transactionIdsMatchingCategoryPatchFilters(
+  c: Context,
+  filters: z.infer<typeof bulkCategoryFilterSchema>,
+  excludeIds: string[] | undefined,
+): Promise<string[]> {
+  const exclude = new Set(excludeIds ?? [])
+  const ids: string[] = []
+  const seen = new Set<string>()
+  const baseFilters = transactionFiltersFromParams(filters)
+  let cursor: string | undefined
+
+  do {
+    const page = await searchVisibleTransactionsWithWarehouse(c, {
+      ...baseFilters,
+      limit: 500,
+      offset: 0,
+      cursor,
+    })
+    for (const transaction of page.transactions) {
+      if (exclude.has(transaction.id) || seen.has(transaction.id)) continue
+      seen.add(transaction.id)
+      ids.push(transaction.id)
+    }
+    cursor = page.nextCursor
+  } while (cursor)
+
+  return ids
+}
+
 async function searchVisibleTransactionsFromWarehouseIndex(
   c: Context,
   filters: TransactionSearchFilters,
@@ -6521,8 +7746,10 @@ async function searchVisibleTransactionsFromWarehouseIndex(
     indexRef.key,
   )
   if (!file || file.schemaVersion !== WAREHOUSE_SCHEMA_VERSION) return null
+  if (file.sourceMtimeMs < sourceMtimeMs) return null
 
   const filteredEntries = file.entries
+    .filter(isVisibleWarehouseTransactionIndexEntry)
     .filter((entry) =>
       transactionIndexEntryMatchesFilters(entry, filters, indexRef),
     )
@@ -6531,22 +7758,22 @@ async function searchVisibleTransactionsFromWarehouseIndex(
   const offset =
     pageOffsetFromCursorValue(filters.cursor) ??
     Math.max(0, filters.offset ?? 0)
-  const pageEntries = filteredEntries.slice(offset, offset + limit)
-  const transactions = await hydrateWarehouseTransactionIndexEntries(
+  const hydrated = await hydrateWarehouseTransactionIndexEntries(
     c,
-    pageEntries,
+    filteredEntries,
   )
-  const nextOffset = offset + limit
-  const hasMore = nextOffset < filteredEntries.length
-
+  const visibleTransactions = hydrated
+    .filter(isVisibleMoneyTransaction)
+    .sort(compareVisibleTransactions)
+  const page = paginateItems(visibleTransactions, { limit, offset })
   return {
-    transactions,
-    total: filteredEntries.length,
+    transactions: page.items,
+    total: visibleTransactions.length,
     limit,
     offset,
-    hasMore,
-    nextOffset: hasMore ? nextOffset : undefined,
-    nextCursor: hasMore ? `offset:${nextOffset}` : undefined,
+    hasMore: page.hasMore,
+    nextOffset: page.nextOffset,
+    nextCursor: page.nextCursor,
     warehouse: {
       source: 'index',
       indexed: true,
@@ -6557,6 +7784,23 @@ async function searchVisibleTransactionsFromWarehouseIndex(
       stale: false,
     },
   }
+}
+
+function isVisibleWarehouseTransactionIndexEntry(
+  entry: WarehouseTransactionIndexEntry,
+): boolean {
+  if (!entry.pending) return true
+  const amount = Math.abs(
+    entry.valueForSum ?? entry.reportingValue ?? entry.amount,
+  )
+  return amount >= 0.005
+}
+
+function compareVisibleTransactions(
+  a: MoneyTransaction,
+  b: MoneyTransaction,
+): number {
+  return b.date.localeCompare(a.date) || a.name.localeCompare(b.name)
 }
 
 function transactionIndexRefForFilters(
@@ -6731,8 +7975,8 @@ function warehouseTransactionAmount(transaction: MoneyTransaction): number {
 function warehouseTransactionCategories(
   transaction: MoneyTransaction,
 ): string[] {
+  if (transaction.userCategory?.trim()) return [transaction.userCategory]
   return [
-    transaction.userCategory,
     ...transaction.category,
     transaction.providerCategoryDetailed,
     transaction.providerCategoryPrimary,
@@ -6762,6 +8006,8 @@ function warehouseTransactionIndexEntry(
     date: transaction.date,
     amount: transaction.amount,
     reportingValue: transaction.reportingValue,
+    valueForSum: transaction.valueForSum,
+    pending: transaction.pending,
     direction: transaction.direction,
     accountId: transaction.accountId,
     merchantName: transaction.merchantName,
@@ -6789,6 +8035,7 @@ function buildWarehouseTransactionIndexMaps(
   >
 
   for (const transaction of transactions) {
+    if (!isVisibleMoneyTransaction(transaction)) continue
     const entry = warehouseTransactionIndexEntry(transaction)
     if (transaction.accountId) {
       addWarehouseIndexEntry(
@@ -7512,6 +8759,7 @@ async function buildDataHealth(c: Context) {
     transactionExtensions,
     transactionProposals,
     connections,
+    settings,
   ] = await Promise.all([
     readVisibleMoneyState(c),
     readVisibleFormulaData(c),
@@ -7519,6 +8767,7 @@ async function buildDataHealth(c: Context) {
     readExtensionValues(c, { entity: 'transaction' }),
     readExtensionProposals(c, { entity: 'transaction' }),
     readConnections(c),
+    readSettings(c),
   ])
   const transactions = formulaData.transactions
   const visibleIds = new Set(transactions.map((transaction) => transaction.id))
@@ -7575,6 +8824,20 @@ async function buildDataHealth(c: Context) {
         })
       : buildTransactionLabelPlanFromJobs([])
   const providerProducts = dataHealthProviderProducts(connections, formulaData)
+  const highLeverageReview = await buildTransactionReviewGroups(c, {
+    reason: 'low_confidence',
+    namespace: 'budget',
+    direction: 'expense',
+    groupBy: 'merchant',
+    minCount: 1,
+    sort: 'impact',
+    transactionSampleLimit: 0,
+    includeTransactions: false,
+    includeTransactionIds: false,
+    confidenceCeiling: 0.8,
+    limit: 7,
+    offset: 0,
+  })
 
   return {
     generatedAt: new Date().toISOString(),
@@ -7661,6 +8924,18 @@ async function buildDataHealth(c: Context) {
           ),
         ]),
       ),
+      highLeverage: {
+        count: highLeverageReview.total,
+        shown: highLeverageReview.groups.length,
+        aggregateImpact: roundMoney(
+          highLeverageReview.groups.reduce(
+            (total, group) => total + group.impact.annualizedAmount,
+            0,
+          ),
+        ),
+        currencyCode: settings.currency.reportingCurrency,
+        query: highLeverageReview.filters,
+      },
     },
     cards: {
       ...cardHealth,
@@ -10422,11 +11697,16 @@ function recurringSeriesReviewActions(
       active: false,
       status: 'skipped',
     }),
-    dismiss: recurringSeriesReviewAction(namespace, selector, {
-      ...seriesValues,
-      active: false,
-      status: 'dismissed',
-    }),
+    dismiss: recurringSeriesReviewAction(
+      namespace,
+      selector,
+      {
+        ...seriesValues,
+        active: false,
+        status: 'dismissed',
+      },
+      { teachRule: true },
+    ),
   }
 }
 
@@ -11746,6 +13026,7 @@ function recurringSeriesReviewAction(
   namespace: RecurringSeriesNamespace,
   selector: { transactionIds: string[] },
   values: Record<string, MoneyExtensionPrimitive | undefined>,
+  options: { teachRule?: boolean } = {},
 ) {
   const cleanValues = compactExtensionValues(values)
   const request = {
@@ -11754,6 +13035,21 @@ function recurringSeriesReviewAction(
     source: 'agent' as const,
     confidence: numberPrimitive(cleanValues.confidence) ?? 0.9,
     values: cleanValues,
+    ...(options.teachRule
+      ? {
+          teachRule: true,
+          rule: {
+            scope: 'pattern' as const,
+            name: `Not subscription: ${stringPrimitive(cleanValues.name) ?? stringPrimitive(cleanValues.key) ?? namespace}`,
+            match: {
+              q:
+                stringPrimitive(cleanValues.name) ??
+                stringPrimitive(cleanValues.key) ??
+                undefined,
+            },
+          },
+        }
+      : {}),
   }
   return {
     recommendedRpc: 'money.transactions.labelPreview',
@@ -12666,6 +13962,7 @@ async function buildTransactionReviewQueue(
         proposals: proposalsByTransaction.get(transaction.id) ?? [],
         recommendations: recommendationsByTransaction.get(transaction.id) ?? [],
         namespace: query.namespace,
+        confidenceCeiling: query.confidenceCeiling,
         linkedAccountTransfer: isLikelyLinkedAccountTransfer(
           transaction,
           formulaData.accounts,
@@ -12785,6 +14082,7 @@ async function buildTransactionReviewGroups(
       transactionSampleLimit: query.transactionSampleLimit,
       includeTransactions: query.includeTransactions,
       includeTransactionIds: query.includeTransactionIds,
+      confidenceCeiling: query.confidenceCeiling,
     },
     generatedAt: new Date().toISOString(),
   }
@@ -13150,7 +14448,9 @@ function transactionReviewGroupItem(
   }
   const direction = commonTransactionDirection(transactions)
   if (direction) selector.direction = direction
-  if (namespace) selector.missingNamespace = namespace
+  if (namespace && query.reason === 'missing_namespace') {
+    selector.missingNamespace = namespace
+  }
   const totalAmount =
     Math.round(
       transactions.reduce(
@@ -13181,12 +14481,16 @@ function transactionReviewGroupItem(
     ),
   )
   const confidence = averageNumber(
-    sorted.flatMap((item) =>
-      item.proposals
+    sorted.flatMap((item) => [
+      ...item.proposals
         .filter((proposal) => !namespace || proposal.namespace === namespace)
         .map((proposal) => proposal.confidence)
         .filter((value): value is number => value !== undefined),
-    ),
+      ...item.extensions
+        .filter((extension) => !namespace || extension.namespace === namespace)
+        .map((extension) => extension.confidence)
+        .filter((value): value is number => value !== undefined),
+    ]),
   )
 
   return {
@@ -13260,6 +14564,9 @@ function transactionReviewGroupItem(
               direction: transaction.direction,
               accountId: transaction.accountId,
               category: transaction.category,
+              userCategory: transaction.userCategory,
+              providerCategoryPrimary: transaction.providerCategoryPrimary,
+              providerCategoryDetailed: transaction.providerCategoryDetailed,
               currencyCode:
                 transaction.currencyCode ?? transaction.isoCurrencyCode,
               extensions: transaction.extensions,
@@ -13285,7 +14592,7 @@ function transactionReviewGroupImpact(
         namespace: string
         values: Record<string, MoneyExtensionPrimitive>
         confidence?: number
-        source: 'proposal' | 'rule'
+        source: 'proposal' | 'label' | 'rule'
         count?: number
       }
     | undefined,
@@ -13353,7 +14660,7 @@ function transactionReviewSuggestedLabelAction(
   suggested: {
     values: Record<string, MoneyExtensionPrimitive>
     confidence?: number
-    source: 'proposal' | 'rule'
+    source: 'proposal' | 'label' | 'rule'
   },
 ) {
   const teachRule = namespace === 'budget'
@@ -13494,8 +14801,21 @@ function shouldExcludeFromReviewGroup(
   item: ReturnType<typeof transactionReviewItem>,
   namespace?: string,
 ): boolean {
+  if (namespace === 'budget' && item.transaction.userCategory) return true
+  if (namespace && hasConfirmedReviewLabel(item, namespace)) return true
   return (
     namespace === 'budget' && transactionReviewItemKind(item) === 'transfer'
+  )
+}
+
+function hasConfirmedReviewLabel(
+  item: ReturnType<typeof transactionReviewItem>,
+  namespace: string,
+): boolean {
+  return item.extensions.some(
+    (extension) =>
+      extension.namespace === namespace &&
+      (extension.source === 'user' || extension.source === 'rule'),
   )
 }
 
@@ -13631,7 +14951,7 @@ function reviewGroupSuggestion(
       namespace: string
       values: Record<string, MoneyExtensionPrimitive>
       confidence?: number
-      source: 'proposal' | 'rule'
+      source: 'proposal' | 'label' | 'rule'
       count?: number
     }
   | undefined {
@@ -13652,6 +14972,25 @@ function reviewGroupSuggestion(
       confidence: proposalSuggestion.confidence,
       source: 'proposal',
       count: proposalSuggestion.count,
+    }
+  }
+  const labelSuggestion = mostCommonExtensionReviewValue(
+    items.flatMap((item) =>
+      item.extensions
+        .filter((extension) => extension.namespace === namespace)
+        .map((extension) => ({
+          values: extension.values,
+          confidence: extension.confidence,
+        })),
+    ),
+  )
+  if (labelSuggestion) {
+    return {
+      namespace,
+      values: labelSuggestion.values,
+      confidence: labelSuggestion.confidence,
+      source: 'label',
+      count: labelSuggestion.count,
     }
   }
   if (namespace !== 'budget') return undefined
@@ -13833,6 +15172,8 @@ function mostCommonProposalReviewValue(
   }
 }
 
+const mostCommonExtensionReviewValue = mostCommonProposalReviewValue
+
 function transactionReviewGroupCounts(
   groups: Array<ReturnType<typeof transactionReviewGroupItem>>,
 ) {
@@ -13951,10 +15292,12 @@ function transactionMatchesReviewQuery(
   if (query.endDate && transaction.date > query.endDate) return false
   if (query.category) {
     const category = query.category.toLowerCase()
-    const matchesCategory =
-      transaction.category.some((entry) =>
-        entry.toLowerCase().includes(category),
-      ) || transaction.userCategory?.toLowerCase() === category
+    const userCategory = transaction.userCategory?.trim().toLowerCase()
+    const matchesCategory = userCategory
+      ? userCategory === category
+      : transaction.category.some((entry) =>
+          entry.toLowerCase().includes(category),
+        )
     if (!matchesCategory) return false
   }
   if (query.q) {
@@ -13985,6 +15328,7 @@ function transactionReviewItem(
     proposals: MoneyExtensionProposal[]
     recommendations: MoneyRecommendation[]
     namespace?: string
+    confidenceCeiling?: number
     linkedAccountTransfer?: boolean
   },
 ) {
@@ -13997,10 +15341,17 @@ function transactionReviewItem(
   const missingNamespace =
     context.namespace !== undefined &&
     !extensionNamespaces.includes(context.namespace)
+  const lowConfidence = transactionHasLowConfidenceReviewSignal(
+    context.extensions,
+    context.proposals,
+    context.namespace,
+    context.confidenceCeiling ?? 0.8,
+  )
   const reasons = transactionReviewReasons({
     hasPendingProposals: context.proposals.length > 0,
     hasActiveRecommendations: activeRecommendations.length > 0,
     missingNamespace,
+    lowConfidence,
     unlabeled: context.extensions.length === 0,
     recurring: transaction.recurring,
   })
@@ -14200,6 +15551,7 @@ function transactionReviewReasons(flags: {
   hasPendingProposals: boolean
   hasActiveRecommendations: boolean
   missingNamespace: boolean
+  lowConfidence?: boolean
   unlabeled: boolean
   recurring: boolean
 }): TransactionReviewReason[] {
@@ -14207,17 +15559,38 @@ function transactionReviewReasons(flags: {
   if (flags.hasPendingProposals) reasons.add('has_proposals')
   if (flags.hasActiveRecommendations) reasons.add('has_recommendations')
   if (flags.missingNamespace) reasons.add('missing_namespace')
+  if (flags.lowConfidence) reasons.add('low_confidence')
   if (flags.unlabeled) reasons.add('unlabeled')
   if (flags.recurring) reasons.add('recurring')
   if (
     flags.hasPendingProposals ||
     flags.hasActiveRecommendations ||
     flags.missingNamespace ||
+    flags.lowConfidence ||
     flags.recurring
   ) {
     reasons.add('needs_review')
   }
   return [...reasons]
+}
+
+function transactionHasLowConfidenceReviewSignal(
+  extensions: MoneyExtensionValue[],
+  proposals: MoneyExtensionProposal[],
+  namespace: string | undefined,
+  confidenceCeiling: number,
+): boolean {
+  const relevantExtensions = extensions.filter(
+    (extension) => !namespace || extension.namespace === namespace,
+  )
+  const relevantProposals = proposals.filter(
+    (proposal) => !namespace || proposal.namespace === namespace,
+  )
+  return [...relevantExtensions, ...relevantProposals].some(
+    (entry) =>
+      typeof entry.confidence === 'number' &&
+      entry.confidence <= confidenceCeiling,
+  )
 }
 
 function isActiveRecommendation(recommendation: MoneyRecommendation): boolean {
@@ -14266,6 +15639,7 @@ function transactionReviewCounts(
     has_proposals: 0,
     has_recommendations: 0,
     missing_namespace: 0,
+    low_confidence: 0,
     unlabeled: 0,
     recurring: 0,
   }
@@ -14291,6 +15665,12 @@ function transactionReviewCounts(
         namespace !== undefined &&
         options.countMissingNamespace !== false &&
         !extensionNamespaces.has(namespace),
+      lowConfidence: transactionHasLowConfidenceReviewSignal(
+        extensions,
+        pendingProposals,
+        namespace,
+        0.8,
+      ),
       unlabeled: countGlobalSignals && extensions.length === 0,
       recurring: countGlobalSignals && transaction.recurring,
     })
@@ -15009,18 +16389,74 @@ function tokenPrefix(value: string) {
   return value.match(/[A-Za-z_][A-Za-z0-9_]*$/)?.[0] ?? ''
 }
 
-function isSyncableConnection(connection: MoneyConnection): boolean {
+function isSyncableConnection(connection: {
+  status: MoneyConnection['status']
+}): boolean {
   return connection.status === 'connected' || connection.status === 'error'
 }
 
 async function buildConnectionList(c: Context) {
   const summary = await buildSyncStatusSummary(c)
+  const connections = summary.items.map((connection) => {
+    const statusLabel =
+      connection.status === 'connected'
+        ? 'Connected'
+        : connection.status === 'error'
+          ? 'Needs attention'
+          : 'Disconnected'
+    const lastSyncDate = connection.lastSyncAt
+      ? new Date(connection.lastSyncAt)
+      : null
+    const lastSyncLabel =
+      lastSyncDate && !Number.isNaN(lastSyncDate.getTime())
+        ? `Last synced ${lastSyncDate.toLocaleString('en-CA', {
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+          })}`
+        : 'Not synced yet'
+    return {
+      ...connection,
+      displayName:
+        connection.institutionName?.trim() || 'Connected institution',
+      statusLabel,
+      statusTone:
+        connection.status === 'connected'
+          ? 'success'
+          : connection.status === 'error'
+            ? 'warning'
+            : 'neutral',
+      lastSyncLabel,
+      coverageLabel: `${connection.counts.accounts} accounts · ${connection.counts.transactions} transactions`,
+      canSync: isSyncableConnection(connection),
+      syncLabel: 'Sync',
+      disconnectLabel: `Disconnect ${connection.institutionName?.trim() || 'institution'}`,
+      syncActions:
+        connection.status === 'connected' || connection.status === 'error'
+          ? [{ itemId: connection.itemId, label: 'Sync now' }]
+          : [],
+      deleteActions: [
+        { itemId: connection.itemId, label: 'Disconnect institution' },
+      ],
+    }
+  })
   return {
     generatedAt: summary.generatedAt,
-    connections: summary.items,
-    total: summary.items.length,
+    connections,
+    total: connections.length,
     counts: summary.counts,
     nextActions: summary.nextActions,
+    emptyStates:
+      connections.length === 0
+        ? [
+            {
+              title: 'No connected institutions',
+              description:
+                'Connect an institution from the desktop app before managing sync on iPhone.',
+            },
+          ]
+        : [],
   }
 }
 
@@ -15132,6 +16568,7 @@ async function buildSyncStatusSummary(c: Context) {
     generatedAt: new Date().toISOString(),
     schedule,
     syncState: schedule.syncState,
+    classification: schedule.classification,
     counts: {
       connections: connections.length,
       activeConnections: connections.filter(isSyncableConnection).length,
@@ -15461,7 +16898,9 @@ function syncItemNextActions(
     return [
       {
         action: 'reconnect-item',
-        reason: 'Plaid Item requires reauthentication.',
+        reason: connection.lastError?.match(/\bNO_ACCOUNTS\b/i)
+          ? 'Plaid could not find eligible accounts. Reopen the secure bank connection to select available accounts.'
+          : 'Plaid Item requires reauthentication.',
         rpc: 'money.plaid.connectionCheck',
         itemId: connection.itemId,
       },
@@ -15607,6 +17046,164 @@ function syncActionRank(action: string): number {
   return 10
 }
 
+async function runAutomaticCategorization(
+  c: Context,
+  options: { source: 'sync' | 'import'; autoAccept: boolean },
+): Promise<{
+  ok: boolean
+  processed: number
+  total: number
+  applied: number
+  proposed: number
+  skipped: number
+  namespaces: string[]
+  errors: string[]
+}> {
+  const workspaceKey = getWorkspaceId(c) ?? 'default'
+  const startedAt = new Date().toISOString()
+
+  const targets = await automaticCategorizationTargets(c)
+  const total = targets.reduce((sum, target) => sum + target.ids.length, 0)
+  const status: ClassificationJobStatus = {
+    classifying: total > 0,
+    id: `classification-${Date.now()}`,
+    state: total > 0 ? 'running' : 'complete',
+    startedAt,
+    completedAt: total > 0 ? undefined : startedAt,
+    processed: 0,
+    total,
+    applied: 0,
+    proposed: 0,
+    skipped: 0,
+    namespaces: targets.map((target) => target.namespace),
+    autoAccept: options.autoAccept,
+    source: options.source,
+  }
+  classificationJobs.set(workspaceKey, status)
+
+  if (total === 0)
+    return { ok: true, ...classificationResultFromStatus(status), errors: [] }
+
+  const errors: string[] = []
+  const batchSize = 10
+  try {
+    for (const target of targets) {
+      for (let index = 0; index < target.ids.length; index += batchSize) {
+        const transactionIds = target.ids.slice(index, index + batchSize)
+        await classifyAutomaticCategorizationBatch(c, {
+          namespace: target.namespace,
+          transactionIds,
+          autoAccept: options.autoAccept,
+          status,
+          workspaceKey,
+          errors,
+        })
+      }
+    }
+  } finally {
+    const finishedAt = new Date().toISOString()
+    classificationJobs.set(workspaceKey, {
+      ...status,
+      classifying: false,
+      state: errors.length > 0 ? 'error' : 'complete',
+      completedAt: errors.length > 0 ? undefined : finishedAt,
+      failedAt: errors.length > 0 ? finishedAt : undefined,
+      error: errors.length > 0 ? errors.join('\n') : undefined,
+    })
+  }
+
+  return {
+    ok: errors.length === 0,
+    ...classificationResultFromStatus(currentClassificationStatus(c)),
+    errors,
+  }
+}
+
+async function classifyAutomaticCategorizationBatch(
+  c: Context,
+  input: {
+    namespace: string
+    transactionIds: string[]
+    autoAccept: boolean
+    status: ClassificationJobStatus
+    workspaceKey: string
+    errors: string[]
+  },
+): Promise<void> {
+  const result = await classifyTransactions(c, {
+    selector: {
+      transactionIds: input.transactionIds,
+      missingNamespace: input.namespace,
+      limit: input.transactionIds.length,
+    },
+    targetNamespaces: [input.namespace],
+    instructions:
+      'Auto-categorize newly imported transactions. Exact taught rules have already been applied. Use provider categories, merchant context, taught rules, and confirmed examples to label consistently. Return a proposal only when the namespace values are supported by the supplied facts.',
+    model: 'openai/gpt-5.5',
+    maxTransactions: input.transactionIds.length,
+    saveProposals: true,
+    apply: input.autoAccept,
+    minConfidenceToApply: input.autoAccept ? 0 : 1,
+  })
+
+  if (!result.ok) {
+    if (
+      input.transactionIds.length > 1 &&
+      isClassificationEventLimitError(result.error.message)
+    ) {
+      const splitAt = Math.ceil(input.transactionIds.length / 2)
+      await classifyAutomaticCategorizationBatch(c, {
+        ...input,
+        transactionIds: input.transactionIds.slice(0, splitAt),
+      })
+      await classifyAutomaticCategorizationBatch(c, {
+        ...input,
+        transactionIds: input.transactionIds.slice(splitAt),
+      })
+      return
+    }
+
+    input.errors.push(result.error.message)
+    input.status.skipped += input.transactionIds.length
+    input.status.processed += input.transactionIds.length
+    classificationJobs.set(input.workspaceKey, { ...input.status })
+    return
+  }
+
+  input.status.processed += input.transactionIds.length
+  input.status.applied += result.summary.appliedTotal
+  input.status.proposed += result.summary.savedProposalTotal
+  input.status.skipped += result.summary.skippedTotal
+  classificationJobs.set(input.workspaceKey, { ...input.status })
+}
+
+function isClassificationEventLimitError(message: string): boolean {
+  return /json response exceeded event limit/i.test(message)
+}
+
+function classificationResultFromStatus(status: ClassificationJobStatus) {
+  return {
+    processed: status.processed,
+    total: status.total,
+    applied: status.applied,
+    proposed: status.proposed,
+    skipped: status.skipped,
+    namespaces: status.namespaces,
+  }
+}
+
+async function automaticCategorizationTargets(_c: Context): Promise<
+  Array<{
+    namespace: string
+    ids: string[]
+  }>
+> {
+  // Budget classification was an experimental review workflow. Keep the manual
+  // classifier/RPC infrastructure available, but don't run it during sync/import
+  // while the product has no budget-review surface.
+  return []
+}
+
 async function runMoneySync(
   c: Context,
   trigger: 'manual' | 'scheduled',
@@ -15625,6 +17222,16 @@ async function runMoneySync(
     rawEvidence: number
     removedTransactions: number
     refreshedMetrics: number
+    categorization?: {
+      ok: boolean
+      processed: number
+      total: number
+      applied: number
+      proposed: number
+      skipped: number
+      namespaces: string[]
+      errors: string[]
+    }
     errors: string[]
     syncState: SyncState
     message?: string
@@ -15812,6 +17419,11 @@ async function runMoneySync(
     let syncedConnections = 0
     let rawEvidence = 0
     let removedTransactions = 0
+    const providerRecurringExtensions: MoneyExtensionValue[] = []
+    const providerRecurringItemIds = new Set<string>()
+    let categorization:
+      | Awaited<ReturnType<typeof runAutomaticCategorization>>
+      | undefined
     const dirtyCollections = new Set<string>()
 
     for (const connection of activeConnections) {
@@ -15821,6 +17433,15 @@ async function runMoneySync(
         accounts = upsertById(accounts, result.accounts)
         transactions = removeByIds(transactions, result.removedTransactionIds)
         transactions = upsertById(transactions, result.transactions)
+        const recurringExtensions = derivePlaidRecurringTransactionExtensions(
+          result.raw.recurring,
+          transactions,
+          connection.itemId,
+        )
+        if (result.raw.recurring) {
+          providerRecurringItemIds.add(connection.itemId)
+          providerRecurringExtensions.push(...recurringExtensions)
+        }
         debts = replaceItemFacts(debts, connection.itemId, result.debts)
         holdings = replaceItemFacts(
           holdings,
@@ -15868,7 +17489,10 @@ async function runMoneySync(
         errors.push(`${connection.institutionName}: ${message}`)
         replaceConnection(nextConnections, {
           ...connection,
-          status: 'error',
+          // Some Plaid Item errors can only be resolved when the person revisits
+          // Link. Preserve the Item/history and surface update-mode reconnect;
+          // do not make them disconnect and start over.
+          status: isPlaidReconnectRequired(error) ? 'needs_reauth' : 'error',
           lastSyncAt: new Date().toISOString(),
           lastError: message,
         })
@@ -15878,7 +17502,14 @@ async function runMoneySync(
     await writeConnections(c, nextConnections)
     if (syncedConnections > 0) {
       await Promise.all([
-        writeMoneyData(c, { accounts, transactions }),
+        writeMoneyData(
+          c,
+          { accounts, transactions },
+          {
+            providerTransactionExtensions: providerRecurringExtensions,
+            replaceProviderRecurringItemIds: [...providerRecurringItemIds],
+          },
+        ),
         writeDebts(c, debts),
         writeHoldings(c, holdings),
       ])
@@ -15890,6 +17521,17 @@ async function runMoneySync(
         c,
         deriveRecommendationFacts({ accounts, transactions }, debts),
       )
+      const categoryRules = await applyCategoryRules(c)
+      if (categoryRules.updated > 0) {
+        addDirtyCollections(dirtyCollections, TRANSACTION_FACT_COLLECTIONS)
+      }
+      categorization = await runAutomaticCategorization(c, {
+        source: 'sync',
+        autoAccept: settings.sync.autoAcceptCategorization,
+      })
+      if (categorization.processed > 0) {
+        addDirtyCollections(dirtyCollections, TRANSACTION_FACT_COLLECTIONS)
+      }
     }
     const refreshedMetrics =
       syncedConnections > 0
@@ -15925,6 +17567,7 @@ async function runMoneySync(
         rawEvidence,
         removedTransactions,
         refreshedMetrics,
+        categorization,
         errors,
         syncState: next,
       },
@@ -16000,11 +17643,12 @@ function buildRawPlaidSyncEvidence({
 }
 
 async function getSyncScheduleStatus(c: Context) {
-  const [settings, syncState, connections] = await Promise.all([
+  const [settings, storedSyncState, connections] = await Promise.all([
     readSettings(c),
     readSyncState(c),
     readConnections(c),
   ])
+  const syncState = await recoverStaleSyncingState(c, storedSyncState)
   const activeConnections = connections.filter(isSyncableConnection)
   const nextScheduledRunAt =
     syncState.nextScheduledRunAt ??
@@ -16022,6 +17666,7 @@ async function getSyncScheduleStatus(c: Context) {
       ...syncState,
       nextScheduledRunAt,
     },
+    classification: currentClassificationStatus(c),
     due,
     reason: syncDueReason(
       settings,
@@ -16033,6 +17678,41 @@ async function getSyncScheduleStatus(c: Context) {
     activeConnectionCount: activeConnections.length,
     generatedAt: now.toISOString(),
   }
+}
+
+async function recoverStaleSyncingState(
+  c: Context,
+  syncState: SyncState,
+): Promise<SyncState> {
+  if (syncState.status !== 'syncing') return syncState
+  const lockKey = getWorkspaceId(c) ?? 'default'
+  if (syncLocks.has(lockKey)) return syncState
+  const next: SyncState = {
+    ...syncState,
+    generatedAt: new Date().toISOString(),
+    status: 'idle',
+    lastError: undefined,
+  }
+  await writeSyncState(c, next)
+  return next
+}
+
+function currentClassificationStatus(c: Context): ClassificationJobStatus {
+  return (
+    classificationJobs.get(getWorkspaceId(c) ?? 'default') ?? {
+      classifying: false,
+      id: 'idle',
+      state: 'idle',
+      processed: 0,
+      total: 0,
+      applied: 0,
+      proposed: 0,
+      skipped: 0,
+      namespaces: [],
+      autoAccept: true,
+      source: 'manual',
+    }
+  )
 }
 
 function syncDueReason(
@@ -17050,6 +18730,22 @@ async function refreshMaterializedMetrics(
   return refreshed
 }
 
+async function refreshMaterializedMetricsAfterMutation(
+  c: Context,
+  dirtyCollections?: Iterable<string>,
+  options: Parameters<typeof refreshMaterializedMetrics>[2] = {},
+): Promise<void> {
+  const refresh = refreshMaterializedMetrics(c, dirtyCollections, options)
+  if (process.env.NODE_ENV === 'test') {
+    await refresh
+    return
+  }
+  void refresh.catch(() => {
+    // The user-facing write is already durable. Derived projections can rebuild
+    // on the next sync or explicit refresh if this background pass fails.
+  })
+}
+
 function shouldRefreshMaterializedFormula(
   referenced: Iterable<string>,
   dirty: Set<string> | null,
@@ -17300,6 +18996,85 @@ function transactionFiltersFromParams(
     offset: typeof params.offset === 'number' ? params.offset : undefined,
     cursor: typeof params.cursor === 'string' ? params.cursor : undefined,
   }
+}
+
+function nativeTransactionProjection(transaction: MoneyTransaction) {
+  const currency =
+    transaction.currencyCode ?? transaction.isoCurrencyCode ?? 'CAD'
+  const signedAmount =
+    transaction.direction === 'expense'
+      ? -Math.abs(transaction.amount)
+      : transaction.direction === 'income'
+        ? Math.abs(transaction.amount)
+        : transaction.amount
+  const date = new Date(`${transaction.date}T12:00:00Z`)
+  return {
+    ...transaction,
+    displayName: transaction.merchantName?.trim() || transaction.name,
+    displayAmount: new Intl.NumberFormat('en-CA', {
+      style: 'currency',
+      currency,
+      maximumFractionDigits: 2,
+    }).format(signedAmount),
+    directionLabel:
+      transaction.direction.charAt(0).toUpperCase() +
+      transaction.direction.slice(1),
+    categoryLabel:
+      transaction.userCategory?.trim() ||
+      transaction.category.at(-1)?.replaceAll('_', ' ') ||
+      'Uncategorized',
+    dateLabel: Number.isNaN(date.getTime())
+      ? transaction.date
+      : date.toLocaleDateString('en-CA', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          timeZone: 'UTC',
+        }),
+    statusLabel: transaction.pending ? 'Pending' : 'Posted',
+    accountLabel: transaction.accountId ?? 'Account unavailable',
+    notesLabel: transaction.notes?.trim() || 'No notes',
+  }
+}
+
+async function buildNativeTransactionCategoryChoices(
+  c: Context,
+  transaction: MoneyTransaction,
+) {
+  const current = nativeTransactionProjection(transaction).categoryLabel
+  const categories = await buildCategoriesResponse(c)
+  const fallbackLabels = [
+    'Groceries',
+    'Dining',
+    'Shopping',
+    'Transportation',
+    'Housing',
+    'Utilities',
+    'Health',
+    'Entertainment',
+    'Travel',
+    'Income',
+    'Transfer',
+    'Uncategorized',
+  ]
+  const labels = [
+    current,
+    ...categories.recents.map((category) => category.label),
+    ...categories.categories.map((category) => category.label),
+    ...categories.stats.map((category) => category.label),
+    ...fallbackLabels,
+  ]
+  const uniqueLabels = labels.filter(
+    (label, index, values) =>
+      label.trim().length > 0 &&
+      values.findIndex(
+        (candidate) => candidate.toLowerCase() === label.toLowerCase(),
+      ) === index,
+  )
+  return uniqueLabels.slice(0, 12).map((label, index) => ({
+    label,
+    value: `choice-${index}`,
+  }))
 }
 
 function stringParam(value: string | undefined) {
@@ -18598,6 +20373,134 @@ async function resolveAppliedLabelProposals(
   }
 }
 
+async function buildTransactionClassificationContext(
+  c: Context,
+  input: {
+    transactions: MoneyTransaction[]
+    targetNamespaces: string[]
+  },
+) {
+  const targetNamespaces = new Set(input.targetNamespaces)
+  const [rules, extensionValues] = await Promise.all([
+    readTransactionLabelRules(c),
+    readExtensionValues(c, { entity: 'transaction' }),
+  ])
+  const transactionsById = new Map(
+    input.transactions.map((transaction) => [transaction.id, transaction]),
+  )
+  const activeRules = rules
+    .filter(
+      (rule) =>
+        rule.status === 'active' && targetNamespaces.has(rule.namespace),
+    )
+    .slice(-40)
+    .map((rule) => ({
+      id: rule.id,
+      namespace: rule.namespace,
+      values: rule.values,
+      match: rule.match,
+      createdBy: rule.createdBy,
+      confidence: rule.confidence,
+      updatedAt: rule.updatedAt,
+    }))
+  const confirmedExamples = extensionValues
+    .filter(
+      (extension) =>
+        extension.entity === 'transaction' &&
+        targetNamespaces.has(extension.namespace) &&
+        (extension.source === 'user' || extension.source === 'rule'),
+    )
+    .map((extension) => {
+      const transaction = transactionsById.get(extension.entityId)
+      if (!transaction) return undefined
+      return {
+        transactionId: transaction.id,
+        namespace: extension.namespace,
+        values: extension.values,
+        source: extension.source,
+        confidence: extension.confidence,
+        updatedAt: extension.updatedAt,
+        merchantName: transaction.merchantName,
+        name: transaction.name,
+        amount: transaction.amount,
+        direction: transaction.direction,
+        category: transaction.category,
+        providerCategoryPrimary: transaction.providerCategoryPrimary,
+        providerCategoryDetailed: transaction.providerCategoryDetailed,
+      }
+    })
+    .filter((example): example is NonNullable<typeof example> =>
+      Boolean(example),
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 24)
+
+  return {
+    taughtRules: activeRules,
+    confirmedExamples,
+    providerCategoryHints: providerCategoryClassificationHints(
+      input.transactions,
+      targetNamespaces,
+    ),
+    guidance: [
+      'Plaid personal_finance_category values are provider classifications and should be used as the zero-effort baseline when present.',
+      'Exact active taught rules are applied before classification and must not be contradicted.',
+      'Use taught rules and confirmed examples as preference signals for similar merchants and categories.',
+      'Prefer user and rule examples when the subjective value judgment is ambiguous.',
+    ],
+  }
+}
+
+function providerCategoryClassificationHints(
+  transactions: MoneyTransaction[],
+  targetNamespaces: Set<string>,
+) {
+  if (!targetNamespaces.has('budget')) return []
+  const hints = new Map<
+    string,
+    {
+      providerCategoryPrimary?: string
+      providerCategoryDetailed?: string
+      transactionCount: number
+      suggestedValues: { need: 'required' | 'useful' | 'optional' | 'waste' }
+      confidence: number
+    }
+  >()
+  for (const transaction of transactions) {
+    const suggested = suggestedBudgetNeedForTransaction(transaction)
+    if (!suggested) continue
+    const key = [
+      transaction.providerCategoryPrimary ?? '',
+      transaction.providerCategoryDetailed ?? '',
+    ].join(':')
+    if (key === ':') continue
+    const existing = hints.get(key)
+    if (existing) {
+      existing.transactionCount += 1
+      existing.confidence =
+        Math.round(Math.max(existing.confidence, suggested.confidence) * 100) /
+        100
+    } else {
+      hints.set(key, {
+        providerCategoryPrimary: transaction.providerCategoryPrimary,
+        providerCategoryDetailed: transaction.providerCategoryDetailed,
+        transactionCount: 1,
+        suggestedValues: { need: suggested.need },
+        confidence: suggested.confidence,
+      })
+    }
+  }
+  return [...hints.values()]
+    .sort(
+      (a, b) =>
+        b.transactionCount - a.transactionCount ||
+        (a.providerCategoryDetailed ?? '').localeCompare(
+          b.providerCategoryDetailed ?? '',
+        ),
+    )
+    .slice(0, 40)
+}
+
 async function classifyTransactions(
   c: Context,
   request: TransactionClassificationRequest,
@@ -18654,6 +20557,11 @@ async function classifyTransactions(
     }
   }
 
+  const classificationContext = await buildTransactionClassificationContext(c, {
+    transactions,
+    targetNamespaces: request.targetNamespaces,
+  })
+
   let response: {
     json: { proposals: TransactionClassificationProposal[] }
     model: string
@@ -18667,19 +20575,19 @@ async function classifyTransactions(
       purpose: 'money.transaction_classification',
       model: request.model,
       reasoningEffort: 'low',
-      maxOutputTokens: 3000,
       schemaName: 'money_transaction_label_proposals',
       schema: transactionClassificationJsonSchema(targetDefinitions),
       messages: [
         {
           role: 'system',
           content:
-            'Classify personal finance transactions into registry-backed extension values. Return only valid JSON that matches the schema. Use only the supplied target namespaces and fields. Omit proposals when uncertain or unsupported. Do not change transaction direction or infer transfers as expenses.',
+            'Classify personal finance transactions into registry-backed extension values. Return only valid JSON that matches the schema. Use only the supplied target namespaces and fields. Treat provider personal finance categories as a strong baseline signal, apply taught-rule context as the user preference signal, and omit proposals only when unsupported. Do not change transaction direction or infer transfers as expenses.',
         },
         {
           role: 'user',
           content: JSON.stringify({
             instructions: request.instructions,
+            context: classificationContext,
             targetExtensions: targetDefinitions.map((definition) => ({
               namespace: definition.namespace,
               label: definition.label,
@@ -18710,7 +20618,10 @@ async function classifyTransactions(
                 transaction.currencyCode ?? transaction.isoCurrencyCode,
               accountId: transaction.accountId,
               recurring: transaction.recurring,
-              existingExtensions: transaction.extensions,
+              existingTargetExtensions: transactionTargetExtensions(
+                transaction,
+                targetNamespaceSet,
+              ),
             })),
           }),
         },
@@ -18913,6 +20824,16 @@ async function classifyTransactions(
     }),
     refreshedMetrics,
   }
+}
+
+function transactionTargetExtensions(
+  transaction: MoneyTransaction,
+  targetNamespaceSet: Set<string>,
+) {
+  const entries = Object.entries(transaction.extensions ?? {}).filter(
+    ([namespace]) => targetNamespaceSet.has(namespace),
+  )
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined
 }
 
 function summarizeMatchedTransactions(

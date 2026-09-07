@@ -20,12 +20,13 @@ import {
 } from '../helpers'
 import { type RendererProps, shellPropsFor } from '../renderer-types'
 
-const RANGES: Array<{ id: string; frac: number }> = [
-  { id: '1M', frac: 0.18 },
-  { id: '3M', frac: 0.35 },
-  { id: '6M', frac: 0.6 },
-  { id: 'YTD', frac: 0.82 },
-  { id: '1Y', frac: 1 },
+// Honest trailing-month windows over the (monthly) series — "6M" shows the last
+// 6 points, not "60% of whatever came back". `All` shows the full returned span.
+const RANGES: Array<{ id: string; months: number }> = [
+  { id: '3M', months: 3 },
+  { id: '6M', months: 6 },
+  { id: '1Y', months: 12 },
+  { id: 'All', months: Infinity },
 ]
 
 function miniFormatter(format: MoneyValueFormat): (n: number) => string {
@@ -53,19 +54,25 @@ export function TrendCard({
 }: RendererProps) {
   const series = firstSeries(card)
   const allValues = series ? seriesValues(series) : []
-  const [range, setRange] = useState('1Y')
+  const [range, setRange] = useState('All')
   const [scrub, setScrub] = useState<LinePoint | null>(null)
 
   const windowed = useMemo(() => {
     if (!series) return { values: [] as number[], labels: [] as string[] }
-    const frac = RANGES.find((r) => r.id === range)?.frac ?? 1
-    const count = Math.max(2, Math.round(series.length * frac))
-    const slice = series.slice(-count)
+    const months = RANGES.find((r) => r.id === range)?.months ?? Infinity
+    const slice = Number.isFinite(months) ? series.slice(-months) : series
     return {
       values: slice.map((p) => p.value),
       labels: slice.map((p) => p.label),
     }
   }, [series, range])
+
+  // Only offer windows shorter than the series we actually have (plus "All").
+  const ranges = series
+    ? RANGES.filter(
+        (r) => !Number.isFinite(r.months) || r.months < series.length,
+      )
+    : []
 
   const inverse = isExpenseCard(card.id, card.title)
   const headline = scrub
@@ -161,6 +168,7 @@ export function TrendCard({
           showEndpoint
           format={miniFormatter(card.format)}
           onScrub={setScrub}
+          ariaLabel={`${card.title} trend`}
         />
       ) : (
         // Compact empty state — don't reserve full chart height when there's no
@@ -170,7 +178,7 @@ export function TrendCard({
         </div>
       )}
 
-      {series && series.length >= 6 ? (
+      {series && series.length > 3 && ranges.length > 1 ? (
         <ToggleGroup
           type="single"
           value={range}
@@ -179,7 +187,7 @@ export function TrendCard({
           size="sm"
           className="mt-3 self-start"
         >
-          {RANGES.map((r) => (
+          {ranges.map((r) => (
             <ToggleGroupItem
               key={r.id}
               value={r.id}

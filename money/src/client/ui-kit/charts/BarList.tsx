@@ -88,7 +88,7 @@ export function BarList({
           )
         }
         return (
-          <div key={`${it.label}-${i}`} className="group/bar py-1.5">
+          <div key={`${it.label}-${i}`} className="py-1.5">
             {body}
           </div>
         )

@@ -51,13 +51,7 @@ export function ColumnChart({
       className={className}
       style={{ width: width ?? '100%', height }}
     >
-      <svg
-        width={w}
-        height={height}
-        viewBox={`0 0 ${w} ${height}`}
-        role="img"
-        aria-hidden
-      >
+      <svg width={w} height={height} viewBox={`0 0 ${w} ${height}`} aria-hidden>
         {/* zero baseline */}
         <line
           x1={0}

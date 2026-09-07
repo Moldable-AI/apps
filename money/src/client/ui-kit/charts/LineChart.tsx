@@ -23,6 +23,8 @@ interface LineChartProps {
   format?: (n: number) => string
   animate?: boolean
   onScrub?: (point: LinePoint | null) => void
+  /** Accessible summary for the chart as a whole (e.g. "Net worth, latest $207K"). */
+  ariaLabel?: string
   className?: string
 }
 
@@ -44,6 +46,7 @@ export function LineChart({
   format = (n) => String(Math.round(n)),
   animate = true,
   onScrub,
+  ariaLabel,
   className,
 }: LineChartProps) {
   const [ref, measured] = useElementWidth<HTMLDivElement>(width ?? 480)
@@ -96,8 +99,30 @@ export function LineChart({
     setHover(null)
     onScrub?.(null)
   }
+  // Keyboard scrubbing: arrows walk the points, Home/End jump to the ends — so
+  // the chart's values are reachable without a pointer.
+  function handleKey(e: React.KeyboardEvent<SVGSVGElement>) {
+    if (!onScrub) return
+    const last = values.length - 1
+    const cur = hover ?? last
+    let next: number | null = null
+    if (e.key === 'ArrowRight') next = Math.min(last, cur + 1)
+    else if (e.key === 'ArrowLeft') next = Math.max(0, cur - 1)
+    else if (e.key === 'Home') next = 0
+    else if (e.key === 'End') next = last
+    else if (e.key === 'Escape') {
+      setHover(null)
+      onScrub(null)
+      return
+    }
+    if (next === null) return
+    e.preventDefault()
+    setHover(next)
+    onScrub({ index: next, value: values[next], label: labels?.[next] })
+  }
 
   const active = hover !== null ? shifted[hover] : null
+  const valueIndex = hover ?? values.length - 1
   const drawStyle =
     animate && !reduced
       ? ({ ['--uk-draw-len' as string]: `${len}` } as React.CSSProperties)
@@ -116,10 +141,29 @@ export function LineChart({
         width={w}
         height={height}
         viewBox={`0 0 ${w} ${height}`}
-        role="img"
-        aria-hidden
         onPointerMove={handleMove}
         onPointerLeave={handleLeave}
+        onKeyDown={onScrub ? handleKey : undefined}
+        tabIndex={onScrub ? 0 : undefined}
+        className={
+          onScrub
+            ? 'focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2'
+            : undefined
+        }
+        {...(onScrub
+          ? {
+              role: 'slider',
+              'aria-label': ariaLabel ?? 'Trend chart',
+              'aria-valuemin': 0,
+              'aria-valuemax': values.length - 1,
+              'aria-valuenow': valueIndex,
+              'aria-valuetext': labels?.[valueIndex]
+                ? `${labels[valueIndex]}: ${format(values[valueIndex])}`
+                : format(values[valueIndex]),
+            }
+          : ariaLabel
+            ? { role: 'img', 'aria-label': ariaLabel }
+            : { 'aria-hidden': true })}
         style={{
           touchAction: 'none',
           cursor: onScrub ? 'crosshair' : 'default',

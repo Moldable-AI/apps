@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@moldable-ai/ui'
-import { DEMO_DASHBOARDS } from '../data/demo'
+import { DEMO_DASHBOARDS } from '../data-access/demo'
 import { Bento } from './Bento'
 
 /**
- * Four themed example dashboards (Overview, FIRE, Cash Flow, Debt) built from a
- * single coherent demo persona — showing how the same card legos compose into
- * very different dashboards depending on a user's focus.
+ * Themed example dashboards built from a single coherent demo persona, showing
+ * how the same card legos compose into different money jobs.
  */
 export function ExampleDashboards() {
   const [active, setActive] = useState(DEMO_DASHBOARDS[0].id)

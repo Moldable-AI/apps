@@ -8,11 +8,22 @@
   "author": "",
   "license": "MIT",
   "icon": "💵",
+  "iconPath": "public/icon.png",
   "category": "productivity",
   "tags": [],
+  "window": {
+    "titlebar": "app",
+    "nativeMaterial": {
+      "background": true
+    }
+  },
+  "mobile": {
+    "type": "mobile-web",
+    "path": "dist-mobile"
+  },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.17",
-    "@moldable-ai/storage": "^0.1.6"
+    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
     "version": 1,
@@ -64,7 +75,9 @@
                   "type": ["number", "null"]
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.data.health",
@@ -120,7 +133,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.data.firstRun",
@@ -146,7 +161,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.accounts.list",
@@ -166,7 +183,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.debts.list",
@@ -186,7 +205,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.debts.patch",
@@ -237,7 +258,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.holdings.list",
@@ -257,7 +280,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.balanceSnapshots.list",
@@ -325,7 +350,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.allocationTargets.list",
@@ -345,7 +372,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.forecastScenarios.list",
@@ -365,7 +394,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.taxContributionLimits.list",
@@ -385,7 +416,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.merchants.list",
@@ -405,7 +438,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.merchants.review",
@@ -473,7 +508,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.persons.list",
@@ -493,7 +530,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.recommendations.list",
@@ -572,7 +611,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.recommendations.groups",
@@ -680,7 +721,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.recommendations.patch",
@@ -780,7 +823,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.recurring.series",
@@ -858,7 +903,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.moneyFlows.list",
@@ -953,7 +1000,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.moneyFlows.markExternalDestination",
@@ -1020,7 +1069,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.connections.list",
@@ -1055,7 +1106,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "money.sync.status",
@@ -1090,7 +1143,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.sync.history",
@@ -1137,7 +1192,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.connections.sync",
@@ -1201,7 +1258,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "money.connections.delete",
@@ -1253,7 +1312,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "money.plaid.connectionCheck",
@@ -1285,7 +1346,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.plaid.connectSession",
@@ -1358,7 +1421,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.plaid.connectSessions",
@@ -1416,7 +1481,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.currency.settings",
@@ -1433,7 +1500,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.currency.settings.patch",
@@ -1460,7 +1529,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.fxRates.list",
@@ -1483,7 +1554,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.fxRates.replace",
@@ -1550,7 +1623,9 @@
                   "type": "number"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.search",
@@ -1634,7 +1709,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "money.transactions.get",
@@ -1656,7 +1733,54 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
+          },
+          {
+            "id": "money.transactions.categorize",
+            "name": "Categorize transaction",
+            "description": "Apply one server-projected bounded category choice to a single visible transaction.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["transactionId", "categoryChoice"],
+              "properties": {
+                "transactionId": {
+                  "type": "string"
+                },
+                "categoryChoice": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1,
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object",
+              "properties": {
+                "transactionId": {
+                  "type": "string"
+                },
+                "before": {
+                  "type": "string"
+                },
+                "after": {
+                  "type": "string"
+                },
+                "notices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            },
+            "risk": "important",
+            "surfaces": ["nativeUI"]
           },
           {
             "id": "money.transactions.labelPlan",
@@ -1702,7 +1826,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.review",
@@ -1812,7 +1938,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.reviewGroups",
@@ -1942,7 +2070,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.reviewGroups.applySuggestions",
@@ -2016,7 +2146,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.labelPreview",
@@ -2124,7 +2256,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.labelApply",
@@ -2257,7 +2391,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.labelRules.list",
@@ -2286,7 +2422,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.labelRules.create",
@@ -2420,7 +2558,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.labelRules.delete",
@@ -2457,7 +2597,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.transactions.classify",
@@ -2582,7 +2724,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.extensions.proposals.list",
@@ -2639,7 +2783,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.extensions.proposals.decide",
@@ -2768,7 +2914,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.extensions.proposals.accept",
@@ -2800,7 +2948,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.extensions.proposals.reject",
@@ -2832,7 +2982,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.extensions.values.list",
@@ -2903,7 +3055,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.extensions.values.patch",
@@ -2964,7 +3118,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.extensions.values.delete",
@@ -3006,7 +3162,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.formulas.schema",
@@ -3095,7 +3253,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.formulas.complete",
@@ -3132,7 +3292,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.formulas.list",
@@ -3158,7 +3320,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.formulas.preview",
@@ -3218,7 +3382,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.cards.list",
@@ -3250,7 +3416,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.dashboards.list",
@@ -3270,7 +3438,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.dashboards.reorder",
@@ -3301,7 +3471,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.dashboards.delete",
@@ -3332,7 +3504,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "destructive",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.cards.readiness",
@@ -3399,7 +3573,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.cards.transactions",
@@ -3516,7 +3692,9 @@
                   "type": "string"
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.cards.templates.list",
@@ -3586,7 +3764,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.cards.preview",
@@ -3696,7 +3876,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.cards.test",
@@ -3747,7 +3929,9 @@
                   }
                 }
               }
-            }
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.cards.save",
@@ -3845,7 +4029,9 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
           },
           {
             "id": "money.cards.refresh",
@@ -3874,7 +4060,168 @@
                   "type": "object"
                 }
               }
-            }
+            },
+            "risk": "important",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "money.warehouse.status",
+            "name": "Get warehouse status",
+            "description": "Read the current projection warehouse status, including freshness, rebuild state, and projection health.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "money.import.status",
+            "name": "Get import status",
+            "description": "Read the current import job and projection warehouse status.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "money.warehouse.rebuild",
+            "name": "Rebuild warehouse",
+            "description": "Rebuild all or only dirty warehouse projections, either synchronously or as a background job.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "async": {
+                  "type": "boolean"
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": ["full", "dirty"]
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "risk": "important"
+          }
+        ]
+      },
+      {
+        "id": "money.drive",
+        "name": "Money drive controls",
+        "description": "Allow approved apps to describe, navigate, and read Money's account and budget views without changing transactions.",
+        "scopes": [
+          {
+            "id": "money.ui.describe",
+            "name": "Describe Money UI",
+            "description": "List Money views and their navigation parameters in language suitable for a model.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "money.ui.navigate",
+            "name": "Navigate Money UI",
+            "description": "Navigate Money to dashboards, accounts, or the Spending Control budget view.",
+            "inputSchema": {
+              "type": "object",
+              "required": ["view"],
+              "additionalProperties": false,
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["dashboards", "accounts", "budget"]
+                },
+                "params": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "month": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}$"
+                    }
+                  }
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "money.ui.showAccounts",
+            "name": "Show accounts",
+            "description": "Open Money's accounts screen. This does not modify financial data.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "money.ui.showBudget",
+            "name": "Show budget",
+            "description": "Open Money's Spending Control budget dashboard, optionally for a YYYY-MM month. This does not modify financial data.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}$"
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "risk": "low",
+            "surfaces": ["voice"]
+          },
+          {
+            "id": "money.ui.read",
+            "name": "Read Money UI data",
+            "description": "Read a clean JSON representation of balances and a monthly budget summary. This never mutates transactions.",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": ["dashboards", "accounts", "budget"]
+                },
+                "month": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}$"
+                }
+              }
+            },
+            "outputSchema": {
+              "type": "object"
+            },
+            "risk": "low",
+            "surfaces": ["voice", "nativeUI"]
           }
         ]
       }

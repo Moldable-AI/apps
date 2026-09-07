@@ -94,9 +94,12 @@ displayValue, outputType, referencedCollections }, collections }`, failure
   `{ ok:false, error:{ message, diagnostics:[{ range }] } }`. Used by the
   playground, Author live preview, and a live trend card.
 - `GET /api/dashboards` + `PATCH /api/dashboards/:id`
-  `{ name?, cardIds?, order? }` → the product home reads dashboards; on a fresh
-  workspace it provisions the four curated persona dashboards by PATCH-upserting
-  their ids with curated card sets.
+  `{ name?, icon?, cardIds?, order? }` → the product home reads dashboards; on a
+  fresh workspace it provisions the four curated persona dashboards by
+  PATCH-upserting their ids with curated card sets. `icon` is an emoji (same
+  picker/style as categories); persona provisioning seeds it and the dashboard
+  edit UI lets the user change it. Older dashboards without `icon` fall back to a
+  persona/default emoji client-side, so it's safe to omit.
 - `PATCH /api/dashboards/reorder` `{ ids }` persists display order. Listed ids
   move to the front in that order; omitted dashboards keep their relative order
   after them; unknown ids return `400 unknown_dashboard_ids`. RPC

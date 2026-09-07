@@ -3,6 +3,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Badge, Button, cn } from '@moldable-ai/ui'
 import { riseStyle, useReducedMotion } from '../lib/motion'
+import { ICON_BTN } from '../lib/styles'
 import { MicroLabel } from './atoms'
 
 export type CardState = 'ready' | 'loading' | 'empty' | 'error'
@@ -36,11 +37,6 @@ export interface CardShellProps {
 const CARD_SURFACE =
   'flex h-full flex-col overflow-hidden rounded-xl border border-border/60 bg-card p-4 sm:p-5 ' +
   'transition-shadow duration-200 group-hover:border-border group-hover:shadow-lg group-hover:shadow-black/20'
-
-const ICON_BTN =
-  'inline-flex size-6 items-center justify-center rounded-md text-muted-foreground/70 ' +
-  'hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 ' +
-  'focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card'
 
 /**
  * The base card chrome for every Money card. Low-chrome surface, a header with
@@ -82,7 +78,7 @@ export function CardShell({
       style={riseStyle(index, 55, reduced)}
     >
       <div className={CARD_SURFACE}>
-        <div className="mb-3 flex items-start justify-between gap-2">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <MicroLabel icon={icon}>{title}</MicroLabel>
           <div className="flex shrink-0 items-center gap-1">
             {kindBadge ? (

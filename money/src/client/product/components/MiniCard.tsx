@@ -6,6 +6,7 @@ import {
   formatScalar,
   isDurationValue,
 } from '../../ui-kit/lib/format'
+import { FOCUS_RING } from '../../ui-kit/lib/styles'
 import type { EvaluatedCard } from '../../ui-kit/lib/types'
 import {
   firstEntityList,
@@ -15,7 +16,7 @@ import {
   valueShape,
 } from '../../ui-kit/cards'
 import { MerchantChip } from '../../ui-kit/cards/MerchantChip'
-import { MicroLabel } from '../../ui-kit/cards/atoms'
+import { HeroValue, MicroLabel } from '../../ui-kit/cards/atoms'
 import { Sparkline } from '../../ui-kit/charts'
 import { StackedBar } from '../../ui-kit/charts/StackedBar'
 
@@ -39,6 +40,7 @@ export function MiniCard({
       className={cn(
         'border-border/60 bg-card flex h-full flex-col gap-2.5 rounded-xl border p-4 text-left',
         'hover:border-border transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:shadow-black/10',
+        FOCUS_RING,
       )}
     >
       <MicroLabel icon={iconForCard(card)}>{card.title}</MicroLabel>
@@ -49,14 +51,16 @@ export function MiniCard({
 
 function Hero({ card }: { card: EvaluatedCard }) {
   const n = asNumber(card.value)
-  const text =
-    n !== null
-      ? formatScalar(n, card.format)
-      : isDurationValue(card.value)
-        ? formatDuration(card.value)
-        : card.displayValue || '—'
+  // Route numbers through HeroValue so the mini preview gets the same
+  // symbol/cents/unit de-emphasis as the full card; durations/strings fall back.
+  if (n !== null) {
+    return <HeroValue value={n} format={card.format} size="mini" />
+  }
+  const text = isDurationValue(card.value)
+    ? formatDuration(card.value)
+    : card.displayValue || '—'
   return (
-    <div className="uk-nums text-[1.6rem] font-semibold tabular-nums leading-none tracking-tight">
+    <div className="uk-nums text-[1.6rem] font-semibold leading-none tracking-tight">
       {text}
     </div>
   )
@@ -93,12 +97,11 @@ function MiniBody({ card }: { card: EvaluatedCard }) {
     const total = rows.reduce((s, r) => s + r.value, 0)
     return (
       <div className="flex flex-1 flex-col justify-between gap-3">
-        <div className="uk-nums text-[1.4rem] font-semibold tabular-nums">
-          {formatScalar(
-            total,
-            card.format === 'number' ? 'currency' : card.format,
-          )}
-        </div>
+        <HeroValue
+          value={total}
+          format={card.format === 'number' ? 'currency' : card.format}
+          size="mini"
+        />
         <div className="space-y-1.5">
           <StackedBar segments={rows} height={8} />
           {rows[0] ? (

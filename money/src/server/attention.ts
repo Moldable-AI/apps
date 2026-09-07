@@ -1,4 +1,10 @@
 import type { MoneySettings, MoneyTransaction } from './money-types'
+import {
+  differenceInCalendarDays,
+  format as formatDateFns,
+  isValid,
+  parseISO,
+} from 'date-fns'
 
 export interface MoneyTodayItem {
   id: string
@@ -63,7 +69,7 @@ export function buildMoneyAttentionItems(
     })
   }
 
-  const monthPrefix = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`
+  const monthPrefix = formatDateFns(now, 'yyyy-MM')
   const categoryBreaches = settings.categoryThresholds
     .filter((entry) => entry.enabled)
     .map((threshold) => {
@@ -177,19 +183,13 @@ function dominantCurrency(transactions: MoneyTransaction[]): string {
 }
 
 function relativeDueLabel(date: string, now: Date): string {
-  const due = Date.parse(`${date.slice(0, 10)}T00:00:00Z`)
-  const today = Date.parse(`${isoDate(now)}T00:00:00Z`)
-  if (!Number.isFinite(due) || !Number.isFinite(today)) return date
-  const days = Math.round((due - today) / 86_400_000)
+  const due = parseISO(date.slice(0, 10))
+  if (!isValid(due)) return date
+  const days = differenceInCalendarDays(due, now)
   if (days < 0) return 'overdue'
   if (days === 0) return 'today'
   if (days === 1) return 'tomorrow'
-  if (days <= 7) {
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
-      timeZone: 'UTC',
-    }).format(new Date(due))
-  }
+  if (days <= 7) return formatDateFns(due, 'EEEE')
   return date
 }
 
@@ -211,7 +211,7 @@ function transactionMatchesCategory(
 }
 
 function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10)
+  return formatDateFns(date, 'yyyy-MM-dd')
 }
 
 function safeId(value: string): string {

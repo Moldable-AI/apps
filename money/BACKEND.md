@@ -322,6 +322,106 @@ refine the copy or thresholds.)
 
 ---
 
+## ✅ DONE: Card date-range scopes — authoritative `scope` field + re-window endpoint
+
+> **Implemented by backend & wired on the frontend (verified live).** Each
+> evaluated card now carries `scope: { kind, label, period?, rangeable, asOf? }`
+> (`deriveCardScope`), and `GET /api/cards/:id/evaluate?period=1M|3M|6M|YTD|1Y|ALL`
+> re-windows the formula at the AST level (verified: expense-breakdown 1M→
+> `Expenses.ThisMonth()…`, 6M→`Rolling(6mo)`, YTD→`YTD()`, ALL→stripped). The
+> all-time seeded cards were bounded too. **Frontend:** every card shows its scope
+> (point cards "As of 2026-06-16" with the real anchor; forecast "Next 45 days";
+> open "Outstanding"), and rangeable window cards get an interactive period pill
+> (`CardRangeControl` + `useCardRange` → the evaluate endpoint) that re-scopes the
+> card in place; trend cards keep their (now honest, real-month) switcher.
+> `cardScope.ts` prefers `card.scope` and falls back to formula-parsing.
+> One residual: `GET /api/cards` only carries `scope` after a `warehouse/rebuild`
+> (the create-path-dirty issue again). Original ask kept below.
+>
+> **Per-card chosen ranges persist server-side** in `settings.json` (the Moldable
+> storage pattern — not browser storage). I added a `cardRanges: { ranges:
+Record<cardId, period>, updatedAt }` field to `MoneySettings`
+> (`money-types.ts` + `DEFAULT_SETTINGS`/`normalizeSettings` in `money-storage.ts`)
+> and a `GET`/`PATCH /api/card-ranges` route (`money-routes.ts`, PATCH is a
+> merge-patch; `null` clears a card). The client reads/writes via
+> `fetchWithWorkspace` + react-query keyed by `workspaceId` (`data/cardRange.ts`),
+> replacing the earlier `localStorage` version. **Heads-up, backend:** this is the
+> one place I crossed into `src/server` (the user asked me to fix the storage
+> anti-pattern directly). It's small and isolated — please keep `MoneySettings`
+> back-compatible (the field is optional in `PartialMoneySettings` and defaults to
+> `{}`). An RPC mirror (`money.cardRanges.get/patch`) would be a nice future add
+> for agent visibility but isn't required.
+
+User feedback: cards don't convey what range/lookback they show — a "$69,840
+Expense Breakdown" with no period, sitting next to a this-month card and a
+silently-all-time card, all unlabeled. The window currently lives **only in the
+formula string** (`.ThisMonth()`, `.Rolling(6mo)`, `.YTD()`, none = all-time), and
+the `timeWindow` enum on the definition is set on ~6/47 cards, author-typed, not
+derived, and ignored by the engine.
+
+> **Backend update (2026-06-16):** implemented. `EvaluatedMoneyCard` now emits
+> authoritative `scope`, `/api/cards/:id/evaluate?period=1M|3M|6M|YTD|1Y|ALL`
+> re-windows formulas through the formula engine, `/api/cards?period=...` can
+> evaluate all cards for a dashboard-wide period, and the silently-all-time
+> default cards listed below now default to a bounded six-month window.
+
+**Shipped on the frontend already (no backend needed):** every card now shows a
+**scope badge** — "This month" / "Last 6 months" / "As of today" / "Next 45 days"
+/ "All time" / "Outstanding" — derived client-side from the formula +
+`referencedCollections` (`src/client/ui-kit/cards/cardScope.ts`, unit-tested). The
+**trend range switcher was de-bugged**: it sliced fixed _fractions_ of the
+returned series (so "YTD" = "last 82% of points", "1Y" = "all of them"); it now
+slices honest trailing-month windows (3M/6M/1Y/All). The scope model:
+`window` (re-scopable flow) · `trend` (series span) · `point` (snapshot, no range)
+· `forecast` (horizon) · `open` (outstanding set).
+
+**Two asks so this is robust and the _interactive_ per-card range control can
+ship:**
+
+1. **Emit an authoritative `scope` on each evaluated card** so the UI stops
+   parsing formula strings. Add to `EvaluatedMoneyCard` (derive in `evaluateCards`
+   from the formula AST + collection kinds):
+
+   ```ts
+   scope: {
+     kind: 'window' | 'trend' | 'point' | 'forecast' | 'open'
+     label: string            // "This month", "Last 6 months", "As of <date>", "Next 45 days", "All time"
+     period?: '1M'|'3M'|'6M'|'YTD'|'1Y'|'ALL'
+     rangeable: boolean       // window|trend
+     asOf?: string            // for point-in-time: the anchor/sync date behind "As of …"
+   }
+   ```
+
+   The client already reads `card.scope` first and falls back to its own
+   derivation, so this is drop-in. (`asOf` matters because the anchor is the
+   _latest data row_, not wall-clock — "As of today" can really be "as of the last
+   sync"; please label it truthfully.)
+
+2. **A re-window evaluation endpoint** so a window/trend card can be recomputed for
+   a chosen period — the interactive control. Proposed:
+   `GET /api/cards/:id/evaluate?period=1M|3M|6M|YTD|1Y|ALL`
+   → `{ value, displayValue, outputType, scope }` for the card's formula
+   **re-windowed** to that period. This is an **AST-level** transform (swap the
+   existing window method on each windowed collection; inject one for all-time
+   cards; strip for `ALL`; for trends, window the underlying collection before
+   `.Trend()`). It must stay FX-normalized like the cached value. Doing this as
+   client-side formula string-surgery would be fragile, so it belongs in the
+   engine. Once this exists I'll wire the control onto `rangeable` cards (it's
+   designed; I held off shipping client formula-rewriting). A `period` param on
+   `GET /api/cards` (re-window all rangeable cards at once) would also let a future
+   dashboard-level toggle work, but per-card is the priority.
+
+3. **Bound or explicitly window the silently-all-time cards** in
+   `DEFAULT_CARD_DEFINITIONS` — `transaction-direction-mix`, `provider-category-mix`,
+   `transfer-reasons`, `money-flow-volume`/`-fees`, `top-merchants`,
+   `joy-reviewed-spend`, `income-sources` all sum/count **all history** with no
+   window, so they read as "recent" but aren't. Give them a sensible default
+   window (e.g. `.Rolling(6mo)` or `.ThisYear()`) so the default is bounded; the
+   re-window control then lets users widen to All time. (Today the frontend labels
+   these "All time" so at least they're honest.)
+
+---
+
 ## 🚩 P0 — The Review / human-in-the-loop experience is not usable yet
 
 **What the user saw:** the Review tab rendered **143 individual rule-warnings**

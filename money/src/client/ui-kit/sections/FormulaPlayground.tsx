@@ -11,7 +11,7 @@ import type {
   PreviewResult,
 } from '../lib/types'
 import { CardRenderer } from '../cards'
-import { usePreviewMutation, useSchemaQuery } from '../data/hooks'
+import { usePreviewMutation, useSchemaQuery } from '../data-access/hooks'
 import { FormulaEditor } from './FormulaEditor'
 import { SectionHeader } from './Shell'
 

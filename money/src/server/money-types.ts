@@ -626,10 +626,21 @@ export interface MoneyCardDefinition {
   updatedAt?: string
 }
 
+export type MoneyCardScopePeriod = '1M' | '3M' | '6M' | 'YTD' | '1Y' | 'ALL'
+
+export interface MoneyCardScope {
+  kind: 'window' | 'trend' | 'point' | 'forecast' | 'open'
+  label: string
+  period?: MoneyCardScopePeriod
+  rangeable: boolean
+  asOf?: string
+}
+
 export interface EvaluatedMoneyCard extends MoneyCardDefinition {
   value: FormulaResultValue
   displayValue: string
   referencedCollections: string[]
+  scope: MoneyCardScope
   secondaryResults?: Record<string, EvaluatedMoneyCardSecondaryResult>
   secondaryReferencedCollections?: Record<string, string[]>
 }
@@ -760,6 +771,8 @@ export interface MoneySnapshot {
 export interface MoneyDashboard {
   id: string
   name: string
+  /** Emoji icon shown in the rail/header (same style as categories). */
+  icon?: string
   cardIds: string[]
   order?: number
   createdAt: string
@@ -797,12 +810,22 @@ export interface MoneySettings {
   sync: {
     scheduledRefreshEnabled: boolean
     intervalMinutes: number
+    autoAcceptCategorization: boolean
     updatedAt: string
   }
   attention: {
     largeTransactionThreshold: number
     lookbackDays: number
     categoryThresholds: MoneyCategoryThreshold[]
+    updatedAt: string
+  }
+  /**
+   * Per-card chosen time window (the dashboard range pills). Workspace-scoped so
+   * a card reloads with the user's last-selected range. Keyed by card id; only
+   * non-default choices are stored.
+   */
+  cardRanges: {
+    ranges: Record<string, MoneyCardScopePeriod>
     updatedAt: string
   }
 }

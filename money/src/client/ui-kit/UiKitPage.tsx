@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { cn } from '@moldable-ai/ui'
+import { AppFrameContent, cn } from '@moldable-ai/ui'
 import { navigate } from './router'
 import { Author } from './sections/Author'
 import { ComponentGallery } from './sections/ComponentGallery'
@@ -48,7 +48,11 @@ export function UiKitPage() {
   }
 
   return (
-    <main className="bg-background text-foreground flex h-[100dvh] min-h-0 flex-col overflow-hidden">
+    <AppFrameContent
+      scrollable={false}
+      chatSafe={false}
+      className="bg-background text-foreground flex flex-col overflow-hidden"
+    >
       <header className="border-border/70 flex h-12 shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-6">
         <div className="flex items-center gap-4 overflow-x-auto">
           <span className="shrink-0 text-sm font-semibold tracking-tight">
@@ -115,6 +119,6 @@ export function UiKitPage() {
           </section>
         </div>
       </div>
-    </main>
+    </AppFrameContent>
   )
 }

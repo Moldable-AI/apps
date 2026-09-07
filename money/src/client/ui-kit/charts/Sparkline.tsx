@@ -74,13 +74,7 @@ export function Sparkline({
       className={className}
       style={{ width: width ?? '100%', height }}
     >
-      <svg
-        width={w}
-        height={height}
-        viewBox={`0 0 ${w} ${height}`}
-        role="img"
-        aria-hidden
-      >
+      <svg width={w} height={height} viewBox={`0 0 ${w} ${height}`} aria-hidden>
         {fill ? (
           <>
             <defs>
