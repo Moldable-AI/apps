@@ -57,6 +57,7 @@ const ALLOWED_CATEGORIES = new Set(CATEGORIES.map((c) => c.id))
 // "Moldable" and get the verified badge in the store.
 const OFFICIAL_APP_IDS = new Set([
   'affirmations',
+  'bookmarks',
   'calendar',
   'calculator',
   'clock',
@@ -69,6 +70,7 @@ const OFFICIAL_APP_IDS = new Set([
   'mail',
   'meetings',
   'microscope',
+  'money',
   'notes',
   'piano',
   'plants',
