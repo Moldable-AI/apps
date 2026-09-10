@@ -1,7 +1,7 @@
 {
   "$schema": "https://moldable.sh/schemas/manifest.json",
   "version": "1",
-  "generatedAt": "2026-09-10T20:45:15.403Z",
+  "generatedAt": "2026-09-10T22:59:13.707Z",
   "registry": "moldable-ai/apps",
   "apps": [
     {
@@ -27,7 +27,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "artifacts",
@@ -59,7 +59,37 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+    },
+    {
+      "id": "bookmarks",
+      "name": "Bookmarks",
+      "version": "0.1.1",
+      "description": "Your private, searchable X bookmarks library",
+      "tagline": "Save on X. Find it here.",
+      "author": "Moldable",
+      "official": true,
+      "icon": "🔖",
+      "iconUrl": "https://raw.githubusercontent.com/moldable-ai/apps/main/bookmarks/public/icon.png",
+      "screenshots": [
+        "https://raw.githubusercontent.com/moldable-ai/apps/main/bookmarks/public/screenshot.png"
+      ],
+      "about": "Save on X. Find it here.\n\nBookmarks turns your saved X posts into a private, searchable local library. Find a post by its text, author, or link, browse folders, and open saved posts with their media.\n\n- Import bookmarks from your own X account.\n- Search your local archive and browse selected bookmark folders.\n- Refresh your library from inside Moldable.\n- Read saved posts and present them in conversation.\n\n## Connecting X\n\nSign in to X in your browser, then open Bookmarks and choose the signed-in browser profile you want to use. The app asks you to confirm the connection before syncing. An advanced OAuth connection option is also available for users with their own X client ID.\n\nYour archive and connection state belong to your Moldable workspace. The app release includes no saved posts, browser sessions, or personal account data.",
+      "category": "productivity",
+      "tags": [
+        "bookmarks",
+        "search",
+        "twitter",
+        "x"
+      ],
+      "path": "bookmarks",
+      "requiredEnv": [],
+      "credentials": [],
+      "moldableDependencies": {
+        "@moldable-ai/ui": "^0.2.59",
+        "@moldable-ai/storage": "^0.1.8"
+      },
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "calculator",
@@ -89,7 +119,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "calendar",
@@ -119,7 +149,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "clock",
@@ -149,7 +179,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "code-editor",
@@ -174,7 +204,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "db-browser",
@@ -199,7 +229,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "git-flow",
@@ -229,7 +259,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "guitar",
@@ -252,7 +282,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "hello-moldables",
@@ -278,7 +308,7 @@
       "moldableDependencies": {
         "@moldable-ai/ui": "^0.2.19"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "images",
@@ -315,7 +345,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "mail",
@@ -345,7 +375,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "meetings",
@@ -385,7 +415,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "microscope",
@@ -414,7 +444,54 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+    },
+    {
+      "id": "money",
+      "name": "Money",
+      "version": "0.1.1",
+      "description": "Track accounts, spending, net worth, and investments with private, customizable finance dashboards.",
+      "tagline": "Your money, made clear.",
+      "author": "Moldable",
+      "official": true,
+      "icon": "💵",
+      "iconUrl": "https://raw.githubusercontent.com/moldable-ai/apps/main/money/public/icon.png",
+      "screenshots": [
+        "https://raw.githubusercontent.com/moldable-ai/apps/main/money/public/screenshot.png"
+      ],
+      "about": "Your money, made clear.\n\nMoney brings your accounts, spending, net worth, debts, and investments into customizable dashboards. Start with a dashboard that matches what you care about, explore the demo, and connect your own accounts when you are ready.\n\n- Track balances, cash flow, and spending categories.\n- Explore transactions and the numbers behind each card.\n- Shape dashboards and formula-backed cards through Moldable.\n- Keep your imported financial data in your local Moldable workspace.\n\n## Connecting accounts\n\nBank connections require your own **Plaid Production Client ID and Secret**. Add `PLAID_CLIENT_ID` and `PLAID_SECRET` in **Moldable Settings → Vault**, then choose **Connect an account** in Money. The connection dialog links to the Plaid dashboard and explains setup when keys are missing. Bank authentication opens through Plaid in your browser.\n\nPlaid credentials and account access tokens are held by aivault. The app release includes no connected accounts or personal financial history; its demo data is illustrative.",
+      "category": "finance",
+      "tags": [
+        "finance",
+        "budgeting",
+        "plaid",
+        "investments",
+        "dashboards"
+      ],
+      "path": "money",
+      "requiredEnv": [
+        "PLAID_CLIENT_ID",
+        "PLAID_SECRET"
+      ],
+      "credentials": [
+        {
+          "key": "PLAID_CLIENT_ID",
+          "name": "Plaid Client ID",
+          "description": "Connects your banks, cards, and brokerages via Plaid so your dashboards fill with real numbers. Use your own Plaid Production keys.",
+          "url": "https://dashboard.plaid.com/developers/keys"
+        },
+        {
+          "key": "PLAID_SECRET",
+          "name": "Plaid Secret",
+          "description": "Server-side secret paired with your Plaid Client ID for all Plaid API calls. Never leaves your machine.",
+          "url": "https://dashboard.plaid.com/developers/keys"
+        }
+      ],
+      "moldableDependencies": {
+        "@moldable-ai/ui": "^0.2.59",
+        "@moldable-ai/storage": "^0.1.8"
+      },
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "notes",
@@ -445,7 +522,7 @@
         "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "piano",
@@ -468,7 +545,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "plants",
@@ -491,7 +568,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "reader",
@@ -519,7 +596,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "recipes",
@@ -541,7 +618,7 @@
       "moldableDependencies": {
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "redecorate",
@@ -583,7 +660,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "remotion",
@@ -608,7 +685,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "scribo",
@@ -648,7 +725,7 @@
         "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "slides",
@@ -678,7 +755,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "tasks",
@@ -701,7 +778,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "time-tracker",
@@ -726,7 +803,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "todo",
@@ -756,7 +833,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "translate",
@@ -793,7 +870,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "weather",
@@ -820,7 +897,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     },
     {
       "id": "wiki",
@@ -849,7 +926,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "da3b6d54836fa1d63a2e2f65b1de5cf5380971e3"
+      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
     }
   ],
   "categories": [
