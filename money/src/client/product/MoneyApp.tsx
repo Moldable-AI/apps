@@ -22,7 +22,7 @@ import { PostConnectCelebration } from './components/PostConnectCelebration'
 import { type Tab, TabBar } from './components/TabBar'
 import { Toaster } from './components/Toaster'
 import { DEFAULT_DASHBOARD_EMOJI, emojiFor } from './components/dashboardIcon'
-import { useConnections, useSyncStatusModel } from './data-access/accounts'
+import { useSyncStatusModel } from './data-access/accounts'
 import { DEMO_DASHBOARD_BY_ID } from './data-access/demo'
 import {
   type ResolvedDashboard,
@@ -142,11 +142,6 @@ export function MoneyApp() {
   const demoMode =
     selectedDataMode === 'demo' || (accountsKnown && !hasAccounts)
 
-  const connectionsQuery = useConnections(dataModeKnown && !demoMode)
-  // The real account count (not the connected-institution count) for the rail pill.
-  const accountCount =
-    dataHealth.data?.counts.accounts ??
-    (demoMode ? undefined : connectionsQuery.data?.length)
   // One sync/ETL poller for the whole app, shared by the global pill + Accounts.
   const sync = useSyncStatusModel(dataModeKnown && !demoMode && hasAccounts)
   const { order, setOrder } = useDashboardOrder()

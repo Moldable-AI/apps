@@ -210,10 +210,6 @@ function transactionMatchesCategory(
   return labels.some((entry) => entry === needle || entry.includes(needle))
 }
 
-function isoDate(date: Date): string {
-  return formatDateFns(date, 'yyyy-MM-dd')
-}
-
 function safeId(value: string): string {
   return value
     .toLowerCase()

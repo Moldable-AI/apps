@@ -24,3 +24,10 @@ yarn-error.log*
 # falls back to ./data — never commit real or cached financial artifacts)
 /data
 
+
+# Private runtime data and credentials must never ship
+/data
+.env
+.env.local
+.env.production
+.env.development

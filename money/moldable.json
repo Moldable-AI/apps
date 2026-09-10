@@ -1,16 +1,16 @@
 {
   "name": "Money",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "runtime": "vite_hono",
   "routeName": "money",
-  "visibility": "private",
-  "description": "Local-first personal finance backend with Plaid sync, normalized facts, and formula-backed cards.",
-  "author": "",
+  "visibility": "public",
+  "description": "Track accounts, spending, net worth, and investments with private, customizable finance dashboards.",
+  "author": "Moldable",
   "license": "MIT",
   "icon": "💵",
   "iconPath": "public/icon.png",
-  "category": "productivity",
-  "tags": [],
+  "category": "finance",
+  "tags": ["finance", "budgeting", "plaid", "investments", "dashboards"],
   "window": {
     "titlebar": "app",
     "nativeMaterial": {
@@ -4224,6 +4224,82 @@
             "surfaces": ["voice", "nativeUI"]
           }
         ]
+      },
+      {
+        "id": "money.chat",
+        "name": "Chat cards",
+        "description": "One live financial card with transaction breakdown.",
+        "scopes": [
+          {
+            "id": "money.chat.present",
+            "name": "Present one existing financial card by id from money.cards.list.",
+            "description": "Present one existing financial card by id from money.cards.list.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "cardId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": ["cardId"],
+              "additionalProperties": false
+            },
+            "outputSchema": {
+              "type": "object",
+              "required": ["appCard"],
+              "properties": {
+                "appCard": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          {
+            "id": "money.chat.read",
+            "name": "Read the selected financial card and optionally its first 30 transactions.",
+            "description": "Read the selected financial card and optionally its first 30 transactions.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "cardId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "detail": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["cardId"],
+              "additionalProperties": false
+            },
+            "outputSchema": {
+              "type": "object",
+              "required": ["card"],
+              "properties": {
+                "card": {
+                  "type": "object"
+                },
+                "transactions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                },
+                "transactionTotal": {
+                  "type": "number"
+                },
+                "detailNote": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ]
       }
     ]
   },
@@ -4263,5 +4339,7 @@
         "plaid/investments-sync"
       ]
     }
-  ]
+  ],
+  "tagline": "Your money, made clear.",
+  "screenshots": ["public/screenshot.png"]
 }

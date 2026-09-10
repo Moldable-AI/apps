@@ -236,7 +236,7 @@ export function FormulaEditor({
         value={value}
         beforeMount={registerMoneyFormula}
         onMount={handleMount}
-        onChange={(next) => onChange(next ?? '')}
+        onChange={(next: string | undefined) => onChange(next ?? '')}
         loading={<Spinner className="text-muted-foreground size-4" />}
         options={{
           automaticLayout: true,

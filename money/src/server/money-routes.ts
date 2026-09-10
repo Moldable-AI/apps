@@ -6312,6 +6312,95 @@ moneyRoutes.post('/api/moldable/rpc', async (c) => {
     return c.json({ ok: true, result: preview })
   }
 
+  if (
+    parsed.data.method === 'money.chat.present' ||
+    parsed.data.method === 'money.chat.read'
+  ) {
+    const params = z
+      .object({
+        cardId: z.string().min(1).max(256),
+        detail: z.boolean().optional(),
+      })
+      .strict()
+      .safeParse(parsed.data.params)
+    if (!params.success)
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Choose a financial card id.',
+          },
+        },
+        400,
+      )
+    const { cardId, detail } = params.data
+    const projection = await readOrBuildCardsProjection(c)
+    const card = projection.cards.find((item) => item.id === cardId)
+    if (!card)
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'card_not_found',
+            message: 'This financial card is no longer available.',
+          },
+        },
+        404,
+      )
+    if (parsed.data.method === 'money.chat.present')
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title: card.title.slice(0, 240),
+            resourcePath: '/index.html?card=money',
+            input: { cardId },
+            readMethod: 'money.chat.read',
+            actions: [],
+            height: 360,
+          },
+        },
+      })
+    const drilldown = detail
+      ? await buildCardTransactionDrilldown(
+          c,
+          cardTransactionQuerySchema.parse({ cardId, limit: 30 }),
+        )
+      : undefined
+    const result = {
+      card,
+      transactions: drilldown?.ok
+        ? drilldown.value.transactions.map((transaction) => ({
+            id: transaction.id,
+            name: transaction.name.slice(0, 240),
+            date: transaction.date,
+            amount: transaction.amount,
+            currency: transaction.currencyCode ?? transaction.isoCurrencyCode,
+          }))
+        : undefined,
+      transactionTotal: drilldown?.ok ? drilldown.value.total : undefined,
+      detailNote:
+        drilldown && !drilldown.ok
+          ? drilldown.error.message.slice(0, 500)
+          : undefined,
+    }
+    if (Buffer.byteLength(JSON.stringify(result), 'utf8') > 180_000)
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'card_too_large',
+            message:
+              'This financial result is too large for a preview. Open it in Money.',
+          },
+        },
+        413,
+      )
+    return c.json({ ok: true, result })
+  }
+
   if (parsed.data.method === 'money.cards.list') {
     return c.json({ ok: true, result: await readOrBuildCardsProjection(c) })
   }

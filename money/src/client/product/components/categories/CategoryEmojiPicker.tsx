@@ -249,7 +249,9 @@ export function CategoryEmojiPicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-fit p-0" side="bottom" align="start">
-        <EmojiPickerRoot onEmojiSelect={({ emoji }) => pickEmoji(emoji)}>
+        <EmojiPickerRoot
+          onEmojiSelect={({ emoji }: { emoji: string }) => pickEmoji(emoji)}
+        >
           <EmojiPickerSearch />
           <CommonEmojiStrip value={value} onPick={pickEmoji} />
           <EmojiPickerContent />

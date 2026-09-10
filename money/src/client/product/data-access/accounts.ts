@@ -450,7 +450,7 @@ export function useSyncConnection() {
  * it never disconnects and re-adds the institution.
  */
 export function useReconnect() {
-  const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const { fetchWithWorkspace } = useWorkspace()
   const refreshAll = useRefreshAll()
   const [awaitingItemId, setAwaitingItemId] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
