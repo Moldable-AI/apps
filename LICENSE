@@ -1,3 +1,13 @@
+# App-specific license exception
+
+The `chess/` app is excluded from the default FSL terms below. Moldable-authored
+Chess code is licensed under AGPL-3.0-or-later with the additional permission
+in [chess/COPYING.md](chess/COPYING.md); see [chess/LICENSE](chess/LICENSE).
+Third-party material retains its own notices. This exception does not change
+the license of other apps or shared Moldable packages.
+
+---
+
 # Functional Source License, Version 1.1, ALv2 Future License
 
 ## Abbreviation

@@ -162,7 +162,9 @@ This preserves local dependencies, lockfiles, and Moldable runtime metadata.
 
 ## License
 
-[FSL-1.1-ALv2](LICENSE)
+[FSL-1.1-ALv2](LICENSE) by default. Chess is a one-off exception: its code is
+[AGPL-3.0-or-later](chess/LICENSE), with the additional permission in
+[chess/COPYING.md](chess/COPYING.md) and separate third-party notices.
 
 ---
 

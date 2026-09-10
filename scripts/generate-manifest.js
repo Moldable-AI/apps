@@ -59,6 +59,7 @@ const OFFICIAL_APP_IDS = new Set([
   'affirmations',
   'bookmarks',
   'calendar',
+  'chess',
   'calculator',
   'clock',
   'code-editor',
