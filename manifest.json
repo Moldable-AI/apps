@@ -1,7 +1,7 @@
 {
   "$schema": "https://moldable.sh/schemas/manifest.json",
   "version": "1",
-  "generatedAt": "2026-09-10T22:59:13.707Z",
+  "generatedAt": "2026-09-10T23:12:39.102Z",
   "registry": "moldable-ai/apps",
   "apps": [
     {
@@ -27,7 +27,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "artifacts",
@@ -59,7 +59,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "bookmarks",
@@ -89,7 +89,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "calculator",
@@ -119,7 +119,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "calendar",
@@ -149,7 +149,37 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
+    },
+    {
+      "id": "chess",
+      "name": "Chess",
+      "version": "0.1.1",
+      "description": "Play chess with Moldable or a local Stockfish engine, learn from guided positions, and replay your games.",
+      "tagline": "Your next move, with Moldable or Stockfish.",
+      "author": "Moldable",
+      "official": true,
+      "icon": "♟️",
+      "iconUrl": "https://raw.githubusercontent.com/moldable-ai/apps/main/chess/public/icon.png",
+      "screenshots": [
+        "https://raw.githubusercontent.com/moldable-ai/apps/main/chess/public/screenshot.png"
+      ],
+      "about": "Make your next move with Moldable or Stockfish.\n\nPlay chess against Moldable in chat, continue hands-free with Voice, or choose\n**Stockfish 18** for a local chess-engine opponent. Practice guided positions,\nturn on the tutor, and replay past games to see how a position developed.\n\n- Play as White or Black at friendly, club, or master difficulty.\n- Choose Moldable, the optional Stockfish engine, or a simple local opponent.\n- Play with another person on the same board.\n- Explore guided lessons, hints, and your saved game history.\n- Continue on your paired iPhone with the same workspace and game state.\n\n## Optional Stockfish engine\n\nStockfish installs on demand: a one-time download of about 16 MB, then local\nplay on your desktop. It uses the pinned Lichess `@lichess-org/stockfish-web`\n0.4.2 build of Stockfish 18 smallnet. No Stockfish binary or personal game\nhistory is bundled in the app release.\n\n## Open source and attribution\n\nChess's own code is **AGPL-3.0-or-later**, with a specific additional permission\nfor its Moldable UI and storage dependencies. Stockfish retains its upstream\nnotices; the pinned package declares AGPL-3.0-or-later in its metadata but ships\na GPLv3 LICENSE file. Chess-piece artwork is by jurgenwesterhof, adapted from Colin M. L. Burnett\n(Cburnett), under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).\n\n[Chess source and license](https://github.com/moldable-ai/apps/tree/main/chess#license)\ninclude the full terms, third-party attribution, and exact engine-source links.",
+      "category": "games",
+      "tags": [
+        "chess",
+        "games",
+        "learning",
+        "ai"
+      ],
+      "path": "chess",
+      "requiredEnv": [],
+      "credentials": [],
+      "moldableDependencies": {
+        "@moldable-ai/ui": "^0.2.59",
+        "@moldable-ai/storage": "^0.1.8"
+      },
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "clock",
@@ -179,7 +209,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "code-editor",
@@ -204,7 +234,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "db-browser",
@@ -229,7 +259,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "git-flow",
@@ -259,7 +289,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "guitar",
@@ -282,7 +312,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "hello-moldables",
@@ -308,7 +338,7 @@
       "moldableDependencies": {
         "@moldable-ai/ui": "^0.2.19"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "images",
@@ -345,7 +375,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "mail",
@@ -375,7 +405,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "meetings",
@@ -415,7 +445,7 @@
         "@moldable-ai/storage": "^0.1.8",
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "microscope",
@@ -444,7 +474,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "money",
@@ -491,7 +521,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "notes",
@@ -522,7 +552,7 @@
         "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "piano",
@@ -545,7 +575,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "plants",
@@ -568,7 +598,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "reader",
@@ -596,7 +626,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "recipes",
@@ -618,7 +648,7 @@
       "moldableDependencies": {
         "@moldable-ai/ui": "^0.2.59"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "redecorate",
@@ -660,7 +690,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "remotion",
@@ -685,7 +715,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "scribo",
@@ -725,7 +755,7 @@
         "@moldable-ai/editor": "^0.1.57",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "slides",
@@ -755,7 +785,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "tasks",
@@ -778,7 +808,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "time-tracker",
@@ -803,7 +833,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "todo",
@@ -833,7 +863,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "translate",
@@ -870,7 +900,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "weather",
@@ -897,7 +927,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     },
     {
       "id": "wiki",
@@ -926,7 +956,7 @@
         "@moldable-ai/ui": "^0.2.59",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "034a2788c0cf68b02afb473d8392f5a84e20b91a"
+      "commit": "a77ea05fe9f1c9e3e9152ccf748ab314c25e13cd"
     }
   ],
   "categories": [
