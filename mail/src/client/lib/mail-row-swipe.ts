@@ -1,5 +1,6 @@
 // Deliberate distance, not velocity: a quick scroll must never archive mail.
-export const MAIL_SWIPE_THRESHOLD = 72
+export const MAIL_SWIPE_THRESHOLD = 44
+export const MAIL_NAVIGATION_EDGE_WIDTH = 24
 export const MAIL_SWIPE_RESISTANCE_START = 112
 export const MAIL_SWIPE_MAX_OFFSET = 176
 

@@ -1,4 +1,5 @@
 import {
+  MAIL_NAVIGATION_EDGE_WIDTH,
   type MailSwipeAxis,
   mailSwipeAction,
   mailSwipeOffset,
@@ -34,6 +35,11 @@ export function attachMailRowTouchSwipe(
     )
       return
     const touch = event.touches[0]!
+    // Leave the leading screen edge to the host's interactive back gesture.
+    if (touch.clientX < MAIL_NAVIGATION_EDGE_WIDTH) {
+      active = null
+      return
+    }
     active = {
       id: touch.identifier,
       x: touch.clientX,

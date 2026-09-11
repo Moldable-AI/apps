@@ -423,17 +423,20 @@ function MessageRow({
       <div
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-0 flex items-center px-5',
+          'pointer-events-none absolute inset-0 flex items-center',
           swipe.direction === 'archive'
             ? 'bg-primary text-primary-foreground justify-end'
-            : 'bg-warning text-warning-foreground justify-start',
+            : 'bg-warning/20 text-foreground justify-start',
         )}
       >
         <div
-          className={cn(
-            'flex flex-col items-center gap-1 text-xs font-medium',
-            Math.abs(swipe.offset) < MAIL_SWIPE_THRESHOLD && 'opacity-70',
-          )}
+          className="flex shrink-0 flex-col items-center gap-1 text-[10px] font-semibold leading-tight"
+          style={{
+            width: Math.max(
+              MAIL_SWIPE_THRESHOLD,
+              Math.min(88, Math.abs(swipe.offset)),
+            ),
+          }}
         >
           {swipe.direction === 'archive' ? (
             <Archive className="size-5" />

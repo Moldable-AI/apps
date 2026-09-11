@@ -57,6 +57,7 @@ import {
 import { folders } from './lib/folders'
 import { emptyComposer, replyComposer, senderName } from './lib/mail-format'
 import { mailAccountPath, mailMessageKey } from './lib/mail-identity'
+import { createMailReaderNavigation } from './lib/mail-reader-navigation'
 import {
   useConnectGmail,
   useDeleteMailDraft,
@@ -174,12 +175,6 @@ function singleSelectedAccountId(
       .filter((accountId): accountId is string => Boolean(accountId)),
   )
   return accountIds.size === 1 ? [...accountIds][0] : null
-}
-
-function currentHistoryState() {
-  return window.history.state && typeof window.history.state === 'object'
-    ? { ...(window.history.state as Record<string, unknown>) }
-    : {}
 }
 
 function commandAction(command: string) {
@@ -412,9 +407,12 @@ export function App() {
   )
   const seenUiIntentIds = useRef<Set<string>>(new Set())
   const selectedIdRef = useRef<string | null>(null)
-  const readerNavigationIdRef = useRef<string | null>(null)
-  const readerHistoryOpenRef = useRef(false)
-  const readerClosingRef = useRef(false)
+  const [readerNavigation] = useState(() =>
+    createMailReaderNavigation({
+      push: pushMoldableNavigation,
+      pop: popMoldableNavigation,
+    }),
+  )
   const readerCloseTimerRef = useRef<number | null>(null)
   const searchRequestIdRef = useRef(0)
 
@@ -528,23 +526,11 @@ export function App() {
   const deleteDraftMutation = useDeleteMailDraft()
   const updateLabelsMutation = useUpdateMessageLabels()
 
-  const replaceReaderHistoryWithInbox = useCallback(() => {
-    if (window.history.state?.mailView !== 'message') return
-
-    const state = currentHistoryState()
-    delete state.mailView
-    delete state.mailMessageId
-    delete state.mailAccountId
-    delete state.mailMessageKey
-    window.history.replaceState(state, '')
-  }, [])
-
   const cancelReaderCloseAnimation = useCallback(() => {
     if (readerCloseTimerRef.current !== null) {
       window.clearTimeout(readerCloseTimerRef.current)
       readerCloseTimerRef.current = null
     }
-    readerClosingRef.current = false
     setReaderClosing(false)
   }, [])
 
@@ -555,12 +541,9 @@ export function App() {
       window.clearTimeout(readerCloseTimerRef.current)
     }
 
-    readerHistoryOpenRef.current = false
-    readerClosingRef.current = true
     setReaderClosing(true)
     readerCloseTimerRef.current = window.setTimeout(() => {
       readerCloseTimerRef.current = null
-      readerClosingRef.current = false
       setReaderClosing(false)
       setSelectedId(null)
     }, READER_CLOSE_ANIMATION_MS)
@@ -570,29 +553,10 @@ export function App() {
     (message: MailMessageSummary) => {
       cancelReaderCloseAnimation()
       const key = mailMessageKey(message)
-      const state = currentHistoryState()
-      const nextState = {
-        ...state,
-        mailView: 'message',
-        mailMessageId: message.id,
-        mailAccountId: message.accountId,
-        mailMessageKey: key,
-      }
-
-      if (readerHistoryOpenRef.current) {
-        window.history.replaceState(nextState, '')
-      } else {
-        window.history.pushState(nextState, '')
-        readerHistoryOpenRef.current = true
-        const navigationId = `message:${key}`
-        readerNavigationIdRef.current = pushMoldableNavigation({
-          id: navigationId,
-          title: message.subject || 'Email',
-        })
-      }
+      readerNavigation.open(message)
       setSelectedId(key)
     },
-    [cancelReaderCloseAnimation],
+    [cancelReaderCloseAnimation, readerNavigation],
   )
 
   const resourceNavigation = useMailResourceNavigation({
@@ -618,51 +582,27 @@ export function App() {
   const replaceReaderMessage = useCallback(
     (message: MailMessageSummary) => {
       cancelReaderCloseAnimation()
-      const key = mailMessageKey(message)
-      const state = currentHistoryState()
-      window.history.replaceState(
-        {
-          ...state,
-          mailView: 'message',
-          mailMessageId: message.id,
-          mailAccountId: message.accountId,
-          mailMessageKey: key,
-        },
-        '',
-      )
-      readerHistoryOpenRef.current = true
-      setSelectedId(key)
+      readerNavigation.open(message)
+      setSelectedId(mailMessageKey(message))
     },
-    [cancelReaderCloseAnimation],
+    [cancelReaderCloseAnimation, readerNavigation],
   )
 
   const dismissReader = useCallback(
     (sync: 'pop' | 'none' = 'pop') => {
-      const navigationId = readerNavigationIdRef.current
       cancelReaderCloseAnimation()
-      readerNavigationIdRef.current = null
-      readerHistoryOpenRef.current = false
-      replaceReaderHistoryWithInbox()
+      readerNavigation.close(sync === 'pop')
       setSelectedId(null)
-      if (sync === 'pop' && navigationId) {
-        popMoldableNavigation(navigationId)
-      }
     },
-    [cancelReaderCloseAnimation, replaceReaderHistoryWithInbox],
+    [cancelReaderCloseAnimation, readerNavigation],
   )
 
   const closeReader = useCallback(
     (sync: 'pop' | 'none' = 'pop') => {
-      const navigationId = readerNavigationIdRef.current
-      readerNavigationIdRef.current = null
-      readerHistoryOpenRef.current = false
-      replaceReaderHistoryWithInbox()
+      readerNavigation.close(sync === 'pop')
       animateReaderClose()
-      if (sync === 'pop' && navigationId) {
-        popMoldableNavigation(navigationId)
-      }
     },
-    [animateReaderClose, replaceReaderHistoryWithInbox],
+    [animateReaderClose, readerNavigation],
   )
 
   const refreshUiIntent = useCallback(async () => {
@@ -951,49 +891,10 @@ export function App() {
   }, [])
 
   useMoldableNavigationPop(() => {
-    if (selectedIdRef.current) {
+    if (readerNavigation.isOpen()) {
       closeReader('none')
     }
   })
-
-  useEffect(() => {
-    const handlePopState = (event: PopStateEvent) => {
-      const state = event.state as {
-        mailView?: unknown
-        mailMessageId?: unknown
-        mailAccountId?: unknown
-        mailMessageKey?: unknown
-      } | null
-
-      if (
-        state?.mailView === 'message' &&
-        typeof state.mailMessageId === 'string'
-      ) {
-        const historyKey =
-          typeof state.mailMessageKey === 'string'
-            ? state.mailMessageKey
-            : mailMessageKey({
-                id: state.mailMessageId,
-                accountId:
-                  typeof state.mailAccountId === 'string'
-                    ? state.mailAccountId
-                    : undefined,
-              })
-        cancelReaderCloseAnimation()
-        readerHistoryOpenRef.current = true
-        setSelectedId(historyKey)
-        return
-      }
-
-      if (selectedIdRef.current) {
-        readerHistoryOpenRef.current = false
-        if (!readerClosingRef.current) animateReaderClose()
-      }
-    }
-
-    window.addEventListener('popstate', handlePopState)
-    return () => window.removeEventListener('popstate', handlePopState)
-  }, [animateReaderClose, cancelReaderCloseAnimation])
 
   useEffect(() => {
     return () => {

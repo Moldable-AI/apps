@@ -119,6 +119,26 @@ describe('Mail native touch swipe', () => {
     expect(callbacks.archive).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves a swipe from the leading screen edge to native back navigation', () => {
+    const { send, callbacks } = setup()
+    send('touchstart', 8, 100)
+    expect(send('touchmove', 60, 105).defaultPrevented).toBe(false)
+    send('touchend', 110, 110)
+    expect(callbacks.move).not.toHaveBeenCalled()
+    expect(callbacks.snooze).not.toHaveBeenCalled()
+    expect(callbacks.archive).not.toHaveBeenCalled()
+  })
+
+  it.each([-1, 1])('commits a shorter 44px swipe (%s)', (direction) => {
+    const { send, callbacks } = setup()
+    send('touchstart', 150)
+    send('touchmove', 150 + direction * 44, 4)
+    send('touchend', 150 + direction * 44, 4)
+    expect(
+      direction < 0 ? callbacks.archive : callbacks.snooze,
+    ).toHaveBeenCalledTimes(1)
+  })
+
   it('opens snooze only on release', () => {
     const { send, callbacks } = setup()
     send('touchstart', 100)

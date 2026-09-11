@@ -27,13 +27,13 @@ describe('Mail row swipe', () => {
     expect(mailSwipeAxis('horizontal', 80, 45)).toBe('horizontal')
   })
 
-  it.each([-71, -20, 0, 20, 71])('cancels short swipes (%s px)', (dx) => {
+  it.each([-43, -20, 0, 20, 43])('cancels short swipes (%s px)', (dx) => {
     expect(mailSwipeAction('horizontal', dx)).toBeNull()
   })
 
   it('maps right-to-left to archive and left-to-right to snooze', () => {
-    expect(mailSwipeAction('horizontal', -72)).toBe('archive')
-    expect(mailSwipeAction('horizontal', 72)).toBe('snooze')
+    expect(mailSwipeAction('horizontal', -44)).toBe('archive')
+    expect(mailSwipeAction('horizontal', 44)).toBe('snooze')
   })
 
   it('uses the release position so dragging back cancels', () => {
