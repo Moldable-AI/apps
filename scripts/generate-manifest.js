@@ -75,6 +75,7 @@ const OFFICIAL_APP_IDS = new Set([
   'notes',
   'piano',
   'plants',
+  'podcasts',
   'reader',
   'recipes-app',
   'redecorate',
