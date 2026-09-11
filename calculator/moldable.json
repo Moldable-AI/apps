@@ -281,6 +281,67 @@
             "name": "Show the history panel"
           }
         ]
+      },
+      {
+        "id": "calculator.cards",
+        "name": "Chat cards",
+        "description": "Show an expression and its calculated result. Reads never add duplicate history entries.",
+        "scopes": [
+          {
+            "id": "calculator.cards.present",
+            "name": "Present chat card",
+            "description": "Show an expression and its calculated result. Reads never add duplicate history entries.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "expression": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "angleMode": {
+                  "type": "string",
+                  "enum": [
+                    "deg",
+                    "rad"
+                  ]
+                }
+              },
+              "required": [
+                "expression"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "calculator.cards.read",
+            "name": "Read chat card",
+            "description": "Show an expression and its calculated result. Reads never add duplicate history entries.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "expression": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                "angleMode": {
+                  "type": "string",
+                  "enum": [
+                    "deg",
+                    "rad"
+                  ]
+                }
+              },
+              "required": [
+                "expression"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ]
       }
     ],
     "version": 1
@@ -313,7 +374,7 @@
     "currency",
     "units"
   ],
-  "version": "0.1.11",
+  "version": "0.1.12",
   "visibility": "public",
   "window": {
     "titlebar": "app",

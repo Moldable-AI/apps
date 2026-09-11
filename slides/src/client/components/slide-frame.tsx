@@ -51,13 +51,16 @@ export function SlideFrame({
 }: SlideFrameProps) {
   const ref = useRef<HTMLIFrameElement>(null)
   const ws = workspaceId || 'default'
+  const fixture =
+    new URLSearchParams(location.search).get('cardFixture') === '1' &&
+    deckId === 'fixture-deck'
 
   useRuntimeStateBridge({
     frameRef: ref,
     workspaceId: ws,
     artifactId: deckId,
     clientHeader: 'x-slides-client',
-    enabled: !thumb,
+    enabled: !thumb && !fixture,
   })
 
   const params = new URLSearchParams()
@@ -67,7 +70,9 @@ export function SlideFrame({
   }
   if (edit) params.set('edit', '1')
   params.set('v', String(version))
-  const src = `/api/preview/${encodeURIComponent(ws)}/${encodeURIComponent(deckId)}/index.html?${params.toString()}`
+  const src = fixture
+    ? `/card-fixtures/deck.html?${params.toString()}`
+    : `/api/preview/${encodeURIComponent(ws)}/${encodeURIComponent(deckId)}/index.html?${params.toString()}`
 
   const focusFrame = () => {
     if (!autoFocusFrame) return

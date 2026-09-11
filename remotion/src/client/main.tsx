@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   AppErrorBoundary,
@@ -8,13 +8,18 @@ import {
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
+import { installAppChangeNotifications } from './lib/app-change-notifications'
 import { QueryProvider } from '@/lib/query-provider'
-import App from './app'
+import { ChatCard } from './components/chat-card'
 import './globals.css'
+
+const App = lazy(() => import('./app'))
 
 const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
 
 installMoldableFrameLifecycle()
+
+installAppChangeNotifications()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -25,11 +30,26 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell nativeMaterial={{ background: true }} title="Remotion">
-              <AppFrameContent scrollable={false} chatSafe={false}>
-                <App />
-              </AppFrameContent>
-            </AppShell>
+            {new URLSearchParams(location.search).get('card') === 'preview' ? (
+              <ChatCard />
+            ) : (
+              <AppShell nativeMaterial={{ background: true }} title="Remotion">
+                <AppFrameContent scrollable={false} chatSafe={false}>
+                  <Suspense
+                    fallback={
+                      <p
+                        role="status"
+                        className="text-muted-foreground p-4 text-sm"
+                      >
+                        Loading Remotion…
+                      </p>
+                    }
+                  >
+                    <App />
+                  </Suspense>
+                </AppFrameContent>
+              </AppShell>
+            )}
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

@@ -1005,6 +1005,81 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(error.body, error.status)
     }
 
+    if (
+      method === 'time-tracker.cards.present' ||
+      method === 'time-tracker.cards.read'
+    ) {
+      const input = z
+        .object({
+          view: z.enum(['timer', 'summary']),
+          startDate: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .optional(),
+          endDate: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/)
+            .optional(),
+          projectId: z.string().min(1).max(256).optional(),
+        })
+        .strict()
+        .parse(params)
+      if (method === 'time-tracker.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title: input.view === 'timer' ? 'Current timer' : 'Time tracked',
+              resourcePath: '/index.html?card=time',
+              input,
+              readMethod: 'time-tracker.cards.read',
+              actions: [],
+              height: 360,
+            },
+          },
+        })
+      const projects = await readProjects(workspaceId)
+      if (input.view === 'timer') {
+        const timer = await readTimer(workspaceId)
+        return c.json({
+          ok: true,
+          result: {
+            view: 'timer' as const,
+            timer,
+            projectName:
+              projects.find((project) => project.id === timer.projectId)
+                ?.name ?? 'No project',
+            elapsedSeconds:
+              timer.isRunning && timer.startTime
+                ? Math.max(
+                    0,
+                    Math.floor(
+                      (Date.now() - Date.parse(timer.startTime)) / 1000,
+                    ),
+                  )
+                : 0,
+          },
+        })
+      }
+      const summary = summarizeTime(
+        await readEntries(workspaceId),
+        projects,
+        input,
+      )
+      return c.json({
+        ok: true,
+        result: {
+          view: 'summary' as const,
+          ...summary,
+          byProject: summary.byProject.slice(0, 40),
+          startDate: input.startDate,
+          endDate: input.endDate,
+          truncated: summary.entries >= 500 || summary.byProject.length > 40,
+        },
+      })
+    }
+
     if (method === 'time-tracker.projects.list') {
       const projects = await readProjects(workspaceId)
       const includeArchived = booleanParam(params, 'includeArchived') ?? false

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppErrorBoundary } from '@moldable-ai/ui'
+import { installAppChangeNotifications } from './lib/app-change-notifications'
 import {
   AppFrameContent,
   AppShell,
@@ -8,6 +9,7 @@ import {
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from './lib/moldable-ui'
+import { ChatCard } from './components/chat-card'
 import { App } from './app'
 import './globals.css'
 import { QueryProvider } from './query-provider'
@@ -15,6 +17,8 @@ import { QueryProvider } from './query-provider'
 installMoldableFrameLifecycle()
 
 const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
+
+installAppChangeNotifications()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -26,11 +30,15 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell title="Artifacts" nativeMaterial={{ background: true }}>
-              <AppFrameContent scrollable={false} chatSafe={false}>
-                <App />
-              </AppFrameContent>
-            </AppShell>
+            {new URLSearchParams(location.search).get('card') === 'preview' ? (
+              <ChatCard />
+            ) : (
+              <AppShell title="Artifacts" nativeMaterial={{ background: true }}>
+                <AppFrameContent scrollable={false} chatSafe={false}>
+                  <App />
+                </AppFrameContent>
+              </AppShell>
+            )}
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

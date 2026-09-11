@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Notes",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "aliases": [
     "notepad",
     "writing"
@@ -317,7 +317,8 @@
                 "isPinned"
               ],
               "additionalProperties": false
-            }
+            },
+            "changesState": true
           },
           {
             "id": "notes.delete",
@@ -544,6 +545,53 @@
             },
             "outputSchema": {
               "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "id": "notes.cards",
+        "name": "Chat cards",
+        "description": "A compact note preview that opens its full Markdown content.",
+        "scopes": [
+          {
+            "id": "notes.cards.present",
+            "name": "Show a note card",
+            "description": "Show an existing note as a compact title and excerpt in chat, with a tappable full-note quick look. Use a note id from notes.list/search. Does not edit, pin, or archive the note.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                }
+              }
+            }
+          },
+          {
+            "id": "notes.cards.read",
+            "name": "Read note card",
+            "description": "Read the selected note with a bounded document preview.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                }
+              }
             }
           }
         ]

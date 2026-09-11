@@ -9,6 +9,8 @@ import {
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
+import { installAppChangeNotifications } from './lib/app-change-notifications'
+import { ChatCard } from './components/chat-card'
 import './globals.css'
 import { installMoldableDeliveryLifecycle } from './moldable-delivery-lifecycle'
 import { QueryProvider } from './query-provider'
@@ -48,6 +50,8 @@ async function startReader() {
     throw new Error('Reader could not find the #root element.')
   }
 
+  installAppChangeNotifications()
+
   const root = createRoot(rootElement)
 
   try {
@@ -62,11 +66,18 @@ async function startReader() {
           >
             <WorkspaceProvider>
               <QueryProvider>
-                <AppShell nativeMaterial={{ background: true }} title="Reader">
-                  <AppFrameContent scrollable={false} chatSafe={false}>
-                    <App />
-                  </AppFrameContent>
-                </AppShell>
+                {new URLSearchParams(location.search).get('card') === 'book' ? (
+                  <ChatCard />
+                ) : (
+                  <AppShell
+                    nativeMaterial={{ background: true }}
+                    title="Reader"
+                  >
+                    <AppFrameContent scrollable={false} chatSafe={false}>
+                      <App />
+                    </AppFrameContent>
+                  </AppShell>
+                )}
               </QueryProvider>
             </WorkspaceProvider>
           </ThemeProvider>

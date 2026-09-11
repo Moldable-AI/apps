@@ -123,7 +123,7 @@ function GuideBlock(props: {
  */
 export function CareView(props: {
   plant: Plant
-  onRegenerate: () => void
+  onRegenerate?: () => void
   generating: boolean
 }): JSX.Element {
   const { plant, onRegenerate, generating } = props
@@ -157,6 +157,10 @@ export function CareView(props: {
   }
 
   // ── Empty: an inviting CTA, not a dead end ──
+  if (!hasCare && !onRegenerate)
+    return (
+      <p className="text-muted-foreground text-sm">No care guide saved yet.</p>
+    )
   if (!hasCare) {
     return (
       <div className="bg-card flex flex-col items-center gap-3 rounded-2xl border border-dashed p-6 text-center">
@@ -172,18 +176,20 @@ export function CareView(props: {
             plant&apos;s name.
           </p>
         </div>
-        <Button
-          onClick={onRegenerate}
-          disabled={generating}
-          className="cursor-pointer gap-1.5"
-        >
-          {generating ? (
-            <Spinner className="size-4" />
-          ) : (
-            <BookOpen className="size-4" />
-          )}
-          Generate care
-        </Button>
+        {onRegenerate && (
+          <Button
+            onClick={onRegenerate}
+            disabled={generating}
+            className="cursor-pointer gap-1.5"
+          >
+            {generating ? (
+              <Spinner className="size-4" />
+            ) : (
+              <BookOpen className="size-4" />
+            )}
+            Generate care
+          </Button>
+        )}
       </div>
     )
   }
@@ -216,7 +222,7 @@ export function CareView(props: {
   const hasGuide = !!care?.careMarkdown || !!waterDetail || !!feeding?.notes
 
   const problems = care?.commonProblems ?? []
-  const canAsk = isInMoldable()
+  const canAsk = Boolean(onRegenerate) && isInMoldable()
   const showTroubleshoot = problems.length > 0 || canAsk
 
   return (
@@ -225,20 +231,22 @@ export function CareView(props: {
       <section>
         <div className="flex items-center justify-between">
           <SectionLabel>Care guide</SectionLabel>
-          <button
-            type="button"
-            onClick={onRegenerate}
-            disabled={generating}
-            className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs disabled:opacity-60"
-            aria-label="Regenerate care guide"
-          >
-            {generating ? (
-              <Spinner className="size-3.5" />
-            ) : (
-              <RefreshCw className="size-3.5" />
-            )}
-            Regenerate
-          </button>
+          {onRegenerate && (
+            <button
+              type="button"
+              onClick={onRegenerate}
+              disabled={generating}
+              className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-xs disabled:opacity-60"
+              aria-label="Regenerate care guide"
+            >
+              {generating ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <RefreshCw className="size-3.5" />
+              )}
+              Regenerate
+            </button>
+          )}
         </div>
 
         {care?.summary && (

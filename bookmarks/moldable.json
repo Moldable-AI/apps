@@ -1,7 +1,12 @@
 {
   "name": "Bookmarks",
-  "version": "0.1.1",
-  "aliases": ["bookmark", "saved posts", "twitter bookmarks", "x bookmarks"],
+  "version": "0.1.2",
+  "aliases": [
+    "bookmark",
+    "saved posts",
+    "twitter bookmarks",
+    "x bookmarks"
+  ],
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Your private, searchable X bookmarks library",
@@ -10,7 +15,12 @@
   "icon": "🔖",
   "iconPath": "public/icon.png",
   "category": "productivity",
-  "tags": ["bookmarks", "search", "twitter", "x"],
+  "tags": [
+    "bookmarks",
+    "search",
+    "twitter",
+    "x"
+  ],
   "window": {
     "titlebar": "app",
     "nativeMaterial": {
@@ -34,7 +44,9 @@
             "name": "Bookmark sync status",
             "description": "Check the connection, archive size, folders, and latest sync state.",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false
@@ -45,7 +57,9 @@
             "name": "List bookmark folders",
             "description": "List the X bookmark folders known to this workspace, including their counts and whether each folder is enabled locally.",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false
@@ -67,7 +81,9 @@
             "name": "List bookmarks",
             "description": "Read a bounded, newest-first page of locally archived bookmarks, optionally limited to one enabled folder.",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
@@ -115,7 +131,9 @@
             "name": "Search bookmarks",
             "description": "Search a bounded page of locally archived bookmarks by text, author, link, or folder.",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
@@ -167,11 +185,15 @@
             "name": "Read a bookmark",
             "description": "Read one locally archived bookmark by X post ID.",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -184,7 +206,9 @@
             "name": "Refresh bookmarks",
             "description": "Start a read-only sync from the confirmed X connection into the local workspace archive.",
             "risk": "low",
-            "surfaces": ["voice"],
+            "surfaces": [
+              "voice"
+            ],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false
@@ -212,7 +236,9 @@
                   "maxLength": 256
                 }
               },
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "additionalProperties": false
             }
           },
@@ -230,7 +256,9 @@
                   "maxLength": 256
                 }
               },
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "additionalProperties": false
             }
           }
@@ -244,5 +272,7 @@
     "path": "dist-mobile"
   },
   "tagline": "Save on X. Find it here.",
-  "screenshots": ["public/screenshot.png"]
+  "screenshots": [
+    "public/screenshot.png"
+  ]
 }

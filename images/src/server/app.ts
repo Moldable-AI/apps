@@ -3200,6 +3200,86 @@ app.post('/api/moldable/rpc', async (c) => {
       `[Images RPC ${requestId}] start method=${method} workspace=${workspaceLabel(workspaceId)} params="${summarizeRpcParams(body.params)}"`,
     )
 
+    if (
+      body.method === 'images.cards.present' ||
+      body.method === 'images.cards.read'
+    ) {
+      const { ids, detailId } = z
+        .object({
+          ids: z
+            .array(z.string().min(1).max(256))
+            .min(1)
+            .max(8)
+            .refine(
+              (ids) => new Set(ids).size === ids.length,
+              'Choose each image once.',
+            ),
+          detailId: z.string().max(256).optional(),
+        })
+        .strict()
+        .parse(body.params)
+      if (detailId && !ids.includes(detailId))
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_selection',
+              message: 'Choose an image in this card.',
+            },
+          },
+          400,
+        )
+      const threads = await loadThreads(workspaceId)
+      const selected = ids
+        .map((id) => threads.find((thread) => thread.id === id))
+        .filter((thread): thread is ImageThread => Boolean(thread))
+      if (body.method === 'images.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title:
+                selected.length === 1
+                  ? selected[0]!.title.slice(0, 240)
+                  : 'Images',
+              resourcePath: '/index.html?card=images',
+              input: { ids },
+              readMethod: 'images.cards.read',
+              actions: [],
+              height: 400,
+            },
+          },
+        })
+      return c.json({
+        ok: true,
+        result: {
+          items: selected.map((thread) => {
+            const displayed = displayIteration(thread)
+            return {
+              id: thread.id,
+              title: thread.title.slice(0, 240),
+              status: threadStatus(thread),
+              imageUrl: displayed
+                ? imageUrl(thread.id, displayed.id, workspaceId)
+                : null,
+              variants:
+                thread.id === detailId
+                  ? thread.iterations.slice(-12).map((iteration) => ({
+                      id: iteration.id,
+                      imageUrl: imageUrl(thread.id, iteration.id, workspaceId),
+                      prompt: iteration.prompt.slice(0, 500),
+                      createdAt: iteration.createdAt,
+                    }))
+                  : [],
+              truncated: thread.iterations.length > 12,
+            }
+          }),
+          missingCount: ids.length - selected.length,
+        },
+      })
+    }
+
     if (body.method === 'images.list') {
       const params = listParamsSchema.parse(body.params)
       const limit = params?.limit ?? 25

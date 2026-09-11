@@ -6,6 +6,8 @@ import {
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
+import { installAppChangeNotifications } from './lib/app-change-notifications'
+import { ChatNote } from './components/chat-note'
 import NotesPage from './app'
 import './globals.css'
 import { QueryProvider } from './query-provider'
@@ -13,6 +15,8 @@ import { QueryProvider } from './query-provider'
 const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
 
 installMoldableFrameLifecycle()
+
+installAppChangeNotifications()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -23,7 +27,11 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <NotesPage />
+            {new URLSearchParams(location.search).get('card') === 'note' ? (
+              <ChatNote />
+            ) : (
+              <NotesPage />
+            )}
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

@@ -970,6 +970,74 @@ app.post('/api/moldable/rpc', async (c) => {
   try {
     const body = rpcRequestSchema.parse(await c.req.json())
 
+    if (
+      body.method === 'meetings.cards.present' ||
+      body.method === 'meetings.cards.read'
+    ) {
+      const { id, detail } = z
+        .object({
+          id: z.string().min(1).max(256),
+          detail: z.boolean().optional(),
+        })
+        .strict()
+        .parse(body.params)
+      const meeting = await getMeeting(id, workspaceId)
+      if (!meeting)
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'meeting_not_found',
+              message: 'This meeting is no longer available.',
+            },
+          },
+          404,
+        )
+      if (body.method === 'meetings.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title: (meeting.title || 'Meeting').slice(0, 240),
+              resourcePath: '/index.html?card=meeting',
+              input: { id },
+              readMethod: 'meetings.cards.read',
+              actions: [],
+              height: 400,
+            },
+          },
+        })
+      const transcript = detail ? meetingTranscript(meeting) : ''
+      const summary = meeting.enhancedNotes || meeting.notes || ''
+      return c.json({
+        ok: true,
+        result: {
+          id,
+          title: meeting.title,
+          createdAt: serializeDate(meeting.createdAt),
+          durationLabel: formatMeetingDuration(meeting.duration),
+          summary: summary.slice(0, detail ? 10_000 : 600),
+          notes: detail ? meeting.notes?.slice(0, 10_000) : undefined,
+          transcript: transcript.slice(0, 20_000),
+          truncated:
+            detail &&
+            (transcript.length > 20_000 ||
+              summary.length > 10_000 ||
+              (meeting.notes?.length ?? 0) > 10_000),
+          sessions: detail
+            ? (meeting.recordingSessions ?? [])
+                .filter((session) => session.audioPath)
+                .slice(0, 20)
+                .map((session) => ({
+                  id: session.id,
+                  startedAt: serializeDate(session.startedAt),
+                }))
+            : [],
+        },
+      })
+    }
+
     if (body.method === 'meetings.ui.describe') {
       emptyParamsSchema.parse(body.params)
       return c.json({

@@ -45,6 +45,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 
 type ZodParser<T> = {
+  strict(): ZodParser<T>
   parse(value: unknown): T
   optional(): ZodParser<T | undefined>
 }
@@ -58,6 +59,7 @@ type ParsedShape<T extends ZodShape> = {
   [K in keyof T]: T[K] extends ZodParser<infer V> ? V : never
 }
 type ZodApi = {
+  boolean(): ZodParser<boolean>
   string(): ZodStringParser
   unknown(): ZodParser<unknown>
   enum<const T extends readonly [string, ...string[]]>(
@@ -746,6 +748,87 @@ app.post('/api/moldable/rpc', async (c) => {
     if (!method) {
       const error = rpcError('invalid_request', 'method is required')
       return c.json(error.body, error.status)
+    }
+
+    if (
+      method === 'db-browser.cards.present' ||
+      method === 'db-browser.cards.read'
+    ) {
+      const input = z
+        .object({
+          connectionId: z.string().min(1).max(256),
+          schema: z.string().min(1).max(256),
+          table: z.string().min(1).max(256),
+          detail: z.boolean().optional(),
+        })
+        .strict()
+        .parse(params)
+      const connectionId = await resolveConnectionId(
+        workspaceId,
+        dataDir,
+        input.connectionId,
+      )
+      if (method === 'db-browser.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title: `${input.schema}.${input.table}`.slice(0, 240),
+              resourcePath: '/index.html?card=preview',
+              input: {
+                connectionId,
+                schema: input.schema,
+                table: input.table,
+              },
+              readMethod: 'db-browser.cards.read',
+              actions: [],
+              height: 360,
+            },
+          },
+        })
+      const table = await previewTable(
+        workspaceId,
+        dataDir,
+        connectionId,
+        input.schema,
+        input.table,
+        input.detail ? 40 : 4,
+        0,
+        preferences.queryTimeoutMs,
+      )
+      const columns = table.columns
+        .slice(0, input.detail ? 12 : 3)
+        .map((column) => column.name)
+      const rows = table.rows.map((row) =>
+        columns.map((column) => {
+          const value = row[column]
+          return value === null
+            ? 'NULL'
+            : typeof value === 'object'
+              ? '[Structured value]'
+              : String(value ?? '').slice(0, 80)
+        }),
+      )
+      const result = {
+        title: `${input.schema}.${input.table}`.slice(0, 240),
+        columns,
+        rows,
+        hasMore: table.hasMore,
+        totalColumns: table.columns.length,
+      }
+      if (Buffer.byteLength(JSON.stringify(result), 'utf8') > 180_000)
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'preview_too_large',
+              message: 'Open this table in Database.',
+            },
+          },
+          413,
+        )
+      return c.json({ ok: true, result })
     }
 
     if (method === 'db-browser.ui.describe') {

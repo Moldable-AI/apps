@@ -587,6 +587,53 @@
             "name": "Cancel a timer"
           }
         ]
+      },
+      {
+        "id": "clock.cards",
+        "name": "Chat cards",
+        "description": "Show a selected countdown timer with live remaining time and a larger progress view on tap.",
+        "scopes": [
+          {
+            "id": "clock.cards.present",
+            "name": "Present chat card",
+            "description": "Show a selected countdown timer with live remaining time and a larger progress view on tap.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "clock.cards.read",
+            "name": "Read chat card",
+            "description": "Show a selected countdown timer with live remaining time and a larger progress view on tap.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ]
       }
     ],
     "version": 1
@@ -619,7 +666,7 @@
     "world clock",
     "time"
   ],
-  "version": "0.1.11",
+  "version": "0.1.12",
   "visibility": "public",
   "window": {
     "titlebar": "app",

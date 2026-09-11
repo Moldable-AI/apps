@@ -6,7 +6,7 @@
     }
   },
   "name": "Guitar",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "A local-first guitar song library with 88-key playback and falling-note practice visualization.",
@@ -539,7 +539,8 @@
                 "completed"
               ],
               "additionalProperties": false
-            }
+            },
+            "changesState": true
           },
           {
             "id": "guitar.native.search",
@@ -779,6 +780,56 @@
                   "description": "When supplied, identifies the existing entity to read."
                 }
               }
+            }
+          }
+        ]
+      },
+      {
+        "id": "guitar.cards",
+        "name": "Chat cards",
+        "description": "Song and lesson preview with optional short playback.",
+        "scopes": [
+          {
+            "id": "guitar.cards.present",
+            "name": "Present a saved song or lesson by song id.",
+            "description": "Present a saved song or lesson by song id.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "songId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "required": [
+                "songId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "guitar.cards.read",
+            "name": "Read the selected song and a bounded 30-second lesson preview.",
+            "description": "Read the selected song and a bounded 30-second lesson preview.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "songId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "detail": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "songId"
+              ],
+              "additionalProperties": false
             }
           }
         ]

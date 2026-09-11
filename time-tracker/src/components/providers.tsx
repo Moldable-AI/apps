@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ReactNode, useState } from 'react'
 import { TimeTrackerProvider } from './time-tracker-context'
 
-export function Providers({ children }: { children: ReactNode }) {
+export function QueryProvider({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -17,8 +17,14 @@ export function Providers({ children }: { children: ReactNode }) {
   )
 
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  )
+}
+
+export function Providers({ children }: { children: ReactNode }) {
+  return (
+    <QueryProvider>
       <TimeTrackerProvider>{children}</TimeTrackerProvider>
-    </QueryClientProvider>
+    </QueryProvider>
   )
 }

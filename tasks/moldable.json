@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Tasks",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Linear-style local project and task management",
@@ -1175,7 +1175,8 @@
               "required": [
                 "taskId"
               ]
-            }
+            },
+            "changesState": true
           },
           {
             "id": "tasks.ui.read",
@@ -1201,6 +1202,53 @@
                   "description": "Required when reading one project or task."
                 }
               }
+            }
+          }
+        ]
+      },
+      {
+        "id": "tasks.cards",
+        "name": "Chat cards",
+        "description": "Compact app-owned previews with a fuller view on tap.",
+        "scopes": [
+          {
+            "id": "tasks.cards.present",
+            "name": "Show a task title/status card with description, criteria, and comments on tap.",
+            "description": "Show a task title/status card with description, criteria, and comments on tap.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "taskId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "taskId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "tasks.cards.read",
+            "name": "Read a task card without embedded attachment data.",
+            "description": "Read a task card without embedded attachment data.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "taskId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "taskId"
+              ],
+              "additionalProperties": false
             }
           }
         ]

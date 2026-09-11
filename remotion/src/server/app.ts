@@ -592,6 +592,22 @@ app.delete('/api/projects/:id', async (c) => {
   }
 })
 
+// Stored thumbnail bytes are served as an app asset, never embedded in card events.
+app.get('/api/projects/:id/thumbnail', async (c) => {
+  const metadata = await readProjectMetadata(
+    getWorkspaceFromRequest(c.req.raw),
+    c.req.param('id'),
+  )
+  const match = metadata?.thumbnail?.match(
+    /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/,
+  )
+  if (!match || match[2].length > 8_000_000)
+    return c.text('Thumbnail unavailable', 404)
+  c.header('Content-Type', match[1])
+  c.header('Cache-Control', 'private, max-age=60')
+  return c.body(new Uint8Array(Buffer.from(match[2], 'base64')))
+})
+
 app.get('/api/projects/:id/code', async (c) => {
   try {
     const id = c.req.param('id')
@@ -778,6 +794,80 @@ app.post('/api/moldable/rpc', async (c) => {
     if (!method) {
       const error = rpcError('invalid_request', 'method is required')
       return c.json(error.body, error.status)
+    }
+
+    if (
+      method === 'remotion.cards.present' ||
+      method === 'remotion.cards.read'
+    ) {
+      const input = z
+        .object({
+          id: z.string().min(1).max(256),
+          detail: z.boolean().optional(),
+        })
+        .strict()
+        .parse(params)
+      const project = await readProject(workspaceId, input.id)
+      if (!project)
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'not_found',
+              message: 'This video project is no longer available.',
+            },
+          },
+          404,
+        )
+      if (method === 'remotion.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title: project.name.slice(0, 240) || 'Video',
+              resourcePath: '/index.html?card=preview',
+              input: { id: project.id },
+              readMethod: 'remotion.cards.read',
+              actions: [],
+              height: 400,
+            },
+          },
+        })
+      if (
+        input.detail &&
+        Buffer.byteLength(project.compositionCode, 'utf8') > 150_000
+      )
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'preview_too_large',
+              message:
+                'This composition is too large for a chat preview. Open it in Remotion.',
+            },
+          },
+          413,
+        )
+      const thumbnail = project.thumbnail?.startsWith('data:image/')
+        ? `/api/projects/${encodeURIComponent(project.id)}/thumbnail?workspace=${encodeURIComponent(workspaceId ?? 'default')}&v=${encodeURIComponent(project.updatedAt)}`
+        : project.thumbnail?.startsWith('https://')
+          ? project.thumbnail
+          : undefined
+      return c.json({
+        ok: true,
+        result: {
+          id: project.id,
+          name: project.name.slice(0, 240),
+          description: project.description.slice(0, input.detail ? 5000 : 300),
+          thumbnail,
+          width: project.width,
+          height: project.height,
+          fps: project.fps,
+          durationInFrames: project.durationInFrames,
+          compositionCode: input.detail ? project.compositionCode : undefined,
+        },
+      })
     }
 
     if (method === 'remotion.native.read') {

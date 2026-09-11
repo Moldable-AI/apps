@@ -11,7 +11,10 @@
 
 .calendar-frame {
   box-sizing: border-box;
-  padding-top: var(--moldable-top-clearance) !important;
+  /* Keep the measured host header and control shelf above the month grid.
+     Do not put an important zero-padding utility on this frame: layered
+     important utilities override even unlayered important declarations. */
+  padding-top: var(--moldable-top-clearance);
 }
 
 .calendar-agenda {
@@ -32,24 +35,92 @@
   display: none;
 }
 
-.calendar-mobile-toolbar {
-  min-height: var(--moldable-host-control-height);
+.calendar-mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 60px;
+  width: 100%;
+}
+
+.calendar-mobile-heading {
+  min-width: 0;
+  margin: 0;
+}
+
+.calendar-mobile-month-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding-block: 4px;
+  cursor: pointer;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.calendar-mobile-month-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--foreground);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.7px;
+}
+
+.calendar-mobile-month-title svg {
+  width: 12px;
+  height: 12px;
+  color: var(--muted-foreground);
+}
+
+.calendar-mobile-year {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.2;
 }
 
 .calendar-mobile-navigation {
-  overflow: hidden;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
 }
 
 .calendar-mobile-navigation > button {
-  min-width: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.calendar-mobile-navigation > button:nth-child(2) {
-  min-width: 0;
+.calendar-mobile-navigation svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.25;
 }
 
-.calendar-mobile-view-select {
-  flex: 0 0 5.5rem;
+.calendar-mobile-navigation > button:active,
+.calendar-mobile-month-toggle:active {
+  opacity: 0.55;
+}
+
+.calendar-mobile-header button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .calendar-mobile-search {
@@ -79,9 +150,26 @@
 }
 
 .calendar-selected-day {
-  min-height: 58px;
+  min-height: 48px;
+  border-bottom: 0;
   padding-inline: var(--moldable-page-inline);
   background: color-mix(in oklch, var(--background) 96%, var(--muted));
+}
+
+.calendar-selected-day-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.calendar-selected-day-heading > p:first-child {
+  font-size: 17px;
+  letter-spacing: -0.25px;
+}
+
+.calendar-selected-day-heading > p:last-child {
+  margin: 0;
+  font-size: 13px;
 }
 
 .calendar-selected-day-agenda [data-slot='scroll-area-viewport'] > div {

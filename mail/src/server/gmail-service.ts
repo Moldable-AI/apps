@@ -2326,6 +2326,7 @@ async function mapGmailDraft(
 
   return {
     id: draftId,
+    attachments: body.attachments,
     composer: {
       mode: threadId ? 'reply' : 'new',
       draftId,

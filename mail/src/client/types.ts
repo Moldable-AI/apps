@@ -128,6 +128,7 @@ export interface ComposerState {
 }
 
 export interface MailDraft {
+  attachments?: MailAttachment[]
   id: string
   composer: ComposerState
   createdAt: number

@@ -4,7 +4,7 @@
     "path": "dist-mobile"
   },
   "name": "Redecorate",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "aliases": [
     "interior design",
     "home design",
@@ -25,7 +25,7 @@
   "author": "Moldable",
   "license": "MIT",
   "icon": "🛋️",
-  "iconPath": "public/app-icon=redecorate.png",
+  "iconPath": "public/icon.png",
   "category": "graphics-design",
   "tags": [
     "interior design",
@@ -124,7 +124,8 @@
             "surfaces": [
               "voice",
               "nativeUI"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "redecorate.folders.list",
@@ -522,7 +523,8 @@
             "risk": "low",
             "surfaces": [
               "voice"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "redecorate.designs.archive",
@@ -677,7 +679,8 @@
             "surfaces": [
               "voice",
               "nativeUI"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "redecorate.designs.setAspectRatio",
@@ -1020,6 +1023,67 @@
             "surfaces": [
               "voice"
             ]
+          }
+        ]
+      },
+      {
+        "id": "redecorate.cards",
+        "name": "Chat cards",
+        "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
+        "scopes": [
+          {
+            "id": "redecorate.cards.present",
+            "name": "Present chat card",
+            "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "ids"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "redecorate.cards.read",
+            "name": "Read chat card",
+            "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                },
+                "detailId": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "ids"
+              ],
+              "additionalProperties": false
+            }
           }
         ]
       }

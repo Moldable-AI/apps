@@ -3729,6 +3729,60 @@ app.post('/api/moldable/rpc', async (c) => {
       return rpcOk(await readTabsState(workspaceId, vaultId))
     }
 
+    if (
+      body.method === 'wiki.cards.present' ||
+      body.method === 'wiki.cards.read'
+    ) {
+      const selection = z
+        .object({
+          path: z.string().min(1).max(2048),
+          vaultId: z.string().min(1).max(256).optional(),
+        })
+        .strict()
+        .parse(params)
+      const boundVaultId = selection.vaultId ?? vaultId
+      const vaults = await readVaults(workspaceId)
+      if (!vaults.vaults.some((vault) => vault.id === boundVaultId))
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'vault_not_found',
+              message: 'This Wiki vault is no longer available.',
+            },
+          },
+          404,
+        )
+      const document = await readMarkdownDocument(
+        workspaceId,
+        selection.path,
+        boundVaultId,
+      )
+      if (body.method === 'wiki.cards.read')
+        return rpcOk({
+          path: document.path,
+          title: (document.title || 'Wiki page').slice(0, 240),
+          content: document.content.slice(0, 30_000),
+          properties: document.properties.slice(0, 20).map((property) => ({
+            key: property.key.slice(0, 80),
+            value: property.value.slice(0, 256),
+          })),
+          truncated:
+            document.content.length > 30_000 || document.properties.length > 20,
+        })
+      return rpcOk({
+        appCard: {
+          version: 1,
+          title: (document.title || 'Wiki page').slice(0, 240),
+          resourcePath: '/index.html?card=page',
+          input: { path: document.path, vaultId: boundVaultId },
+          readMethod: 'wiki.cards.read',
+          actions: [],
+          height: 400,
+        },
+      })
+    }
+
     if (body.method === 'wiki.read' || body.method === 'wiki.notes.read') {
       const parsed = notePathSchema.parse(params)
       return rpcOk(

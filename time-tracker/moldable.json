@@ -4,7 +4,7 @@
     "path": "dist-mobile"
   },
   "name": "Time Tracker",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "aliases": [
     "timer",
     "timesheet"
@@ -500,6 +500,83 @@
             "inputSchema": {
               "type": "object",
               "properties": {}
+            }
+          }
+        ]
+      },
+      {
+        "id": "time-tracker.cards",
+        "name": "Chat cards",
+        "description": "Show the live current timer, or total tracked time for a date range with a project breakdown on tap.",
+        "scopes": [
+          {
+            "id": "time-tracker.cards.present",
+            "name": "Present chat card",
+            "description": "Show the live current timer, or total tracked time for a date range with a project breakdown on tap.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": [
+                    "timer",
+                    "summary"
+                  ]
+                },
+                "startDate": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "endDate": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "view"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "time-tracker.cards.read",
+            "name": "Read chat card",
+            "description": "Show the live current timer, or total tracked time for a date range with a project breakdown on tap.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "enum": [
+                    "timer",
+                    "summary"
+                  ]
+                },
+                "startDate": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "endDate": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "view"
+              ],
+              "additionalProperties": false
             }
           }
         ]

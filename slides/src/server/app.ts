@@ -990,6 +990,62 @@ async function dispatch(
     return slideId
   }
 
+  if (method === 'slides.cards.present' || method === 'slides.cards.read') {
+    const params = z
+      .object({
+        id: z.string().min(1).max(256),
+        slideIds: z.array(z.string().min(1).max(256)).max(60).optional(),
+        detail: z.boolean().optional(),
+      })
+      .strict()
+      .parse(p)
+    const item = await getDeck(workspaceId, params.id)
+    if (!item)
+      throw new OperationError(
+        'not_found',
+        'This presentation is no longer available.',
+        404,
+      )
+    const slideIds =
+      params.slideIds ?? item.slides.slice(0, 60).map((slide) => slide.id)
+    if (method === 'slides.cards.present')
+      return {
+        appCard: {
+          version: 1,
+          title: item.title.slice(0, 240),
+          resourcePath: '/index.html?card=preview',
+          input: { id: item.id, slideIds },
+          readMethod: 'slides.cards.read',
+          actions: [],
+          height: 400,
+        },
+      }
+    return {
+      id: item.id,
+      title: item.title.slice(0, 240),
+      subtitle: item.subtitle?.slice(0, 500),
+      kind: 'deck',
+      updatedAt: item.updatedAt,
+      totalSlides: item.slides.length,
+      slides: item.slides
+        .flatMap((slide, index) =>
+          slideIds.includes(slide.id)
+            ? [
+                {
+                  id: slide.id,
+                  index,
+                  name: slide.name.slice(0, 240),
+                  notes: params.detail
+                    ? slide.notes?.slice(0, 2000)
+                    : undefined,
+                },
+              ]
+            : [],
+        )
+        .slice(0, 60),
+    }
+  }
+
   switch (method) {
     case 'slides.native.read': {
       const params = nativeReadParamsSchema.parse(p)

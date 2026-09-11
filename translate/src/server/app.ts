@@ -660,6 +660,63 @@ app.post('/api/moldable/rpc', async (c) => {
 
     const body = rpcRequestSchema.parse(rawBody.data)
 
+    if (
+      body.method === 'translate.cards.present' ||
+      body.method === 'translate.cards.read'
+    ) {
+      const { id } = z
+        .object({ id: z.string().min(1).max(256) })
+        .strict()
+        .parse(body.params)
+      const record = (await loadHistory(workspaceId)).find(
+        (item) => item.id === id,
+      )
+      if (!record)
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'record_not_found',
+              message: 'This translation is no longer available.',
+            },
+          },
+          404,
+        )
+      const title = (record.sourceText.slice(0, 80) || 'Translation').slice(
+        0,
+        240,
+      )
+      if (body.method === 'translate.cards.read')
+        return c.json({
+          ok: true,
+          result: {
+            id,
+            title,
+            sourceLanguage: record.sourceLanguage,
+            targetLanguage: record.targetLanguage,
+            source: record.sourceText.slice(0, 20_000),
+            translation: record.translatedText.slice(0, 20_000),
+            truncated:
+              record.sourceText.length > 20_000 ||
+              record.translatedText.length > 20_000,
+          },
+        })
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title,
+            resourcePath: '/index.html?card=translation',
+            input: { id },
+            readMethod: 'translate.cards.read',
+            actions: [],
+            height: 360,
+          },
+        },
+      })
+    }
+
     if (body.method === 'translate.ui.describe') {
       uiDescribeParamsSchema.parse(body.params)
       return c.json({

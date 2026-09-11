@@ -7,6 +7,8 @@ import {
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
+import { installAppChangeNotifications } from './lib/app-change-notifications'
+import { ChatCard } from './components/chat-card'
 import MeetingsPage from './app'
 import './globals.css'
 import { QueryProvider } from './query-provider'
@@ -14,6 +16,8 @@ import { QueryProvider } from './query-provider'
 const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
 
 installMoldableFrameLifecycle()
+
+installAppChangeNotifications()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -24,9 +28,13 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell nativeMaterial={{ background: true }} title="Meetings">
-              <MeetingsPage />
-            </AppShell>
+            {new URLSearchParams(location.search).get('card') === 'meeting' ? (
+              <ChatCard />
+            ) : (
+              <AppShell nativeMaterial={{ background: true }} title="Meetings">
+                <MeetingsPage />
+              </AppShell>
+            )}
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

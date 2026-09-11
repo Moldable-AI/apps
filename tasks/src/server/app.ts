@@ -1187,6 +1187,56 @@ app.post('/api/moldable/rpc', async (c) => {
     const data = await readData(c)
     const method = body.method
 
+    if (method === 'tasks.cards.present' || method === 'tasks.cards.read') {
+      const { taskId } = z
+        .object({ taskId: z.string().min(1).max(256) })
+        .strict()
+        .parse(body.params)
+      const task = requireTask(data, { taskId })
+      if (method === 'tasks.cards.present')
+        return c.json(
+          rpcOk({
+            appCard: {
+              version: 1,
+              title: task.title.slice(0, 240),
+              resourcePath: '/index.html?card=task',
+              input: { taskId },
+              readMethod: 'tasks.cards.read',
+              actions: [],
+              height: 320,
+            },
+          }),
+        )
+      // Attachments can contain inline binary data; card reads return metadata only.
+      return c.json(
+        rpcOk({
+          ...task,
+          title: task.title.slice(0, 240),
+          description: task.description.slice(0, 20_000),
+          acceptanceCriteria: task.acceptanceCriteria.slice(0, 10_000),
+          truncated:
+            task.description.length > 20_000 ||
+            task.acceptanceCriteria.length > 10_000 ||
+            task.comments.length > 10,
+          labels: task.labels
+            .slice(0, 20)
+            .map((label) => ({ ...label, name: label.name.slice(0, 100) })),
+          comments: task.comments.slice(-10).map((comment) => ({
+            ...comment,
+            content: comment.content.slice(0, 1000),
+          })),
+          attachments: task.attachments
+            .slice(0, 30)
+            .map(({ id, name, size, type }) => ({
+              id,
+              name: name.slice(0, 240),
+              size,
+              type,
+            })),
+        }),
+      )
+    }
+
     if (method === 'tasks.ui.describe') {
       uiDescribeParamsSchema.parse(body.params)
       return c.json(

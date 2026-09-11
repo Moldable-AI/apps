@@ -2506,6 +2506,24 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = rpcRequestSchema.parse(await c.req.json())
     const rawParams = body.params ?? undefined
 
+    if (body.method === 'calendar.cards.present') {
+      const input = eventGetParamsSchema.parse(rawParams)
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title: 'Calendar event',
+            resourcePath: '/index.html?card=event',
+            input,
+            readMethod: 'calendar.events.get',
+            actions: [],
+            height: 320,
+          },
+        },
+      })
+    }
+
     if (body.method === 'calendar.ui.describe') {
       uiDescribeParamsSchema.parse(rawParams)
       return c.json({

@@ -7,6 +7,7 @@ import {
   writeJson,
 } from '@moldable-ai/storage'
 import { type Plant, dueState, nextDueAt } from '../lib/types'
+import { handlePlantCard } from './chat-cards'
 import { generateCareProfile, identifyPlantImage } from './llm'
 import { persistImagePath, registerMediaRoutes } from './media'
 import {
@@ -1286,11 +1287,20 @@ async function waterPlant(
   id: string,
   at?: string,
   workspaceId?: string,
+  expectedUpdatedAt?: string,
 ): Promise<Plant | null> {
   return mutatePlants(workspaceId, (plants) => {
     const index = plants.findIndex((p) => p.id === id)
     if (index === -1) return null
     const existing = plants[index]!
+    if (existing.isDeleted) return null
+    if (
+      expectedUpdatedAt !== undefined &&
+      existing.updatedAt !== expectedUpdatedAt
+    )
+      throw new Error(
+        'This plant changed. Refresh the card before marking it watered.',
+      )
     if (
       existing.ownershipStatus === 'wishlist' ||
       existing.lifeStatus === 'deceased'
@@ -1305,7 +1315,9 @@ async function waterPlant(
       lastWateredAt: wateredAt,
       waterHistory: history,
       snoozeUntil: undefined, // a real watering resets any "still moist" skip
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(
+        Math.max(Date.now(), (Date.parse(existing.updatedAt) || 0) + 1),
+      ).toISOString(),
     }
     return plants[index]!
   })
@@ -1646,6 +1658,16 @@ app.post('/api/moldable/rpc', async (c) => {
 
   try {
     const body = rpcRequestSchema.parse(await c.req.json())
+    if (body.method.startsWith('plants.cards.')) {
+      return c.json({
+        ok: true,
+        result: await handlePlantCard(body.method, body.params, {
+          load: () => loadPlants(workspaceId),
+          water: (id, revision) =>
+            waterPlant(id, undefined, workspaceId, revision),
+        }),
+      })
+    }
 
     if (body.method === 'plants.native.read') {
       const params = nativeReadParamsSchema.parse(body.params)

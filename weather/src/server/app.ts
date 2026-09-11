@@ -370,6 +370,8 @@ app.post('/api/moldable/rpc', async (c) => {
   // Validate the method before doing any (network) work, so unknown methods
   // always 404 deterministically rather than depending on a weather fetch.
   const KNOWN = [
+    'weather.cards.present',
+    'weather.cards.read',
     'weather.get',
     'weather.conditions',
     'weather.forecast',
@@ -525,6 +527,61 @@ app.post('/api/moldable/rpc', async (c) => {
       })
     }
 
+    if (method === 'weather.cards.present' || method === 'weather.cards.read') {
+      const selection = z
+        .object({
+          lat: z.number().min(-90).max(90).optional(),
+          lon: z.number().min(-180).max(180).optional(),
+          unit: z.enum(['celsius', 'fahrenheit']).optional(),
+          locationName: z.string().max(240).optional(),
+        })
+        .strict()
+        .refine(
+          (value) => (value.lat === undefined) === (value.lon === undefined),
+          'Supply both coordinates.',
+        )
+        .parse(params)
+      const data = await getWeatherData({
+        ...normalizeQuery(selection),
+        workspaceId: workspaceFromContext(c),
+      })
+      if (method === 'weather.cards.read')
+        return c.json({
+          ok: true,
+          result: {
+            ...data,
+            location: {
+              ...data.location,
+              name: selection.locationName || data.location.name,
+            },
+          },
+        })
+      const locationName = (
+        selection.locationName ||
+        [data.location.name, data.location.region, data.location.country]
+          .filter(Boolean)
+          .join(', ')
+      ).slice(0, 240)
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title: locationName || 'Weather',
+            resourcePath: '/index.html?card=forecast',
+            input: {
+              lat: data.location.latitude,
+              lon: data.location.longitude,
+              unit: data.unit,
+              locationName,
+            },
+            readMethod: 'weather.cards.read',
+            actions: [],
+            height: 320,
+          },
+        },
+      })
+    }
     const query = normalizeQuery(params)
     query.workspaceId = workspaceFromContext(c)
     const data = await getWeatherData(query)

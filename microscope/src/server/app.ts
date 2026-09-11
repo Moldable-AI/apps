@@ -2662,6 +2662,113 @@ app.post('/api/moldable/rpc', async (c) => {
     )
   }
 
+  if (
+    request.data.method === 'microscope.cards.present' ||
+    request.data.method === 'microscope.cards.read'
+  ) {
+    const params = z
+      .object({
+        id: z.string().min(1).max(256),
+        detail: z.boolean().optional(),
+      })
+      .strict()
+      .safeParse(request.data.params)
+    if (!params.success)
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'invalid_params',
+            message: 'Choose a specimen or exploration id.',
+          },
+        },
+        400,
+      )
+    const entry = await findExploration(workspaceId, params.data.id)
+    if (!entry)
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'not_found',
+            message: 'This exploration is no longer available.',
+          },
+        },
+        404,
+      )
+    if (request.data.method === 'microscope.cards.present')
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title: entry.title.slice(0, 240),
+            resourcePath: '/index.html?card=exploration',
+            input: { id: entry.id },
+            readMethod: 'microscope.cards.read',
+            actions: [],
+            height: 400,
+          },
+        },
+      })
+    const generated =
+      entry.source === 'generated'
+        ? serializeGenerated(entry, workspaceId)
+        : undefined
+    const result = {
+      id: entry.id,
+      source: entry.source,
+      title: entry.title.slice(0, 240),
+      subtitle: entry.subtitle.slice(0, 500),
+      categoryId: entry.categoryId,
+      scale: entry.scale,
+      model: entry.model,
+      description: params.data.detail ? entry.description.slice(0, 10_000) : '',
+      observations: params.data.detail
+        ? entry.observations.slice(0, 30).map((value) => value.slice(0, 1000))
+        : [],
+      details: params.data.detail
+        ? entry.details.slice(0, 30).map((item) => ({
+            label: item.label.slice(0, 120),
+            value: item.value.slice(0, 1000),
+          }))
+        : [],
+      prompts: [],
+      ...(generated
+        ? {
+            imageUrl: generated.imageUrl,
+            status: generated.status,
+            modelStatus: generated.modelStatus,
+            ...(params.data.detail
+              ? {
+                  modelUrl: generated.modelUrl,
+                  modelMaterialUrl: generated.modelMaterialUrl,
+                  modelTextureUrl: generated.modelTextureUrl,
+                  modelProvider: generated.modelProvider,
+                }
+              : {}),
+          }
+        : entry.source === 'library'
+          ? {
+              tags: entry.tags.slice(0, 20),
+              previewTone: entry.previewTone,
+            }
+          : {}),
+    }
+    if (Buffer.byteLength(JSON.stringify(result), 'utf8') > 180_000)
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'preview_too_large',
+            message: 'Open this exploration in Microscope.',
+          },
+        },
+        413,
+      )
+    return c.json({ ok: true, result })
+  }
+
   if (request.data.method === 'microscope.ui.describe') {
     const parsed = emptyParamsSchema.safeParse(request.data.params)
     if (!parsed.success) {

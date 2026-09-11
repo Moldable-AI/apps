@@ -21,6 +21,12 @@ export function SessionAudioPlayer({
   const [hasError, setHasError] = useState(false)
 
   const audioSrc = useMemo(() => {
+    if (
+      new URLSearchParams(location.search).get('cardFixture') === '1' &&
+      meetingId === 'fixture-meeting' &&
+      sessionId === 'fixture-session'
+    )
+      return '/card-fixtures/sample.wav'
     const params = new URLSearchParams({ workspace: workspaceId })
     return `/api/meetings/${encodeURIComponent(meetingId)}/audio/${encodeURIComponent(sessionId)}?${params.toString()}`
   }, [meetingId, sessionId, workspaceId])

@@ -4,7 +4,7 @@
     "path": "dist-mobile"
   },
   "name": "Recipes",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "aliases": [
     "cooking",
     "meals"
@@ -117,7 +117,8 @@
                 "favorite"
               ],
               "additionalProperties": false
-            }
+            },
+            "changesState": true
           },
           {
             "id": "recipes.native.search",
@@ -776,6 +777,67 @@
               },
               "required": [
                 "recipeId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "recipes.cards",
+        "name": "Chat cards",
+        "description": "Show selected recipes as a horizontal photo strip; tap for ingredients and instructions.",
+        "scopes": [
+          {
+            "id": "recipes.cards.present",
+            "name": "Present chat card",
+            "description": "Show selected recipes as a horizontal photo strip; tap for ingredients and instructions.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "ids"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "recipes.cards.read",
+            "name": "Read chat card",
+            "description": "Show selected recipes as a horizontal photo strip; tap for ingredients and instructions.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                },
+                "detailId": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "ids"
               ],
               "additionalProperties": false
             }

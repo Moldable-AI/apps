@@ -20,3 +20,5 @@ yarn-error.log*
 # moldable
 .moldable.instances.json
 
+# Local gesture verification harness
+/.mail-touch-verify.*

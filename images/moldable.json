@@ -1,6 +1,6 @@
 {
   "name": "Images",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "aliases": [
     "image generation",
     "pictures",
@@ -590,6 +590,67 @@
                   "description": "Image thread id to read."
                 }
               },
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "images.cards",
+        "name": "Chat cards",
+        "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
+        "scopes": [
+          {
+            "id": "images.cards.present",
+            "name": "Present chat card",
+            "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "ids"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "images.cards.read",
+            "name": "Read chat card",
+            "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                },
+                "detailId": {
+                  "type": "string",
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "ids"
+              ],
               "additionalProperties": false
             }
           }

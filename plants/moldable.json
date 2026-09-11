@@ -4,7 +4,7 @@
     "path": "dist-mobile"
   },
   "name": "Plants",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "aliases": [
     "houseplants",
     "garden"
@@ -128,7 +128,8 @@
             "surfaces": [
               "voice",
               "nativeUI"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "plants.native.acquire",
@@ -323,7 +324,8 @@
             "surfaces": [
               "voice",
               "nativeUI"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "plants.native.confirmIdentification",
@@ -695,7 +697,8 @@
             "risk": "low",
             "surfaces": [
               "voice"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "plants.generateCare",
@@ -739,7 +742,8 @@
             "risk": "low",
             "surfaces": [
               "voice"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "plants.delete",
@@ -893,6 +897,90 @@
             "surfaces": [
               "voice"
             ]
+          }
+        ]
+      },
+      {
+        "id": "plants.cards",
+        "name": "Chat cards",
+        "description": "App-owned plant views in conversations.",
+        "scopes": [
+          {
+            "id": "plants.cards.present",
+            "name": "Present plants in chat",
+            "description": "Display these exact plants as an inline app-owned card. Read plant IDs first, then pass 1–8 plantIds. Returns an appCard that the chat host renders on Mac and iPhone. This does not water plants.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "plantIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "plantIds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "plants.cards.read",
+            "name": "Read a plant card",
+            "description": "Hydrate the selected plant card from current app records.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "plantIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                }
+              },
+              "required": [
+                "plantIds"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "plants.cards.water",
+            "name": "Mark a card plant watered",
+            "description": "After an explicit user tap, record watering for a selected card plant with its exact updatedAt revision.",
+            "risk": "important",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "plantIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1,
+                  "maxItems": 8
+                },
+                "plantId": {
+                  "type": "string"
+                },
+                "expectedUpdatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "plantIds",
+                "plantId",
+                "expectedUpdatedAt"
+              ],
+              "additionalProperties": false
+            }
           }
         ]
       }

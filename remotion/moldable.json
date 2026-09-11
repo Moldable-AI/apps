@@ -1,6 +1,6 @@
 {
   "name": "Remotion",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "aliases": [
     "video",
     "render"
@@ -340,6 +340,56 @@
               },
               "required": [
                 "projectId"
+              ],
+              "additionalProperties": false
+            }
+          }
+        ]
+      },
+      {
+        "id": "remotion.cards",
+        "name": "Chat cards",
+        "description": "Video thumbnail and live composition player.",
+        "scopes": [
+          {
+            "id": "remotion.cards.present",
+            "name": "Present one saved video project without starting a render.",
+            "description": "Present one saved video project without starting a render.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "remotion.cards.read",
+            "name": "Read metadata or the selected bounded composition for playback.",
+            "description": "Read metadata or the selected bounded composition for playback.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "detail": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id"
               ],
               "additionalProperties": false
             }

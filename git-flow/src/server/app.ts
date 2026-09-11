@@ -1465,6 +1465,62 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json(error.body, error.status)
     }
 
+    if (
+      method === 'git-flow.cards.present' ||
+      method === 'git-flow.cards.read'
+    ) {
+      const input = z
+        .object({
+          repoPath: z.string().min(1).max(1024),
+          filePath: z.string().min(1).max(1024).optional(),
+          detail: z.boolean().optional(),
+        })
+        .strict()
+        .parse(params)
+      const status = await getStatus(repoPath, workspaceId)
+      if (
+        input.filePath &&
+        (path.isAbsolute(input.filePath) ||
+          input.filePath.split(/[\\/]/).includes('..'))
+      )
+        throw new Error('Choose a file inside this repository.')
+      if (method === 'git-flow.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title: (input.filePath ?? status.repoName).slice(0, 240),
+              resourcePath: '/index.html?card=preview',
+              input: {
+                repoPath: nativeRepoId(status.repoPath),
+                ...(input.filePath ? { filePath: input.filePath } : {}),
+              },
+              readMethod: 'git-flow.cards.read',
+              actions: [],
+              height: 360,
+            },
+          },
+        })
+      const diff = input.detail
+        ? await getDiff(repoPath, input.filePath, workspaceId)
+        : ''
+      return c.json({
+        ok: true,
+        result: {
+          title: (input.filePath ?? status.repoName).slice(0, 240),
+          branch: status.currentBranch,
+          changedFiles: status.files.length,
+          files: status.files.slice(0, input.detail ? 30 : 3).map((file) => ({
+            path: file.path.slice(0, 500),
+            status: `${file.index}${file.working_dir}`.trim(),
+          })),
+          diff: input.detail ? diff.slice(0, 40_000) : undefined,
+          truncated: diff.length > 40_000,
+        },
+      })
+    }
+
     if (method === 'git-flow.ui.describe') {
       uiDescribeParamsSchema.parse(params)
       return c.json({

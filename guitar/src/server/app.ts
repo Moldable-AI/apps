@@ -79,6 +79,7 @@ import { createRequire } from 'node:module'
 import { basename, extname, parse } from 'node:path'
 
 type ZodParser<T> = {
+  strict(): ZodParser<T>
   parse(value: unknown): T
   optional(): ZodParser<T | undefined>
 }
@@ -92,6 +93,7 @@ type ParsedShape<T extends ZodShape> = {
   [K in keyof T]: T[K] extends ZodParser<infer V> ? V : never
 }
 type ZodApi = {
+  boolean(): ZodParser<boolean>
   string(): ZodStringParser
   unknown(): ZodParser<unknown>
   enum<const T extends readonly [string, ...string[]]>(
@@ -2052,6 +2054,109 @@ app.post('/api/moldable/rpc', async (c) => {
 
   try {
     const dataDir = getDataDir(c)
+
+    if (
+      body.method === 'guitar.cards.present' ||
+      body.method === 'guitar.cards.read'
+    ) {
+      const { songId, detail } = z
+        .object({
+          songId: z.string().min(1).max(128),
+          detail: z.boolean().optional(),
+        })
+        .strict()
+        .parse(body.params)
+      if (!isValidSongId(songId))
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_song_id',
+              message: 'Choose a valid song id.',
+            },
+          },
+          400,
+        )
+      await ensureSeedSongs(dataDir)
+      const song = await readJson<GuitarSong | null>(
+        songPath(dataDir, songId),
+        null,
+      )
+      if (!song)
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'song_not_found',
+              message: 'This song is no longer available.',
+            },
+          },
+          404,
+        )
+      if (body.method === 'guitar.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title: song.title.slice(0, 240),
+              resourcePath: '/index.html?card=song',
+              input: { songId },
+              readMethod: 'guitar.cards.read',
+              actions: [],
+              height: 360,
+            },
+          },
+        })
+      return c.json({
+        ok: true,
+        result: {
+          id: song.id,
+          title: song.title.slice(0, 240),
+          bpm: song.bpm,
+          duration: getSongDuration(song),
+          composer: (
+            song.sourceInfo?.composer ??
+            song.sourceInfo?.artist ??
+            ''
+          ).slice(0, 240),
+          notes: song.notes
+            .filter((note) => note.start < 30)
+            .slice(0, detail ? 1000 : 12)
+            .map((note) => ({
+              id: note.id,
+              midi: note.midi,
+              pitch: note.pitch,
+              start: note.start,
+              duration: Math.min(note.duration, 30 - note.start),
+              velocity: note.velocity,
+            })),
+          tutorial:
+            detail && song.tutorial
+              ? {
+                  title: song.tutorial.title?.slice(0, 240),
+                  summary: song.tutorial.summary.slice(0, 4000),
+                  objectives: song.tutorial.objectives
+                    .slice(0, 20)
+                    .map((value) => value.slice(0, 500)),
+                  sections: song.tutorial.sections
+                    .slice(0, 20)
+                    .map((section) => ({
+                      id: section.id,
+                      title: section.title.slice(0, 240),
+                      focus: section.focus?.slice(0, 1000),
+                      learn: section.learn
+                        .slice(0, 12)
+                        .map((value) => value.slice(0, 1000)),
+                    })),
+                }
+              : undefined,
+          previewSeconds: Math.min(30, getSongDuration(song)),
+          previewLimited:
+            song.notes.filter((note) => note.start < 30).length > 1000,
+        },
+      })
+    }
 
     if (body.method === 'guitar.native.read') {
       const params = parseNativeReadParams(body.params)

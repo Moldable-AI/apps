@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Weather",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "aliases": [
     "forecast",
     "conditions"
@@ -162,7 +162,8 @@
               "type": "object",
               "properties": {},
               "additionalProperties": false
-            }
+            },
+            "changesState": true
           },
           {
             "id": "weather.conditions",
@@ -333,6 +334,81 @@
                   ]
                 }
               }
+            }
+          }
+        ]
+      },
+      {
+        "id": "weather.cards",
+        "name": "Chat cards",
+        "description": "Show conditions for a location with hourly and daily forecasts on tap. Omit coordinates to use the current app location; the card stays bound to that location.",
+        "scopes": [
+          {
+            "id": "weather.cards.present",
+            "name": "Present chat card",
+            "description": "Show conditions for a location with hourly and daily forecasts on tap. Omit coordinates to use the current app location; the card stays bound to that location.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "lon": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ]
+                },
+                "locationName": {
+                  "type": "string",
+                  "maxLength": 240
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "weather.cards.read",
+            "name": "Read chat card",
+            "description": "Show conditions for a location with hourly and daily forecasts on tap. Omit coordinates to use the current app location; the card stays bound to that location.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "lat": {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                },
+                "lon": {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "celsius",
+                    "fahrenheit"
+                  ]
+                },
+                "locationName": {
+                  "type": "string",
+                  "maxLength": 240
+                }
+              },
+              "required": [],
+              "additionalProperties": false
             }
           }
         ]

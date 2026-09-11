@@ -29,9 +29,14 @@ export function PageFrame({
   title = 'Page preview',
 }: PageFrameProps) {
   const ws = workspaceId || 'default'
+  const fixture =
+    new URLSearchParams(location.search).get('cardFixture') === '1' &&
+    artifactId === 'fixture-page'
   const params = new URLSearchParams({ v: String(version) })
   if (thumb) params.set('thumb', '1')
-  const src = `/api/preview/${encodeURIComponent(ws)}/${encodeURIComponent(artifactId)}/index.html?${params.toString()}`
+  const src = fixture
+    ? `/card-fixtures/page.html?${params.toString()}`
+    : `/api/preview/${encodeURIComponent(ws)}/${encodeURIComponent(artifactId)}/index.html?${params.toString()}`
 
   const boxRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLIFrameElement>(null)
@@ -42,7 +47,7 @@ export function PageFrame({
     workspaceId: ws,
     artifactId,
     clientHeader: 'x-artifacts-client',
-    enabled: !thumb,
+    enabled: !thumb && !fixture,
   })
 
   useEffect(() => {

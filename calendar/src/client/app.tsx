@@ -16,7 +16,6 @@ import {
   ExternalLink,
   HelpCircle,
   Link as LinkIcon,
-  ListFilter,
   Loader2,
   LogOut,
   MapPin,
@@ -70,6 +69,7 @@ import {
 } from '@moldable-ai/ui'
 import { cn } from '@/lib/utils'
 import { InviteeEditor } from './components/invitee-editor'
+import { MobileCalendarHeader } from './components/mobile-calendar-header'
 import { MobileCalendarView } from './components/mobile-calendar-view'
 import { ResizableRightPanel } from './components/resizable-right-panel'
 import {
@@ -411,6 +411,7 @@ export default function FullPage() {
   const [slideDir, setSlideDir] = useState<'next' | 'prev' | null>(null)
   const [search, setSearch] = useState('')
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
+  const [mobileCalendarsOpen, setMobileCalendarsOpen] = useState(false)
   const [mobileMonthExpanded, setMobileMonthExpanded] = useState(true)
   const [errorDismissed, setErrorDismissed] = useState(false)
   const queryClient = useQueryClient()
@@ -1133,75 +1134,59 @@ export default function FullPage() {
             id: 'calendar.today',
             label: 'Today',
             icon: CalendarIcon,
+            placement: 'overflow',
             onPress: goToToday,
+          },
+          {
+            id: 'calendar.calendars',
+            label: 'Calendars',
+            icon: CalendarDays,
+            placement: 'overflow',
+            onPress: () => setMobileCalendarsOpen(true),
+          },
+          {
+            id: 'calendar.day',
+            label: calendarView === 'day' ? 'Day view (selected)' : 'Day view',
+            icon: calendarView === 'day' ? Check : CalendarIcon,
+            placement: 'overflow',
+            onPress: () => handleViewChange('day'),
+          },
+          {
+            id: 'calendar.week',
+            label:
+              calendarView === 'week' ? 'Week view (selected)' : 'Week view',
+            icon: calendarView === 'week' ? Check : CalendarIcon,
+            placement: 'overflow',
+            onPress: () => handleViewChange('week'),
+          },
+          {
+            id: 'calendar.month',
+            label:
+              calendarView === 'month' ? 'Month view (selected)' : 'Month view',
+            icon: calendarView === 'month' ? Check : CalendarIcon,
+            placement: 'overflow',
+            onPress: () => handleViewChange('month'),
           },
           {
             id: 'calendar.search',
             label: mobileSearchOpen ? 'Close search' : 'Search events',
             icon: Search,
-            onPress: () => setMobileSearchOpen((open) => !open),
-          },
-          {
-            id: 'calendar.refresh',
-            label: 'Refresh',
-            icon: RotateCw,
-            onPress: () => void refetch(),
             placement: 'overflow',
+            onPress: () => setMobileSearchOpen((open) => !open),
           },
         ]}
         mobileControls={
           <div className="calendar-mobile-controls flex w-full min-w-0 flex-col gap-1.5">
-            <div className="calendar-mobile-toolbar flex w-full min-w-0 items-center gap-1.5">
-              <MobileCalendarAccountSheet
-                accounts={accounts}
-                activeAccountId={statusQuery.data?.activeAccountId ?? null}
-                selectedAccountId={calendarScopeAccountId}
-                disabled={connectLoading}
-                onAddAccount={() => void handleConnect()}
-                onChange={(accountId) => void handleAccountSwitch(accountId)}
-                onDisconnect={(accountId) => void handleDisconnect(accountId)}
-              />
-              <ToolbarControlGroup
-                aria-label="Calendar navigation"
-                className="calendar-mobile-navigation rounded-pill min-w-0 flex-1"
-              >
-                <ToolbarIconButton
-                  label={`Previous ${calendarView}`}
-                  onClick={prevPeriod}
-                >
-                  <ChevronLeft />
-                </ToolbarIconButton>
-                <ToolbarButton
-                  type="button"
-                  onClick={() =>
-                    setMobileMonthExpanded((expanded) => !expanded)
-                  }
-                  aria-expanded={mobileMonthExpanded}
-                  className="min-w-0 flex-1 cursor-pointer justify-center gap-1 px-1.5"
-                >
-                  <span className="truncate">
-                    {format(currentMonth, 'MMMM yyyy')}
-                  </span>
-                  <ChevronDown
-                    className={cn(
-                      'text-muted-foreground size-3.5 shrink-0 transition-transform',
-                      mobileMonthExpanded && 'rotate-180',
-                    )}
-                  />
-                </ToolbarButton>
-                <ToolbarIconButton
-                  label={`Next ${calendarView}`}
-                  onClick={nextPeriod}
-                >
-                  <ChevronRight />
-                </ToolbarIconButton>
-              </ToolbarControlGroup>
-              <CalendarViewSelect
-                value={calendarView}
-                onValueChange={handleViewChange}
-                className="calendar-mobile-view-select w-[5.5rem] min-w-0"
-              />
-            </div>
+            <MobileCalendarHeader
+              month={currentMonth}
+              view={calendarView}
+              expanded={mobileMonthExpanded}
+              onToggleExpanded={() =>
+                setMobileMonthExpanded((expanded) => !expanded)
+              }
+              onPrevious={prevPeriod}
+              onNext={nextPeriod}
+            />
             {mobileSearchOpen ? (
               <div className="calendar-mobile-search flex min-w-0 items-center gap-1.5">
                 <SearchField
@@ -1226,10 +1211,21 @@ export default function FullPage() {
           </div>
         }
       />
+      <MobileCalendarAccountSheet
+        open={mobileCalendarsOpen}
+        onOpenChange={setMobileCalendarsOpen}
+        accounts={accounts}
+        activeAccountId={statusQuery.data?.activeAccountId ?? null}
+        selectedAccountId={calendarScopeAccountId}
+        disabled={connectLoading}
+        onAddAccount={() => void handleConnect()}
+        onChange={(accountId) => void handleAccountSwitch(accountId)}
+        onDisconnect={(accountId) => void handleDisconnect(accountId)}
+      />
       <AppFrameContent
         scrollable={false}
         chatSafe={false}
-        className="calendar-frame flex flex-row !p-0"
+        className="calendar-frame flex flex-row p-0"
       >
         <aside className="calendar-agenda border-border flex min-h-0 flex-col border-r">
           <div className="calendar-sidebar-desktop border-border space-y-4 border-b px-3 pb-4 pt-[calc(var(--window-titlebar-height,0px)+0.75rem)]">
@@ -1921,6 +1917,8 @@ function CalendarAccountMenu({
 }
 
 function MobileCalendarAccountSheet({
+  open,
+  onOpenChange,
   accounts,
   activeAccountId,
   selectedAccountId,
@@ -1929,6 +1927,8 @@ function MobileCalendarAccountSheet({
   onChange,
   onDisconnect,
 }: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
   accounts: CalendarAccount[]
   activeAccountId: string | null
   selectedAccountId: string | null
@@ -1942,17 +1942,7 @@ function MobileCalendarAccountSheet({
     accounts.find((account) => account.id === activeAccountId)
 
   return (
-    <Sheet>
-      <ToolbarControlGroup
-        aria-label="Calendar sources"
-        className="rounded-pill"
-      >
-        <SheetTrigger asChild>
-          <ToolbarIconButton label="Calendars" disabled={disabled}>
-            <ListFilter />
-          </ToolbarIconButton>
-        </SheetTrigger>
-      </ToolbarControlGroup>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="left"
         mobileSide="left"
@@ -2060,20 +2050,31 @@ function SelectedDayAgenda({
   openExternalLink: (url: string) => void
   onClose?: () => void
 }) {
+  const isMobile = useMoldablePlatform() === 'mobileWeb'
+
   return (
     <section className="calendar-selected-day-agenda flex size-full min-h-0 flex-col">
       <div className="calendar-selected-day border-border flex items-center justify-between border-b px-3 py-2.5">
-        <div className="min-w-0">
+        <div className="calendar-selected-day-heading min-w-0">
           <p className="text-foreground truncate text-sm font-semibold">
-            {isToday(selectedDate)
-              ? "Today's schedule"
-              : `${format(selectedDate, 'EEEE')}'s schedule`}
+            {isMobile
+              ? isToday(selectedDate)
+                ? 'Today'
+                : format(selectedDate, 'EEEE')
+              : isToday(selectedDate)
+                ? "Today's schedule"
+                : `${format(selectedDate, 'EEEE')}'s schedule`}
           </p>
           <p className="text-muted-foreground mt-0.5 truncate text-xs">
-            {format(selectedDate, 'MMMM d, yyyy')}
+            {format(selectedDate, isMobile ? 'MMMM d' : 'MMMM d, yyyy')}
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div
+          className={cn(
+            'flex shrink-0 items-center gap-1',
+            isMobile && 'hidden',
+          )}
+        >
           <span
             className={cn(
               'flex size-8 items-center justify-center rounded-lg text-sm font-semibold tabular-nums',
@@ -2620,7 +2621,7 @@ function CalendarLoadingScreen() {
       <AppFrameContent
         scrollable={false}
         chatSafe={false}
-        className="calendar-frame flex flex-row !p-0"
+        className="calendar-frame flex flex-row p-0"
       >
         <aside className="calendar-agenda border-border flex min-h-0 flex-col border-r">
           <div className="calendar-sidebar-desktop border-border space-y-5 border-b px-3 pb-4 pt-[calc(var(--window-titlebar-height,0px)+0.75rem)]">

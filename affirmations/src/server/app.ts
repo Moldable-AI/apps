@@ -583,6 +583,54 @@ app.post('/api/moldable/rpc', async (c) => {
     const workspaceId = getRpcWorkspaceId(c.req.raw)
     const body = rpcRequestSchema.parse(await c.req.json())
 
+    if (
+      body.method === 'affirmations.cards.present' ||
+      body.method === 'affirmations.cards.read'
+    ) {
+      const { categoryId, text } = z
+        .object({
+          categoryId: z.string().min(1).max(256),
+          text: z.string().min(1).max(2000),
+        })
+        .strict()
+        .parse(body.params)
+      const category = categories.find((category) => category.id === categoryId)
+      if (!category || !getAffirmations(categoryId).includes(text))
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'affirmation_not_found',
+              message: 'Choose an affirmation returned by this app.',
+            },
+          },
+          404,
+        )
+      if (body.method === 'affirmations.cards.read')
+        return c.json({
+          ok: true,
+          result: {
+            text,
+            categoryName: category.name,
+            accent: category.accent,
+          },
+        })
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title: category.name,
+            resourcePath: '/index.html?card=affirmation',
+            input: { categoryId, text },
+            readMethod: 'affirmations.cards.read',
+            actions: [],
+            height: 320,
+          },
+        },
+      })
+    }
+
     if (body.method === 'affirmations.categories') {
       return c.json({
         ok: true,

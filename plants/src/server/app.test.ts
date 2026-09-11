@@ -52,6 +52,57 @@ describe('Plants server mutations', () => {
     }
   })
 
+  it('binds plant cards to the selection and rejects duplicate watering from another client', async () => {
+    const plant = await json<Plant>(
+      await app.fetch(
+        request('/api/plants', {
+          method: 'POST',
+          body: JSON.stringify({
+            commonName: 'Monstera',
+            waterIntervalDays: 7,
+          }),
+        }),
+      ),
+    )
+    const rpc = (method: string, params: unknown, workspaceId = 'review') =>
+      app.fetch(
+        request(
+          '/api/moldable/rpc',
+          { method: 'POST', body: JSON.stringify({ method, params }) },
+          workspaceId,
+        ),
+      )
+    const presented = await json<{
+      ok: boolean
+      result: { appCard: { input: { plantIds: string[] } } }
+    }>(await rpc('plants.cards.present', { plantIds: [plant.id] }))
+    expect(presented.result.appCard.input).toEqual({ plantIds: [plant.id] })
+    const fields = {
+      plantIds: [plant.id],
+      plantId: plant.id,
+      expectedUpdatedAt: plant.updatedAt,
+    }
+    const results = await Promise.all([
+      rpc('plants.cards.water', fields),
+      rpc('plants.cards.water', fields),
+    ])
+    const bodies = await Promise.all(results.map((response) => response.json()))
+    expect(bodies.filter((body) => body.ok)).toHaveLength(1)
+    const current = await json<{ result: { plants: Plant[] } }>(
+      await rpc('plants.cards.read', { plantIds: [plant.id] }),
+    )
+    expect(current.result.plants[0]?.lastWateredAt).toBeDefined()
+    const foreign = await rpc('plants.cards.water', {
+      ...fields,
+      plantIds: ['another'],
+    })
+    expect((await foreign.json()).ok).toBe(false)
+    const other = await json<{ result: { plants: Plant[] } }>(
+      await rpc('plants.cards.read', { plantIds: [plant.id] }, 'work'),
+    )
+    expect(other.result.plants).toHaveLength(0)
+  })
+
   it('preserves concurrent plant creates in the same workspace', async () => {
     await Promise.all(
       Array.from({ length: 8 }, (_, index) =>

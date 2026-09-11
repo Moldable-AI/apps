@@ -10,7 +10,7 @@
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "version": "0.1.9",
+  "version": "0.1.10",
   "aliases": [
     "translation",
     "translator"
@@ -70,7 +70,8 @@
                 "text",
                 "to"
               ]
-            }
+            },
+            "changesState": true
           },
           {
             "id": "translate.detect",
@@ -239,6 +240,53 @@
                 }
               }
             }
+          }
+        ]
+      },
+      {
+        "id": "translate.cards",
+        "description": "Saved translation chat card.",
+        "name": "Chat cards",
+        "scopes": [
+          {
+            "description": "Present one saved translation in chat; does not retranslate.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "id": "translate.cards.present",
+            "name": "Present one saved translation in chat; does not retranslate."
+          },
+          {
+            "description": "Read the selected saved translation without changing history.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "id": "translate.cards.read",
+            "name": "Read the selected saved translation without changing history."
           }
         ]
       }

@@ -3,6 +3,7 @@ import {
   nativeReadParamsSchema,
   projectNativeAffirmations,
 } from './native-ui-api'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const now = new Date('2026-08-02T10:30:00-04:00')
@@ -133,7 +134,7 @@ describe('Affirmations presentation contract', () => {
   it('uses mobile web without a per-app NativeUI package', async () => {
     const { readFile, access } = await import('node:fs/promises')
     const manifest = JSON.parse(
-      await readFile(new URL('../../moldable.json', import.meta.url), 'utf8'),
+      await readFile(resolve(process.cwd(), 'moldable.json'), 'utf8'),
     ) as {
       nativeUI?: string
       mobile?: { type: string }
@@ -141,7 +142,7 @@ describe('Affirmations presentation contract', () => {
     expect(manifest.nativeUI).toBeUndefined()
     expect(manifest.mobile?.type).toBe('mobile-web')
     await expect(
-      access(new URL('../../native-ui.json', import.meta.url)),
+      access(resolve(process.cwd(), 'native-ui.json')),
     ).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

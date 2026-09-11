@@ -756,6 +756,50 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = rpcRequestSchema.parse(await c.req.json())
     const notes = await loadNotes(workspaceId)
 
+    if (
+      body.method === 'notes.cards.present' ||
+      body.method === 'notes.cards.read'
+    ) {
+      const { id } = noteGetParamsSchema.parse(body.params)
+      const note = notes.find((note) => note.id === id && !note.isDeleted)
+      if (!note)
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'note_not_found',
+              message: 'This note is no longer available.',
+            },
+          },
+          404,
+        )
+      if (body.method === 'notes.cards.read')
+        return c.json({
+          ok: true,
+          result: {
+            id: note.id,
+            title: note.title.slice(0, 240),
+            content: note.content.slice(0, 30_000),
+            isDeleted: note.isDeleted,
+            truncated: note.content.length > 30_000,
+          },
+        })
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title: (note.title || 'Note').slice(0, 240),
+            resourcePath: '/index.html?card=note',
+            input: { id },
+            readMethod: 'notes.cards.read',
+            actions: [],
+            height: 400,
+          },
+        },
+      })
+    }
+
     if (body.method === 'notes.ui.describe') {
       notesDriveEmptyParamsSchema.parse(body.params ?? {})
       return c.json({

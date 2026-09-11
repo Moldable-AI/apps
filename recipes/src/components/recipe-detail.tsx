@@ -37,7 +37,7 @@ import {
 } from '@/lib/cooking'
 import type { Folder, Recipe } from '@/lib/types'
 import { MoveToMenu } from './move-to-menu'
-import { useRecipeMedia } from '@/client/use-recipe-media'
+import { useRecipeMedia, useResolvedMarkdown } from '@/client/use-recipe-media'
 
 interface RecipeDetailProps {
   recipe: Recipe
@@ -56,22 +56,6 @@ interface RecipeDetailProps {
 
 /** Rewrite relative asset refs in markdown to served URLs so inline step
  *  images render both here and in Cook Mode. External URLs pass through. */
-function useResolvedMarkdown(markdown: string): string {
-  const { resolveMediaUrl } = useRecipeMedia()
-  return useMemo(() => {
-    if (!markdown) return ''
-    return markdown
-      .replace(
-        /(!\[[^\]]*\]\()(\s*)([^)\s]+)(\s*\))/g,
-        (_m, pre, _s, src, post) => `${pre}${resolveMediaUrl(src)}${post}`,
-      )
-      .replace(
-        /(<img[^>]*\ssrc=")([^"]+)(")/g,
-        (_m, pre, src, post) => `${pre}${resolveMediaUrl(src)}${post}`,
-      )
-  }, [markdown, resolveMediaUrl])
-}
-
 /** Split instruction markdown into discrete steps for Cook Mode. */
 function splitSteps(markdown: string): string[] {
   const text = markdown.trim()

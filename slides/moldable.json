@@ -1,6 +1,6 @@
 {
   "name": "Slides",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "aliases": [
     "presentation",
     "deck",
@@ -922,6 +922,65 @@
             "surfaces": [
               "voice"
             ]
+          }
+        ]
+      },
+      {
+        "id": "slides.cards",
+        "name": "Chat cards",
+        "description": "Presentation preview using the existing app renderer.",
+        "scopes": [
+          {
+            "id": "slides.cards.present",
+            "name": "Show a saved presentation or page in chat.",
+            "description": "Show a saved presentation or page in chat.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "slides.cards.read",
+            "name": "Read current presentation metadata; content stays in asset-addressed app previews.",
+            "description": "Read current presentation metadata; content stays in asset-addressed app previews.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "detail": {
+                  "type": "boolean"
+                },
+                "slideIds": {
+                  "type": "array",
+                  "maxItems": 60,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
           }
         ]
       }

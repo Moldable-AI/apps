@@ -77,6 +77,8 @@ import {
   useWarmMailFolders,
 } from './hooks/use-mail'
 import { useMailKeyboard } from './hooks/use-mail-keyboard'
+import { useMailResourceNavigation } from './hooks/use-mail-resource-navigation'
+import { AttachedDraftPreview } from './components/attached-draft-preview'
 import { Composer } from './components/composer'
 import { ConnectScreen } from './components/connect-screen'
 import {
@@ -390,9 +392,17 @@ export function App() {
   const [searchError, setSearchError] = useState<string | null>(null)
   const [mailboxAccountId, setMailboxAccountId] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [linkedMessage, setLinkedMessage] = useState<{
+    workspaceId: string
+    message: MailMessageDetail
+  } | null>(null)
   const [selectedBulkIds, setSelectedBulkIds] = useState<Set<string>>(
     () => new Set(),
   )
+  const [attachedDraft, setAttachedDraft] = useState<{
+    workspaceId: string
+    draft: MailDraft
+  } | null>(null)
   const [composer, setComposer] = useState<ComposerState | null>(null)
   const [contactSearch, setContactSearch] = useState('')
   const [draftClosePromptOpen, setDraftClosePromptOpen] = useState(false)
@@ -467,8 +477,13 @@ export function App() {
     [draftMessages, inboxMessages, showingDrafts],
   )
   const selectedMessage = useMemo(
-    () => messages.find((message) => mailMessageKey(message) === selectedId),
-    [messages, selectedId],
+    () =>
+      messages.find((message) => mailMessageKey(message) === selectedId) ??
+      (linkedMessage?.workspaceId === workspaceId &&
+      mailMessageKey(linkedMessage.message) === selectedId
+        ? linkedMessage.message
+        : undefined),
+    [linkedMessage, messages, selectedId, workspaceId],
   )
   const selectedIndex = selectedId
     ? messages.findIndex((message) => mailMessageKey(message) === selectedId)
@@ -579,6 +594,26 @@ export function App() {
     },
     [cancelReaderCloseAnimation],
   )
+
+  const resourceNavigation = useMailResourceNavigation({
+    onOpenDraft: (draft) => {
+      setMailboxAccountId(draft.composer.accountId ?? null)
+      if (draft.attachments?.length) setAttachedDraft({ workspaceId, draft })
+      else {
+        setAttachedDraft(null)
+        setComposer(draft.composer)
+      }
+    },
+    enabled: statusQuery.data?.authenticated === true,
+    onOpen: (message) => {
+      setLinkedMessage({ workspaceId, message })
+      setMailboxAccountId(message.accountId ?? null)
+      setFolderId('all')
+      setSearchInput('')
+      setQuery('')
+      openReaderMessage(message)
+    },
+  })
 
   const replaceReaderMessage = useCallback(
     (message: MailMessageSummary) => {
@@ -1453,8 +1488,33 @@ export function App() {
     (messageQuery.data ?? selectedMessage)?.labelIds.includes('SPAM'),
   )
 
+  if (attachedDraft?.workspaceId === workspaceId)
+    return (
+      <AttachedDraftPreview
+        draft={attachedDraft.draft}
+        onClose={() => setAttachedDraft(null)}
+      />
+    )
+
   return (
     <div className="bg-background text-foreground flex h-full min-h-0 flex-col overflow-hidden">
+      {resourceNavigation.error && (
+        <div
+          role="alert"
+          className="text-destructive flex items-center gap-2 px-4 py-2 text-sm"
+        >
+          <span className="flex-1">{resourceNavigation.error}</span>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={resourceNavigation.dismissError}
+            aria-label="Dismiss email error"
+            className="cursor-pointer"
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+      )}
       {readerOpen ? (
         <EmailView
           message={messageQuery.data}

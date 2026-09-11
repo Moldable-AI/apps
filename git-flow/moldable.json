@@ -1,6 +1,6 @@
 {
   "name": "Git",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "mobile": {
     "type": "mobile-web",
     "path": "dist-mobile"
@@ -412,6 +412,66 @@
                   "description": "Return a bounded NativeUI-safe projection with opaque repository ids instead of local paths."
                 }
               }
+            }
+          }
+        ]
+      },
+      {
+        "id": "git-flow.cards",
+        "name": "Chat cards",
+        "description": "Compact read-only preview with fuller quick look.",
+        "scopes": [
+          {
+            "id": "git-flow.cards.present",
+            "name": "Show preview",
+            "description": "Present a scoped read-only chat card.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "repoPath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "filePath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                }
+              },
+              "required": [
+                "repoPath"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "git-flow.cards.read",
+            "name": "Read preview",
+            "description": "Read the bound record with bounded detail.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "repoPath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "filePath": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "detail": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "repoPath"
+              ],
+              "additionalProperties": false
             }
           }
         ]

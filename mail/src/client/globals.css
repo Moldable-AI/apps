@@ -23,6 +23,23 @@
 }
 
 @layer components {
+  .emails-swipe-surface {
+    transition:
+      transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 150ms;
+  }
+
+  .emails-swipe-surface[data-dragging] {
+    transition: none;
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .emails-swipe-surface {
+      transition: none;
+    }
+  }
+
   .emails-dock {
     animation: emails-dock-enter 420ms cubic-bezier(0.16, 1, 0.3, 1);
   }

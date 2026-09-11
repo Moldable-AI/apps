@@ -587,6 +587,39 @@ app.post('/api/moldable/rpc', async (c) => {
   }
 
   try {
+    if (
+      body.method === 'calculator.cards.present' ||
+      body.method === 'calculator.cards.read'
+    ) {
+      const input = z
+        .object({
+          expression: z.string().min(1).max(2000),
+          angleMode: angleModeSchema.default('deg'),
+        })
+        .strict()
+        .parse(body.params)
+      const result = runEvaluate(input.expression, input.angleMode)
+      if (body.method === 'calculator.cards.read')
+        return c.json({
+          ok: true,
+          result: { ...result, angleMode: input.angleMode },
+        })
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title: 'Calculation',
+            resourcePath: '/index.html?card=calculation',
+            input,
+            readMethod: 'calculator.cards.read',
+            actions: [],
+            height: 320,
+          },
+        },
+      })
+    }
+
     if (body.method === 'calculator.compute.evaluate') {
       const params = evaluateParamsSchema.parse(body.params)
       const evald = runEvaluate(params.expression, params.angleMode ?? 'deg')

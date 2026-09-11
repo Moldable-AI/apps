@@ -885,6 +885,55 @@ app.post('/api/moldable/rpc', async (c) => {
   const method = body.method ?? ''
   const params = body.params ?? {}
   try {
+    if (method === 'reader.cards.present' || method === 'reader.cards.read') {
+      const selection = z
+        .object({
+          bookId: z.string().min(1).max(256),
+          chapterIndex: z.number().int().nonnegative().optional(),
+        })
+        .strict()
+        .parse(params)
+      const book = await getBookMeta(dataDir, selection.bookId)
+      if (!book) return driveError(c, 'book_not_found', 'Book not found', 404)
+      const progress = await getProgress(dataDir, book.id)
+      const chapterIndex = selection.chapterIndex ?? progress?.chapterIndex ?? 0
+      const chapter = await getChapter(dataDir, book.id, chapterIndex)
+      if (!chapter)
+        return driveError(c, 'chapter_not_found', 'Chapter not found', 404)
+      if (method === 'reader.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title: book.title.slice(0, 240),
+              resourcePath: '/index.html?card=book',
+              input: { bookId: book.id, chapterIndex },
+              readMethod: 'reader.cards.read',
+              actions: [],
+              height: 400,
+            },
+          },
+        })
+      const workspaceId = getWorkspaceId(c)
+      return c.json({
+        ok: true,
+        result: {
+          id: book.id,
+          title: book.title,
+          author: book.author,
+          chapterTitle: chapter.title,
+          coverUrl: book.hasCover
+            ? `/api/books/${encodeURIComponent(book.id)}/cover${workspaceId ? `?w=${encodeURIComponent(workspaceId)}` : ''}`
+            : null,
+          text: chapter.text.slice(0, 30_000),
+          chapterIndex,
+          chapterCount: book.chapters.length,
+          percent: progress?.percent ?? 0,
+          truncated: chapter.text.length > 30_000,
+        },
+      })
+    }
     switch (method) {
       case 'reader.native.read': {
         const parsed = parsedParams(c, nativeReadParamsSchema, params)

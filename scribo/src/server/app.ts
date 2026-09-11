@@ -834,6 +834,58 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = rpcRequestSchema.parse(await c.req.json())
     const entries = await loadEntries(workspaceId)
 
+    if (
+      body.method === 'scribo.cards.present' ||
+      body.method === 'scribo.cards.read'
+    ) {
+      const { id } = z
+        .object({ id: z.string().min(1).max(256) })
+        .strict()
+        .parse(body.params)
+      const record = entries.find((item) => item.id === id)
+      if (!record)
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'record_not_found',
+              message: 'This translation is no longer available.',
+            },
+          },
+          404,
+        )
+      const title = (record.title || 'Scribo').slice(0, 240)
+      if (body.method === 'scribo.cards.read')
+        return c.json({
+          ok: true,
+          result: {
+            id,
+            title,
+            sourceLanguage: record.sourceLanguage,
+            targetLanguage: record.targetLanguage,
+            source: record.content.slice(0, 20_000),
+            translation: record.translation.slice(0, 20_000),
+            truncated:
+              record.content.length > 20_000 ||
+              record.translation.length > 20_000,
+          },
+        })
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title,
+            resourcePath: '/index.html?card=translation',
+            input: { id },
+            readMethod: 'scribo.cards.read',
+            actions: [],
+            height: 360,
+          },
+        },
+      })
+    }
+
     if (body.method === 'scribo.ui.describe') {
       uiDescribeParamsSchema.parse(body.params)
       return c.json({

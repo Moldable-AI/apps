@@ -1,6 +1,6 @@
 {
   "name": "Reader",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "runtime": "vite_hono",
   "window": {
     "titlebar": "app",
@@ -141,7 +141,8 @@
             "surfaces": [
               "voice",
               "nativeUI"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "reader.native.moveBook",
@@ -170,7 +171,8 @@
             "surfaces": [
               "voice",
               "nativeUI"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "reader.books.list",
@@ -478,7 +480,8 @@
                 "book"
               ],
               "additionalProperties": false
-            }
+            },
+            "changesState": true
           },
           {
             "id": "reader.reading.currentPassage",
@@ -553,7 +556,8 @@
                 "pageIndex"
               ],
               "additionalProperties": false
-            }
+            },
+            "changesState": true
           },
           {
             "id": "reader.reading.advance",
@@ -573,6 +577,62 @@
               },
               "required": [
                 "passageId"
+              ],
+              "additionalProperties": false
+            },
+            "changesState": true
+          }
+        ]
+      },
+      {
+        "id": "reader.cards",
+        "name": "Chat cards",
+        "description": "Show a book cover, progress and chapter excerpt. Tap to read a chapter preview without moving the reading cursor. Omit chapterIndex to bind the current chapter.",
+        "scopes": [
+          {
+            "id": "reader.cards.present",
+            "name": "Present chat card",
+            "description": "Show a book cover, progress and chapter excerpt. Tap to read a chapter preview without moving the reading cursor. Omit chapterIndex to bind the current chapter.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "bookId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "chapterIndex": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "bookId"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "reader.cards.read",
+            "name": "Read chat card",
+            "description": "Show a book cover, progress and chapter excerpt. Tap to read a chapter preview without moving the reading cursor. Omit chapterIndex to bind the current chapter.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "bookId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "chapterIndex": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "bookId"
               ],
               "additionalProperties": false
             }

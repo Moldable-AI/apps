@@ -877,7 +877,38 @@ app.post('/api/moldable/rpc', async (c) => {
     const params = asParams(body.params)
     const now = Date.now()
 
+    if (method === 'clock.cards.present' || method === 'clock.cards.read') {
+      const { id } = z
+        .object({ id: z.string().min(1).max(256) })
+        .strict()
+        .parse(params)
+      const timer = (await readTimers(workspaceId)).find(
+        (timer) => timer.id === id,
+      )
+      if (!timer)
+        return c.json(
+          rpcErr('timer_not_found', 'This timer is no longer available.'),
+          404,
+        )
+      if (method === 'clock.cards.read')
+        return c.json(rpcOk(viewTimer(timer, now)))
+      return c.json(
+        rpcOk({
+          appCard: {
+            version: 1,
+            title: (timer.label || 'Timer').slice(0, 240),
+            resourcePath: '/index.html?card=timer',
+            input: { id },
+            readMethod: 'clock.cards.read',
+            actions: [],
+            height: 360,
+          },
+        }),
+      )
+    }
+
     // -- Timers ------------------------------------------------------------
+
     if (method === 'clock.timers.list') {
       const stateFilter = stringParam(params, 'state')
       const views = (await readTimers(workspaceId)).map((t) =>

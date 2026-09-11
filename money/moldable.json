@@ -1,6 +1,6 @@
 {
   "name": "Money",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "runtime": "vite_hono",
   "routeName": "money",
   "visibility": "public",
@@ -10,7 +10,13 @@
   "icon": "💵",
   "iconPath": "public/icon.png",
   "category": "finance",
-  "tags": ["finance", "budgeting", "plaid", "investments", "dashboards"],
+  "tags": [
+    "finance",
+    "budgeting",
+    "plaid",
+    "investments",
+    "dashboards"
+  ],
   "window": {
     "titlebar": "app",
     "nativeMaterial": {
@@ -72,12 +78,17 @@
                   "type": "number"
                 },
                 "savingsRate": {
-                  "type": ["number", "null"]
+                  "type": [
+                    "number",
+                    "null"
+                  ]
                 }
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.data.health",
@@ -135,7 +146,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.data.firstRun",
@@ -163,7 +176,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.accounts.list",
@@ -185,7 +200,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.debts.list",
@@ -207,7 +224,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.debts.patch",
@@ -215,7 +234,9 @@
             "description": "Create or update manual debt metadata such as APR, minimum payment, due date, and balance for an existing debt or account id. Use when Plaid liabilities consent has not imported enough payoff metadata.",
             "inputSchema": {
               "type": "object",
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -228,7 +249,13 @@
                 },
                 "type": {
                   "type": "string",
-                  "enum": ["credit", "mortgage", "student", "loan", "other"]
+                  "enum": [
+                    "credit",
+                    "mortgage",
+                    "student",
+                    "loan",
+                    "other"
+                  ]
                 },
                 "balance": {
                   "type": "number"
@@ -260,7 +287,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.holdings.list",
@@ -282,7 +311,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.balanceSnapshots.list",
@@ -352,7 +383,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.allocationTargets.list",
@@ -374,7 +407,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.forecastScenarios.list",
@@ -396,7 +431,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.taxContributionLimits.list",
@@ -418,7 +455,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.merchants.list",
@@ -440,7 +479,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.merchants.review",
@@ -451,7 +492,12 @@
               "properties": {
                 "status": {
                   "type": "string",
-                  "enum": ["needs-group", "grouped", "low-volume", "all"],
+                  "enum": [
+                    "needs-group",
+                    "grouped",
+                    "low-volume",
+                    "all"
+                  ],
                   "default": "needs-group"
                 },
                 "minTransactions": {
@@ -510,7 +556,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.persons.list",
@@ -532,7 +580,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.recommendations.list",
@@ -557,11 +607,19 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["action", "warning", "opportunity"]
+                  "enum": [
+                    "action",
+                    "warning",
+                    "opportunity"
+                  ]
                 },
                 "severity": {
                   "type": "string",
-                  "enum": ["low", "medium", "high"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
                 },
                 "sourceEntity": {
                   "type": "string",
@@ -613,7 +671,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.recommendations.groups",
@@ -624,7 +684,11 @@
               "properties": {
                 "groupBy": {
                   "type": "string",
-                  "enum": ["merchant", "source", "kind"],
+                  "enum": [
+                    "merchant",
+                    "source",
+                    "kind"
+                  ],
                   "default": "merchant"
                 },
                 "status": {
@@ -643,11 +707,19 @@
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["action", "warning", "opportunity"]
+                  "enum": [
+                    "action",
+                    "warning",
+                    "opportunity"
+                  ]
                 },
                 "severity": {
                   "type": "string",
-                  "enum": ["low", "medium", "high"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
                 },
                 "sourceEntity": {
                   "type": "string",
@@ -723,7 +795,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.recommendations.patch",
@@ -731,7 +805,9 @@
             "description": "Bulk update recommendation status by bounded ids, compact recommendation group selector, or filters such as kind, severity, current status, source entity, and source entity id.",
             "inputSchema": {
               "type": "object",
-              "required": ["status"],
+              "required": [
+                "status"
+              ],
               "properties": {
                 "status": {
                   "type": "string",
@@ -753,18 +829,30 @@
                 },
                 "groupBy": {
                   "type": "string",
-                  "enum": ["merchant", "source", "kind"]
+                  "enum": [
+                    "merchant",
+                    "source",
+                    "kind"
+                  ]
                 },
                 "groupId": {
                   "type": "string"
                 },
                 "kind": {
                   "type": "string",
-                  "enum": ["action", "warning", "opportunity"]
+                  "enum": [
+                    "action",
+                    "warning",
+                    "opportunity"
+                  ]
                 },
                 "severity": {
                   "type": "string",
-                  "enum": ["low", "medium", "high"]
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ]
                 },
                 "currentStatus": {
                   "type": "string",
@@ -825,7 +913,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.recurring.series",
@@ -836,11 +926,19 @@
               "properties": {
                 "namespace": {
                   "type": "string",
-                  "enum": ["subscription", "recurringObligation"]
+                  "enum": [
+                    "subscription",
+                    "recurringObligation"
+                  ]
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["active", "skipped", "dismissed", "all"]
+                  "enum": [
+                    "active",
+                    "skipped",
+                    "dismissed",
+                    "all"
+                  ]
                 },
                 "dueWithinDays": {
                   "type": "number",
@@ -905,7 +1003,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.moneyFlows.list",
@@ -1002,7 +1102,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.moneyFlows.markExternalDestination",
@@ -1031,7 +1133,10 @@
                 },
                 "source": {
                   "type": "string",
-                  "enum": ["user", "agent"]
+                  "enum": [
+                    "user",
+                    "agent"
+                  ]
                 },
                 "confidence": {
                   "type": "number",
@@ -1042,7 +1147,9 @@
                   "type": "boolean"
                 }
               },
-              "required": ["flowId"]
+              "required": [
+                "flowId"
+              ]
             },
             "outputSchema": {
               "type": "object",
@@ -1071,7 +1178,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.connections.list",
@@ -1108,7 +1217,10 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "money.sync.status",
@@ -1145,7 +1257,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.sync.history",
@@ -1194,7 +1308,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.connections.sync",
@@ -1202,7 +1318,9 @@
             "description": "Sync one Plaid Item by itemId and return the standard Money sync result with counts, errors, cursors, refreshed metrics, and sync state. Use this for per-institution Sync now actions and agent validation loops.",
             "inputSchema": {
               "type": "object",
-              "required": ["itemId"],
+              "required": [
+                "itemId"
+              ],
               "properties": {
                 "itemId": {
                   "type": "string"
@@ -1260,7 +1378,10 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "money.connections.delete",
@@ -1268,7 +1389,9 @@
             "description": "Revoke one Plaid Item through aivault, remove its local item-scoped accounts, transactions, debts, holdings, balance snapshots, sync cursor, and refresh dependent metrics. Access tokens and credential refs are never returned.",
             "inputSchema": {
               "type": "object",
-              "required": ["itemId"],
+              "required": [
+                "itemId"
+              ],
               "properties": {
                 "itemId": {
                   "type": "string"
@@ -1314,7 +1437,10 @@
               }
             },
             "risk": "destructive",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "money.plaid.connectionCheck",
@@ -1348,7 +1474,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.plaid.connectSession",
@@ -1406,7 +1534,10 @@
                 },
                 "mode": {
                   "type": "string",
-                  "enum": ["create", "update"]
+                  "enum": [
+                    "create",
+                    "update"
+                  ]
                 },
                 "itemId": {
                   "type": "string"
@@ -1423,7 +1554,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.plaid.connectSessions",
@@ -1456,14 +1589,19 @@
                         "type": "number"
                       }
                     },
-                    "required": ["itemId", "additionalConsentedProducts"]
+                    "required": [
+                      "itemId",
+                      "additionalConsentedProducts"
+                    ]
                   }
                 },
                 "timeoutMs": {
                   "type": "number"
                 }
               },
-              "required": ["sessions"]
+              "required": [
+                "sessions"
+              ]
             },
             "outputSchema": {
               "type": "object",
@@ -1483,7 +1621,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.currency.settings",
@@ -1502,7 +1642,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.currency.settings.patch",
@@ -1510,7 +1652,9 @@
             "description": "Set the workspace reporting currency, such as CAD or USD, and refresh materialized card metrics.",
             "inputSchema": {
               "type": "object",
-              "required": ["reportingCurrency"],
+              "required": [
+                "reportingCurrency"
+              ],
               "properties": {
                 "reportingCurrency": {
                   "type": "string",
@@ -1531,7 +1675,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.fxRates.list",
@@ -1556,7 +1702,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.fxRates.replace",
@@ -1564,7 +1712,9 @@
             "description": "Replace workspace FX rates used for reporting-currency conversion and refresh materialized card metrics.",
             "inputSchema": {
               "type": "object",
-              "required": ["rates"],
+              "required": [
+                "rates"
+              ],
               "properties": {
                 "rates": {
                   "type": "array",
@@ -1596,11 +1746,19 @@
                       },
                       "source": {
                         "type": "string",
-                        "enum": ["user", "agent", "provider", "market"]
+                        "enum": [
+                          "user",
+                          "agent",
+                          "provider",
+                          "market"
+                        ]
                       },
                       "status": {
                         "type": "string",
-                        "enum": ["locked", "estimated"]
+                        "enum": [
+                          "locked",
+                          "estimated"
+                        ]
                       }
                     }
                   }
@@ -1625,7 +1783,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.search",
@@ -1642,7 +1802,11 @@
                 },
                 "direction": {
                   "type": "string",
-                  "enum": ["income", "expense", "transfer"]
+                  "enum": [
+                    "income",
+                    "expense",
+                    "transfer"
+                  ]
                 },
                 "category": {
                   "type": "string"
@@ -1711,7 +1875,10 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "money.transactions.get",
@@ -1719,7 +1886,9 @@
             "description": "Read one visible normalized transaction by id for recommendation/card drilldown inspection.",
             "inputSchema": {
               "type": "object",
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -1735,7 +1904,10 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           },
           {
             "id": "money.transactions.categorize",
@@ -1744,7 +1916,10 @@
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["transactionId", "categoryChoice"],
+              "required": [
+                "transactionId",
+                "categoryChoice"
+              ],
               "properties": {
                 "transactionId": {
                   "type": "string"
@@ -1780,7 +1955,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["nativeUI"]
+            "surfaces": [
+              "nativeUI"
+            ]
           },
           {
             "id": "money.transactions.labelPlan",
@@ -1828,7 +2005,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.review",
@@ -1859,7 +2038,11 @@
                 },
                 "direction": {
                   "type": "string",
-                  "enum": ["income", "expense", "transfer"]
+                  "enum": [
+                    "income",
+                    "expense",
+                    "transfer"
+                  ]
                 },
                 "category": {
                   "type": "string"
@@ -1940,7 +2123,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.reviewGroups",
@@ -1965,7 +2150,9 @@
                 },
                 "groupBy": {
                   "type": "string",
-                  "enum": ["merchant"],
+                  "enum": [
+                    "merchant"
+                  ],
                   "default": "merchant"
                 },
                 "minCount": {
@@ -1976,7 +2163,12 @@
                 },
                 "sort": {
                   "type": "string",
-                  "enum": ["impact", "priority", "count", "recency"],
+                  "enum": [
+                    "impact",
+                    "priority",
+                    "count",
+                    "recency"
+                  ],
                   "default": "impact",
                   "description": "Sort merchant review groups. impact prioritizes annualized dollar impact; priority preserves proposal/recommendation/count ordering; count and recency are explicit alternatives."
                 },
@@ -1988,7 +2180,11 @@
                 },
                 "direction": {
                   "type": "string",
-                  "enum": ["income", "expense", "transfer"]
+                  "enum": [
+                    "income",
+                    "expense",
+                    "transfer"
+                  ]
                 },
                 "category": {
                   "type": "string"
@@ -2072,7 +2268,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.reviewGroups.applySuggestions",
@@ -2083,7 +2281,9 @@
               "properties": {
                 "reason": {
                   "type": "string",
-                  "enum": ["has_proposals"],
+                  "enum": [
+                    "has_proposals"
+                  ],
                   "default": "has_proposals"
                 },
                 "namespace": {
@@ -2113,7 +2313,12 @@
                 },
                 "sort": {
                   "type": "string",
-                  "enum": ["impact", "priority", "count", "recency"],
+                  "enum": [
+                    "impact",
+                    "priority",
+                    "count",
+                    "recency"
+                  ],
                   "default": "impact"
                 }
               }
@@ -2148,7 +2353,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.labelPreview",
@@ -2156,7 +2363,11 @@
             "description": "Preview applying a namespaced extension label to transactions selected by ids, merchant ids/names, text, category, direction, account, currency, amount range, and date range. Does not write.",
             "inputSchema": {
               "type": "object",
-              "required": ["selector", "namespace", "values"],
+              "required": [
+                "selector",
+                "namespace",
+                "values"
+              ],
               "properties": {
                 "selector": {
                   "type": "object",
@@ -2191,7 +2402,11 @@
                     },
                     "direction": {
                       "type": "string",
-                      "enum": ["income", "expense", "transfer"]
+                      "enum": [
+                        "income",
+                        "expense",
+                        "transfer"
+                      ]
                     },
                     "category": {
                       "type": "string"
@@ -2234,7 +2449,12 @@
                 },
                 "source": {
                   "type": "string",
-                  "enum": ["user", "agent", "rule", "provider"]
+                  "enum": [
+                    "user",
+                    "agent",
+                    "rule",
+                    "provider"
+                  ]
                 },
                 "confidence": {
                   "type": "number",
@@ -2258,7 +2478,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.labelApply",
@@ -2266,7 +2488,11 @@
             "description": "Validate and apply a namespaced extension label to selected transactions, resolve matching pending proposals for the same transaction namespace, refresh transaction-backed materialized metrics, and return reviewAfter counts for affected transaction namespaces.",
             "inputSchema": {
               "type": "object",
-              "required": ["selector", "namespace", "values"],
+              "required": [
+                "selector",
+                "namespace",
+                "values"
+              ],
               "properties": {
                 "selector": {
                   "type": "object",
@@ -2301,7 +2527,11 @@
                     },
                     "direction": {
                       "type": "string",
-                      "enum": ["income", "expense", "transfer"]
+                      "enum": [
+                        "income",
+                        "expense",
+                        "transfer"
+                      ]
                     },
                     "category": {
                       "type": "string"
@@ -2344,7 +2574,12 @@
                 },
                 "source": {
                   "type": "string",
-                  "enum": ["user", "agent", "rule", "provider"]
+                  "enum": [
+                    "user",
+                    "agent",
+                    "rule",
+                    "provider"
+                  ]
                 },
                 "confidence": {
                   "type": "number",
@@ -2369,7 +2604,10 @@
                     },
                     "scope": {
                       "type": "string",
-                      "enum": ["merchant", "pattern"]
+                      "enum": [
+                        "merchant",
+                        "pattern"
+                      ]
                     },
                     "match": {
                       "type": "object"
@@ -2393,7 +2631,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.labelRules.list",
@@ -2424,7 +2664,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.labelRules.create",
@@ -2432,7 +2674,10 @@
             "description": "Create a persistent merchant or pattern transaction label rule, validate values against the extension registry, optionally apply it to existing transactions, and return matched transaction samples.",
             "inputSchema": {
               "type": "object",
-              "required": ["namespace", "values"],
+              "required": [
+                "namespace",
+                "values"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -2442,7 +2687,10 @@
                 },
                 "scope": {
                   "type": "string",
-                  "enum": ["merchant", "pattern"],
+                  "enum": [
+                    "merchant",
+                    "pattern"
+                  ],
                   "default": "merchant"
                 },
                 "match": {
@@ -2478,7 +2726,11 @@
                     },
                     "direction": {
                       "type": "string",
-                      "enum": ["income", "expense", "transfer"]
+                      "enum": [
+                        "income",
+                        "expense",
+                        "transfer"
+                      ]
                     },
                     "category": {
                       "type": "string"
@@ -2514,7 +2766,10 @@
                 },
                 "createdBy": {
                   "type": "string",
-                  "enum": ["user", "agent"]
+                  "enum": [
+                    "user",
+                    "agent"
+                  ]
                 },
                 "confidence": {
                   "type": "number",
@@ -2523,7 +2778,10 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["active", "disabled"]
+                  "enum": [
+                    "active",
+                    "disabled"
+                  ]
                 },
                 "applyExisting": {
                   "type": "boolean"
@@ -2560,7 +2818,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.labelRules.delete",
@@ -2568,7 +2828,9 @@
             "description": "Delete a persistent transaction label rule by id, clear stale rule-applied labels for its namespace, and refresh affected transaction metrics.",
             "inputSchema": {
               "type": "object",
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -2599,7 +2861,9 @@
               }
             },
             "risk": "destructive",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.transactions.classify",
@@ -2607,7 +2871,10 @@
             "description": "Use structured AI output to propose registry-backed transaction extension labels, optionally apply high-confidence proposals, refresh transaction-backed materialized metrics, and return reviewAfter counts for affected namespaces.",
             "inputSchema": {
               "type": "object",
-              "required": ["selector", "targetNamespaces"],
+              "required": [
+                "selector",
+                "targetNamespaces"
+              ],
               "properties": {
                 "selector": {
                   "type": "object",
@@ -2638,7 +2905,11 @@
                     },
                     "direction": {
                       "type": "string",
-                      "enum": ["income", "expense", "transfer"]
+                      "enum": [
+                        "income",
+                        "expense",
+                        "transfer"
+                      ]
                     },
                     "category": {
                       "type": "string"
@@ -2726,7 +2997,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.extensions.proposals.list",
@@ -2754,7 +3027,11 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["pending", "accepted", "rejected"]
+                  "enum": [
+                    "pending",
+                    "accepted",
+                    "rejected"
+                  ]
                 },
                 "limit": {
                   "type": "number",
@@ -2785,7 +3062,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.extensions.proposals.decide",
@@ -2793,11 +3072,17 @@
             "description": "Accept, reject, or correct a bounded batch of extension proposals by ids or filters, with dry-run support, validation, extension writes for accepts/corrections, optional teachRule for corrected transaction labels, formula/card refresh, and reviewAfter counts for transaction namespaces.",
             "inputSchema": {
               "type": "object",
-              "required": ["action"],
+              "required": [
+                "action"
+              ],
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": ["accept", "reject", "correct"]
+                  "enum": [
+                    "accept",
+                    "reject",
+                    "correct"
+                  ]
                 },
                 "ids": {
                   "type": "array",
@@ -2825,7 +3110,11 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["pending", "accepted", "rejected"],
+                  "enum": [
+                    "pending",
+                    "accepted",
+                    "rejected"
+                  ],
                   "default": "pending"
                 },
                 "batchId": {
@@ -2858,7 +3147,12 @@
                 },
                 "source": {
                   "type": "string",
-                  "enum": ["user", "agent", "rule", "provider"],
+                  "enum": [
+                    "user",
+                    "agent",
+                    "rule",
+                    "provider"
+                  ],
                   "default": "user"
                 },
                 "confidence": {
@@ -2882,7 +3176,10 @@
                     },
                     "scope": {
                       "type": "string",
-                      "enum": ["merchant", "pattern"]
+                      "enum": [
+                        "merchant",
+                        "pattern"
+                      ]
                     },
                     "match": {
                       "type": "object"
@@ -2916,7 +3213,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.extensions.proposals.accept",
@@ -2924,7 +3223,9 @@
             "description": "Accept one extension proposal, validate it against the registry, write the corresponding extension value, refresh affected formulas/cards, and return reviewAfter counts when it targets transactions.",
             "inputSchema": {
               "type": "object",
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -2950,7 +3251,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.extensions.proposals.reject",
@@ -2958,7 +3261,9 @@
             "description": "Reject one extension proposal while preserving the local audit record and returning reviewAfter counts when it targets transactions.",
             "inputSchema": {
               "type": "object",
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -2984,7 +3289,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.extensions.values.list",
@@ -3057,7 +3364,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.extensions.values.patch",
@@ -3065,7 +3374,11 @@
             "description": "Patch one existing namespaced extension value for review/edit workflows. Values merge by default; set replaceValues to replace the values object.",
             "inputSchema": {
               "type": "object",
-              "required": ["entity", "namespace", "entityId"],
+              "required": [
+                "entity",
+                "namespace",
+                "entityId"
+              ],
               "properties": {
                 "entity": {
                   "type": "string",
@@ -3093,10 +3406,18 @@
                 },
                 "source": {
                   "type": "string",
-                  "enum": ["user", "agent", "rule", "provider"]
+                  "enum": [
+                    "user",
+                    "agent",
+                    "rule",
+                    "provider"
+                  ]
                 },
                 "confidence": {
-                  "type": ["number", "null"],
+                  "type": [
+                    "number",
+                    "null"
+                  ],
                   "minimum": 0,
                   "maximum": 1
                 },
@@ -3120,7 +3441,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.extensions.values.delete",
@@ -3128,7 +3451,11 @@
             "description": "Delete one existing namespaced extension value by entity, namespace, and entity id.",
             "inputSchema": {
               "type": "object",
-              "required": ["entity", "namespace", "entityId"],
+              "required": [
+                "entity",
+                "namespace",
+                "entityId"
+              ],
               "properties": {
                 "entity": {
                   "type": "string",
@@ -3164,7 +3491,9 @@
               }
             },
             "risk": "destructive",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.formulas.schema",
@@ -3255,7 +3584,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.formulas.complete",
@@ -3294,7 +3625,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.formulas.list",
@@ -3322,7 +3655,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.formulas.preview",
@@ -3330,7 +3665,9 @@
             "description": "Evaluate a proposed Money formula without persisting it, returning typed output or structured diagnostics.",
             "inputSchema": {
               "type": "object",
-              "required": ["formula"],
+              "required": [
+                "formula"
+              ],
               "properties": {
                 "formula": {
                   "type": "string",
@@ -3384,7 +3721,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.cards.list",
@@ -3418,7 +3757,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.dashboards.list",
@@ -3440,7 +3781,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.dashboards.reorder",
@@ -3448,7 +3791,9 @@
             "description": "Persist the user's dashboard display order and return the reordered dashboard list.",
             "inputSchema": {
               "type": "object",
-              "required": ["ids"],
+              "required": [
+                "ids"
+              ],
               "properties": {
                 "ids": {
                   "type": "array",
@@ -3473,7 +3818,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.dashboards.delete",
@@ -3481,7 +3828,9 @@
             "description": "Delete one saved Money dashboard by id and return the remaining dashboard list.",
             "inputSchema": {
               "type": "object",
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
                 "id": {
                   "type": "string"
@@ -3506,7 +3855,9 @@
               }
             },
             "risk": "destructive",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.cards.readiness",
@@ -3575,7 +3926,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.cards.transactions",
@@ -3605,7 +3958,11 @@
                 },
                 "direction": {
                   "type": "string",
-                  "enum": ["income", "expense", "transfer"]
+                  "enum": [
+                    "income",
+                    "expense",
+                    "transfer"
+                  ]
                 },
                 "category": {
                   "type": "string"
@@ -3653,7 +4010,10 @@
                 },
                 "drilldownBasis": {
                   "type": "string",
-                  "enum": ["formula", "collection"]
+                  "enum": [
+                    "formula",
+                    "collection"
+                  ]
                 },
                 "formulaFiltered": {
                   "type": "boolean"
@@ -3694,7 +4054,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.cards.templates.list",
@@ -3766,7 +4128,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.cards.preview",
@@ -3774,7 +4138,9 @@
             "description": "Validate and evaluate a proposed Money card without persisting it, returning the normalized definition, evaluated card with referencedCollections and secondaryResults, materialized result, or structured diagnostics plus executable repair actions agents can heal from.",
             "inputSchema": {
               "type": "object",
-              "required": ["title"],
+              "required": [
+                "title"
+              ],
               "properties": {
                 "id": {
                   "type": "string",
@@ -3818,7 +4184,14 @@
                 },
                 "timeWindow": {
                   "type": "string",
-                  "enum": ["1M", "3M", "6M", "YTD", "1Y", "ALL"]
+                  "enum": [
+                    "1M",
+                    "3M",
+                    "6M",
+                    "YTD",
+                    "1Y",
+                    "ALL"
+                  ]
                 },
                 "outputType": {
                   "type": "string",
@@ -3878,7 +4251,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.cards.test",
@@ -3886,7 +4261,9 @@
             "description": "Batch-validate and evaluate proposed Money card definitions without persisting them. Returns per-card pass/fail results, evaluated cards with secondaryResults, structured diagnostics, repair hints, executable repair actions, aggregate next actions, a primary drilldown preview, and secondaryDrilldowns keyed by secondary formula name that agents can use to heal generated cards.",
             "inputSchema": {
               "type": "object",
-              "required": ["cards"],
+              "required": [
+                "cards"
+              ],
               "properties": {
                 "cards": {
                   "type": "array",
@@ -3931,7 +4308,9 @@
               }
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.cards.save",
@@ -3939,7 +4318,9 @@
             "description": "Validate, evaluate, persist, and materialize a Money card definition. Successful responses include the evaluated card with secondaryResults. Use after preview succeeds.",
             "inputSchema": {
               "type": "object",
-              "required": ["title"],
+              "required": [
+                "title"
+              ],
               "properties": {
                 "id": {
                   "type": "string",
@@ -3983,7 +4364,14 @@
                 },
                 "timeWindow": {
                   "type": "string",
-                  "enum": ["1M", "3M", "6M", "YTD", "1Y", "ALL"]
+                  "enum": [
+                    "1M",
+                    "3M",
+                    "6M",
+                    "YTD",
+                    "1Y",
+                    "ALL"
+                  ]
                 },
                 "outputType": {
                   "type": "string",
@@ -4031,7 +4419,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.cards.refresh",
@@ -4039,7 +4429,9 @@
             "description": "Re-evaluate and re-materialize a saved Money card by id after data or formula changes.",
             "inputSchema": {
               "type": "object",
-              "required": ["id"],
+              "required": [
+                "id"
+              ],
               "properties": {
                 "id": {
                   "type": "string",
@@ -4062,7 +4454,9 @@
               }
             },
             "risk": "important",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.warehouse.status",
@@ -4076,7 +4470,9 @@
               "type": "object"
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.import.status",
@@ -4090,7 +4486,9 @@
               "type": "object"
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.warehouse.rebuild",
@@ -4104,7 +4502,10 @@
                 },
                 "scope": {
                   "type": "string",
-                  "enum": ["full", "dirty"]
+                  "enum": [
+                    "full",
+                    "dirty"
+                  ]
                 }
               }
             },
@@ -4132,7 +4533,9 @@
               "type": "object"
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.ui.navigate",
@@ -4140,12 +4543,18 @@
             "description": "Navigate Money to dashboards, accounts, or the Spending Control budget view.",
             "inputSchema": {
               "type": "object",
-              "required": ["view"],
+              "required": [
+                "view"
+              ],
               "additionalProperties": false,
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["dashboards", "accounts", "budget"]
+                  "enum": [
+                    "dashboards",
+                    "accounts",
+                    "budget"
+                  ]
                 },
                 "params": {
                   "type": "object",
@@ -4163,7 +4572,9 @@
               "type": "object"
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.ui.showAccounts",
@@ -4177,7 +4588,9 @@
               "type": "object"
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.ui.showBudget",
@@ -4197,7 +4610,9 @@
               "type": "object"
             },
             "risk": "low",
-            "surfaces": ["voice"]
+            "surfaces": [
+              "voice"
+            ]
           },
           {
             "id": "money.ui.read",
@@ -4209,7 +4624,11 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": ["dashboards", "accounts", "budget"]
+                  "enum": [
+                    "dashboards",
+                    "accounts",
+                    "budget"
+                  ]
                 },
                 "month": {
                   "type": "string",
@@ -4221,7 +4640,10 @@
               "type": "object"
             },
             "risk": "low",
-            "surfaces": ["voice", "nativeUI"]
+            "surfaces": [
+              "voice",
+              "nativeUI"
+            ]
           }
         ]
       },
@@ -4244,12 +4666,16 @@
                   "maxLength": 256
                 }
               },
-              "required": ["cardId"],
+              "required": [
+                "cardId"
+              ],
               "additionalProperties": false
             },
             "outputSchema": {
               "type": "object",
-              "required": ["appCard"],
+              "required": [
+                "appCard"
+              ],
               "properties": {
                 "appCard": {
                   "type": "object"
@@ -4274,12 +4700,16 @@
                   "type": "boolean"
                 }
               },
-              "required": ["cardId"],
+              "required": [
+                "cardId"
+              ],
               "additionalProperties": false
             },
             "outputSchema": {
               "type": "object",
-              "required": ["card"],
+              "required": [
+                "card"
+              ],
               "properties": {
                 "card": {
                   "type": "object"
@@ -4341,5 +4771,7 @@
     }
   ],
   "tagline": "Your money, made clear.",
-  "screenshots": ["public/screenshot.png"]
+  "screenshots": [
+    "public/screenshot.png"
+  ]
 }

@@ -46,6 +46,7 @@ type RpcParams = Record<string, unknown>
 type RpcStatus = 400 | 403 | 404 | 500
 
 type ZodParser<T> = {
+  strict(): ZodParser<T>
   parse(value: unknown): T
   optional(): ZodParser<T | undefined>
 }
@@ -1192,7 +1193,17 @@ app.post('/api/moldable/rpc', async (c) => {
       return c.json({ ok: true, result: results })
     }
 
-    if (method === 'code-editor.native.file.read') {
+    if (
+      method === 'code-editor.native.file.read' ||
+      method === 'code-editor.cards.present'
+    ) {
+      if (method === 'code-editor.cards.present')
+        z.object({
+          projectId: z.string().min(1).max(256),
+          relativePath: z.string().min(1).max(1024),
+        })
+          .strict()
+          .parse(params)
       const config = await readJson<ProjectConfig>(
         getConfigPath(workspaceId),
         DEFAULT_CONFIG,
@@ -1248,6 +1259,24 @@ app.post('/api/moldable/rpc', async (c) => {
         )
         return c.json(error.body, error.status)
       }
+      if (method === 'code-editor.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title: path.basename(realTarget).slice(0, 240),
+              resourcePath: '/index.html?card=preview',
+              input: {
+                projectId,
+                relativePath: path.relative(realRoot, realTarget),
+              },
+              readMethod: 'code-editor.native.file.read',
+              actions: [],
+              height: 360,
+            },
+          },
+        })
       const maxChars = 20_000
       const content = file.content?.slice(0, maxChars) ?? ''
       return c.json({

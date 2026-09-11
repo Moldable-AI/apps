@@ -47,9 +47,9 @@ export function PlantCard(props: {
   plant: Plant
   index: number
   mediaUrl: (path?: string) => string | undefined
-  onOpen(): void
-  onWater(): void
-  onToggleFavorite(): void
+  onOpen?(): void
+  onWater?(): void
+  onToggleFavorite?(): void
 }): JSX.Element {
   const { plant, index, mediaUrl, onOpen, onWater, onToggleFavorite } = props
   const image = mediaUrl(plant.heroImageUrl)
@@ -96,12 +96,14 @@ export function PlantCard(props: {
 
       {/* Whole-photo open target (stretched link). Sits above the image but
           below the scrim text + action buttons. */}
-      <button
-        type="button"
-        onClick={onOpen}
-        aria-label={`Open ${plant.commonName}`}
-        className="focus-visible:ring-primary/60 absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
-      />
+      {onOpen && (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={`Open ${plant.commonName}`}
+          className="focus-visible:ring-primary/60 absolute inset-0 z-10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        />
+      )}
 
       {/* Bottom scrim + name + status. Non-interactive so taps fall through to
           the open target. */}
@@ -124,29 +126,31 @@ export function PlantCard(props: {
       </div>
 
       {/* Favorite — top-right, revealed on hover (always shown once favorited) */}
-      <button
-        type="button"
-        onClick={(e: MouseEvent) => {
-          e.stopPropagation()
-          onToggleFavorite()
-        }}
-        aria-label={
-          fav
-            ? `Remove ${plant.commonName} from favorites`
-            : `Add ${plant.commonName} to favorites`
-        }
-        aria-pressed={fav}
-        className={cn(
-          'plant-card-action absolute right-2 top-2 z-30 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white backdrop-blur-sm transition',
-          'bg-black/25 hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100',
-          fav ? 'opacity-100' : 'opacity-0',
-        )}
-      >
-        <Heart className={cn('size-4', fav && 'fill-white')} />
-      </button>
+      {onToggleFavorite && (
+        <button
+          type="button"
+          onClick={(e: MouseEvent) => {
+            e.stopPropagation()
+            onToggleFavorite()
+          }}
+          aria-label={
+            fav
+              ? `Remove ${plant.commonName} from favorites`
+              : `Add ${plant.commonName} to favorites`
+          }
+          aria-pressed={fav}
+          className={cn(
+            'plant-card-action absolute right-2 top-2 z-30 inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-white backdrop-blur-sm transition',
+            'bg-black/25 hover:bg-black/40 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100',
+            fav ? 'opacity-100' : 'opacity-0',
+          )}
+        >
+          <Heart className={cn('size-4', fav && 'fill-white')} />
+        </button>
+      )}
 
       {/* Mark watered — bottom-right, always shown when due (high-frequency) */}
-      {!isMemorial && (
+      {!isMemorial && onWater && (
         <button
           type="button"
           onClick={(e: MouseEvent) => {

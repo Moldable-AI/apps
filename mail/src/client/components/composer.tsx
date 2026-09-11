@@ -13,6 +13,7 @@ import { errorMessage } from '../lib/mail-format'
 import type { ComposerState, MailContact } from '../types'
 
 export function Composer({
+  inline = false,
   composer,
   contacts,
   error,
@@ -22,6 +23,7 @@ export function Composer({
   onClose,
   onSubmit,
 }: {
+  inline?: boolean
   composer: ComposerState
   contacts: MailContact[]
   error: unknown
@@ -42,17 +44,37 @@ export function Composer({
     }
   }, [composer.mode])
 
-  const title = composer.mode === 'reply' ? 'Reply' : 'New message'
+  const title = inline
+    ? 'Email draft'
+    : composer.mode === 'reply'
+      ? 'Reply'
+      : 'New message'
 
   return (
     <div
-      className="bg-background/50 fixed inset-0 z-40 flex items-center justify-center p-3 pb-[calc(var(--chat-safe-padding,0px)+0.75rem)] backdrop-blur-md sm:p-6 sm:pb-[calc(var(--chat-safe-padding,0px)+1.5rem)]"
+      className={
+        inline
+          ? 'h-full'
+          : 'bg-background/50 fixed inset-0 z-40 flex items-center justify-center p-3 pb-[calc(var(--chat-safe-padding,0px)+0.75rem)] backdrop-blur-md sm:p-6 sm:pb-[calc(var(--chat-safe-padding,0px)+1.5rem)]'
+      }
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (!inline && event.target === event.currentTarget) onClose()
       }}
     >
       <form
-        className="border-border bg-background emails-fade-in flex h-[min(46rem,calc(100vh-var(--chat-safe-padding,0px)-2.75rem))] max-h-full w-[min(56rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border shadow-2xl"
+        className={
+          inline
+            ? 'bg-background flex h-full flex-col overflow-hidden'
+            : 'border-border bg-background emails-fade-in flex h-[min(46rem,calc(100vh-var(--chat-safe-padding,0px)-2.75rem))] max-h-full w-[min(56rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border shadow-2xl'
+        }
+        onKeyDown={(event) => {
+          if (
+            inline &&
+            event.key === 'Enter' &&
+            event.target instanceof HTMLInputElement
+          )
+            event.preventDefault()
+        }}
         onSubmit={(event) => {
           event.preventDefault()
           onSubmit()
@@ -67,26 +89,33 @@ export function Composer({
             )}
             <span className="text-foreground font-medium">{title}</span>
           </div>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground hover:bg-muted hover:text-foreground size-8 cursor-pointer rounded-full"
-                onClick={onClose}
-                aria-label="Close"
-              >
-                <X className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              <p>Close</p>
-            </TooltipContent>
-          </Tooltip>
+          {!inline && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="text-muted-foreground hover:bg-muted hover:text-foreground size-8 cursor-pointer rounded-full"
+                  onClick={onClose}
+                  aria-label="Close"
+                >
+                  <X className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                <p>Close</p>
+              </TooltipContent>
+            </Tooltip>
+          )}
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-10">
+        <div
+          className={cn(
+            'min-h-0 flex-1 overflow-y-auto',
+            inline ? 'px-4 py-3' : 'px-6 py-6 sm:px-10',
+          )}
+        >
           <div className="mx-auto w-full max-w-[42rem]">
             <AddressField
               label="To"
@@ -148,6 +177,7 @@ export function Composer({
               className={cn(
                 'text-foreground/90 mt-5 min-h-[22rem] resize-none rounded-none border-0 !bg-transparent px-0 py-0 text-[15px] leading-[1.7] shadow-none focus-visible:ring-0',
                 'placeholder:text-muted-foreground',
+                inline && '!mt-3 !min-h-[9rem]',
               )}
             />
           </div>
@@ -166,7 +196,7 @@ export function Composer({
               className="text-muted-foreground hover:bg-muted hover:text-foreground h-9 cursor-pointer rounded-full px-3 text-xs"
               disabled={sending}
             >
-              Discard
+              {inline ? 'Save draft' : 'Discard'}
             </Button>
             <Button
               type="submit"

@@ -7,6 +7,18 @@ import {
 } from '@moldable-ai/storage'
 import type { MailMessageSummary } from '../client/types'
 import {
+  attachmentMaterializeSchema,
+  materializeMessageAttachment,
+  messageAttachmentReference,
+} from './attachment-materializer'
+import {
+  attachmentReadSchema,
+  readMessageAttachment,
+  readableAttachmentMetadata,
+} from './attachment-reader'
+import { handleMailCard } from './chat-cards'
+import { handleMessageCard } from './chat-message-cards'
+import {
   type MailFilter,
   type MailFilterInput,
   createMailFilter,
@@ -277,6 +289,9 @@ const messageListParamsSchema = z
 
 const messageGetParamsSchema = z.object({
   id: z.string().min(1),
+  attachment: z
+    .union([attachmentMaterializeSchema, attachmentReadSchema])
+    .optional(),
 })
 
 type MailUiView = 'inbox' | 'message'
@@ -393,6 +408,9 @@ const readMessageParamsSchema = z
     messageId: z.string().trim().min(1),
     includeHeaders: z.boolean().optional(),
     html: z.boolean().optional(),
+    attachment: z
+      .union([attachmentMaterializeSchema, attachmentReadSchema])
+      .optional(),
   })
   .strict()
 const nativeComposeParamsSchema = z
@@ -712,8 +730,12 @@ function rpcMessageSummary(message: MailMessageSummary) {
 function nativeMailMessage(message: Awaited<ReturnType<typeof getMessage>>) {
   const accountId = getMailAccountContext()?.accountId
   const attachments = message.attachments.map((attachment) => ({
-    filename: attachment.filename,
-    mimeType: attachment.mimeType,
+    ...readableAttachmentMetadata(attachment),
+    reference: messageAttachmentReference(
+      getMailAccountContext()!.workspaceId,
+      message.id,
+      attachment.id,
+    ),
     sizeLabel: formatByteCount(attachment.size),
   }))
   return {
@@ -1468,6 +1490,36 @@ app.get('/api/contacts', async (c) => {
   }
 })
 
+app.get('/api/drafts/:id', async (c) => {
+  try {
+    const workspaceId = getWorkspaceId(c.req.raw)
+    const id = z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/)
+      .parse(c.req.param('id'))
+    // A source handoff requires the exact account; never fall back to selection.
+    const accountId = z
+      .string()
+      .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/)
+      .parse(c.req.query('accountId'))
+    const account = await resolveMailAccount(workspaceId, accountId)
+    const draft = await runWithMailAccountContext(account, () =>
+      getGmailDraft(workspaceId, id),
+    )
+    return c.json({
+      draft: {
+        ...draft,
+        composer: { ...draft.composer, accountId: account.accountId },
+      },
+    })
+  } catch (error) {
+    if (error instanceof z.ZodError)
+      return c.json({ error: 'Invalid draft reference' }, 400)
+    const response = gmailErrorResponse(error)
+    return c.json(response.body, response.status)
+  }
+})
+
 app.get('/api/drafts', async (c) => {
   try {
     const workspaceId = getWorkspaceId(c.req.raw)
@@ -1917,6 +1969,31 @@ app.post('/api/moldable/rpc', async (c) => {
       }
     }
 
+    if (body.method.startsWith('mail.cards.messages.')) {
+      return c.json({
+        ok: true,
+        result: await handleMessageCard(
+          body.method,
+          body.params,
+          workspaceId,
+          account.accountId,
+        ),
+      })
+    }
+    if (body.method.startsWith('mail.cards.')) {
+      const result = await handleMailCard(
+        body.method,
+        body.params,
+        workspaceId,
+        account.accountId,
+      )
+      if (
+        body.method === 'mail.cards.save' ||
+        body.method === 'mail.cards.send'
+      )
+        unifiedMailbox.clearWorkspace(workspaceId)
+      return c.json({ ok: true, result })
+    }
     if (body.method === 'mail.proactive.status') {
       emptyParamsSchema.parse(body.params)
       return c.json({
@@ -2082,6 +2159,18 @@ app.post('/api/moldable/rpc', async (c) => {
     if (body.method === 'mail.read') {
       const params = readMessageParamsSchema.parse(body.params)
       const message = await getMessage(workspaceId, params.messageId)
+      if (params.attachment && 'mode' in params.attachment) {
+        return c.json({
+          ok: true,
+          result: {
+            attachmentContent: await materializeMessageAttachment(
+              workspaceId,
+              message,
+              params.attachment,
+            ),
+          },
+        })
+      }
       return c.json({
         ok: true,
         result: {
@@ -2091,6 +2180,23 @@ app.post('/api/moldable/rpc', async (c) => {
           body: params.html
             ? message.bodyHtml || message.bodyText
             : message.bodyText || message.bodyHtmlText,
+          attachments: message.attachments.map((attachment) => ({
+            ...readableAttachmentMetadata(attachment),
+            reference: messageAttachmentReference(
+              workspaceId,
+              message.id,
+              attachment.id,
+            ),
+          })),
+          ...(params.attachment
+            ? {
+                attachmentContent: await readMessageAttachment(
+                  workspaceId,
+                  message,
+                  params.attachment,
+                ),
+              }
+            : {}),
           ...(params.includeHeaders
             ? {
                 headers: {
@@ -2496,9 +2602,33 @@ app.post('/api/moldable/rpc', async (c) => {
 
     if (body.method === 'mail.messages.get') {
       const params = messageGetParamsSchema.parse(body.params)
+      const message = await getMessage(workspaceId, params.id)
+      if (params.attachment && 'mode' in params.attachment) {
+        return c.json({
+          ok: true,
+          result: {
+            attachmentContent: await materializeMessageAttachment(
+              workspaceId,
+              message,
+              params.attachment,
+            ),
+          },
+        })
+      }
       return c.json({
         ok: true,
-        result: nativeMailMessage(await getMessage(workspaceId, params.id)),
+        result: {
+          ...nativeMailMessage(message),
+          ...(params.attachment
+            ? {
+                attachmentContent: await readMessageAttachment(
+                  workspaceId,
+                  message,
+                  params.attachment,
+                ),
+              }
+            : {}),
+        },
       })
     }
 

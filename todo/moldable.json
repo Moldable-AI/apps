@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Todo",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "aliases": [
     "tasks",
     "checklist"
@@ -105,7 +105,8 @@
                 "mode"
               ],
               "additionalProperties": false
-            }
+            },
+            "changesState": true
           },
           {
             "id": "todo.list",
@@ -305,7 +306,8 @@
                 "id",
                 "completed"
               ]
-            }
+            },
+            "changesState": true
           },
           {
             "id": "todo.delete",
@@ -419,6 +421,63 @@
                   "description": "Optional todo id from todo.list."
                 }
               }
+            }
+          }
+        ]
+      },
+      {
+        "id": "todo.cards",
+        "name": "Chat cards",
+        "description": "Compact app-owned previews with a fuller view on tap.",
+        "scopes": [
+          {
+            "id": "todo.cards.present",
+            "name": "Show one todo or a compact checklist of up to 12 selected todos.",
+            "description": "Show one todo or a compact checklist of up to 12 selected todos.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                }
+              },
+              "required": [
+                "ids"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "todo.cards.read",
+            "name": "Read the current selected checklist, including removed-item count.",
+            "description": "Read the current selected checklist, including removed-item count.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "minItems": 1,
+                  "maxItems": 12
+                }
+              },
+              "required": [
+                "ids"
+              ],
+              "additionalProperties": false
             }
           }
         ]

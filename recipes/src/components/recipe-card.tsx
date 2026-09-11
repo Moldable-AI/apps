@@ -8,7 +8,7 @@ import type { Recipe } from '@/lib/types'
 import { useRecipeMedia } from '@/client/use-recipe-media'
 
 interface RecipeCardProps {
-  recipe: Recipe
+  recipe: Pick<Recipe, 'id' | 'title' | 'imageUrl' | 'plannedForWeek'>
   index?: number
   onClick: () => void
 }

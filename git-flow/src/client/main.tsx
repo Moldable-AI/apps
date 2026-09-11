@@ -8,6 +8,8 @@ import {
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
+import { installAppChangeNotifications } from './lib/app-change-notifications'
+import { ChatCard } from './components/chat-card'
 import GitFlowPage from './app'
 import './globals.css'
 import { QueryProvider } from './query-provider'
@@ -15,6 +17,8 @@ import { QueryProvider } from './query-provider'
 const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
 
 installMoldableFrameLifecycle()
+
+installAppChangeNotifications()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -25,11 +29,15 @@ createRoot(document.getElementById('root')!).render(
       >
         <WorkspaceProvider>
           <QueryProvider>
-            <AppShell nativeMaterial={{ background: true }} title="Git">
-              <AppFrameContent scrollable={false} chatSafe={false}>
-                <GitFlowPage />
-              </AppFrameContent>
-            </AppShell>
+            {new URLSearchParams(location.search).get('card') === 'preview' ? (
+              <ChatCard />
+            ) : (
+              <AppShell nativeMaterial={{ background: true }} title="Git">
+                <AppFrameContent scrollable={false} chatSafe={false}>
+                  <GitFlowPage />
+                </AppFrameContent>
+              </AppShell>
+            )}
           </QueryProvider>
         </WorkspaceProvider>
       </ThemeProvider>

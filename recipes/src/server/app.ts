@@ -546,6 +546,92 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = rpcRequestSchema.parse(await c.req.json())
     const recipes = await loadRecipes(workspaceId)
 
+    if (
+      body.method === 'recipes.cards.present' ||
+      body.method === 'recipes.cards.read'
+    ) {
+      const { ids, detailId } = z
+        .object({
+          ids: z
+            .array(z.string().min(1).max(256))
+            .min(1)
+            .max(8)
+            .refine(
+              (ids) => new Set(ids).size === ids.length,
+              'Choose each item only once.',
+            ),
+          detailId: z.string().max(256).optional(),
+        })
+        .strict()
+        .parse(body.params)
+      if (detailId && !ids.includes(detailId))
+        return c.json(
+          {
+            ok: false,
+            error: {
+              code: 'invalid_selection',
+              message: 'This recipe is outside the presented collection.',
+            },
+          },
+          400,
+        )
+      const selected = ids
+        .map((id) =>
+          recipes.find((recipe) => recipe.id === id && !recipe.isDeleted),
+        )
+        .filter((recipe): recipe is Recipe => Boolean(recipe))
+      if (body.method === 'recipes.cards.present')
+        return c.json({
+          ok: true,
+          result: {
+            appCard: {
+              version: 1,
+              title:
+                selected.length === 1
+                  ? selected[0]!.title.slice(0, 240)
+                  : 'Recipes',
+              resourcePath: '/index.html?card=recipes',
+              input: { ids },
+              readMethod: 'recipes.cards.read',
+              actions: [],
+              height: 400,
+            },
+          },
+        })
+      const detail = selected.find((recipe) => recipe.id === detailId)
+      return c.json({
+        ok: true,
+        result: {
+          items: selected.map((recipe) => ({
+            id: recipe.id,
+            title: recipe.title.slice(0, 240),
+            imageUrl: recipe.imageUrl?.startsWith('data:')
+              ? undefined
+              : recipe.imageUrl,
+            cookingTime: recipe.cookingTime,
+            plannedForWeek: recipe.plannedForWeek,
+          })),
+          detail: detail
+            ? {
+                ...remoteRecipe(detail),
+                imageUrl: detail.imageUrl?.startsWith('data:')
+                  ? undefined
+                  : detail.imageUrl,
+                instructions: detail.instructions.slice(0, 20_000),
+                description: detail.description.slice(0, 2000),
+                ingredients: detail.ingredients
+                  .slice(0, 100)
+                  .map((item) => item.slice(0, 200)),
+                truncated:
+                  detail.instructions.length > 20_000 ||
+                  detail.ingredients.length > 100,
+              }
+            : null,
+          missingCount: ids.length - selected.length,
+        },
+      })
+    }
+
     if (body.method === 'recipes.native.read') {
       const params = nativeReadParamsSchema.parse(body.params)
       const folders = await readFolders(workspaceId)

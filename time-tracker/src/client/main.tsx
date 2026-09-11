@@ -6,13 +6,17 @@ import {
   WorkspaceProvider,
   installMoldableFrameLifecycle,
 } from '@moldable-ai/ui'
-import { Providers } from '@/components/providers'
+import { installAppChangeNotifications } from './lib/app-change-notifications'
+import { ChatCard } from './components/chat-card'
+import { Providers, QueryProvider } from '@/components/providers'
 import HomePage from './app'
 import './globals.css'
 
 const isMobileWeb = import.meta.env.VITE_MOLDABLE_MOBILE_WEB === 'true'
 
 installMoldableFrameLifecycle()
+
+installAppChangeNotifications()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -22,9 +26,15 @@ createRoot(document.getElementById('root')!).render(
         platformVersion={isMobileWeb ? '26' : '27'}
       >
         <WorkspaceProvider>
-          <Providers>
-            <HomePage />
-          </Providers>
+          {new URLSearchParams(location.search).get('card') === 'time' ? (
+            <QueryProvider>
+              <ChatCard />
+            </QueryProvider>
+          ) : (
+            <Providers>
+              <HomePage />
+            </Providers>
+          )}
         </WorkspaceProvider>
       </ThemeProvider>
     </AppErrorBoundary>

@@ -1,6 +1,6 @@
 {
   "name": "Artifacts",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "mobile": {
     "type": "mobile-web",
     "path": "dist-mobile"
@@ -20,7 +20,7 @@
   "author": "Moldable",
   "license": "MIT",
   "icon": "🎨",
-  "iconPath": "public/app-icon=artifacts.png",
+  "iconPath": "public/icon.png",
   "category": "productivity",
   "tags": [
     "artifacts",
@@ -941,6 +941,65 @@
             "surfaces": [
               "voice"
             ]
+          }
+        ]
+      },
+      {
+        "id": "artifacts.cards",
+        "name": "Chat cards",
+        "description": "Presentation preview using the existing app renderer.",
+        "scopes": [
+          {
+            "id": "artifacts.cards.present",
+            "name": "Show a saved presentation or page in chat.",
+            "description": "Show a saved presentation or page in chat.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "artifacts.cards.read",
+            "name": "Read current presentation metadata; content stays in asset-addressed app previews.",
+            "description": "Read current presentation metadata; content stays in asset-addressed app previews.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "detail": {
+                  "type": "boolean"
+                },
+                "slideIds": {
+                  "type": "array",
+                  "maxItems": 60,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
           }
         ]
       }

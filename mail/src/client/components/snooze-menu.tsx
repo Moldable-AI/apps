@@ -29,6 +29,8 @@ import { getDefaultCustomSnooze, getSnoozeOptions } from '../lib/snooze-options'
 
 interface SnoozeMenuProps {
   trigger: ReactElement
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   onSnooze: (until: number) => void
   onUnsnooze?: () => void
   isSnoozed?: boolean
@@ -107,6 +109,8 @@ function getTimeOptions(date: Date) {
 }
 
 export function SnoozeMenu({
+  open,
+  onOpenChange,
   trigger,
   onSnooze,
   onUnsnooze,
@@ -137,7 +141,7 @@ export function SnoozeMenu({
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>

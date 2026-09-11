@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Affirmations",
-  "version": "0.1.16",
+  "version": "0.1.18",
   "aliases": [
     "mindfulness",
     "wellness"
@@ -113,7 +113,8 @@
             "surfaces": [
               "voice",
               "nativeUI"
-            ]
+            ],
+            "changesState": true
           },
           {
             "id": "affirmations.categories",
@@ -333,6 +334,65 @@
                   "description": "Optional category id to read (required when view is \"category\")."
                 }
               }
+            }
+          }
+        ]
+      },
+      {
+        "id": "affirmations.cards",
+        "name": "Chat cards",
+        "description": "Show a chosen affirmation as a quiet styled card with the full text on tap.",
+        "scopes": [
+          {
+            "id": "affirmations.cards.present",
+            "name": "Present chat card",
+            "description": "Show a chosen affirmation as a quiet styled card with the full text on tap.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "categoryId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              },
+              "required": [
+                "categoryId",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          {
+            "id": "affirmations.cards.read",
+            "name": "Read chat card",
+            "description": "Show a chosen affirmation as a quiet styled card with the full text on tap.",
+            "risk": "low",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "categoryId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              },
+              "required": [
+                "categoryId",
+                "text"
+              ],
+              "additionalProperties": false
             }
           }
         ]

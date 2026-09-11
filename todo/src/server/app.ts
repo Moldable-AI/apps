@@ -608,6 +608,48 @@ app.post('/api/moldable/rpc', async (c) => {
     const body = rpcRequestSchema.parse(await c.req.json())
     const todos = await loadTodos(workspaceId)
 
+    if (
+      body.method === 'todo.cards.present' ||
+      body.method === 'todo.cards.read'
+    ) {
+      const { ids } = z
+        .object({
+          ids: z
+            .array(z.string().min(1).max(256))
+            .min(1)
+            .max(12)
+            .refine(
+              (ids) => new Set(ids).size === ids.length,
+              'Choose each item only once.',
+            ),
+        })
+        .strict()
+        .parse(body.params)
+      const items = ids
+        .map((id) => todos.find((todo) => todo.id === id))
+        .filter((todo): todo is Todo => Boolean(todo))
+      if (body.method === 'todo.cards.read')
+        return c.json({
+          ok: true,
+          result: { items, missingCount: ids.length - items.length },
+        })
+      return c.json({
+        ok: true,
+        result: {
+          appCard: {
+            version: 1,
+            title:
+              items.length === 1 ? items[0]!.title.slice(0, 240) : 'Checklist',
+            resourcePath: '/index.html?card=checklist',
+            input: { ids },
+            readMethod: 'todo.cards.read',
+            actions: [],
+            height: 400,
+          },
+        },
+      })
+    }
+
     if (body.method === 'todo.ui.describe') {
       uiDescribeParamsSchema.parse(body.params)
       return c.json({

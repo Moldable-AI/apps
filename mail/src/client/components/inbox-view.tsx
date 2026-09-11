@@ -27,6 +27,8 @@ import {
   senderName,
 } from '../lib/mail-format'
 import { mailMessageKey } from '../lib/mail-identity'
+import { MAIL_SWIPE_THRESHOLD } from '../lib/mail-row-swipe'
+import { useMailRowSwipe } from '../hooks/use-mail-row-swipe'
 import type { MailAccountError, MailMessageSummary } from '../types'
 import { SnoozeMenu } from './snooze-menu'
 
@@ -388,6 +390,12 @@ function MessageRow({
       ? formatThreadParticipants(message.threadParticipants)
       : senderName(message.from)
   const [avatarHovered, setAvatarHovered] = useState(false)
+  const [snoozeOpen, setSnoozeOpen] = useState(false)
+  const swipe = useMailRowSwipe({
+    enabled: showActions && !selectionActive && !snoozeOpen,
+    onArchive,
+    onSnooze: () => setSnoozeOpen(true),
+  })
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -398,134 +406,181 @@ function MessageRow({
 
   return (
     <div
+      ref={swipe.rowRef}
       className={cn(
-        'group relative transition-colors',
-        '[--emails-row-hover:color-mix(in_oklch,var(--background)_90%,var(--muted))]',
-        bulkSelected
-          ? 'bg-primary/10'
-          : selected
-            ? 'bg-background shadow-[inset_2px_0_0_0_var(--primary)]'
-            : 'hover:bg-[var(--emails-row-hover)]',
+        'relative overflow-hidden',
         showSeparator && 'emails-dashed-separator',
       )}
-      style={{ ['--emails-dash-inset' as string]: '3.5rem' } as CSSProperties}
+      style={
+        {
+          ['--emails-dash-inset' as string]: '3.5rem',
+          touchAction:
+            showActions && !selectionActive ? 'pan-y pinch-zoom' : 'auto',
+        } as CSSProperties
+      }
+      {...swipe.handlers}
     >
-      {selectionEnabled ? (
-        <button
-          type="button"
-          aria-label={`${bulkSelected ? 'Deselect' : 'Select'} ${message.subject || senderName(message.from)}`}
-          aria-pressed={bulkSelected}
-          onMouseEnter={() => setAvatarHovered(true)}
-          onMouseLeave={() => setAvatarHovered(false)}
-          onFocus={() => setAvatarHovered(true)}
-          onBlur={() => setAvatarHovered(false)}
-          onClick={(event) => {
-            event.stopPropagation()
-            onToggleSelected()
-          }}
-          className={cn(
-            'absolute left-4 top-3 z-20 flex size-9 cursor-pointer items-center justify-center rounded-full transition-all',
-            'focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-2',
-            bulkSelected
-              ? 'text-primary-foreground opacity-100'
-              : 'text-muted-foreground opacity-0',
-            (avatarHovered || selectionActive) &&
-              !bulkSelected &&
-              'opacity-100',
-          )}
-        >
-          <span
-            className={cn(
-              'bg-background/95 flex size-5 items-center justify-center rounded-md border shadow-sm backdrop-blur',
-              bulkSelected ? 'border-primary bg-primary' : 'border-border',
-            )}
-          >
-            <Check className={cn('size-3.5', !bulkSelected && 'opacity-0')} />
-          </span>
-        </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={onSelect}
-        onKeyDown={handleKeyDown}
-        className="focus-visible:ring-ring/60 grid w-full cursor-pointer grid-cols-[auto_1fr_auto] items-start gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-0 flex items-center px-5',
+          swipe.direction === 'archive'
+            ? 'bg-primary text-primary-foreground justify-end'
+            : 'bg-warning text-warning-foreground justify-start',
+        )}
       >
         <div
           className={cn(
-            'transition-opacity',
-            selectionEnabled &&
-              (bulkSelected || selectionActive) &&
-              'opacity-0',
-            selectionEnabled && avatarHovered && 'opacity-0',
+            'flex flex-col items-center gap-1 text-xs font-medium',
+            Math.abs(swipe.offset) < MAIL_SWIPE_THRESHOLD && 'opacity-70',
           )}
         >
-          <Avatar from={message.from} size="md" />
+          {swipe.direction === 'archive' ? (
+            <Archive className="size-5" />
+          ) : (
+            <Clock className="size-5" />
+          )}
+          {swipe.direction === 'archive' ? 'Archive' : 'Snooze'}
         </div>
-        <div className="min-w-0 pt-0.5">
-          <div className="flex items-center gap-2">
-            {message.unread ? (
-              <span className="emails-row-unread-dot size-1.5 shrink-0 rounded-full" />
-            ) : null}
-            <p
+      </div>
+      <div
+        data-swiping={swipe.offset !== 0 || undefined}
+        data-dragging={swipe.dragging || undefined}
+        className={cn(
+          'emails-swipe-surface bg-background group relative',
+          swipe.dragging && 'select-none',
+          '[--emails-row-hover:color-mix(in_oklch,var(--background)_90%,var(--muted))]',
+          bulkSelected
+            ? 'bg-[color-mix(in_oklch,var(--primary)_10%,var(--background))]'
+            : selected
+              ? 'bg-background shadow-[inset_2px_0_0_0_var(--primary)]'
+              : 'hover:bg-[var(--emails-row-hover)]',
+        )}
+        style={
+          {
+            transform: `translate3d(${swipe.offset}px, 0, 0)`,
+          } as CSSProperties
+        }
+      >
+        {selectionEnabled ? (
+          <button
+            type="button"
+            aria-label={`${bulkSelected ? 'Deselect' : 'Select'} ${message.subject || senderName(message.from)}`}
+            aria-pressed={bulkSelected}
+            onMouseEnter={() => setAvatarHovered(true)}
+            onMouseLeave={() => setAvatarHovered(false)}
+            onFocus={() => setAvatarHovered(true)}
+            onBlur={() => setAvatarHovered(false)}
+            onClick={(event) => {
+              event.stopPropagation()
+              onToggleSelected()
+            }}
+            className={cn(
+              'absolute left-4 top-3 z-20 flex size-9 cursor-pointer items-center justify-center rounded-full transition-all',
+              'focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-2',
+              bulkSelected
+                ? 'text-primary-foreground opacity-100'
+                : 'text-muted-foreground opacity-0',
+              (avatarHovered || selectionActive) &&
+                !bulkSelected &&
+                'opacity-100',
+            )}
+          >
+            <span
               className={cn(
-                'truncate text-[13.5px] leading-5',
-                message.unread
-                  ? 'text-foreground font-semibold'
-                  : 'text-foreground/95 font-medium',
+                'bg-background/95 flex size-5 items-center justify-center rounded-md border shadow-sm backdrop-blur',
+                bulkSelected ? 'border-primary bg-primary' : 'border-border',
               )}
             >
-              {senderLabel}
+              <Check className={cn('size-3.5', !bulkSelected && 'opacity-0')} />
+            </span>
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={onSelect}
+          onKeyDown={handleKeyDown}
+          className="focus-visible:ring-ring/60 grid w-full cursor-pointer grid-cols-[auto_1fr_auto] items-start gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+        >
+          <div
+            className={cn(
+              'transition-opacity',
+              selectionEnabled &&
+                (bulkSelected || selectionActive) &&
+                'opacity-0',
+              selectionEnabled && avatarHovered && 'opacity-0',
+            )}
+          >
+            <Avatar from={message.from} size="md" />
+          </div>
+          <div className="min-w-0 pt-0.5">
+            <div className="flex items-center gap-2">
+              {message.unread ? (
+                <span className="emails-row-unread-dot size-1.5 shrink-0 rounded-full" />
+              ) : null}
+              <p
+                className={cn(
+                  'truncate text-[13.5px] leading-5',
+                  message.unread
+                    ? 'text-foreground font-semibold'
+                    : 'text-foreground/95 font-medium',
+                )}
+              >
+                {senderLabel}
+              </p>
+              {message.threadMessageCount && message.threadMessageCount > 1 ? (
+                <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none">
+                  {message.threadMessageCount}
+                </span>
+              ) : null}
+            </div>
+            <p
+              className={cn(
+                'mt-0.5 truncate text-[13.5px] leading-5',
+                message.unread
+                  ? 'text-foreground font-medium'
+                  : 'text-foreground/80',
+              )}
+            >
+              {message.subject || '(No subject)'}
             </p>
-            {message.threadMessageCount && message.threadMessageCount > 1 ? (
-              <span className="bg-muted text-muted-foreground rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none">
-                {message.threadMessageCount}
+            {snippet ? (
+              <p className="text-muted-foreground mt-1 line-clamp-1 text-xs leading-5">
+                {snippet}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 flex-col items-end gap-1 pt-1 transition-opacity group-hover:opacity-0">
+            <span className="text-muted-foreground text-[11px] font-medium">
+              {showSnoozedUntil
+                ? formatSnoozedUntilTime(message)
+                : formatMessageTime(message)}
+            </span>
+            {message.starred ? <span className="text-warning">★</span> : null}
+            {showAccount && message.accountEmailAddress ? (
+              <span className="text-muted-foreground/70 max-w-32 truncate text-[9.5px] font-medium">
+                {message.accountEmailAddress}
               </span>
             ) : null}
           </div>
-          <p
-            className={cn(
-              'mt-0.5 truncate text-[13.5px] leading-5',
-              message.unread
-                ? 'text-foreground font-medium'
-                : 'text-foreground/80',
+        </button>
+        {showActions && !selectionActive ? (
+          <MessageRowActions
+            snoozeOpen={snoozeOpen}
+            onSnoozeOpenChange={setSnoozeOpen}
+            onReply={onReply}
+            onArchive={onArchive}
+            onUnsubscribeArchive={onUnsubscribeArchive}
+            canUnsubscribe={Boolean(
+              message.unsubscribe?.mailto ?? message.unsubscribe?.url,
             )}
-          >
-            {message.subject || '(No subject)'}
-          </p>
-          {snippet ? (
-            <p className="text-muted-foreground mt-1 line-clamp-1 text-xs leading-5">
-              {snippet}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1 pt-1 transition-opacity group-hover:opacity-0">
-          <span className="text-muted-foreground text-[11px] font-medium">
-            {showSnoozedUntil
-              ? formatSnoozedUntilTime(message)
-              : formatMessageTime(message)}
-          </span>
-          {message.starred ? <span className="text-warning">★</span> : null}
-          {showAccount && message.accountEmailAddress ? (
-            <span className="text-muted-foreground/70 max-w-32 truncate text-[9.5px] font-medium">
-              {message.accountEmailAddress}
-            </span>
-          ) : null}
-        </div>
-      </button>
-      {showActions && !selectionActive ? (
-        <MessageRowActions
-          onReply={onReply}
-          onArchive={onArchive}
-          onUnsubscribeArchive={onUnsubscribeArchive}
-          canUnsubscribe={Boolean(
-            message.unsubscribe?.mailto ?? message.unsubscribe?.url,
-          )}
-          onSnooze={onSnooze}
-          onUnsnooze={onUnsnooze}
-          isSnoozed={message.labelIds.includes('SNOOZED')}
-          onSpam={onSpam}
-        />
-      ) : null}
+            onSnooze={onSnooze}
+            onUnsnooze={onUnsnooze}
+            isSnoozed={message.labelIds.includes('SNOOZED')}
+            onSpam={onSpam}
+          />
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -537,6 +592,8 @@ function formatThreadParticipants(participants: string[]) {
 }
 
 function MessageRowActions({
+  snoozeOpen,
+  onSnoozeOpenChange,
   onReply,
   onArchive,
   onUnsubscribeArchive,
@@ -550,6 +607,8 @@ function MessageRowActions({
   onArchive: () => void
   onUnsubscribeArchive: () => void
   canUnsubscribe: boolean
+  snoozeOpen: boolean
+  onSnoozeOpenChange: (open: boolean) => void
   onSnooze: (until: number) => void
   onUnsnooze: () => void
   isSnoozed: boolean
@@ -557,7 +616,10 @@ function MessageRowActions({
 }) {
   return (
     <div
+      data-mail-row-actions
       className={cn(
+        'group-data-[swiping=true]:invisible',
+        snoozeOpen && '!pointer-events-auto !opacity-100',
         'pointer-events-none absolute inset-y-0 right-0 z-10 flex items-center gap-0.5 pl-48 pr-3',
         'opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100',
         'group-focus-within:pointer-events-auto group-focus-within:opacity-100',
@@ -569,6 +631,8 @@ function MessageRowActions({
       <RowActionButton label="Reply" onClick={onReply} icon={CornerUpLeft} />
       <RowActionButton label="Archive" onClick={onArchive} icon={Archive} />
       <RowSnoozeButton
+        open={snoozeOpen}
+        onOpenChange={onSnoozeOpenChange}
         onSnooze={onSnooze}
         onUnsnooze={onUnsnooze}
         isSnoozed={isSnoozed}
@@ -586,6 +650,8 @@ function MessageRowActions({
 }
 
 function RowSnoozeButton({
+  open,
+  onOpenChange,
   onSnooze,
   onUnsnooze,
   isSnoozed,
@@ -593,6 +659,8 @@ function RowSnoozeButton({
   onSnooze: (until: number) => void
   onUnsnooze: () => void
   isSnoozed: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }) {
   const handleTriggerClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
@@ -600,6 +668,8 @@ function RowSnoozeButton({
 
   return (
     <SnoozeMenu
+      open={open}
+      onOpenChange={onOpenChange}
       onSnooze={onSnooze}
       onUnsnooze={onUnsnooze}
       isSnoozed={isSnoozed}

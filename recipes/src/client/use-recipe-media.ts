@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useWorkspace } from '@moldable-ai/ui'
 
 export type RecipeMedia = {
@@ -85,4 +85,20 @@ export function useRecipeMedia() {
   )
 
   return { resolveMediaUrl, uploadFile, uploadPaths }
+}
+
+export function useResolvedMarkdown(markdown: string): string {
+  const { resolveMediaUrl } = useRecipeMedia()
+  return useMemo(() => {
+    if (!markdown) return ''
+    return markdown
+      .replace(
+        /(!\[[^\]]*\]\()(\s*)([^)\s]+)(\s*\))/g,
+        (_m, pre, _s, src, post) => `${pre}${resolveMediaUrl(src)}${post}`,
+      )
+      .replace(
+        /(<img[^>]*\ssrc=")([^"]+)(")/g,
+        (_m, pre, src, post) => `${pre}${resolveMediaUrl(src)}${post}`,
+      )
+  }, [markdown, resolveMediaUrl])
 }

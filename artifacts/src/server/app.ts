@@ -75,6 +75,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 
 type ZodParser<T> = {
+  strict(): ZodParser<T>
   parse(value: unknown): T
   optional(): ZodParser<T | undefined>
 }
@@ -87,7 +88,12 @@ type ZodShape = Record<string, ZodParser<unknown>>
 type ParsedShape<T extends ZodShape> = {
   [K in keyof T]: T[K] extends ZodParser<infer V> ? V : never
 }
+type ZodArrayParser<T> = ZodParser<T[]> & {
+  max(value: number): ZodArrayParser<T>
+}
 type ZodApi = {
+  array<T>(schema: ZodParser<T>): ZodArrayParser<T>
+  boolean(): ZodParser<boolean>
   string(): ZodStringParser
   unknown(): ZodParser<unknown>
   enum<const T extends readonly [string, ...string[]]>(
@@ -1040,6 +1046,65 @@ async function dispatch(
     if (!slideId)
       throw new OperationError('missing_slide_id', 'slideId is required')
     return slideId
+  }
+
+  if (
+    method === 'artifacts.cards.present' ||
+    method === 'artifacts.cards.read'
+  ) {
+    const params = z
+      .object({
+        id: z.string().min(1).max(256),
+        slideIds: z.array(z.string().min(1).max(256)).max(60).optional(),
+        detail: z.boolean().optional(),
+      })
+      .strict()
+      .parse(p)
+    const item = await getArtifact(workspaceId, params.id)
+    if (!item)
+      throw new OperationError(
+        'not_found',
+        'This presentation is no longer available.',
+        404,
+      )
+    const slideIds =
+      params.slideIds ?? item.slides.slice(0, 60).map((slide) => slide.id)
+    if (method === 'artifacts.cards.present')
+      return {
+        appCard: {
+          version: 1,
+          title: item.title.slice(0, 240),
+          resourcePath: '/index.html?card=preview',
+          input: { id: item.id, slideIds },
+          readMethod: 'artifacts.cards.read',
+          actions: [],
+          height: 400,
+        },
+      }
+    return {
+      id: item.id,
+      title: item.title.slice(0, 240),
+      subtitle: item.subtitle?.slice(0, 500),
+      kind: item.kind,
+      updatedAt: item.updatedAt,
+      totalSlides: item.slides.length,
+      slides: item.slides
+        .flatMap((slide, index) =>
+          slideIds.includes(slide.id)
+            ? [
+                {
+                  id: slide.id,
+                  index,
+                  name: slide.name.slice(0, 240),
+                  notes: params.detail
+                    ? slide.notes?.slice(0, 2000)
+                    : undefined,
+                },
+              ]
+            : [],
+        )
+        .slice(0, 60),
+    }
   }
 
   switch (method) {
