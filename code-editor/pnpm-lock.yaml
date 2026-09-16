@@ -12,8 +12,8 @@ importers:
         specifier: ^0.1.8
         version: 0.1.8
       '@moldable-ai/ui':
-        specifier: ^0.2.59
-        version: 0.2.59(@date-fns/tz@1.5.0)(@standard-schema/spec@1.1.0)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)
+        specifier: ^0.2.60
+        version: 0.2.60(@date-fns/tz@1.5.0)(@standard-schema/spec@1.1.0)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)
       '@monaco-editor/react':
         specifier: ^4.7.0
         version: 4.7.0(monaco-editor@0.55.1)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -581,8 +581,8 @@ packages:
   '@moldable-ai/typescript-config@0.1.6':
     resolution: {integrity: sha512-TSm5VoZQEoABLCJjYKJLWLlOn2x4m1R21ejnHyz27E1tPrTPb+oHklQZHXvfohibTpp9r7PwRQauObjNOB5rmw==}
 
-  '@moldable-ai/ui@0.2.59':
-    resolution: {integrity: sha512-JwddS8RiG5O4Yilt7xJIt2zGoEOIykcKYXZ6w30mrqcbURcS7oSTZcLD6uYuYB5gSZcHJyJ2wGwNndqKzZtzFg==}
+  '@moldable-ai/ui@0.2.60':
+    resolution: {integrity: sha512-QQ/UZT/pUkQ/TawW2Geg95Rzq2IemQNuBUZIAXo22zDvVUUqG0HdFbawsMygdXbfHQDWwS+/pbjMxhQASWBOhA==}
     peerDependencies:
       '@types/react': ^19.0.0
       '@types/react-dom': ^19.0.0
@@ -4204,7 +4204,7 @@ snapshots:
 
   '@moldable-ai/typescript-config@0.1.6': {}
 
-  '@moldable-ai/ui@0.2.59(@date-fns/tz@1.5.0)(@standard-schema/spec@1.1.0)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)':
+  '@moldable-ai/ui@0.2.60(@date-fns/tz@1.5.0)(@standard-schema/spec@1.1.0)(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)':
     dependencies:
       '@base-ui/react': 1.6.0(@date-fns/tz@1.5.0)(@types/react@19.2.14)(date-fns@4.4.0)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@dnd-kit/core': 6.3.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5)

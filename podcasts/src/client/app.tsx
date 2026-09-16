@@ -14,6 +14,7 @@ import {
 import { useDeferredValue, useState } from 'react'
 import { AppHeader, Button, Input } from '@moldable-ai/ui'
 import { usePodcastApi } from './lib/api'
+import { pendingReviewCount } from './lib/queue-review-state'
 import { CreateEpisodeDialog } from './components/create-episode-dialog'
 import { EpisodeNotes } from './components/episode-notes'
 import { EpisodePlayer } from './components/episode-player'
@@ -152,10 +153,10 @@ function WorkspacePodcastsApp() {
         title="Podcasts"
         desktop={false}
         actions={[
-          ...(queue.data?.activeCount
+          ...(queue.data?.items.length
             ? [
                 {
-                  label: `Queue (${queue.data.activeCount})`,
+                  label: `${pendingReviewCount(queue.data.items) ? '🔴 ' : ''}Queue (${queue.data.activeCount || queue.data.items.length})`,
                   icon: ListMusic,
                   onPress: () => setQueueOpen(true),
                   placement: 'overflow' as const,
@@ -180,7 +181,7 @@ function WorkspacePodcastsApp() {
           Podcasts<span className="title-dot">.</span>
         </h1>
         <div className="podcasts-header-actions">
-          {(queue.data?.activeCount ?? 0) > 0 && (
+          {((queue.data?.items.length ?? 0) > 0 || queue.error) && (
             <GenerationQueueControl
               open={queueOpen}
               onOpenChange={setQueueOpen}

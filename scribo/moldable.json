@@ -4,7 +4,7 @@
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "version": "0.1.17",
+  "version": "0.1.18",
   "aliases": [
     "translation",
     "languages"
@@ -31,8 +31,8 @@
     }
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
-    "@moldable-ai/editor": "^0.1.57",
+    "@moldable-ai/ui": "^0.2.60",
+    "@moldable-ai/editor": "^0.1.58",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -70,6 +70,7 @@
               }
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -95,6 +96,7 @@
               }
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -115,6 +117,7 @@
               ]
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -163,6 +166,7 @@
               "additionalProperties": false
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ]
@@ -192,6 +196,7 @@
               "additionalProperties": false
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ]
@@ -213,6 +218,7 @@
               "additionalProperties": false
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ]
@@ -242,6 +248,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -278,6 +285,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -299,6 +307,7 @@
               ]
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -356,6 +365,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -389,6 +399,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -415,6 +426,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -438,6 +450,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -452,6 +465,7 @@
           {
             "description": "Present one saved translation in chat; does not retranslate.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -472,6 +486,7 @@
           {
             "description": "Read the selected saved translation without changing history.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

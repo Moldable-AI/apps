@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CalendarDays,
-  Cloud,
   Droplets,
   LocateFixed,
   MapPin,

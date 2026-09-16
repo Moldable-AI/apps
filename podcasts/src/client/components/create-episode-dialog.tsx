@@ -10,10 +10,12 @@ import {
   Textarea,
 } from '@moldable-ai/ui'
 import { usePodcastApi } from '../lib/api'
-import type { EpisodeSummary, PodcastSettings } from '../../shared/podcast'
+import {
+  type EpisodeSummary,
+  type PodcastSettings,
+  episodeLengths,
+} from '../../shared/podcast'
 import { PodcastIdeaButton } from './podcast-idea-button'
-
-const EPISODE_LENGTHS = [5, 10, 20] as const
 
 export function CreateEpisodeDialog({
   open,
@@ -43,8 +45,8 @@ export function CreateEpisodeDialog({
   const minutes =
     chosenLength === null
       ? (settings.data?.minutes ?? 5)
-      : (EPISODE_LENGTHS[chosenLength] ?? 5)
-  const lengthIndex = EPISODE_LENGTHS.indexOf(minutes)
+      : (episodeLengths[chosenLength] ?? 5)
+  const lengthIndex = episodeLengths.indexOf(minutes)
   async function submit() {
     if (
       submitting.current ||
@@ -66,6 +68,7 @@ export function CreateEpisodeDialog({
           requestId: receipt.current.requestId,
           topic: topic.trim(),
           minutes,
+          research: true,
         },
       )
       queryClient.setQueryData<PodcastSettings>(
@@ -142,15 +145,20 @@ export function CreateEpisodeDialog({
             </label>
             <div className="length-slider">
               <div className="length-slider-track" aria-hidden="true">
-                {EPISODE_LENGTHS.map((value) => (
-                  <span key={value} />
+                {episodeLengths.map((value, index) => (
+                  <span
+                    key={value}
+                    style={{
+                      left: `${(index / (episodeLengths.length - 1)) * 100}%`,
+                    }}
+                  />
                 ))}
               </div>
               <input
                 id="episode-length"
                 type="range"
                 min={0}
-                max={2}
+                max={episodeLengths.length - 1}
                 step={1}
                 disabled={busy || settings.isPending}
                 value={lengthIndex}
@@ -160,7 +168,7 @@ export function CreateEpisodeDialog({
                 }
               />
               <div className="length-slider-labels" aria-hidden="true">
-                {EPISODE_LENGTHS.map((value) => (
+                {episodeLengths.map((value) => (
                   <span
                     key={value}
                     className={minutes === value ? 'selected' : ''}

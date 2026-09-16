@@ -1,6 +1,6 @@
 {
   "name": "Code",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "mobile": {
     "type": "mobile-web",
     "path": "dist-mobile"
@@ -25,7 +25,7 @@
     }
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -39,6 +39,7 @@
           {
             "id": "code-editor.project.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -48,6 +49,7 @@
           {
             "id": "code-editor.project.recent",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -57,6 +59,7 @@
           {
             "id": "code-editor.project.set",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -77,6 +80,7 @@
           {
             "id": "code-editor.preferences.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -86,6 +90,7 @@
           {
             "id": "code-editor.native.file.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "nativeUI"
             ],
@@ -111,6 +116,7 @@
           {
             "id": "code-editor.files.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -148,6 +154,7 @@
           {
             "id": "code-editor.files.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -174,6 +181,7 @@
           {
             "id": "code-editor.files.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -206,6 +214,7 @@
           {
             "id": "code-editor.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -219,6 +228,7 @@
           {
             "id": "code-editor.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -251,6 +261,7 @@
           {
             "id": "code-editor.ui.openFile",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -272,6 +283,7 @@
           {
             "id": "code-editor.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -311,6 +323,7 @@
             "name": "Show preview",
             "description": "Present a scoped read-only chat card.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

@@ -1,4 +1,5 @@
 import { ExternalLink } from 'lucide-react'
+import { sendToMoldable } from '@moldable-ai/ui'
 import type { EpisodeView } from '../../shared/podcast'
 
 export function EpisodeNotes({ episode }: { episode: EpisodeView }) {
@@ -14,17 +15,33 @@ export function EpisodeNotes({ episode }: { episode: EpisodeView }) {
         <section>
           <h3>Sources & further reading</h3>
           <div className="source-list">
-            {episode.sources.map((source, index) => (
-              <a
-                key={`${source.url}-${index}`}
-                href={source.url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {source.title}
-                <ExternalLink className="size-3.5 shrink-0" />
-              </a>
-            ))}
+            {episode.sources.map((source, index) =>
+              source.url ? (
+                <a
+                  key={`${source.url}-${index}`}
+                  href={source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => {
+                    event.preventDefault()
+                    sendToMoldable({
+                      type: 'moldable:open-url',
+                      url: source.url,
+                    })
+                  }}
+                >
+                  {source.title}
+                  <ExternalLink className="size-3.5 shrink-0" />
+                </a>
+              ) : (
+                <p key={`${source.reference}-${index}`} className="text-sm">
+                  {source.title}
+                  <span className="text-muted-foreground block break-words text-xs">
+                    {source.reference}
+                  </span>
+                </p>
+              ),
+            )}
           </div>
         </section>
       )}

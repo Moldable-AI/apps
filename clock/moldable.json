@@ -16,6 +16,7 @@
             "description": "List all timers with their label, duration, run state, and remaining time.",
             "id": "clock.timers.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -39,6 +40,7 @@
             "description": "Create a countdown timer of a given duration and optionally start it.",
             "id": "clock.timers.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -66,6 +68,7 @@
             "description": "Rename a countdown timer without changing its duration or run state.",
             "id": "clock.timers.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -91,6 +94,7 @@
             "description": "Start or resume a timer by id.",
             "id": "clock.timers.resume",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -112,6 +116,7 @@
             "description": "Pause a running timer by id.",
             "id": "clock.timers.pause",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -133,6 +138,7 @@
             "description": "Reset a timer back to its full duration. Also dismisses a finished timer.",
             "id": "clock.timers.reset",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -154,6 +160,7 @@
             "description": "Delete a timer by id.",
             "id": "clock.timers.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -182,6 +189,7 @@
             "description": "List all alarms with their time, label, repeat days, and enabled state.",
             "id": "clock.alarms.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -199,6 +207,7 @@
             "description": "Get the next alarm that will fire and how long until it does.",
             "id": "clock.alarms.next",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -212,6 +221,7 @@
             "description": "Create an alarm for a time of day with optional repeat days.",
             "id": "clock.alarms.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -248,6 +258,7 @@
             "description": "Update an alarm's time, label, repeat days, or enabled state.",
             "id": "clock.alarms.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -286,6 +297,7 @@
             "description": "Delete an alarm by id.",
             "id": "clock.alarms.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -314,6 +326,7 @@
             "description": "List saved world clocks with their current local time and UTC offset.",
             "id": "clock.worldclocks.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -327,6 +340,7 @@
             "description": "Search supported time zones by city or IANA identifier, excluding zones already saved.",
             "id": "clock.worldclocks.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -350,6 +364,7 @@
             "description": "Add a supported time zone to the saved world clocks.",
             "id": "clock.worldclocks.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -374,6 +389,7 @@
             "description": "Permanently remove one saved world clock by id.",
             "id": "clock.worldclocks.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -402,6 +418,7 @@
             "description": "Start or resume the stopwatch.",
             "id": "clock.stopwatch.start",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -416,6 +433,7 @@
             "description": "Stop the stopwatch and preserve elapsed time.",
             "id": "clock.stopwatch.stop",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -430,6 +448,7 @@
             "description": "Record the current stopwatch elapsed time as a lap.",
             "id": "clock.stopwatch.lap",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -444,6 +463,7 @@
             "description": "Reset the stopwatch and permanently clear elapsed time and all laps.",
             "id": "clock.stopwatch.reset",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -465,6 +485,7 @@
             "description": "List every navigable view of the Clock UI. Returns { views: [{ id, name, description }] } explaining what each view shows and what entityId means for it. Call this before clock.ui.navigate when unsure which view id to target.",
             "id": "clock.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -478,6 +499,7 @@
             "description": "Navigate the open Clock UI to a view (tab). The running client applies the change visibly; no data is modified. view is a view id from clock.ui.describe: \"worldclock\", \"alarms\", \"timers\", or \"stopwatch\". Optional entityId: a timer id when view is \"timers\", or an alarm id when view is \"alarms\"; it is rejected if that timer or alarm does not exist. Returns { ok: true, intentId }.",
             "id": "clock.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -513,6 +535,7 @@
             "description": "Read the content behind a Clock view as structured JSON straight from the data layer — no pixels, no HTML. With no view: everything at once — all timers with their run state and remaining milliseconds, world clocks with current local time and UTC offset, alarms plus the next one to fire, and the stopwatch. With view: just that view's data. Optional entityId narrows \"timers\" to one timer or \"alarms\" to one alarm.",
             "id": "clock.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -542,6 +565,7 @@
             "description": "Create a countdown timer for the given number of minutes and start it running immediately. minutes may be fractional (0.5 is thirty seconds) and must amount to at least one second. Returns the running timer including its id, which clock.timers.cancel accepts. Reversible: the timer can still be paused, reset, or cancelled.",
             "id": "clock.timers.start",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -569,6 +593,7 @@
             "description": "Cancel a countdown timer by id, whether running, paused, or finished. This is irreversible: the timer is permanently removed and cannot be restored — use clock.timers.pause instead to merely stop the countdown.",
             "id": "clock.timers.cancel",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -598,6 +623,7 @@
             "name": "Present chat card",
             "description": "Show a selected countdown timer with live remaining time and a larger progress view on tap.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -618,6 +644,7 @@
             "name": "Read chat card",
             "description": "Show a selected countdown timer with live remaining time and a larger progress view on tap.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -647,7 +674,7 @@
   "license": "FSL-1.1-ALv2",
   "moldableDependencies": {
     "@moldable-ai/storage": "^0.1.8",
-    "@moldable-ai/ui": "^0.2.59"
+    "@moldable-ai/ui": "^0.2.60"
   },
   "name": "Clock",
   "mobile": {
@@ -666,7 +693,7 @@
     "world clock",
     "time"
   ],
-  "version": "0.1.12",
+  "version": "0.1.13",
   "visibility": "public",
   "window": {
     "titlebar": "app",

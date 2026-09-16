@@ -36,3 +36,22 @@
 .markdown-editor {
   min-width: 0;
 }
+
+.notes-editor-overlay {
+  top: var(--moldable-visual-viewport-top, 0px);
+  bottom: auto;
+  height: var(--moldable-visual-viewport-height, 100dvh);
+  padding-top: max(8px, var(--moldable-top-clearance));
+  padding-bottom: max(8px, var(--moldable-bottom-clearance));
+}
+
+.notes-editor-dialog > :first-child {
+  flex-shrink: 0;
+}
+.notes-editor-body {
+  min-height: 80px;
+}
+.notes-editor-body > :first-child {
+  min-height: 100px;
+  flex-shrink: 0;
+}

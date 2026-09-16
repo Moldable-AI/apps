@@ -1,6 +1,6 @@
 {
   "name": "Reader",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "runtime": "vite_hono",
   "window": {
     "titlebar": "app",
@@ -26,7 +26,7 @@
     "library"
   ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "env": [],
@@ -92,6 +92,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -177,6 +178,7 @@
           {
             "id": "reader.books.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -190,6 +192,7 @@
           {
             "id": "reader.books.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -212,6 +215,7 @@
           {
             "id": "reader.books.import",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -241,6 +245,7 @@
           {
             "id": "reader.folders.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -254,6 +259,7 @@
           {
             "id": "reader.store.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -279,6 +285,7 @@
           {
             "id": "reader.store.install",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -303,6 +310,7 @@
           {
             "id": "reader.debug.speedReaderSnapshot",
             "risk": "low",
+            "changesState": false,
             "name": "Latest speed reader debug snapshot",
             "description": "Return the latest browser-captured Speed Read debug snapshot for comparing rendered page words with speed-reader token order.",
             "inputSchema": {
@@ -313,6 +321,7 @@
           {
             "id": "reader.debug.speedReaderTextByPage",
             "risk": "low",
+            "changesState": false,
             "name": "Speed reader text by page",
             "description": "Return the latest browser-captured paginated page map, including rendered page words and the matching speed-reader tokens for each page.",
             "inputSchema": {
@@ -330,6 +339,7 @@
           {
             "id": "reader.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -344,6 +354,7 @@
           {
             "id": "reader.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -383,6 +394,7 @@
           {
             "id": "reader.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -409,6 +421,7 @@
           {
             "id": "reader.ui.openBook",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -430,6 +443,7 @@
           {
             "id": "reader.ui.goToChapter",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -486,6 +500,7 @@
           {
             "id": "reader.reading.currentPassage",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -514,6 +529,7 @@
           {
             "id": "reader.reading.currentPages",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -594,6 +610,7 @@
             "name": "Present chat card",
             "description": "Show a book cover, progress and chapter excerpt. Tap to read a chapter preview without moving the reading cursor. Omit chapterIndex to bind the current chapter.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -618,6 +635,7 @@
             "name": "Read chat card",
             "description": "Show a book cover, progress and chapter excerpt. Tap to read a chapter preview without moving the reading cursor. Omit chapterIndex to bind the current chapter.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

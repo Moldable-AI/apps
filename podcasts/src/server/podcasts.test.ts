@@ -1,15 +1,11 @@
 import { locatePosition, playableParts } from '../client/lib/playback'
-import {
-  type EpisodeView,
-  createEpisodeSchema,
-  splitScript,
-} from '../shared/podcast'
+import { type EpisodeView, createEpisodeSchema } from '../shared/podcast'
 import { createApp } from './app'
 import type { GenerateArtwork } from './artwork'
 import { PodcastError } from './errors'
 import { PodcastRuntime } from './runtime'
 import type { WriteScript } from './script'
-import { type SynthesizeSpeech, inspectSpeechAudio, speechArgs } from './speech'
+import { type SynthesizeSpeech } from './speech'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -45,6 +41,13 @@ async function setup(
     synthesize,
     artwork,
     script,
+    async (script) =>
+      script.map((turn, index) => ({
+        ...turn,
+        index,
+        durationSeconds: null,
+        byteLength: null,
+      })),
   )
   resources.push(runtime)
   const app = createApp(runtime)
@@ -171,35 +174,43 @@ describe('shared desktop, mobile and card contract', () => {
     })
   })
 
-  it('remembers the last new episode length, preserves it on voice changes, and ignores duplicate requests', async () => {
-    const { store, rpc } = await setup()
-    store.db
-      .prepare('INSERT INTO workspace_settings(id, document) VALUES (1, ?)')
-      .run(JSON.stringify({ voice: 'cedar' }))
-    expect(store.settings()).toEqual({ voice: 'cedar', minutes: 5 })
-    const first = {
-      requestId: 'long-episode',
-      topic: 'Stars',
-      minutes: 20 as const,
-    }
-    store.generate(first, 'test')
-    expect(store.settings()).toEqual({ voice: 'cedar', minutes: 20 })
-    await rpc('podcasts.settings.update', { voice: 'coral' }, 'personal', true)
-    expect(store.settings()).toEqual({ voice: 'coral', minutes: 20 })
-    store.generate(
-      { requestId: 'short-episode', topic: 'Birds', minutes: 10 },
-      'test',
-    )
-    store.generate(first, 'test')
-    expect(store.settings()).toEqual({ voice: 'coral', minutes: 10 })
-    expect((await rpc('podcasts.settings.update', { minutes: 7 })).status).toBe(
-      400,
-    )
-    expect(
-      (await (await rpc('podcasts.settings.get', {}, 'other', true)).json())
-        .result.minutes,
-    ).toBe(5)
-  })
+  it.each([2, 10] as const)(
+    'remembers a %i-minute episode length, preserves it on voice changes, and ignores duplicate requests',
+    async (minutes) => {
+      const { store, rpc } = await setup()
+      store.db
+        .prepare('INSERT INTO workspace_settings(id, document) VALUES (1, ?)')
+        .run(JSON.stringify({ voice: 'cedar' }))
+      expect(store.settings()).toEqual({ voice: 'cedar', minutes: 5 })
+      const first = {
+        requestId: 'long-episode',
+        topic: 'Stars',
+        minutes: 20 as const,
+      }
+      store.generate(first, 'test')
+      expect(store.settings()).toEqual({ voice: 'cedar', minutes: 20 })
+      await rpc(
+        'podcasts.settings.update',
+        { voice: 'coral' },
+        'personal',
+        true,
+      )
+      expect(store.settings()).toEqual({ voice: 'coral', minutes: 20 })
+      store.generate(
+        { requestId: 'short-episode', topic: 'Birds', minutes },
+        'test',
+      )
+      store.generate(first, 'test')
+      expect(store.settings()).toEqual({ voice: 'coral', minutes })
+      expect(
+        (await rpc('podcasts.settings.update', { minutes: 7 })).status,
+      ).toBe(400)
+      expect(
+        (await (await rpc('podcasts.settings.get', {}, 'other', true)).json())
+          .result.minutes,
+      ).toBe(5)
+    },
+  )
 
   it('freezes the requested voice through writing and retry without duplicate requests changing preferences', async () => {
     const writer = vi.fn<WriteScript>(async () => input())
@@ -247,11 +258,14 @@ describe('shared desktop, mobile and card contract', () => {
 
   it('shows archived active jobs and unarchived failures in the same bounded queue on both clients', async () => {
     const { rpc, store } = await setup()
-    const first = store.create(input(), 'test')
+    const first = await store.create(input(), 'test')
     store.change(first.id, first.revision, (episode) => {
       episode.archived = true
     })
-    const failed = store.create({ ...input(), requestId: 'failed' }, 'test')
+    const failed = await store.create(
+      { ...input(), requestId: 'failed' },
+      'test',
+    )
     store.change(failed.id, failed.revision, (episode) => {
       episode.status = 'failed'
     })
@@ -287,7 +301,7 @@ describe('shared desktop, mobile and card contract', () => {
     let calls = 0
     const writer: WriteScript = async ({ draft, checkpoint }) => {
       if (++calls === 1) {
-        checkpoint?.(first)
+        await checkpoint?.(first)
         throw new PodcastError(
           'script_generation_failed',
           'Later writing failed.',
@@ -298,7 +312,7 @@ describe('shared desktop, mobile and card contract', () => {
         ...first,
         sections: [...first.sections, ['The last section.']],
       }
-      checkpoint?.(full)
+      await checkpoint?.(full)
       return createEpisodeSchema.parse({
         requestId: 'written',
         title: first.title,
@@ -353,7 +367,7 @@ describe('shared desktop, mobile and card contract', () => {
       sections: [['The first section.']],
     }
     const writer: WriteScript = async ({ checkpoint, signal }) => {
-      checkpoint?.(draft)
+      await checkpoint?.(draft)
       await Promise.race([
         waiting,
         new Promise<void>((resolve) =>
@@ -361,7 +375,7 @@ describe('shared desktop, mobile and card contract', () => {
         ),
       ])
       signal.throwIfAborted()
-      checkpoint?.({
+      await checkpoint?.({
         ...draft,
         sections: [...draft.sections, ['The last section.']],
       })
@@ -804,7 +818,7 @@ describe('shared desktop, mobile and card contract', () => {
 
   it('recovers stale leases without silently rebilling a request', async () => {
     const { store } = await setup()
-    const episode = store.create(input(), 'test')
+    const episode = await store.create(input(), 'test')
     store.claim(episode.id, 'old-process')
     store.recoverExpired(Date.now() + 200_000)
     expect(store.get(episode.id).status).toBe('failed')
@@ -818,25 +832,6 @@ describe('shared desktop, mobile and card contract', () => {
 })
 
 describe('bounded narration and shared player timeline', () => {
-  it('preserves speaker order and unicode while splitting long narration', () => {
-    const script = [
-      { speakerId: 'alex', text: '🌿'.repeat(1300) },
-      { speakerId: 'jordan', text: 'Last sentence.' },
-    ]
-    const parts = splitScript(script)
-    expect(
-      parts.every(
-        (part) => part.text.length <= 1800 && part.text.isWellFormed(),
-      ),
-    ).toBe(true)
-    expect(
-      parts
-        .filter((part) => part.speakerId === 'alex')
-        .map((part) => part.text)
-        .join(''),
-    ).toBe(script[0]?.text)
-    expect(parts.at(-1)?.speakerId).toBe('jordan')
-  })
   it('seeks across speaker segments, clamps bounds, and resumes the next segment at its boundary', async () => {
     const { rpc, queue, store } = await setup()
     const created = await (
@@ -856,31 +851,64 @@ describe('bounded narration and shared player timeline', () => {
     expect(locatePosition(parts, -10)?.position).toBe(0)
     expect(locatePosition(parts, 999)?.position).toBe(20)
   })
-  it('uses only the vault speech capability and sanitizes provider errors', async () => {
-    expect(speechArgs('/tmp/body.json', 'personal')).toContain('openai/speech')
-    expect(speechArgs('/tmp/body.json', 'personal')).toContain(
-      '--body-file-path',
-    )
-    await expect(
-      inspectSpeechAudio(
-        Buffer.from(
-          JSON.stringify({
-            error: { code: 'invalid_api_key', message: 'secret-content' },
-          }),
-        ),
-      ),
-    ).rejects.toMatchObject({ code: 'invalid_api_key' })
-    await expect(
-      inspectSpeechAudio(
-        Buffer.from(
-          JSON.stringify({
-            error: { code: 'missing_scope', type: 'invalid_request_error' },
-          }),
-        ),
-      ),
-    ).rejects.toMatchObject({ code: 'missing_speech_permission' })
-    await expect(
-      inspectSpeechAudio(Buffer.from('<html>not audio</html>')),
-    ).rejects.toMatchObject({ code: 'invalid_audio' })
-  })
 })
+
+it.each([false, true])(
+  'exposes one scoped research pause through the shared episode API (mobile=%s)',
+  async (mobile) => {
+    let finish!: () => void
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve
+    })
+    let began!: () => void
+    const started = new Promise<void>((resolve) => {
+      began = resolve
+    })
+    const script = vi.fn<WriteScript>(async (request) => {
+      expect(request.research?.requestId).toBeTruthy()
+      request.checkpointResearch?.({
+        requestId: request.research!.requestId,
+        state: 'waiting',
+        review: {
+          requestId: 'research-1',
+        },
+      })
+      began()
+      await gate
+      return input()
+    })
+    const { rpc, queue } = await setup(undefined, undefined, script)
+    const created = await rpc(
+      'podcasts.episodes.generate',
+      {
+        requestId: 'research-request',
+        topic: 'A sourced topic',
+        minutes: 5,
+        research: true,
+      },
+      'personal',
+      mobile,
+    )
+    expect(created.status).toBe(200)
+    await started
+    const queueResponse = await rpc(
+      'podcasts.queue.get',
+      {},
+      'personal',
+      mobile,
+    )
+    const payload = await queueResponse.json()
+    expect(payload.result.items[0].creation.research).toMatchObject({
+      state: 'waiting',
+      review: { requestId: 'research-1' },
+    })
+    expect(JSON.stringify(payload)).not.toContain('"brief"')
+    finish()
+    await queue.idle()
+    expect(script).toHaveBeenCalledTimes(1)
+    expect(
+      (await (await rpc('podcasts.queue.get', {}, 'personal', mobile)).json())
+        .result.activeCount,
+    ).toBe(0)
+  },
+)

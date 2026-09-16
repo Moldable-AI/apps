@@ -4,7 +4,7 @@
     "path": "dist-mobile"
   },
   "name": "Time Tracker",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "aliases": [
     "timer",
     "timesheet"
@@ -25,7 +25,7 @@
     }
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -41,6 +41,7 @@
             "name": "Read a mobile Time Tracker view",
             "description": "Return bounded timer, entry, summary, or project list/detail data with explicit mobile empty states and editable drafts.",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -85,6 +86,7 @@
           {
             "id": "time-tracker.projects.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -110,6 +112,7 @@
           {
             "id": "time-tracker.projects.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -134,6 +137,7 @@
           {
             "id": "time-tracker.projects.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -164,6 +168,7 @@
           {
             "id": "time-tracker.entries.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -197,6 +202,7 @@
           {
             "id": "time-tracker.entries.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -234,6 +240,7 @@
           {
             "id": "time-tracker.entries.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -270,6 +277,7 @@
           {
             "id": "time-tracker.entries.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -291,6 +299,7 @@
           {
             "id": "time-tracker.timer.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -300,6 +309,7 @@
           {
             "id": "time-tracker.timer.startByProjectId",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -324,6 +334,7 @@
           {
             "id": "time-tracker.timer.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -344,6 +355,7 @@
           {
             "id": "time-tracker.timer.stopAndSave",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -354,6 +366,7 @@
           {
             "id": "time-tracker.summary",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -386,6 +399,7 @@
           {
             "id": "time-tracker.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -399,6 +413,7 @@
           {
             "id": "time-tracker.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -439,6 +454,7 @@
           {
             "id": "time-tracker.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -466,6 +482,7 @@
           {
             "id": "time-tracker.timer.start",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -492,6 +509,7 @@
           {
             "id": "time-tracker.timer.stop",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -514,6 +532,7 @@
             "name": "Present chat card",
             "description": "Show the live current timer, or total tracked time for a date range with a project breakdown on tap.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -549,6 +568,7 @@
             "name": "Read chat card",
             "description": "Show the live current timer, or total tracked time for a date range with a project breakdown on tap.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

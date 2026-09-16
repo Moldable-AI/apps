@@ -1,6 +1,6 @@
 {
   "name": "Remotion",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "aliases": [
     "video",
     "render"
@@ -28,7 +28,7 @@
   ],
   "tags": [],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -42,6 +42,7 @@
           {
             "id": "remotion.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "nativeUI"
             ],
@@ -74,6 +75,7 @@
           {
             "id": "remotion.projects.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -96,6 +98,7 @@
           {
             "id": "remotion.projects.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -116,6 +119,7 @@
           {
             "id": "remotion.projects.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -155,6 +159,7 @@
           {
             "id": "remotion.projects.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -200,6 +205,7 @@
           {
             "id": "remotion.projects.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -225,6 +231,7 @@
           {
             "id": "remotion.projects.code",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -252,6 +259,7 @@
           {
             "id": "remotion.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -266,6 +274,7 @@
           {
             "id": "remotion.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -300,6 +309,7 @@
           {
             "id": "remotion.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -326,6 +336,7 @@
           {
             "id": "remotion.ui.openProject",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -356,6 +367,7 @@
             "name": "Present one saved video project without starting a render.",
             "description": "Present one saved video project without starting a render.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -376,6 +388,7 @@
             "name": "Read metadata or the selected bounded composition for playback.",
             "description": "Read metadata or the selected bounded composition for playback.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

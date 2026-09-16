@@ -8,10 +8,10 @@ import {
   listSchema,
   settingsSchema,
   settingsUpdateSchema,
-  splitScript,
   summarizeEpisode,
 } from '../shared/podcast'
 import { PodcastError } from './errors'
+import { type PlanSpeech, planSpeech } from './speech'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
@@ -26,6 +26,7 @@ export class EpisodeStore {
   constructor(
     readonly directory: string,
     readonly workspaceId: string,
+    private readonly plan: PlanSpeech = planSpeech,
   ) {
     mkdirSync(directory, { recursive: true })
     this.db = new DatabaseSync(path.join(directory, 'podcasts.sqlite'))
@@ -161,14 +162,14 @@ export class EpisodeStore {
     }
   }
 
-  create(input: CreateEpisode, caller: string): Episode {
+  async create(input: CreateEpisode, caller: string): Promise<Episode> {
     return this.insert(input, caller, {
       title: input.title,
       description: input.description,
       accent: input.accent,
       speakers: input.speakers,
       sources: input.sources,
-      parts: splitScript(input.script),
+      parts: await this.plan(input.script, this.workspaceId),
     })
   }
 
@@ -192,6 +193,9 @@ export class EpisodeStore {
         topic: input.topic,
         minutes: input.minutes,
         scriptReady: false,
+        ...(input.research
+          ? { research: { requestId: randomUUID(), state: 'queued' as const } }
+          : {}),
       },
     })
   }

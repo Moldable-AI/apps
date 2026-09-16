@@ -24,6 +24,7 @@
             "description": "Return a bounded recent or searched meeting list with an explicit empty state for the mobile companion.",
             "id": "meetings.native.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -48,6 +49,7 @@
             "description": "Return one bounded, route-specific meeting detail section for the NativeUI experience.",
             "id": "meetings.native.detail",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -82,6 +84,7 @@
             "description": "List recent meetings with metadata, notes, enhanced notes, and a short transcript preview.",
             "id": "meetings.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -106,6 +109,7 @@
             "description": "Search meeting titles, notes, enhanced notes, and transcripts.",
             "id": "meetings.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -137,6 +141,7 @@
             "description": "Fetch one meeting by ID, including transcript text.",
             "id": "meetings.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -162,6 +167,7 @@
             "description": "Summarize meeting counts, total duration, transcript coverage, and enhanced notes coverage.",
             "id": "meetings.stats",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -172,6 +178,7 @@
             "description": "Update a meeting title, notes, enhanced notes, or enhanced template id.",
             "id": "meetings.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -205,6 +212,7 @@
             "description": "Delete a meeting and its saved audio assets.",
             "id": "meetings.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -226,6 +234,7 @@
             "description": "List built-in and custom enhanced-note templates.",
             "id": "meetings.templates.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -235,6 +244,7 @@
             "description": "Get one enhanced-note template by ID.",
             "id": "meetings.templates.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -255,6 +265,7 @@
             "description": "Create or update a custom enhanced-note template.",
             "id": "meetings.templates.save",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -337,6 +348,7 @@
             "description": "Delete a custom enhanced-note template.",
             "id": "meetings.templates.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -357,6 +369,7 @@
             "description": "Read transcription and audio-save settings.",
             "id": "meetings.settings.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -366,6 +379,7 @@
             "description": "Update transcription and audio-save settings.",
             "id": "meetings.settings.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -399,6 +413,7 @@
             "description": "Generate enhanced notes for a meeting, optionally saving them back to the meeting.",
             "id": "meetings.enhanceNotes",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -433,6 +448,7 @@
             "description": "List every navigable Meetings view with model-readable entity guidance.",
             "id": "meetings.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -446,6 +462,7 @@
             "description": "Navigate the open Meetings app to the list or a validated saved meeting. This only changes the visible view.",
             "id": "meetings.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -480,6 +497,7 @@
             "description": "Open a validated saved meeting in the visible Meetings detail view.",
             "id": "meetings.ui.openMeeting",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -501,6 +519,7 @@
             "description": "Return a faithful meeting-library summary or one meeting's notes, enhanced notes, and complete transcript as structured JSON.",
             "id": "meetings.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -535,6 +554,7 @@
             "name": "Present chat card",
             "description": "Show a meeting title, date and summary; tap for notes, transcript and recording playback.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -555,6 +575,7 @@
             "name": "Read chat card",
             "description": "Show a meeting title, date and summary; tap for notes, transcript and recording playback.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -597,9 +618,9 @@
   ],
   "license": "FSL-1.1-ALv2",
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.57",
+    "@moldable-ai/editor": "^0.1.58",
     "@moldable-ai/storage": "^0.1.8",
-    "@moldable-ai/ui": "^0.2.59"
+    "@moldable-ai/ui": "^0.2.60"
   },
   "name": "Meetings",
   "repository": "moldable-ai/apps",
@@ -627,6 +648,6 @@
       "url": "https://console.deepgram.com/"
     }
   ],
-  "version": "0.1.17",
+  "version": "0.1.18",
   "visibility": "public"
 }

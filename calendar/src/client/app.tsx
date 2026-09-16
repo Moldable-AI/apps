@@ -1922,7 +1922,6 @@ function MobileCalendarAccountSheet({
   accounts,
   activeAccountId,
   selectedAccountId,
-  disabled,
   onAddAccount,
   onChange,
   onDisconnect,

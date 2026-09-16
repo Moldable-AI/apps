@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Notes",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "aliases": [
     "notepad",
     "writing"
@@ -31,8 +31,8 @@
     "keep"
   ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
-    "@moldable-ai/editor": "^0.1.57",
+    "@moldable-ai/ui": "^0.2.60",
+    "@moldable-ai/editor": "^0.1.58",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -46,6 +46,7 @@
           {
             "id": "notes.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -92,6 +93,7 @@
           {
             "id": "notes.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -126,6 +128,7 @@
           {
             "id": "notes.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -157,6 +160,7 @@
           {
             "id": "notes.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -177,6 +181,7 @@
           {
             "id": "notes.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -213,6 +218,7 @@
           {
             "id": "notes.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -258,6 +264,7 @@
           {
             "id": "notes.native.updateLabels",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ],
@@ -323,6 +330,7 @@
           {
             "id": "notes.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -344,6 +352,7 @@
           {
             "id": "notes.restore",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -365,6 +374,7 @@
           {
             "id": "notes.deletePermanently",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -385,6 +395,7 @@
           {
             "id": "notes.emptyTrash",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -405,6 +416,7 @@
           {
             "id": "notes.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -421,6 +433,7 @@
           {
             "id": "notes.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -457,6 +470,7 @@
           {
             "id": "notes.ui.openNote",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -482,6 +496,7 @@
           {
             "id": "notes.ui.createNote",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -521,6 +536,7 @@
           {
             "id": "notes.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -559,6 +575,7 @@
             "name": "Show a note card",
             "description": "Show an existing note as a compact title and excerpt in chat, with a tappable full-note quick look. Use a note id from notes.list/search. Does not edit, pin, or archive the note.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
@@ -579,6 +596,7 @@
             "name": "Read note card",
             "description": "Read the selected note with a bounded document preview.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,

@@ -123,3 +123,76 @@ it('rejects invalid model output before it enters the narration queue', async ()
     code: 'invalid_script',
   })
 })
+
+it('grounds every section in the saved brief and preserves web and private source references', async () => {
+  host()
+  const brief = {
+    sufficient: true,
+    findings: 'The verified source says battery life doubled.',
+    sources: [
+      { title: 'Study', url: 'https://example.com/study', reference: null },
+      { title: 'Project notes', url: null, reference: 'notes:project-1' },
+    ],
+  }
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async (_url, options) => {
+      const request = JSON.parse(String(options?.body))
+      return Response.json({
+        json:
+          request.schemaName === 'podcast_outline'
+            ? plan
+            : { paragraphs: paragraphs() },
+      })
+    })
+  vi.stubGlobal('fetch', fetcher)
+  const result = await writeScript({
+    ...input(),
+    research: { requestId: 'research-1', state: 'completed', brief },
+  })
+  expect(fetcher).toHaveBeenCalledTimes(5)
+  for (const [, options] of fetcher.mock.calls) {
+    const request = JSON.parse(String(options?.body))
+    expect(request.prompt).toContain(brief.findings)
+    expect(request.system).toContain('Ground factual claims')
+    expect(request.mode).not.toBe('agent')
+  }
+  expect(result.sources).toEqual([
+    { title: 'Study', url: 'https://example.com/study' },
+    { title: 'Project notes', reference: 'notes:project-1' },
+  ])
+})
+
+it('writes a two-minute episode as one concise section instead of a five-minute section', async () => {
+  host()
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockImplementation(async (_url, options) => {
+      const request = JSON.parse(String(options?.body))
+      return Response.json({
+        json:
+          request.schemaName === 'podcast_outline'
+            ? {
+                title: 'A brief story',
+                description: 'One small discovery changes everything.',
+                outline: ['Discovery and resolution'],
+              }
+            : { paragraphs: ['story '.repeat(300).trim()] },
+      })
+    })
+  vi.stubGlobal('fetch', fetcher)
+  const result = await writeScript({ ...input(), minutes: 2 })
+  expect(fetcher).toHaveBeenCalledTimes(2)
+  const outlineRequest = JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))
+  expect(outlineRequest.schema.properties.outline).toMatchObject({
+    minItems: 1,
+    maxItems: 1,
+  })
+  expect(outlineRequest.prompt).toContain('2-minute podcast (300 spoken words)')
+  const sectionRequest = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body))
+  expect(sectionRequest.prompt).toContain('Aim for 300 words (250–350)')
+  expect(sectionRequest.prompt).toContain('Open the episode here.')
+  expect(sectionRequest.prompt).toContain('Resolve the episode')
+  expect(result.script).toHaveLength(1)
+  expect(result.script[0]?.text.split(/\s+/)).toHaveLength(300)
+})

@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Affirmations",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "aliases": [
     "mindfulness",
     "wellness"
@@ -25,7 +25,7 @@
   "category": "health-fitness",
   "tags": [],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -76,6 +76,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -119,6 +120,7 @@
           {
             "id": "affirmations.categories",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -128,6 +130,7 @@
           {
             "id": "affirmations.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -153,6 +156,7 @@
           {
             "id": "affirmations.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -178,6 +182,7 @@
           {
             "id": "affirmations.random",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -198,6 +203,7 @@
           {
             "id": "affirmations.favorites.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -207,6 +213,7 @@
           {
             "id": "affirmations.favorites.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -237,6 +244,7 @@
           {
             "id": "affirmations.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -250,6 +258,7 @@
           {
             "id": "affirmations.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -285,6 +294,7 @@
           {
             "id": "affirmations.ui.showToday",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -298,6 +308,7 @@
           {
             "id": "affirmations.ui.shuffle",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -311,6 +322,7 @@
           {
             "id": "affirmations.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -348,6 +360,7 @@
             "name": "Present chat card",
             "description": "Show a chosen affirmation as a quiet styled card with the full text on tap.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -374,6 +387,7 @@
             "name": "Read chat card",
             "description": "Show a chosen affirmation as a quiet styled card with the full text on tap.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

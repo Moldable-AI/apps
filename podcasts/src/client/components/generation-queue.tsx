@@ -13,8 +13,10 @@ import {
   useIsMoldableMobileWeb,
 } from '@moldable-ai/ui'
 import { usePodcastApi } from '../lib/api'
+import { pendingReviewCount } from '../lib/queue-review-state'
 import type { EpisodeSummary } from '../../shared/podcast'
 import { EpisodeCover } from './episode-cover'
+import { QueueAccessRequest } from './queue-access-request'
 
 export interface QueueSnapshot {
   items: EpisodeSummary[]
@@ -35,8 +37,10 @@ function stage(episode: EpisodeSummary): string {
 function QueueItem({
   episode,
   onSelect,
+  allowReview,
 }: {
   episode: EpisodeSummary
+  allowReview: boolean
   onSelect?: (id: string) => void
 }) {
   const { call } = usePodcastApi()
@@ -110,14 +114,26 @@ function QueueItem({
           )}
         </Button>
       </div>
-      {active && episode.thumbnail?.status !== 'generating' && (
-        <progress
-          className="queue-progress"
-          max={total || 1}
-          value={total ? (completed ?? 0) : undefined}
-          aria-label={`${stage(episode)} progress`}
-        />
-      )}
+      {allowReview &&
+        active &&
+        episode.creation?.research?.state === 'waiting' &&
+        episode.creation.research.review && (
+          <QueueAccessRequest
+            requestId={episode.creation.research.review.requestId}
+          />
+        )}
+      {active &&
+        (total ?? 0) > 0 &&
+        (completed ?? 0) > 0 &&
+        (!allowReview || episode.creation?.research?.state !== 'waiting') &&
+        episode.thumbnail?.status !== 'generating' && (
+          <progress
+            className="queue-progress"
+            max={total || 1}
+            value={total ? (completed ?? 0) : undefined}
+            aria-label={`${stage(episode)} progress`}
+          />
+        )}
       {(error || episode.error || artworkFailed) && (
         <p role="alert" className="queue-error">
           {error ?? episode.error?.message ?? episode.thumbnail?.error?.message}
@@ -145,6 +161,7 @@ export function GenerationQueueControl({
   compact?: boolean
 }) {
   const mobile = useIsMoldableMobileWeb()
+  const pendingReviews = compact ? 0 : pendingReviewCount(snapshot.items)
   const select = onSelect
     ? (id: string) => {
         onSelect(id)
@@ -164,7 +181,12 @@ export function GenerationQueueControl({
       ) : snapshot.items.length ? (
         <div className="queue-items">
           {snapshot.items.map((episode) => (
-            <QueueItem key={episode.id} episode={episode} onSelect={select} />
+            <QueueItem
+              key={episode.id}
+              episode={episode}
+              onSelect={select}
+              allowReview={!compact}
+            />
           ))}
         </div>
       ) : (
@@ -194,13 +216,22 @@ export function GenerationQueueControl({
               ? 'card-queue-button cursor-pointer'
               : 'queue-button cursor-pointer'
           }
-          aria-label={`Generation queue${snapshot.activeCount ? `, ${snapshot.activeCount} in progress` : ''}`}
+          aria-label={`Generation queue${snapshot.activeCount ? `, ${snapshot.activeCount} in progress` : ''}${pendingReviews ? `, ${pendingReviews} pending review${pendingReviews === 1 ? '' : 's'}` : ''}`}
         >
-          {snapshot.activeCount ? (
-            <LoaderCircle className="size-4 animate-spin" />
-          ) : (
-            <ListMusic className="size-4" />
-          )}
+          <span className="relative inline-flex">
+            {snapshot.activeCount && !pendingReviews ? (
+              <LoaderCircle className="size-4 animate-spin" />
+            ) : (
+              <ListMusic className="size-4" />
+            )}
+            {pendingReviews > 0 && (
+              <span
+                className="queue-review-dot"
+                data-pending-review
+                aria-hidden="true"
+              />
+            )}
+          </span>
           <span>
             {compact
               ? snapshot.activeCount

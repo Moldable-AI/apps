@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Weather",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "aliases": [
     "forecast",
     "conditions"
@@ -29,7 +29,7 @@
     "essentials"
   ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -43,6 +43,7 @@
           {
             "id": "weather.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -71,6 +72,7 @@
           {
             "id": "weather.native.searchLocations",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -95,6 +97,7 @@
           {
             "id": "weather.native.location.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -168,6 +171,7 @@
           {
             "id": "weather.conditions",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -195,6 +199,7 @@
           {
             "id": "weather.forecast",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -222,6 +227,7 @@
           {
             "id": "weather.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -256,6 +262,7 @@
           {
             "id": "weather.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -269,6 +276,7 @@
           {
             "id": "weather.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -299,6 +307,7 @@
           {
             "id": "weather.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -348,6 +357,7 @@
             "name": "Present chat card",
             "description": "Show conditions for a location with hourly and daily forecasts on tap. Omit coordinates to use the current app location; the card stays bound to that location.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -382,6 +392,7 @@
             "name": "Read chat card",
             "description": "Show conditions for a location with hourly and daily forecasts on tap. Omit coordinates to use the current app location; the card stays bound to that location.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

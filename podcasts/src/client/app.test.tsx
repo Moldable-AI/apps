@@ -2,14 +2,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type ComponentProps, act, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import type { EpisodeView } from '../shared/podcast'
+import type { EpisodeSummary, EpisodeView } from '../shared/podcast'
 import PodcastsApp from './app'
 import { expect, it, vi } from 'vitest'
 
 const fixtures = vi.hoisted(() => ({
   views: [] as EpisodeView[],
   get: vi.fn(),
-  call: vi.fn(async () => ({ items: [], activeCount: 0 })),
+  call: vi.fn(async () => ({ items: [] as EpisodeSummary[], activeCount: 0 })),
 }))
 vi.mock('./lib/api', () => ({
   usePodcastApi: () => ({ ...fixtures, workspaceId: 'personal' }),
@@ -144,5 +144,35 @@ it('keeps the selected player and its playback mounted across library filters un
     await act(async () => root.unmount())
     queryClient.clear()
     container.remove()
+  }
+})
+
+it('keeps the queue reachable when only a failed episode remains', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  fixtures.get.mockResolvedValue({ items: [], nextOffset: null })
+  fixtures.call.mockResolvedValue({
+    items: [{ id: 'failed', status: 'failed' } as EpisodeSummary],
+    activeCount: 0,
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <PodcastsApp />
+        </QueryClientProvider>,
+      ),
+    )
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+    expect(container.querySelector('[data-queue]')).not.toBeNull()
+  } finally {
+    await act(async () => root.unmount())
+    client.clear()
   }
 })

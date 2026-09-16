@@ -11,10 +11,12 @@ import {
 } from '../shared/podcast'
 import { audioResponse } from './audio-route'
 import { PodcastError } from './errors'
+import { cancelResearch } from './research'
 import { PodcastRuntime, workspaceFor } from './runtime'
 import { thumbnailResponse } from './thumbnail-route'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 
 export function episodeCard(id: string, title: string) {
@@ -172,7 +174,7 @@ export function createApp(runtime: PodcastRuntime) {
       const episode =
         method === 'podcasts.episodes.generate'
           ? store.generate(generateEpisodeSchema.parse(params), caller)
-          : store.create(createEpisodeSchema.parse(params), caller)
+          : await store.create(createEpisodeSchema.parse(params), caller)
       queue.pump()
       return c.json({
         ok: true,
@@ -225,6 +227,15 @@ export function createApp(runtime: PodcastRuntime) {
     }
     if (method === 'podcasts.episodes.retry') {
       const { id, expectedRevision } = revisionSchema.parse(params)
+      const previous = store.get(id)
+      if (
+        previous.revision === expectedRevision &&
+        previous.creation?.research?.state === 'cancelled'
+      )
+        await cancelResearch(
+          store.workspaceId,
+          previous.creation.research.requestId,
+        )
       const episode = store.change(id, expectedRevision, (record) => {
         if (record.status !== 'failed' && record.status !== 'cancelled')
           throw new PodcastError(
@@ -234,6 +245,14 @@ export function createApp(runtime: PodcastRuntime) {
           )
         record.status = 'queued'
         record.error = null
+        if (
+          record.creation?.research &&
+          ['failed', 'cancelled'].includes(record.creation.research.state)
+        )
+          record.creation.research = {
+            requestId: randomUUID(),
+            state: 'queued',
+          }
       })
       queue.pump()
       return c.json({ ok: true, result: summarizeEpisode(episode) })
@@ -248,6 +267,11 @@ export function createApp(runtime: PodcastRuntime) {
             409,
           )
         record.status = 'cancelled'
+        if (
+          record.creation?.research &&
+          record.creation.research.state !== 'completed'
+        )
+          record.creation.research.state = 'cancelled'
         if (record.thumbnail?.status === 'generating')
           record.thumbnail = {
             status: 'failed',
@@ -263,10 +287,36 @@ export function createApp(runtime: PodcastRuntime) {
         }
       })
       queue.cancel(id)
+      if (episode.creation?.research?.state === 'cancelled')
+        await cancelResearch(
+          store.workspaceId,
+          episode.creation.research.requestId,
+        )
       return c.json({ ok: true, result: summarizeEpisode(episode) })
     }
     if (method === 'podcasts.episodes.delete') {
       const { id, expectedRevision } = revisionSchema.parse(params)
+      // Stop an archived research job before deleting its durable local receipt.
+      let previous: ReturnType<typeof store.get> | undefined
+      try {
+        previous = store.get(id)
+      } catch (error) {
+        if (
+          !(error instanceof PodcastError) ||
+          error.code !== 'episode_not_found'
+        )
+          throw error
+      }
+      if (
+        previous?.archived &&
+        previous.revision === expectedRevision &&
+        previous.creation?.research &&
+        previous.creation.research.state !== 'completed'
+      )
+        await cancelResearch(
+          store.workspaceId,
+          previous.creation.research.requestId,
+        )
       store.deleteArchived(id, expectedRevision)
       queue.cancel(id)
       return c.json({ ok: true, result: { id, deleted: true } })

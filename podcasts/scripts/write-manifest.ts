@@ -66,7 +66,7 @@ const manifest = {
         id: 'podcasts.episodes',
         name: 'Personal podcasts',
         description:
-          'Create and listen to private, on-demand podcasts. Use episodes.generate to turn a topic and requested length into a script, narration and artwork asynchronously. The app writes through Moldable’s LLM service and uses one OpenAI narrator. For researched content, the conversation agent can research and supply its own complete script to episodes.create. In-app writing has no live research tools. No RSS, publishing or sharing. Both creation methods immediately return a status card. Playback appears only after audio is saved. Never claim completion or an exact duration until episodes.get reports ready. Present existing episodes without regenerating them.',
+          'Create and listen to private, on-demand podcasts. Use episodes.generate to turn a topic and requested length into a script, narration and artwork asynchronously. The app writes through Moldable’s LLM service and uses one OpenAI narrator. Set research=true to gather sources through the shared agent before writing. Private-source approvals appear through Review access in the Podcasts queue, with a native permission sheet inside the app. The conversation agent can also supply a complete researched script to episodes.create. No RSS, publishing or sharing. Both creation methods immediately return a status card. Playback appears only after audio is saved. Never claim completion or an exact duration until episodes.get reports ready. Present existing episodes without regenerating them.',
         scopes: [
           scope(
             'queue.get',
@@ -83,7 +83,7 @@ const manifest = {
           scope(
             'settings.update',
             'Save podcast preferences',
-            'Update narration voice or default length (5, 10 or 20 minutes) for this workspace. Omitted preferences are preserved. Existing episodes keep their original choices.',
+            'Update narration voice or default length (2, 5, 10 or 20 minutes) for this workspace. Omitted preferences are preserved. Existing episodes keep their original choices.',
             settingsUpdateSchema,
             'low',
             true,
@@ -91,7 +91,7 @@ const manifest = {
           scope(
             'episodes.generate',
             'Generate a podcast from a topic',
-            'Save a topic and desired length (5, 10 or 20 minutes), then write and narrate sections concurrently in the background. The requested length becomes the default for subsequent generations. Uses the workspace’s saved voice unless voice is supplied; an explicit voice becomes the preference for subsequent generations. Returns an episode ID and live appCard immediately. Completed audio is playable while later sections generate; the player waits and resumes if it catches up. Use a stable requestId for transport retries. Writing uses Moldable’s LLM service without live web research. Use episodes.create with your researched script when current facts or verified sources are needed. Do not wait inside the RPC or claim full completion until episodes.get reports ready.',
+            'Save a topic and desired length (2, 5, 10 or 20 minutes), then write and narrate sections concurrently in the background. The requested length becomes the default for subsequent generations. Uses the workspace’s saved voice unless voice is supplied; an explicit voice becomes the preference for subsequent generations. Returns an episode ID and live appCard immediately. Completed audio is playable while later sections generate; the player waits and resumes if it catches up. Use a stable requestId for transport retries. Set research=true for web research and sources the topic names, including app data, local files and connected tools. Research pauses for host approvals and resumes the same job. Omitted research preserves writing without tools. Saved source links and references appear in the episode notes. Use episodes.create to provide an already researched script. Do not wait inside the RPC or claim full completion until episodes.get reports ready.',
             generateEpisodeSchema,
             'important',
             true,

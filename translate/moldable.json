@@ -10,7 +10,7 @@
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "version": "0.1.10",
+  "version": "0.1.11",
   "aliases": [
     "translation",
     "translator"
@@ -31,7 +31,7 @@
     "essentials"
   ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -76,6 +76,7 @@
           {
             "id": "translate.detect",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -96,6 +97,7 @@
           {
             "id": "translate.history.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -115,6 +117,7 @@
           {
             "id": "translate.history.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -137,6 +140,7 @@
           {
             "id": "translate.history.clear",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -159,6 +163,7 @@
           {
             "id": "translate.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -172,6 +177,7 @@
           {
             "id": "translate.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -205,6 +211,7 @@
           {
             "id": "translate.ui.showHistory",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -218,6 +225,7 @@
           {
             "id": "translate.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -251,6 +259,7 @@
           {
             "description": "Present one saved translation in chat; does not retranslate.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -271,6 +280,7 @@
           {
             "description": "Read the selected saved translation without changing history.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

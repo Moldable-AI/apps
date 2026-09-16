@@ -3,7 +3,12 @@ import { idSchema } from '../shared/podcast'
 import { type GenerateArtwork, generateArtwork } from './artwork'
 import { GenerationQueue } from './generation'
 import { type WriteScript, writeScript } from './script'
-import { type SynthesizeSpeech, synthesizeSpeech } from './speech'
+import {
+  type PlanSpeech,
+  type SynthesizeSpeech,
+  planSpeech,
+  synthesizeSpeech,
+} from './speech'
 import { EpisodeStore } from './store'
 import type { Context } from 'hono'
 import { readdir } from 'node:fs/promises'
@@ -30,6 +35,7 @@ export class PodcastRuntime {
     readonly synthesize: SynthesizeSpeech = synthesizeSpeech,
     readonly artwork: GenerateArtwork = generateArtwork,
     readonly script: WriteScript = writeScript,
+    readonly plan: PlanSpeech = planSpeech,
   ) {}
   forWorkspace(workspaceId: string) {
     idSchema.parse(workspaceId)
@@ -45,6 +51,7 @@ export class PodcastRuntime {
           'data',
         ),
         workspaceId,
+        this.plan,
       )
       service = {
         store,
@@ -53,6 +60,7 @@ export class PodcastRuntime {
           this.synthesize,
           this.artwork,
           this.script,
+          this.plan,
         ),
       }
       this.services.set(workspaceId, service)

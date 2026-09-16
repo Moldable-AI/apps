@@ -12,11 +12,9 @@ export const voices = [
   'onyx',
 ] as const
 export type PodcastVoice = (typeof voices)[number]
-export const episodeMinutesSchema = z.union([
-  z.literal(5),
-  z.literal(10),
-  z.literal(20),
-])
+export const episodeLengths = [2, 5, 10, 20] as const
+export const episodeMinutesSchema = z.literal(episodeLengths)
+export type EpisodeMinutes = z.infer<typeof episodeMinutesSchema>
 export const settingsSchema = z
   .object({ voice: z.enum(voices), minutes: episodeMinutesSchema.default(5) })
   .strict()
@@ -78,9 +76,15 @@ export const createEpisodeSchema = z
               .max(2048)
               .refine((url) =>
                 ['https:', 'http:'].includes(new URL(url).protocol),
-              ),
+              )
+              .optional(),
+            reference: z.string().trim().min(1).max(1000).optional(),
           })
-          .strict(),
+          .strict()
+          .refine(
+            (source) => Boolean(source.url || source.reference),
+            'A source needs a URL or reference',
+          ),
       )
       .max(12)
       .default([]),
@@ -113,8 +117,9 @@ export const generateEpisodeSchema = z
   .object({
     requestId: idSchema,
     topic: z.string().trim().min(1).max(4000),
-    minutes: z.union([z.literal(5), z.literal(10), z.literal(20)]),
+    minutes: episodeMinutesSchema,
     voice: z.enum(voices).optional(),
+    research: z.boolean().optional(),
   })
   .strict()
 export type GenerateEpisode = z.infer<typeof generateEpisodeSchema>
@@ -142,6 +147,45 @@ export interface ScriptDraft {
   outline: string[]
   sections: string[][]
 }
+export const researchBriefSchema = z
+  .object({
+    sufficient: z.boolean(),
+    findings: z.string().min(1).max(18000),
+    sources: z
+      .array(
+        z
+          .object({
+            title: z.string().min(1).max(180),
+            url: z
+              .string()
+              .url()
+              .max(2048)
+              .refine((value) =>
+                ['http:', 'https:'].includes(new URL(value).protocol),
+              )
+              .nullable(),
+            reference: z.string().trim().min(1).max(1000).nullable(),
+          })
+          .strict()
+          .refine(
+            (source) => source.url !== null || source.reference !== null,
+            'Each source needs a URL or stable reference',
+          ),
+      )
+      .max(12),
+  })
+  .strict()
+  .refine(
+    (brief) => !brief.sufficient || brief.sources.length > 0,
+    'Sufficient research requires at least one source',
+  )
+export type ResearchBrief = z.infer<typeof researchBriefSchema>
+export interface EpisodeResearch {
+  requestId: string
+  state: 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled'
+  review?: { requestId: string }
+  brief?: ResearchBrief
+}
 export interface Episode {
   id: string
   title: string
@@ -152,9 +196,10 @@ export interface Episode {
   parts: AudioPart[]
   creation?: {
     topic: string
-    minutes: 5 | 10 | 20
+    minutes: EpisodeMinutes
     scriptReady: boolean
     draft?: ScriptDraft
+    research?: EpisodeResearch
   }
   thumbnail?: EpisodeThumbnail
   status: EpisodeStatus
@@ -171,7 +216,8 @@ export interface Episode {
 }
 export interface EpisodeSummary
   extends Omit<Episode, 'parts' | 'sources' | 'creation'> {
-  creation?: Omit<NonNullable<Episode['creation']>, 'draft'> & {
+  creation?: Omit<NonNullable<Episode['creation']>, 'draft' | 'research'> & {
+    research?: Omit<EpisodeResearch, 'brief'>
     completedSections?: number
     totalSections?: number
   }
@@ -215,6 +261,17 @@ export function summarizeEpisode(episode: Episode): EpisodeSummary {
             topic: creation.topic,
             minutes: creation.minutes,
             scriptReady: creation.scriptReady,
+            ...(creation.research
+              ? {
+                  research: {
+                    requestId: creation.research.requestId,
+                    state: creation.research.state,
+                    ...(creation.research.review
+                      ? { review: creation.research.review }
+                      : {}),
+                  },
+                }
+              : {}),
             completedSections: creation.draft?.sections.length ?? 0,
             totalSections: creation.draft?.outline.length ?? 0,
           },
@@ -236,35 +293,3 @@ export function formatTime(seconds: number): string {
 }
 
 /** Parts bound provider requests and mobile transfers without changing speaker order. */
-export function splitScript(
-  script: CreateEpisode['script'],
-  maxLength = 1800,
-): AudioPart[] {
-  const result: AudioPart[] = []
-  for (const turn of script) {
-    let remaining = turn.text.trim()
-    while (remaining.length) {
-      let end = Math.min(maxLength, remaining.length)
-      if (end < remaining.length) {
-        const prefix = remaining.slice(0, end)
-        const sentences = [...prefix.matchAll(/[.!?。！？][\s\n]+/gu)]
-        const sentence = sentences.at(-1)
-        const boundary = sentence
-          ? sentence.index + sentence[0].length
-          : prefix.lastIndexOf(' ')
-        if (boundary > maxLength / 3) end = boundary
-        // Never split a UTF-16 surrogate pair when a long token has no whitespace.
-        if (/[\uD800-\uDBFF]/u.test(remaining[end - 1] ?? '')) end--
-      }
-      result.push({
-        index: result.length,
-        speakerId: turn.speakerId,
-        text: remaining.slice(0, end).trim(),
-        durationSeconds: null,
-        byteLength: null,
-      })
-      remaining = remaining.slice(end).trim()
-    }
-  }
-  return result
-}

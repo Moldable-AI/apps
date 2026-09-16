@@ -1,5 +1,10 @@
-import type { Difficulty, TutorialLesson } from '../shared/types'
+import type { TutorialLesson } from '../shared/types'
 import { createChess, fallbackMove, legalUciMoves } from './chess-utils'
+import {
+  analyzeResearchPosition,
+  listResearchGames,
+  readResearchGame,
+} from './game-research'
 import {
   generateJson,
   getDataDir,
@@ -853,6 +858,22 @@ app.post('/api/moldable/rpc', async (c) => {
     const { method, params = {} } = rpcRequestSchema.parse(await c.req.json())
     const dataDir = getDataDir(c)
     const operationId = rpcOperationId(c)
+
+    if (method === 'chess.games.list')
+      return c.json({
+        ok: true,
+        result: await listResearchGames(dataDir, params),
+      })
+    if (method === 'chess.games.get')
+      return c.json({
+        ok: true,
+        result: await readResearchGame(dataDir, params),
+      })
+    if (method === 'chess.games.analyzePosition')
+      return c.json({
+        ok: true,
+        result: await analyzeResearchPosition(dataDir, params),
+      })
 
     if (
       method === 'chess.cards.present' ||

@@ -1,6 +1,6 @@
 {
   "name": "Slides",
-  "version": "0.1.11",
+  "version": "0.1.12",
   "aliases": [
     "presentation",
     "deck",
@@ -35,7 +35,7 @@
     }
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -49,6 +49,7 @@
           {
             "id": "slides.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "nativeUI"
             ],
@@ -92,6 +93,7 @@
               "properties": {}
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -112,6 +114,7 @@
               }
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -149,6 +152,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -174,6 +178,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -202,6 +207,7 @@
               }
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -258,6 +264,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -297,6 +304,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -317,6 +325,7 @@
               }
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -331,6 +340,7 @@
               "properties": {}
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -351,6 +361,7 @@
               }
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -375,6 +386,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -401,6 +413,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -429,6 +442,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -473,6 +487,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -497,6 +512,7 @@
               }
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -525,6 +541,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -553,6 +570,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -573,6 +591,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -594,6 +613,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -615,6 +635,7 @@
               }
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -652,6 +673,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -687,6 +709,7 @@
               }
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -707,6 +730,7 @@
               }
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -727,6 +751,7 @@
               }
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -751,6 +776,7 @@
               }
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -771,6 +797,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -812,6 +839,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -848,6 +876,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -870,6 +899,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -883,6 +913,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -896,6 +927,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -919,6 +951,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -935,6 +968,7 @@
             "name": "Show a saved presentation or page in chat.",
             "description": "Show a saved presentation or page in chat.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -955,6 +989,7 @@
             "name": "Read current presentation metadata; content stays in asset-addressed app previews.",
             "description": "Read current presentation metadata; content stays in asset-addressed app previews.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

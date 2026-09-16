@@ -9,14 +9,14 @@ importers:
   .:
     dependencies:
       '@moldable-ai/editor':
-        specifier: ^0.1.57
-        version: 0.1.57(@moldable-ai/ui@0.2.59(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(yjs@13.6.30)
+        specifier: ^0.1.58
+        version: 0.1.58(@moldable-ai/ui@0.2.60(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(yjs@13.6.30)
       '@moldable-ai/storage':
         specifier: ^0.1.8
         version: 0.1.8
       '@moldable-ai/ui':
-        specifier: ^0.2.59
-        version: 0.2.59(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)
+        specifier: ^0.2.60
+        version: 0.2.60(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)
       '@tanstack/react-query':
         specifier: ^5.99.2
         version: 5.99.2(react@19.2.5)
@@ -573,10 +573,10 @@ packages:
     peerDependencies:
       yjs: '>=13.5.22'
 
-  '@moldable-ai/editor@0.1.57':
-    resolution: {integrity: sha512-FinWujLHLVMlClCfTzmn3PTb1JQdcfwZbeiDAdHnAnjd8Oio0TDnx3mdPOCAG36HDA343RkZiIhyKPuLFnjzSw==}
+  '@moldable-ai/editor@0.1.58':
+    resolution: {integrity: sha512-yCoMQXhS3oKyDLoXqcMkNivolTv9xczkpy9OhlILoslPi3YxXMSy51/i5in0/NUWlWniQTfXUqYQIYug3k/Hyw==}
     peerDependencies:
-      '@moldable-ai/ui': '>=0.2.59'
+      '@moldable-ai/ui': '>=0.2.60'
       react: ^19.0.0
       react-dom: ^19.0.0
 
@@ -592,8 +592,8 @@ packages:
   '@moldable-ai/typescript-config@0.1.6':
     resolution: {integrity: sha512-TSm5VoZQEoABLCJjYKJLWLlOn2x4m1R21ejnHyz27E1tPrTPb+oHklQZHXvfohibTpp9r7PwRQauObjNOB5rmw==}
 
-  '@moldable-ai/ui@0.2.59':
-    resolution: {integrity: sha512-JwddS8RiG5O4Yilt7xJIt2zGoEOIykcKYXZ6w30mrqcbURcS7oSTZcLD6uYuYB5gSZcHJyJ2wGwNndqKzZtzFg==}
+  '@moldable-ai/ui@0.2.60':
+    resolution: {integrity: sha512-QQ/UZT/pUkQ/TawW2Geg95Rzq2IemQNuBUZIAXo22zDvVUUqG0HdFbawsMygdXbfHQDWwS+/pbjMxhQASWBOhA==}
     peerDependencies:
       '@types/react': ^19.0.0
       '@types/react-dom': ^19.0.0
@@ -4084,7 +4084,7 @@ snapshots:
       lexical: 0.39.0
       yjs: 13.6.30
 
-  '@moldable-ai/editor@0.1.57(@moldable-ai/ui@0.2.59(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(yjs@13.6.30)':
+  '@moldable-ai/editor@0.1.58(@moldable-ai/ui@0.2.60(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(yjs@13.6.30)':
     dependencies:
       '@lexical/clipboard': 0.39.0
       '@lexical/code': 0.39.0
@@ -4099,7 +4099,7 @@ snapshots:
       '@lexical/rich-text': 0.39.0
       '@lexical/selection': 0.39.0
       '@lexical/utils': 0.39.0
-      '@moldable-ai/ui': 0.2.59(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)
+      '@moldable-ai/ui': 0.2.60(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)
       lexical: 0.39.0
       lucide-react: 0.473.0(react@19.2.5)
       react: 19.2.5
@@ -4134,7 +4134,7 @@ snapshots:
 
   '@moldable-ai/typescript-config@0.1.6': {}
 
-  '@moldable-ai/ui@0.2.59(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)':
+  '@moldable-ai/ui@0.2.60(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)(typescript@6.0.3)':
     dependencies:
       '@base-ui/react': 1.1.0(@types/react@19.2.14)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
       '@dnd-kit/core': 6.3.1(react-dom@19.2.5(react@19.2.5))(react@19.2.5)

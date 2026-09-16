@@ -4,7 +4,7 @@
     "path": "dist-mobile"
   },
   "name": "Calendar",
-  "version": "0.1.18",
+  "version": "0.1.19",
   "aliases": [
     "schedule",
     "events"
@@ -31,7 +31,7 @@
     }
   },
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -45,6 +45,7 @@
           {
             "id": "calendar.native.events",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -102,6 +103,7 @@
           {
             "id": "calendar.events.today",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -134,6 +136,7 @@
           {
             "id": "calendar.events.upcoming",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -165,6 +168,7 @@
           {
             "id": "calendar.events.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -202,6 +206,7 @@
           {
             "id": "calendar.events.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -234,6 +239,7 @@
           {
             "id": "calendar.events.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -259,6 +265,7 @@
           {
             "id": "calendar.events.findByICalUid",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -283,6 +290,7 @@
           {
             "id": "calendar.events.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -446,6 +454,7 @@
           {
             "id": "calendar.events.recurring.instances",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -494,6 +503,7 @@
           {
             "id": "calendar.events.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -664,6 +674,7 @@
           {
             "id": "calendar.events.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -719,6 +730,7 @@
           {
             "id": "calendar.events.invitees.add",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -801,6 +813,7 @@
           {
             "id": "calendar.events.invitees.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -908,6 +921,7 @@
           {
             "id": "calendar.events.invitees.remove",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -975,6 +989,7 @@
           {
             "id": "calendar.events.rsvp",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -1020,6 +1035,7 @@
           {
             "id": "calendar.status",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -1029,6 +1045,7 @@
           {
             "id": "calendar.calendars.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -1054,6 +1071,7 @@
           {
             "id": "calendar.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -1067,6 +1085,7 @@
           {
             "id": "calendar.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -1098,6 +1117,7 @@
           {
             "id": "calendar.ui.showDay",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -1119,6 +1139,7 @@
           {
             "id": "calendar.ui.showMonth",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -1140,6 +1161,7 @@
           {
             "id": "calendar.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -1178,6 +1200,7 @@
             "name": "Show an event card with its time and full event details on tap.",
             "description": "Show an event card with its time and full event details on tap.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

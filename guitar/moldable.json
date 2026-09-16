@@ -6,7 +6,7 @@
     }
   },
   "name": "Guitar",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "A local-first guitar song library with 88-key playback and falling-note practice visualization.",
@@ -17,7 +17,7 @@
   "category": "music",
   "tags": [],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "env": [],
@@ -36,6 +36,7 @@
           {
             "id": "guitar.songs.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -49,6 +50,7 @@
           {
             "id": "guitar.songs.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -70,6 +72,7 @@
           {
             "id": "guitar.songs.getSoundSettings",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -91,6 +94,7 @@
           {
             "id": "guitar.songs.setSoundSettings",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -146,6 +150,7 @@
           {
             "id": "guitar.songs.importMidiFile",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -213,6 +218,7 @@
           {
             "id": "guitar.songs.upsert",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -258,6 +264,7 @@
           {
             "id": "guitar.songs.upsertFromFile",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -307,6 +314,7 @@
           {
             "id": "guitar.songs.patch",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -361,6 +369,7 @@
           {
             "id": "guitar.songs.patchFromFile",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -415,6 +424,7 @@
           {
             "id": "guitar.library.revision",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -435,6 +445,7 @@
           {
             "id": "guitar.folders.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -455,6 +466,7 @@
           {
             "id": "guitar.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -545,6 +557,7 @@
           {
             "id": "guitar.native.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "nativeUI"
             ],
@@ -568,6 +581,7 @@
           {
             "id": "guitar.native.library.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ],
@@ -606,6 +620,7 @@
           {
             "id": "guitar.native.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ],
@@ -637,6 +652,7 @@
           {
             "id": "guitar.native.course.reset",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ],
@@ -665,6 +681,7 @@
           {
             "id": "guitar.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -678,6 +695,7 @@
           {
             "id": "guitar.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -714,6 +732,7 @@
           {
             "id": "guitar.ui.openSong",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -735,6 +754,7 @@
           {
             "id": "guitar.ui.practiceMode",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -756,6 +776,7 @@
           {
             "id": "guitar.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -794,6 +815,7 @@
             "name": "Present a saved song or lesson by song id.",
             "description": "Present a saved song or lesson by song id.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -814,6 +836,7 @@
             "name": "Read the selected song and a bounded 30-second lesson preview.",
             "description": "Read the selected song and a bounded 30-second lesson preview.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

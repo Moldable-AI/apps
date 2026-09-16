@@ -1,6 +1,6 @@
 {
   "name": "Wiki",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "runtime": "vite_hono",
   "window": {
     "titlebar": "app",
@@ -26,8 +26,8 @@
     "knowledge-base"
   ],
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.57",
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/editor": "^0.1.58",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -41,6 +41,7 @@
           {
             "id": "wiki.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "nativeUI"
             ],
@@ -86,6 +87,7 @@
           {
             "id": "wiki.native.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ],
@@ -127,6 +129,7 @@
           {
             "id": "wiki.daily.open",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ],
@@ -140,6 +143,7 @@
           {
             "id": "wiki.trash.restore",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ],
@@ -161,24 +165,42 @@
           {
             "id": "wiki.read",
             "risk": "low",
+            "changesState": false,
             "name": "Read wiki",
-            "description": "List vault contents, read notes, search, inspect backlinks, health, templates, settings, and properties."
+            "description": "Read one Markdown page by path from the active vault. Use wiki.native.read to discover pages or search their content first.",
+            "inputSchema": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Markdown page path returned by wiki.native.read."
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false
+            }
           },
           {
             "id": "wiki.write",
             "risk": "destructive",
+            "changesState": true,
             "name": "Edit wiki",
             "description": "Create, update, move, delete, restore, and template notes and folders."
           },
           {
             "id": "wiki.properties",
             "risk": "destructive",
+            "changesState": true,
             "name": "Edit properties",
             "description": "Set, delete, rename, reorder, and change types for frontmatter properties."
           },
           {
             "id": "wiki.vaults",
             "risk": "destructive",
+            "changesState": true,
             "name": "Manage vaults",
             "description": "Create, switch, update, bootstrap, configure, and delete wiki vaults."
           }
@@ -192,6 +214,7 @@
           {
             "id": "wiki.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -205,6 +228,7 @@
           {
             "id": "wiki.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -238,6 +262,7 @@
           {
             "id": "wiki.ui.openPage",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -259,6 +284,7 @@
           {
             "id": "wiki.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -283,6 +309,7 @@
           {
             "id": "wiki.notes.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -314,6 +341,7 @@
           {
             "id": "wiki.notes.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -341,6 +369,7 @@
           {
             "id": "wiki.notes.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -373,6 +402,7 @@
             "name": "Show a Wiki page excerpt and document quick look, bound to its vault.",
             "description": "Show a Wiki page excerpt and document quick look, bound to its vault.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -398,6 +428,7 @@
             "name": "Read the page from its original vault even after switching vaults.",
             "description": "Read the page from its original vault even after switching vaults.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

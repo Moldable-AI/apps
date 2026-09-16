@@ -6,7 +6,7 @@
     }
   },
   "name": "Microscope",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "mobile": {
     "type": "mobile-web",
     "path": "dist-mobile"
@@ -33,7 +33,7 @@
     "microscope"
   ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "env": [],
@@ -64,6 +64,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -99,6 +100,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -134,6 +136,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -168,6 +171,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -203,6 +207,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -238,6 +243,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -286,6 +292,7 @@
               "additionalProperties": false
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -308,6 +315,7 @@
               "additionalProperties": false
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -318,6 +326,7 @@
             "name": "Prompt ideas",
             "description": "Return sample prompts and category metadata for chat-driven exploration.",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -327,6 +336,7 @@
             "name": "Read settings",
             "description": "Return Microscope settings including the selected 3D model provider and default quality.",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -359,6 +369,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -379,6 +390,7 @@
               "properties": {}
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -414,6 +426,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -435,6 +448,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -464,6 +478,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -481,6 +496,7 @@
             "name": "Present one existing specimen or generated exploration.",
             "description": "Present one existing specimen or generated exploration.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -501,6 +517,7 @@
             "name": "Read the selected exploration; model assets only on detail reads.",
             "description": "Read the selected exploration; model assets only on detail reads.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

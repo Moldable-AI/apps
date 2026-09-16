@@ -4,7 +4,7 @@
     "path": "dist-mobile"
   },
   "name": "Redecorate",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "aliases": [
     "interior design",
     "home design",
@@ -38,8 +38,8 @@
     "gpt-image-2"
   ],
   "moldableDependencies": {
-    "@moldable-ai/editor": "^0.1.57",
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/editor": "^0.1.58",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -88,6 +88,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -136,6 +137,7 @@
               "properties": {}
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -170,6 +172,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -200,6 +203,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -230,6 +234,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -250,6 +255,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -270,6 +276,7 @@
               ]
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -290,6 +297,7 @@
               }
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -310,6 +318,7 @@
               ]
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -358,6 +367,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -405,6 +415,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -451,6 +462,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -498,6 +510,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -545,6 +558,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -573,6 +587,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -594,6 +609,7 @@
               ]
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -623,6 +639,7 @@
               ]
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -652,6 +669,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -712,6 +730,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -766,6 +785,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -789,6 +809,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -802,6 +823,7 @@
               "properties": {}
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -815,6 +837,7 @@
               "properties": {}
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -871,6 +894,7 @@
               ]
             },
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -891,6 +915,7 @@
               ]
             },
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -912,6 +937,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -949,6 +975,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -978,6 +1005,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ]
@@ -999,6 +1027,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -1020,6 +1049,7 @@
               "additionalProperties": false
             },
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ]
@@ -1036,6 +1066,7 @@
             "name": "Present chat card",
             "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1061,6 +1092,7 @@
             "name": "Read chat card",
             "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

@@ -1,13 +1,12 @@
 import {
-  type CreateEpisode,
+  type AudioPart,
   type Episode,
   createEpisodeSchema,
-  splitScript,
 } from '../shared/podcast'
 import type { GenerateArtwork } from './artwork'
 import { PodcastError } from './errors'
 import type { WriteScript } from './script'
-import type { SynthesizeSpeech } from './speech'
+import type { PlanSpeech, SynthesizeSpeech } from './speech'
 import type { EpisodeStore } from './store'
 import { randomUUID } from 'node:crypto'
 import { renameSync } from 'node:fs'
@@ -27,6 +26,7 @@ export class GenerationQueue {
     private readonly synthesize: SynthesizeSpeech,
     private readonly artwork: GenerateArtwork,
     private readonly writeScript: WriteScript,
+    private readonly plan: PlanSpeech,
   ) {}
 
   pump(): void {
@@ -111,19 +111,35 @@ export class GenerationQueue {
               workspaceId: this.store.workspaceId,
               signal: workSignal,
               draft: initial.creation.draft,
-              checkpoint: (draft) => {
+              research: initial.creation.research,
+              checkpointResearch: (research) => {
+                workSignal.throwIfAborted()
+                if (
+                  !this.store.updateOwned(id, this.owner, (episode) => {
+                    if (episode.creation) episode.creation.research = research
+                  })
+                )
+                  throw new PodcastError(
+                    'generation_interrupted',
+                    'This generation is no longer active.',
+                    409,
+                  )
+              },
+              checkpoint: async (draft) => {
+                const parts = await this.plan(
+                  draft.sections
+                    .flat()
+                    .map((text) => ({ speakerId: 'narrator', text })),
+                  this.store.workspaceId,
+                  workSignal,
+                )
                 workSignal.throwIfAborted()
                 if (
                   !this.store.updateOwned(id, this.owner, (episode) => {
                     if (episode.creation) episode.creation.draft = draft
                     episode.title = draft.title
                     episode.description = draft.description
-                    this.appendScript(
-                      episode,
-                      draft.sections
-                        .flat()
-                        .map((text) => ({ speakerId: 'narrator', text })),
-                    )
+                    this.appendScript(episode, parts)
                   })
                 )
                   throw new PodcastError(
@@ -134,6 +150,11 @@ export class GenerationQueue {
                 scheduleAudio()
               },
             }),
+          )
+          const parts = await this.plan(
+            script.script,
+            this.store.workspaceId,
+            workSignal,
           )
           workSignal.throwIfAborted()
           if (
@@ -147,7 +168,7 @@ export class GenerationQueue {
                 voice,
               }))
               episode.sources = script.sources
-              this.appendScript(episode, script.script)
+              this.appendScript(episode, parts)
               if (episode.creation) episode.creation.scriptReady = true
             })
           )
@@ -200,11 +221,7 @@ export class GenerationQueue {
     }
   }
 
-  private appendScript(
-    episode: Episode,
-    script: CreateEpisode['script'],
-  ): void {
-    const next = splitScript(script)
+  private appendScript(episode: Episode, next: AudioPart[]): void {
     if (
       episode.parts.some(
         (part, index) =>

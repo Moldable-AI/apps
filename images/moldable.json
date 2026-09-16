@@ -1,6 +1,6 @@
 {
   "name": "Images",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "aliases": [
     "image generation",
     "pictures",
@@ -31,7 +31,7 @@
     "gpt-image-2"
   ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -45,6 +45,7 @@
           {
             "id": "images.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "nativeUI"
             ],
@@ -81,6 +82,7 @@
           {
             "id": "images.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -101,6 +103,7 @@
           {
             "id": "images.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -122,6 +125,7 @@
           {
             "id": "images.generate",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -162,6 +166,7 @@
           {
             "id": "images.retry",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -192,6 +197,7 @@
           {
             "id": "images.cancel",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -217,6 +223,7 @@
           {
             "id": "images.deleteThread",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -238,6 +245,7 @@
           {
             "id": "images.deleteIteration",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -268,6 +276,7 @@
           {
             "id": "images.edit",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -315,6 +324,7 @@
           {
             "id": "images.generateFromReference",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -362,6 +372,7 @@
           {
             "id": "images.importGenerated",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -412,6 +423,7 @@
           {
             "id": "images.setAspectRatio",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -447,6 +459,7 @@
           {
             "id": "images.removeBackground",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -479,6 +492,7 @@
           {
             "id": "images.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -492,6 +506,7 @@
           {
             "id": "images.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -533,6 +548,7 @@
           {
             "id": "images.ui.showImage",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -557,6 +573,7 @@
           {
             "id": "images.ui.showGallery",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -570,6 +587,7 @@
           {
             "id": "images.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -605,6 +623,7 @@
             "name": "Present chat card",
             "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -630,6 +649,7 @@
             "name": "Read chat card",
             "description": "Show selected images as a horizontal collection; tap for the full image and recent variants. Uses existing image asset routes.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

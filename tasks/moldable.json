@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Tasks",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Linear-style local project and task management",
@@ -20,7 +20,7 @@
   "category": "productivity",
   "tags": [],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -34,6 +34,7 @@
           {
             "id": "tasks.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -73,6 +74,7 @@
           {
             "id": "tasks.native.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "nativeUI"
             ],
@@ -148,6 +150,7 @@
           {
             "id": "tasks.projects.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -174,6 +177,7 @@
           {
             "id": "tasks.projects.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -200,6 +204,7 @@
           {
             "id": "tasks.projects.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -224,6 +229,7 @@
           {
             "id": "tasks.projects.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -279,6 +285,7 @@
           {
             "id": "tasks.projects.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -345,6 +352,7 @@
           {
             "id": "tasks.projects.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -376,6 +384,7 @@
           {
             "id": "tasks.tasks.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -435,6 +444,7 @@
           {
             "id": "tasks.tasks.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -482,6 +492,7 @@
           {
             "id": "tasks.tasks.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -511,6 +522,7 @@
           {
             "id": "tasks.tasks.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -632,6 +644,7 @@
           {
             "id": "tasks.tasks.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -759,6 +772,7 @@
           {
             "id": "tasks.tasks.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -796,6 +810,7 @@
           {
             "id": "tasks.labels.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -819,6 +834,7 @@
           {
             "id": "tasks.labels.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -852,6 +868,7 @@
           {
             "id": "tasks.labels.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -887,6 +904,7 @@
           {
             "id": "tasks.labels.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -923,6 +941,7 @@
           {
             "id": "tasks.comments.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -949,6 +968,7 @@
           {
             "id": "tasks.comments.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -985,6 +1005,7 @@
           {
             "id": "tasks.comments.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -1021,6 +1042,7 @@
           {
             "id": "tasks.comments.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -1060,6 +1082,7 @@
           {
             "id": "tasks.attachments.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -1093,6 +1116,7 @@
           {
             "id": "tasks.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -1106,6 +1130,7 @@
           {
             "id": "tasks.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -1140,6 +1165,7 @@
           {
             "id": "tasks.ui.showList",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -1181,6 +1207,7 @@
           {
             "id": "tasks.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -1216,6 +1243,7 @@
             "name": "Show a task title/status card with description, criteria, and comments on tap.",
             "description": "Show a task title/status card with description, criteria, and comments on tap.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1236,6 +1264,7 @@
             "name": "Read a task card without embedded attachment data.",
             "description": "Read a task card without embedded attachment data.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

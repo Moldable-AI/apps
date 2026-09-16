@@ -15,6 +15,7 @@
             "description": "Evaluate an arithmetic or scientific math expression and return the numeric result. Records the calculation to history.",
             "id": "calculator.compute.evaluate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -49,6 +50,7 @@
             "description": "Convert a value between units in a category (length, mass, temperature, volume, area, speed, data, time) or between currencies.",
             "id": "calculator.convert.units",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -106,6 +108,7 @@
             "description": "Read the most recent calculations and conversions for this workspace.",
             "id": "calculator.history.recent",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -125,6 +128,7 @@
             "description": "Search past calculations and conversions by expression or result.",
             "id": "calculator.history.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -150,6 +154,7 @@
             "description": "Delete one saved calculation or conversion from this workspace by id.",
             "id": "calculator.history.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -171,6 +176,7 @@
             "description": "Delete all saved calculations and conversions for this workspace.",
             "id": "calculator.history.clear",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -192,6 +198,7 @@
             "description": "List every navigable view in the Calculator UI. Returns { views: [{ id, name, description, params? }] } explaining what each view shows and which entityId/params it accepts. Call this before calculator.ui.navigate when unsure which view id to target.",
             "id": "calculator.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -205,6 +212,7 @@
             "description": "Navigate the open Calculator UI to a view; the running client applies the change visibly and nothing is modified. view is a view id from calculator.ui.describe: \"calc\" (the keypad), \"convert\" (unit/currency conversion), or \"history\" (the past-calculations panel). Optional entityId is a history entry id (from calculator.ui.read or calculator.history.recent); with view \"calc\" it loads that past calculation into the keypad. params carries view-specific options: { expression } for \"calc\", { category } for \"convert\", { query } for \"history\". Returns { ok: true, intentId }.",
             "id": "calculator.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -239,6 +247,7 @@
             "description": "Read the content behind the Calculator UI as structured JSON. Without parameters, returns every saved calculation and conversion newest first. With entityId, returns one history entry. With query, filters history by expression or result. view optionally labels or shapes the calc, convert, or history projection. Read-only.",
             "id": "calculator.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -271,6 +280,7 @@
             "description": "Open the History panel in the running Calculator UI so the user can see their past calculations and conversions. Takes no parameters. Purely visual navigation; nothing is modified. Returns { ok: true, intentId }.",
             "id": "calculator.ui.showHistory",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -292,6 +302,7 @@
             "name": "Present chat card",
             "description": "Show an expression and its calculated result. Reads never add duplicate history entries.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -319,6 +330,7 @@
             "name": "Read chat card",
             "description": "Show an expression and its calculated result. Reads never add duplicate history entries.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -355,7 +367,7 @@
   "license": "FSL-1.1-ALv2",
   "moldableDependencies": {
     "@moldable-ai/storage": "^0.1.8",
-    "@moldable-ai/ui": "^0.2.59"
+    "@moldable-ai/ui": "^0.2.60"
   },
   "name": "Calculator",
   "mobile": {
@@ -374,7 +386,7 @@
     "currency",
     "units"
   ],
-  "version": "0.1.12",
+  "version": "0.1.13",
   "visibility": "public",
   "window": {
     "titlebar": "app",

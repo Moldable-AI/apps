@@ -10,7 +10,7 @@
     "path": "dist-mobile"
   },
   "name": "Todo",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "aliases": [
     "tasks",
     "checklist"
@@ -31,7 +31,7 @@
     "productivity"
   ],
   "moldableDependencies": {
-    "@moldable-ai/ui": "^0.2.59",
+    "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
   },
   "appApi": {
@@ -45,6 +45,7 @@
           {
             "id": "todo.native.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -106,11 +107,12 @@
               ],
               "additionalProperties": false
             },
-            "changesState": true
+            "changesState": false
           },
           {
             "id": "todo.list",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -152,6 +154,7 @@
           {
             "id": "todo.search",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -185,6 +188,7 @@
           {
             "id": "todo.get",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -206,6 +210,7 @@
           {
             "id": "todo.create",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -245,6 +250,7 @@
           {
             "id": "todo.update",
             "risk": "important",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -312,6 +318,7 @@
           {
             "id": "todo.delete",
             "risk": "destructive",
+            "changesState": true,
             "surfaces": [
               "voice",
               "nativeUI"
@@ -340,6 +347,7 @@
           {
             "id": "todo.ui.describe",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -353,6 +361,7 @@
           {
             "id": "todo.ui.navigate",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -387,6 +396,7 @@
           {
             "id": "todo.ui.show",
             "risk": "low",
+            "changesState": true,
             "surfaces": [
               "voice"
             ],
@@ -400,6 +410,7 @@
           {
             "id": "todo.ui.read",
             "risk": "low",
+            "changesState": false,
             "surfaces": [
               "voice"
             ],
@@ -435,6 +446,7 @@
             "name": "Show one todo or a compact checklist of up to 12 selected todos.",
             "description": "Show one todo or a compact checklist of up to 12 selected todos.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -460,6 +472,7 @@
             "name": "Read the current selected checklist, including removed-item count.",
             "description": "Read the current selected checklist, including removed-item count.",
             "risk": "low",
+            "changesState": false,
             "inputSchema": {
               "type": "object",
               "properties": {

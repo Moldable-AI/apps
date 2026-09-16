@@ -1311,12 +1311,12 @@ function NoteEditor({
 
   return (
     <div
-      className="bg-background/95 fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="notes-editor-overlay bg-background/95 fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={handleAutoSave}
     >
       <div
         ref={editorRef}
-        className="bg-card animate-in zoom-in-95 flex w-full max-w-2xl flex-col overflow-hidden rounded-xl border shadow-2xl duration-200"
+        className="notes-editor-dialog bg-card animate-in zoom-in-95 flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-xl border shadow-2xl duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b p-3">
@@ -1357,7 +1357,7 @@ function NoteEditor({
           </div>
         </div>
 
-        <div className="flex h-[50vh] w-full flex-col">
+        <div className="notes-editor-body flex h-[50vh] min-h-0 w-full flex-col overflow-y-auto">
           <div className="min-h-0 flex-1 overflow-hidden p-4">
             <MarkdownEditor
               value={content}
@@ -1433,7 +1433,7 @@ function NoteEditor({
           </div>
         </div>
 
-        <div className="bg-muted/20 flex justify-end gap-2 border-t p-3">
+        <div className="bg-muted/20 flex shrink-0 justify-end gap-2 border-t p-3">
           {saveError && (
             <div
               className="text-muted-foreground mr-auto flex min-w-0 items-center gap-2 pr-3 text-sm"
