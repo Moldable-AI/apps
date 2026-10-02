@@ -1,7 +1,7 @@
 {
   "$schema": "https://moldable.sh/schemas/manifest.json",
   "version": "1",
-  "generatedAt": "2026-09-16T20:29:32.295Z",
+  "generatedAt": "2026-10-02T21:28:41.312Z",
   "registry": "moldable-ai/apps",
   "apps": [
     {
@@ -264,7 +264,7 @@
     {
       "id": "git-flow",
       "name": "Git",
-      "version": "0.1.21",
+      "version": "0.1.23",
       "description": "Simple Git client for branch management, staging, and diffing",
       "tagline": "A clean Git client with AI commits and review, built in",
       "author": "Moldable",
@@ -289,7 +289,7 @@
         "@moldable-ai/ui": "^0.2.60",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "c1df3cb76d8d067dd17a637dc7103d3ebe33d2e7"
+      "commit": "4efcf81bfad910edcfc3ba66596f4bfdd37c561a"
     },
     {
       "id": "guitar",
@@ -905,7 +905,7 @@
     {
       "id": "translate",
       "name": "Translate",
-      "version": "0.1.11",
+      "version": "0.1.12",
       "description": "Fast, private text translation across dozens of languages",
       "tagline": "Translate anything, privately",
       "author": "Moldable",
@@ -937,7 +937,7 @@
         "@moldable-ai/ui": "^0.2.60",
         "@moldable-ai/storage": "^0.1.8"
       },
-      "commit": "c1df3cb76d8d067dd17a637dc7103d3ebe33d2e7"
+      "commit": "4efcf81bfad910edcfc3ba66596f4bfdd37c561a"
     },
     {
       "id": "weather",
