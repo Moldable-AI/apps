@@ -5,10 +5,7 @@
   },
   "name": "Time Tracker",
   "version": "0.1.16",
-  "aliases": [
-    "timer",
-    "timesheet"
-  ],
+  "aliases": ["timer", "timesheet"],
   "visibility": "public",
   "description": "Track time for work projects with weekly views and export",
   "runtime": "vite_hono",
@@ -42,16 +39,11 @@
             "description": "Return bounded timer, entry, summary, or project list/detail data with explicit mobile empty states and editable drafts.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "properties": {
                 "view": {
                   "type": "string",
@@ -87,9 +79,7 @@
             "id": "time-tracker.projects.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List projects",
             "description": "List time tracking projects.",
             "inputSchema": {
@@ -113,10 +103,7 @@
             "id": "time-tracker.projects.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create project",
             "description": "Create a time tracking project.",
             "inputSchema": {
@@ -129,19 +116,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "name"
-              ]
+              "required": ["name"]
             }
           },
           {
             "id": "time-tracker.projects.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update project",
             "description": "Update a project name, color, or archived state.",
             "inputSchema": {
@@ -160,18 +142,14 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "time-tracker.entries.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List entries",
             "description": "List time entries filtered by date range, project, or text.",
             "inputSchema": {
@@ -203,10 +181,7 @@
             "id": "time-tracker.entries.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create entry",
             "description": "Create a manual time entry.",
             "inputSchema": {
@@ -231,20 +206,14 @@
                   "description": "Duration in seconds."
                 }
               },
-              "required": [
-                "projectId",
-                "startTime"
-              ]
+              "required": ["projectId", "startTime"]
             }
           },
           {
             "id": "time-tracker.entries.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update entry",
             "description": "Update a time entry.",
             "inputSchema": {
@@ -269,19 +238,14 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "time-tracker.entries.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete entry",
             "description": "Delete a time entry.",
             "inputSchema": {
@@ -291,18 +255,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "time-tracker.timer.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get timer",
             "description": "Get current timer state."
           },
@@ -310,10 +270,7 @@
             "id": "time-tracker.timer.startByProjectId",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Start timer",
             "description": "Start the active timer.",
             "inputSchema": {
@@ -326,18 +283,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "projectId"
-              ]
+              "required": ["projectId"]
             }
           },
           {
             "id": "time-tracker.timer.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Update timer",
             "description": "Update running timer project or description.",
             "inputSchema": {
@@ -356,10 +309,7 @@
             "id": "time-tracker.timer.stopAndSave",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Stop timer",
             "description": "Stop the active timer and create a time entry."
           },
@@ -367,9 +317,7 @@
             "id": "time-tracker.summary",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Time summary",
             "description": "Summarize tracked time by project over an optional date range.",
             "inputSchema": {
@@ -400,9 +348,7 @@
             "id": "time-tracker.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe views",
             "description": "List every navigable view of the Time Tracker UI with an explanation of what each view shows and what entityId and params mean for it. Call this before time-tracker.ui.navigate when unsure which views exist.",
             "inputSchema": {
@@ -414,9 +360,7 @@
             "id": "time-tracker.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate UI",
             "description": "Navigate the open Time Tracker window to a view: 'list' (weekly entry list), 'calendar' (week calendar with a selectable day), or 'projects' (manage-projects sheet). For 'list' and 'calendar', an optional YYYY-MM-DD date in params.date (or entityId for 'calendar') jumps to that day's week. The change is applied by the running client and is visible to the user.",
             "inputSchema": {
@@ -424,11 +368,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "list",
-                    "calendar",
-                    "projects"
-                  ],
+                  "enum": ["list", "calendar", "projects"],
                   "description": "The view to open."
                 },
                 "entityId": {
@@ -446,18 +386,14 @@
                   }
                 }
               },
-              "required": [
-                "view"
-              ]
+              "required": ["view"]
             }
           },
           {
             "id": "time-tracker.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read UI as speech",
             "description": "Return clean speakable text (no markdown, no HTML) describing the current timer state and today's tracked total, suitable for a voice model to narrate. Optional view 'projects' also lists active project names; an optional YYYY-MM-DD entityId reads that day's total instead of today's.",
             "inputSchema": {
@@ -465,11 +401,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "list",
-                    "calendar",
-                    "projects"
-                  ],
+                  "enum": ["list", "calendar", "projects"],
                   "description": "Optional view to read. 'projects' includes the active project list."
                 },
                 "entityId": {
@@ -483,9 +415,7 @@
             "id": "time-tracker.timer.start",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Start timer (signature)",
             "description": "Start tracking time. Resolve the project by projectId, or by projectName matched case-insensitively against existing projects; if no project with that name exists, a new project is created automatically. With neither given, the most recently used project is resumed. If a timer is already running it is stopped first and its time is saved as a completed entry (no time is lost) before the new timer starts.",
             "inputSchema": {
@@ -510,9 +440,7 @@
             "id": "time-tracker.timer.stop",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Stop timer (signature)",
             "description": "Stop the running timer and save the tracked time as a completed entry. Returns a summary of the completed entry including project name, duration, and a speakable sentence. Fails with timer_not_running if no timer is active.",
             "inputSchema": {
@@ -538,10 +466,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "timer",
-                    "summary"
-                  ]
+                  "enum": ["timer", "summary"]
                 },
                 "startDate": {
                   "type": "string",
@@ -557,9 +482,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           },
@@ -574,10 +497,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "timer",
-                    "summary"
-                  ]
+                  "enum": ["timer", "summary"]
                 },
                 "startDate": {
                   "type": "string",
@@ -593,9 +513,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           }
@@ -605,8 +523,6 @@
   },
   "env": [],
   "routeName": "time-tracker",
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "One-click time tracking with weekly views and export"
 }

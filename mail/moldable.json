@@ -5,10 +5,7 @@
   },
   "name": "Mail",
   "version": "0.2.22",
-  "aliases": [
-    "email",
-    "inbox"
-  ],
+  "aliases": ["email", "inbox"],
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Fast multi-account Gmail client for search, reading, replies, forwarding, and sending email",
@@ -16,12 +13,7 @@
   "license": "FSL-1.1-ALv2",
   "icon": "✉️",
   "category": "productivity",
-  "tags": [
-    "email",
-    "gmail",
-    "inbox",
-    "productivity"
-  ],
+  "tags": ["email", "gmail", "inbox", "productivity"],
   "window": {
     "titlebar": "app",
     "nativeMaterial": {
@@ -46,16 +38,11 @@
             "description": "Return a bounded mobile mailbox or search view. With multiple accounts and no accountId, this returns a unified view and reports any account-specific failures.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "properties": {
                 "accountId": {
                   "type": "string"
@@ -89,10 +76,7 @@
             "description": "Return the familiar mobile mailbox hierarchy with bounded cached counts. With multiple accounts and no accountId, counts cover the unified mailbox.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -108,10 +92,7 @@
             "name": "Prepare mobile draft form",
             "description": "Return an empty compose draft or a validated reply-draft projection. This does not create or send anything.",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -135,10 +116,7 @@
             "description": "Return Gmail drafts for the native Drafts mailbox. With multiple accounts and no accountId, drafts are unified and remain account-qualified.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -155,9 +133,7 @@
             "description": "Check whether Gmail is connected in this workspace.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -174,9 +150,7 @@
             "description": "Inspect whether durable Gmail history synchronization is established and current for one account.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -192,9 +166,7 @@
             "name": "Check for new email now",
             "description": "Run one durable Gmail history synchronization now and report its bounded status.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -212,9 +184,7 @@
             "description": "List Inbox messages with pagination metadata for iterative review. With multiple accounts and no accountId, returns an account-qualified unified inbox.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -251,10 +221,7 @@
                 },
                 "scope": {
                   "type": "string",
-                  "enum": [
-                    "account",
-                    "unified"
-                  ]
+                  "enum": ["account", "unified"]
                 },
                 "accountErrors": {
                   "type": "array",
@@ -271,9 +238,7 @@
             "description": "List Gmail messages by label/search with pageToken support. With multiple accounts and no accountId, returns an account-qualified unified list.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -313,10 +278,7 @@
                 },
                 "scope": {
                   "type": "string",
-                  "enum": [
-                    "account",
-                    "unified"
-                  ]
+                  "enum": ["account", "unified"]
                 },
                 "accountErrors": {
                   "type": "array",
@@ -333,9 +295,7 @@
             "description": "List recent unread email summaries. With multiple accounts and no accountId, result.messages is unified and account-qualified; inspect accountErrors before claiming completeness.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -363,10 +323,7 @@
                 },
                 "scope": {
                   "type": "string",
-                  "enum": [
-                    "account",
-                    "unified"
-                  ]
+                  "enum": ["account", "unified"]
                 },
                 "accountErrors": {
                   "type": "array",
@@ -383,9 +340,7 @@
             "description": "Search Gmail and return compact message summaries. With multiple accounts and no accountId, result.messages is unified and account-qualified; inspect accountErrors before claiming completeness.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -413,10 +368,7 @@
                 },
                 "scope": {
                   "type": "string",
-                  "enum": [
-                    "account",
-                    "unified"
-                  ]
+                  "enum": ["account", "unified"]
                 },
                 "accountErrors": {
                   "type": "array",
@@ -433,10 +385,7 @@
             "description": "Get one Gmail message by ID. Pass the accountId returned by unified list/search results so colliding Gmail IDs resolve to the correct account. Includes attachment IDs and text-reading availability. To read a relevant PDF, text, CSV, or Markdown attachment, call this same method with attachment: {id} from the message’s attachments. Returns bounded page text and PDF links in attachmentContent; continue with its next cursor until the relevant pages are read. No separate approval is needed beyond this message-read permission. Scanned pages with no text are explicitly marked needsOcr. Read relevant attachments before claiming a fact is unavailable or asking the user to check it. Attachment metadata includes a generic reference. Use getAttachment/readAttachment/viewImage with that reference for shared authorized tools, including visual inspection of images. attachment: {id, mode: \"materialize\"} returns only an asset-addressed reference in attachmentContent; binary data stays outside RPC JSON.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -449,9 +398,7 @@
                 "attachment": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": [
-                    "id"
-                  ],
+                  "required": ["id"],
                   "properties": {
                     "id": {
                       "type": "string",
@@ -480,17 +427,13 @@
                     },
                     "mode": {
                       "type": "string",
-                      "enum": [
-                        "materialize"
-                      ],
+                      "enum": ["materialize"],
                       "description": "Return a generic authorized attachment asset reference instead of extracting text."
                     }
                   }
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
@@ -499,10 +442,7 @@
             "description": "List connected Gmail accounts and identify the active account.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {},
@@ -515,10 +455,7 @@
             "description": "Set the active Gmail account used when an RPC does not provide accountId.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -526,9 +463,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "accountId"
-              ],
+              "required": ["accountId"],
               "additionalProperties": false
             }
           },
@@ -538,9 +473,7 @@
             "description": "Return a deterministic unread Inbox summary with sender, subject, date, and optional Gmail labels. With multiple accounts and no accountId, it is unified and reports accountErrors. No AI classification is performed.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -568,10 +501,7 @@
             "description": "Read one Gmail message body with optional headers. Includes attachment IDs and text-reading availability. To read a relevant PDF, text, CSV, or Markdown attachment, call this same method with attachment: {id} from the message’s attachments. Returns bounded page text and PDF links in attachmentContent; continue with its next cursor until the relevant pages are read. No separate approval is needed beyond this message-read permission. Scanned pages with no text are explicitly marked needsOcr. Read relevant attachments before claiming a fact is unavailable or asking the user to check it. Attachment metadata includes a generic reference. Use getAttachment/readAttachment/viewImage with that reference for shared authorized tools, including visual inspection of images. attachment: {id, mode: \"materialize\"} returns only an asset-addressed reference in attachmentContent; binary data stays outside RPC JSON.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -590,9 +520,7 @@
                 "attachment": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": [
-                    "id"
-                  ],
+                  "required": ["id"],
                   "properties": {
                     "id": {
                       "type": "string",
@@ -621,17 +549,13 @@
                     },
                     "mode": {
                       "type": "string",
-                      "enum": [
-                        "materialize"
-                      ],
+                      "enum": ["materialize"],
                       "description": "Return a generic authorized attachment asset reference instead of extracting text."
                     }
                   }
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -641,9 +565,7 @@
             "description": "Send an email from a selected Gmail account or one of its configured send-as identities.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -687,9 +609,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "to"
-              ],
+              "required": ["to"],
               "additionalProperties": false
             }
           },
@@ -699,9 +619,7 @@
             "description": "Reply to a Gmail message with Gmail-compatible thread and reference headers.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -745,10 +663,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId",
-                "body"
-              ],
+              "required": ["messageId", "body"],
               "additionalProperties": false
             }
           },
@@ -758,9 +673,7 @@
             "description": "Reply to all non-self recipients with Gmail-compatible threading and alias de-duplication.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -804,10 +717,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId",
-                "body"
-              ],
+              "required": ["messageId", "body"],
               "additionalProperties": false
             }
           },
@@ -817,9 +727,7 @@
             "description": "Forward a Gmail message with sender, date, subject, recipient, and original body attribution.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -860,10 +768,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "messageId",
-                "to"
-              ],
+              "required": ["messageId", "to"],
               "additionalProperties": false
             }
           }
@@ -880,9 +785,7 @@
             "description": "List the workspace native Mail filters. An optional accountId returns global filters plus filters bound to that connected account. This does not change Gmail.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -899,15 +802,10 @@
             "description": "Create an enabled or disabled native Mail filter. By default, it immediately archives matching messages already in the applicable Inbox, then applies to future inbound Gmail mail. Set applyExisting to false to skip the existing-Inbox pass. Match categories combine with AND; values within one category combine with OR. Omit accountId to apply across connected accounts. Matching messages remain in All Mail.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
-              "required": [
-                "name",
-                "match"
-              ],
+              "required": ["name", "match"],
               "additionalProperties": false,
               "properties": {
                 "name": {
@@ -972,9 +870,7 @@
             "description": "Run one specified native filter, or all enabled native filters when id is omitted, against the current Inbox across applicable connected accounts. Matching messages are archived from Inbox and remain in All Mail. New mail is still filtered automatically.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
@@ -992,14 +888,10 @@
             "description": "Rename, enable or disable, rebind, or replace the match conditions on an existing native Mail filter. Set accountId to null to make a filter apply across connected accounts. Use mail.filters.apply to run changed conditions against existing Inbox mail.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false,
               "properties": {
                 "id": {
@@ -1011,10 +903,7 @@
                   "maxLength": 160
                 },
                 "accountId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "enabled": {
                   "type": "boolean"
@@ -1066,14 +955,10 @@
             "description": "Remove one native Mail filter by the id returned from mail.filters.list or mail.filters.create. It does not change already archived Gmail messages.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false,
               "properties": {
                 "id": {
@@ -1095,9 +980,7 @@
             "description": "List every navigable Mail view with model-readable entity guidance.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1113,9 +996,7 @@
             "description": "Navigate the open Mail app to the inbox or a validated message. This only changes the visible view.",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1124,10 +1005,7 @@
                 },
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "inbox",
-                    "message"
-                  ]
+                  "enum": ["inbox", "message"]
                 },
                 "entityId": {
                   "type": "string",
@@ -1139,9 +1017,7 @@
                   "additionalProperties": false
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           },
@@ -1151,9 +1027,7 @@
             "description": "Open a validated Gmail message in the visible Mail reader.",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1164,9 +1038,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1176,10 +1048,7 @@
             "description": "Archive a Gmail message by removing it from the Inbox. This changes Gmail state, but the message remains in All Mail and can be restored to the Inbox.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1190,9 +1059,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1202,9 +1069,7 @@
             "description": "Mark the Gmail conversation containing messageId as spam. Gmail removes it from the Inbox and uses the report to improve filtering. Use only when the message is actually unwanted or abusive.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1216,9 +1081,7 @@
                   "description": "Gmail message id returned by a Mail message-list or search method."
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1228,9 +1091,7 @@
             "description": "Use a supported List-Unsubscribe header on messageId, then archive the Gmail conversation. Mail only submits standardized one-click HTTPS requests or sends the header-specified mailto request; it rejects messages without a supported unsubscribe header.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1242,9 +1103,7 @@
                   "description": "Gmail message id returned by a Mail message-list or search method."
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1254,10 +1113,7 @@
             "description": "Remove the Gmail UNREAD label from a message.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1268,9 +1124,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1280,10 +1134,7 @@
             "description": "Add the Gmail UNREAD label to a message.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1294,9 +1145,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1306,10 +1155,7 @@
             "description": "Add the Gmail STARRED label to a message.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1320,9 +1166,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1332,10 +1176,7 @@
             "description": "Remove the Gmail STARRED label from a message.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1346,9 +1187,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1358,10 +1197,7 @@
             "description": "Move a Gmail message to Trash. It can be restored later but is treated as destructive in NativeUI.",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1372,9 +1208,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "messageId"
-              ],
+              "required": ["messageId"],
               "additionalProperties": false
             }
           },
@@ -1384,10 +1218,7 @@
             "description": "Create or update a Gmail draft with optional recipients, subject, body, and thread association. This never sends email.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1425,10 +1256,7 @@
             "description": "Permanently delete one Gmail draft. This does not delete a sent message.",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1439,9 +1267,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "draftId"
-              ],
+              "required": ["draftId"],
               "additionalProperties": false
             }
           },
@@ -1451,9 +1277,7 @@
             "description": "Send an explicitly submitted email from the native Mail composer. If draftId is present, update and send that Gmail draft.",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1482,9 +1306,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "to"
-              ],
+              "required": ["to"],
               "additionalProperties": false
             }
           },
@@ -1494,9 +1316,7 @@
             "description": "Return an inbox summary or one message's clean speakable body using Mail's sanitized text representation; raw HTML is never returned.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -1505,10 +1325,7 @@
                 },
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "inbox",
-                    "message"
-                  ]
+                  "enum": ["inbox", "message"]
                 },
                 "entityId": {
                   "type": "string",
@@ -1541,10 +1358,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "draftId",
-                "accountId"
-              ],
+              "required": ["draftId", "accountId"],
               "additionalProperties": false
             }
           },
@@ -1564,10 +1378,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "draftId",
-                "accountId"
-              ],
+              "required": ["draftId", "accountId"],
               "additionalProperties": false
             }
           },
@@ -1674,10 +1485,7 @@
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "accountId",
-                "messageIds"
-              ],
+              "required": ["accountId", "messageIds"],
               "properties": {
                 "accountId": {
                   "type": "string"
@@ -1704,10 +1512,7 @@
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "accountId",
-                "messageIds"
-              ],
+              "required": ["accountId", "messageIds"],
               "properties": {
                 "accountId": {
                   "type": "string"
@@ -1736,8 +1541,6 @@
   "env": [],
   "routeName": "mail",
   "iconPath": "public/icon.png",
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "A fast, keyboard-driven Gmail client for all your accounts"
 }

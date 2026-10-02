@@ -56,17 +56,11 @@
             "description": "Read bounded, display-ready artifact library and detail views for NativeUI.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "route"
-              ],
+              "required": ["route"],
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "artifact",
-                    "versions"
-                  ]
+                  "enum": ["library", "artifact", "versions"]
                 },
                 "id": {
                   "type": "string"
@@ -75,10 +69,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.list",
@@ -90,9 +81,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.get",
@@ -100,9 +89,7 @@
             "description": "Read a full artifact (a deck's slides + theme, or a page's html/css/js).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -111,9 +98,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.create",
@@ -124,10 +109,7 @@
               "properties": {
                 "kind": {
                   "type": "string",
-                  "enum": [
-                    "page",
-                    "deck"
-                  ]
+                  "enum": ["page", "deck"]
                 },
                 "title": {
                   "type": "string"
@@ -155,10 +137,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.update",
@@ -166,9 +145,7 @@
             "description": "Update an artifact's title, subtitle, density, theme, or deck runtime.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -181,10 +158,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.replace",
@@ -192,9 +166,7 @@
             "description": "Replace an artifact's content in one call (a page's html/css/js, or a deck's slides/runtime).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -207,9 +179,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.text.replace",
@@ -217,11 +187,7 @@
             "description": "Surgically replace exact text across an artifact's editable text as a virtual document. oldString must be unique unless replaceAll is true. Optionally pass target to narrow the search.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "oldString",
-                "newString"
-              ],
+              "required": ["id", "oldString", "newString"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -231,12 +197,7 @@
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "enum": [
-                        "artifact",
-                        "page",
-                        "slide",
-                        "theme"
-                      ]
+                      "enum": ["artifact", "page", "slide", "theme"]
                     },
                     "field": {
                       "type": "string"
@@ -259,9 +220,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.delete",
@@ -269,9 +228,7 @@
             "description": "Permanently delete an artifact and its assets.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -280,10 +237,7 @@
             },
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.page.set",
@@ -291,9 +245,7 @@
             "description": "Update a page artifact's html, css, js, fontLinks, libs, or background. Each provided field replaces that part; omit to leave unchanged.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -320,9 +272,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.page.get",
@@ -330,9 +280,7 @@
             "description": "Read a page artifact's complete page document, including html, css, js, fontLinks, libs, and background.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -341,9 +289,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.page.text.replace",
@@ -351,23 +297,14 @@
             "description": "Surgically replace exact text across a page document. oldString must be unique unless replaceAll is true. Optionally pass field to narrow the search.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "oldString",
-                "newString"
-              ],
+              "required": ["id", "oldString", "newString"],
               "properties": {
                 "id": {
                   "type": "string"
                 },
                 "field": {
                   "type": "string",
-                  "enum": [
-                    "html",
-                    "css",
-                    "js",
-                    "background"
-                  ]
+                  "enum": ["html", "css", "js", "background"]
                 },
                 "oldString": {
                   "type": "string"
@@ -382,9 +319,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.add",
@@ -392,9 +327,7 @@
             "description": "Add a slide to a deck artifact.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -409,9 +342,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.update",
@@ -419,10 +350,7 @@
             "description": "Update a slide's bodyHtml, name, class, transition, or notes.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "slideId"
-              ],
+              "required": ["id", "slideId"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -437,9 +365,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.text.replace",
@@ -447,11 +373,7 @@
             "description": "Surgically replace exact text across deck slides. oldString must be unique unless replaceAll is true. Optionally pass slideId or field to narrow the search.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "oldString",
-                "newString"
-              ],
+              "required": ["id", "oldString", "newString"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -461,12 +383,7 @@
                 },
                 "field": {
                   "type": "string",
-                  "enum": [
-                    "bodyHtml",
-                    "notes",
-                    "name",
-                    "slideClass"
-                  ]
+                  "enum": ["bodyHtml", "notes", "name", "slideClass"]
                 },
                 "oldString": {
                   "type": "string"
@@ -481,9 +398,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.remove",
@@ -491,10 +406,7 @@
             "description": "Remove a slide from a deck artifact.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "slideId"
-              ],
+              "required": ["id", "slideId"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -506,9 +418,7 @@
             },
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.reorder",
@@ -516,10 +426,7 @@
             "description": "Reorder a deck's slides by an array of slide ids.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "order"
-              ],
+              "required": ["id", "order"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -531,9 +438,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.slides.move",
@@ -541,11 +446,7 @@
             "description": "Move a slide to a new index.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "slideId",
-                "toIndex"
-              ],
+              "required": ["id", "slideId", "toIndex"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -560,9 +461,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.templates.list",
@@ -574,9 +473,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.templates.get",
@@ -584,9 +481,7 @@
             "description": "Read a template's full detail (sample + coding guide).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "templateId"
-              ],
+              "required": ["templateId"],
               "properties": {
                 "templateId": {
                   "type": "string"
@@ -595,9 +490,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.applyTemplate",
@@ -605,10 +498,7 @@
             "description": "Switch an artifact to a library template.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "templateId"
-              ],
+              "required": ["id", "templateId"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -620,9 +510,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.images.list",
@@ -630,9 +518,7 @@
             "description": "List an artifact's generated image assets.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -641,9 +527,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.images.generate",
@@ -651,10 +535,7 @@
             "description": "Generate an image and save it as an artifact asset (reference as assets/<file>).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "prompt"
-              ],
+              "required": ["id", "prompt"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -675,9 +556,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.images.edit",
@@ -685,11 +564,7 @@
             "description": "Remix an existing artifact image (image-to-image) and save the result.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "source",
-                "prompt"
-              ],
+              "required": ["id", "source", "prompt"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -710,9 +585,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.versions.list",
@@ -720,9 +593,7 @@
             "description": "List an artifact's restore points.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -731,10 +602,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.revert",
@@ -742,10 +610,7 @@
             "description": "Restore an artifact to a previous version (undoable).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "versionId"
-              ],
+              "required": ["id", "versionId"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -757,10 +622,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.publish",
@@ -768,9 +630,7 @@
             "description": "Publish an artifact to a public, shareable Moldable Artifacts link.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -779,10 +639,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.unpublish",
@@ -790,9 +647,7 @@
             "description": "Remove an artifact's public link.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -801,10 +656,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "artifacts.previewUrl",
@@ -812,9 +664,7 @@
             "description": "Return the workspace-relative preview URL for an artifact.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -823,9 +673,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       },
@@ -844,9 +692,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.ui.navigate",
@@ -854,17 +700,11 @@
             "description": "Navigate the open Artifacts app. view is library, artifact, or presentation; artifact and presentation require an existing artifact entityId, and presentation accepts deck artifacts only. The client applies a last-wins workspace UI intent.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "artifact",
-                    "presentation"
-                  ]
+                  "enum": ["library", "artifact", "presentation"]
                 },
                 "entityId": {
                   "type": "string"
@@ -877,9 +717,7 @@
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.ui.openArtifact",
@@ -887,9 +725,7 @@
             "description": "Open an existing page or deck artifact in its editor/preview. artifactId comes from artifacts.list. This changes only the visible UI.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "artifactId"
-              ],
+              "required": ["artifactId"],
               "properties": {
                 "artifactId": {
                   "type": "string"
@@ -898,9 +734,7 @@
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.present.start",
@@ -908,9 +742,7 @@
             "description": "Open an existing deck artifact and enter its full-screen presentation overlay. Page artifacts are rejected. This changes only the visible UI.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "artifactId"
-              ],
+              "required": ["artifactId"],
               "properties": {
                 "artifactId": {
                   "type": "string"
@@ -919,9 +751,7 @@
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.present.next",
@@ -933,9 +763,7 @@
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.present.prev",
@@ -947,9 +775,7 @@
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "artifacts.ui.read",
@@ -960,11 +786,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "artifact",
-                    "presentation"
-                  ]
+                  "enum": ["library", "artifact", "presentation"]
                 },
                 "entityId": {
                   "type": "string"
@@ -973,9 +795,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       },
@@ -999,9 +819,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -1032,9 +850,7 @@
                   }
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           }

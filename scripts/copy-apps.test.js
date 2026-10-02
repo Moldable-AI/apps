@@ -380,3 +380,46 @@ test('--patch never downgrades a newer source version when copying changed conte
     '0.2.18',
   )
 })
+
+test('unchanged copies preserve target files and dependencies; deleted source files release an update', () => {
+  const fixture = makeFixture()
+  writeApp(fixture.source, 'notes')
+  runCopy(fixture, ['--all', '--patch'])
+  const targetApp = join(fixture.target, 'notes')
+  mkdirSync(join(targetApp, 'node_modules'))
+  writeFileSync(join(targetApp, 'node_modules', 'keep'), 'installed')
+  const before = readJson(join(targetApp, 'moldable.json')).version
+  runCopy(fixture, ['--all', '--patch'])
+  assert.equal(readJson(join(targetApp, 'moldable.json')).version, before)
+  assert.equal(
+    readFileSync(join(targetApp, 'node_modules', 'keep'), 'utf8'),
+    'installed',
+  )
+  rmSync(join(fixture.source, 'notes', 'src.txt'))
+  runCopy(fixture, ['--all', '--patch'])
+  assert.equal(existsSync(join(targetApp, 'src.txt')), false)
+  assert.notEqual(readJson(join(targetApp, 'moldable.json')).version, before)
+  assert.equal(
+    readFileSync(join(targetApp, 'node_modules', 'keep'), 'utf8'),
+    'installed',
+  )
+})
+
+test('comparison cache skips unchanged apps and invalidates on source or target edits', () => {
+  const fixture = makeFixture()
+  mkdirSync(join(fixture.target, '.git'))
+  writeApp(fixture.source, 'notes')
+  runCopy(fixture, ['--all', '--patch'])
+  const targetApp = join(fixture.target, 'notes')
+  const original = readJson(join(targetApp, 'moldable.json')).version
+  runCopy(fixture, ['--all', '--patch'])
+  assert.equal(readJson(join(targetApp, 'moldable.json')).version, original)
+  writeFileSync(join(fixture.source, 'notes', 'src.txt'), 'new source\n')
+  runCopy(fixture, ['--all', '--patch'])
+  const updated = readJson(join(targetApp, 'moldable.json')).version
+  assert.notEqual(updated, original)
+  writeFileSync(join(targetApp, 'src.txt'), 'target drift\n')
+  runCopy(fixture, ['--all', '--patch'])
+  assert.equal(readFileSync(join(targetApp, 'src.txt'), 'utf8'), 'new source\n')
+  assert.notEqual(readJson(join(targetApp, 'moldable.json')).version, updated)
+})

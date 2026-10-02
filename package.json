@@ -20,8 +20,8 @@
     "app:copy:all": "node scripts/copy-apps.js --all",
     "app:update": "node scripts/update-apps.js",
     "app:update:all": "node scripts/update-apps.js --all",
-    "apps:release": "pnpm app:copy:all --patch && pnpm release --stamp-all-local",
-    "release": "node scripts/release.js --skip-copy",
+    "apps:release": "pnpm release",
+    "release": "node scripts/release.js",
     "release:dry": "node scripts/release.js --dry-run"
   },
   "repository": {

@@ -5,10 +5,7 @@
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "aliases": [
-    "database",
-    "postgres"
-  ],
+  "aliases": ["database", "postgres"],
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Connect to PostgreSQL databases and browse schemas, tables, and read-only query results",
@@ -40,10 +37,7 @@
             "id": "db-browser.connections.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "List connections",
             "description": "List saved database connections and Database preferences without returning credentials."
           },
@@ -51,9 +45,7 @@
             "id": "db-browser.context.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get database context",
             "description": "Get saved connections, the active connection, schema metadata, and saved SQL tabs for query assistance.",
             "inputSchema": {
@@ -78,10 +70,7 @@
             "id": "db-browser.schema.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "List schema",
             "description": "List schemas, tables, and views for a saved connection.",
             "inputSchema": {
@@ -97,9 +86,7 @@
             "id": "db-browser.schema.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Search schema",
             "description": "Search schema, table, and view names for a saved connection.",
             "inputSchema": {
@@ -117,19 +104,14 @@
                   "maximum": 100
                 }
               },
-              "required": [
-                "query"
-              ]
+              "required": ["query"]
             }
           },
           {
             "id": "db-browser.schema.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Describe table",
             "description": "Describe columns for a table or view.",
             "inputSchema": {
@@ -145,20 +127,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "schema",
-                "table"
-              ]
+              "required": ["schema", "table"]
             }
           },
           {
             "id": "db-browser.native.tablePreview",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Preview table rows on mobile",
             "description": "Return at most 25 rows and 12 columns for an explicitly selected table using the existing read-only connection policy.",
             "inputSchema": {
@@ -174,10 +150,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "schema",
-                "table"
-              ],
+              "required": ["schema", "table"],
               "additionalProperties": false
             }
           },
@@ -185,10 +158,7 @@
             "id": "db-browser.native.queries",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read saved queries on mobile",
             "description": "Return bounded titles and SQL previews for saved SQL tabs without executing them.",
             "inputSchema": {
@@ -205,9 +175,7 @@
             "id": "db-browser.native.queryDetail",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Read a saved query on mobile",
             "description": "Return one bounded saved SQL tab and its metadata without executing it.",
             "inputSchema": {
@@ -220,9 +188,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "queryId"
-              ],
+              "required": ["queryId"],
               "additionalProperties": false
             }
           },
@@ -230,10 +196,7 @@
             "id": "db-browser.native.dashboards",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read dashboard summaries on mobile",
             "description": "Return bounded dashboard names and chart counts without running or editing charts.",
             "inputSchema": {
@@ -250,9 +213,7 @@
             "id": "db-browser.native.dashboardDetail",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Read a dashboard on mobile",
             "description": "Render bounded results for supported saved read-only chart families and identify unsupported chart types honestly.",
             "inputSchema": {
@@ -265,9 +226,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "dashboardId"
-              ],
+              "required": ["dashboardId"],
               "additionalProperties": false
             }
           },
@@ -275,9 +234,7 @@
             "id": "db-browser.query.explain",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Explain query",
             "description": "Run EXPLAIN for one read-only SQL statement through Database and aivault.",
             "inputSchema": {
@@ -290,18 +247,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "sql"
-              ]
+              "required": ["sql"]
             }
           },
           {
             "id": "db-browser.query.runReadonly",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Run read-only query",
             "description": "Run one bounded read-only SQL statement through Database and aivault only when the user explicitly asks to execute it. Do not use this for writes or admin commands.",
             "inputSchema": {
@@ -314,18 +267,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "sql"
-              ]
+              "required": ["sql"]
             }
           },
           {
             "id": "db-browser.sqlTabs.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List SQL tabs",
             "description": "List saved SQL editor tabs for a connection.",
             "inputSchema": {
@@ -341,9 +290,7 @@
             "id": "db-browser.sqlTabs.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Create SQL tab",
             "description": "Create a saved SQL editor tab, optionally selecting it in Database.",
             "inputSchema": {
@@ -368,9 +315,7 @@
             "id": "db-browser.sqlTabs.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Update SQL tab",
             "description": "Update the title or SQL for a saved SQL editor tab.",
             "inputSchema": {
@@ -392,18 +337,14 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "tabId"
-              ]
+              "required": ["tabId"]
             }
           },
           {
             "id": "db-browser.sqlTabs.edit",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Edit SQL tab",
             "description": "Perform surgical exact string replacement in a saved SQL editor tab. Mirrors chat file editing: oldString must be unique unless replaceAll is true. Defaults to the active SQL tab when tabId is omitted.",
             "inputSchema": {
@@ -428,19 +369,14 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "oldString",
-                "newString"
-              ]
+              "required": ["oldString", "newString"]
             }
           },
           {
             "id": "db-browser.sqlTabs.select",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Select SQL tab",
             "description": "Mark a saved SQL editor tab as selected for a connection.",
             "inputSchema": {
@@ -453,18 +389,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "tabId"
-              ]
+              "required": ["tabId"]
             }
           },
           {
             "id": "db-browser.dashboards.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List dashboards",
             "description": "List dashboards and their charts for a connection. Use this to find dashboard and chart ids or names before editing.",
             "inputSchema": {
@@ -480,9 +412,7 @@
             "id": "db-browser.dashboards.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Create dashboard",
             "description": "Create a dashboard for analytics charts, optionally selecting it.",
             "inputSchema": {
@@ -510,9 +440,7 @@
             "id": "db-browser.dashboards.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Update dashboard",
             "description": "Update a dashboard by dashboardId or dashboardName. Use dashboardName for natural language edits when the name is unique.",
             "inputSchema": {
@@ -546,9 +474,7 @@
             "id": "db-browser.dashboards.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Delete dashboard",
             "description": "Delete a dashboard by dashboardId or unique dashboardName.",
             "inputSchema": {
@@ -570,9 +496,7 @@
             "id": "db-browser.dashboards.select",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Select dashboard",
             "description": "Select a dashboard by dashboardId or unique dashboardName.",
             "inputSchema": {
@@ -594,9 +518,7 @@
             "id": "db-browser.dashboardCharts.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List dashboard charts",
             "description": "List charts for a dashboard by dashboardId or unique dashboardName.",
             "inputSchema": {
@@ -618,9 +540,7 @@
             "id": "db-browser.dashboardCharts.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Create dashboard chart",
             "description": "Create a chart in a dashboard by dashboardId or unique dashboardName. Chart SQL must be read-only.",
             "inputSchema": {
@@ -663,12 +583,7 @@
                 },
                 "size": {
                   "type": "string",
-                  "enum": [
-                    "sm",
-                    "md",
-                    "lg",
-                    "xl"
-                  ]
+                  "enum": ["sm", "md", "lg", "xl"]
                 },
                 "xAxis": {
                   "type": "string"
@@ -699,12 +614,7 @@
                 },
                 "comparisonMode": {
                   "type": "string",
-                  "enum": [
-                    "auto",
-                    "percent",
-                    "previous-value",
-                    "number"
-                  ]
+                  "enum": ["auto", "percent", "previous-value", "number"]
                 },
                 "tableColumns": {
                   "type": "array",
@@ -733,18 +643,14 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "sql"
-              ]
+              "required": ["sql"]
             }
           },
           {
             "id": "db-browser.dashboardCharts.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Update dashboard chart",
             "description": "Update a chart by dashboardId/dashboardName and chartId/chartName. Preserve existing chart fields unless the user asks to change them.",
             "inputSchema": {
@@ -793,12 +699,7 @@
                 },
                 "size": {
                   "type": "string",
-                  "enum": [
-                    "sm",
-                    "md",
-                    "lg",
-                    "xl"
-                  ]
+                  "enum": ["sm", "md", "lg", "xl"]
                 },
                 "xAxis": {
                   "type": "string"
@@ -829,12 +730,7 @@
                 },
                 "comparisonMode": {
                   "type": "string",
-                  "enum": [
-                    "auto",
-                    "percent",
-                    "previous-value",
-                    "number"
-                  ]
+                  "enum": ["auto", "percent", "previous-value", "number"]
                 },
                 "tableColumns": {
                   "type": "array",
@@ -869,9 +765,7 @@
             "id": "db-browser.dashboardCharts.edit",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Edit dashboard chart SQL",
             "description": "Perform surgical exact string replacement in a dashboard chart SQL query by dashboardId/dashboardName and chartId/chartName. oldString must be unique unless replaceAll is true.",
             "inputSchema": {
@@ -902,19 +796,14 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "oldString",
-                "newString"
-              ]
+              "required": ["oldString", "newString"]
             }
           },
           {
             "id": "db-browser.dashboardCharts.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Delete dashboard chart",
             "description": "Delete a dashboard chart by dashboardId/dashboardName and chartId/chartName.",
             "inputSchema": {
@@ -949,9 +838,7 @@
             "id": "db-browser.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Database UI",
             "description": "List every navigable Database view with model-readable table, SQL tab, and dashboard entity guidance.",
             "inputSchema": {
@@ -963,25 +850,16 @@
             "id": "db-browser.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Database UI",
             "description": "Navigate the visible Database app to connections, table, query, or dashboard. Table entityId is schema.table and is validated against the active connection; SQL tab and dashboard ids are also validated.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "connections",
-                    "table",
-                    "query",
-                    "dashboard"
-                  ]
+                  "enum": ["connections", "table", "query", "dashboard"]
                 },
                 "entityId": {
                   "type": "string"
@@ -997,16 +875,12 @@
             "id": "db-browser.ui.openTable",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Open database table",
             "description": "Open an existing table or view in the bounded row-preview UI. table should be schema.table; an unqualified name is accepted only when unique in the active connection. This changes only the visible UI.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "table"
-              ],
+              "required": ["table"],
               "properties": {
                 "table": {
                   "type": "string"
@@ -1018,16 +892,12 @@
             "id": "db-browser.query.run",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Run read-only query",
             "description": "Run one bounded read-only SQL statement using Database's existing db-browser.query.runReadonly execution path. Use only when the user explicitly asks to execute a query; writes and admin statements are rejected by the existing read-only policy.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "sql"
-              ],
+              "required": ["sql"],
               "properties": {
                 "connectionId": {
                   "type": "string"
@@ -1042,9 +912,7 @@
             "id": "db-browser.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read Database view",
             "description": "Read a faithful structured representation of the target view. Table reads return columns and at most 200 rows; query reads return saved SQL tabs plus the most recent drive-query rows; connection and dashboard views return their owned structured data.",
             "inputSchema": {
@@ -1052,12 +920,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "connections",
-                    "table",
-                    "query",
-                    "dashboard"
-                  ]
+                  "enum": ["connections", "table", "query", "dashboard"]
                 },
                 "entityId": {
                   "type": "string"
@@ -1097,11 +960,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "connectionId",
-                "schema",
-                "table"
-              ],
+              "required": ["connectionId", "schema", "table"],
               "additionalProperties": false
             }
           },
@@ -1133,11 +992,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "connectionId",
-                "schema",
-                "table"
-              ],
+              "required": ["connectionId", "schema", "table"],
               "additionalProperties": false
             }
           }
@@ -1146,8 +1001,6 @@
     ]
   },
   "env": [],
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "Browse, query, and chart your Postgres databases locally"
 }

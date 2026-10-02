@@ -22,6 +22,7 @@ import {
   statSync,
   writeFileSync,
 } from 'fs'
+import { createHash } from 'node:crypto'
 import { homedir } from 'os'
 import { tmpdir } from 'os'
 import { basename, extname, join, relative } from 'path'
@@ -188,14 +189,14 @@ function formatCopiedApp(appPath) {
 
   try {
     execSync(
-      `pnpm prettier --write ${shellQuote(appPath)} --ignore-path .prettierignore --cache --cache-location .prettiercache`,
+      `pnpm prettier --write ${shellQuote(appPath)}${existsSync(join(TARGET_DIR, 'prettier.config.cjs')) ? ` --config ${shellQuote(join(TARGET_DIR, 'prettier.config.cjs'))}` : ''} --ignore-path .prettierignore --cache --cache-location .prettiercache`,
       {
         cwd: TARGET_DIR,
         stdio: 'inherit',
       },
     )
   } catch {
-    console.error('   ⚠️  Format failed (non-fatal)')
+    throw new Error('App formatting failed; target was not replaced.')
   }
 }
 
@@ -385,6 +386,18 @@ function hasMeaningfulChanges(
   return false
 }
 
+function contentFingerprint(root, patterns, appId, context) {
+  const hash = createHash('sha256')
+  for (const file of listComparableFiles(root, patterns, appId, context)) {
+    hash
+      .update(file)
+      .update('\0')
+      .update(readComparableFile(root, file))
+      .update('\0')
+  }
+  return hash.digest('hex')
+}
+
 function copyApp(appId, { versionBump } = {}) {
   const sourceApp = join(SOURCE_DIR, appId)
   const targetApp = join(TARGET_DIR, appId)
@@ -404,6 +417,62 @@ function copyApp(appId, { versionBump } = {}) {
         : new Set(),
   }
 
+  const gitDir = join(TARGET_DIR, '.git')
+  const cachePath =
+    existsSync(gitDir) && statSync(gitDir).isDirectory()
+      ? join(gitDir, `moldable-copy-${appId}.json`)
+      : null
+  const sourceHash = contentFingerprint(
+    sourceApp,
+    excludePatterns,
+    appId,
+    copyContext,
+  )
+  const toolingHash = createHash('sha256').update(
+    readFileSync(new URL(import.meta.url)),
+  )
+  for (const file of [
+    'prettier.config.cjs',
+    '.prettierignore',
+    'pnpm-lock.yaml',
+  ]) {
+    if (existsSync(join(TARGET_DIR, file)))
+      toolingHash.update(readFileSync(join(TARGET_DIR, file)))
+  }
+  const tooling = toolingHash.digest('hex')
+  if (cachePath) {
+    try {
+      const cached = JSON.parse(readFileSync(cachePath, 'utf8'))
+      if (
+        cached.sourceHash === sourceHash &&
+        cached.tooling === tooling &&
+        cached.targetHash ===
+          contentFingerprint(targetApp, excludePatterns, appId, copyContext)
+      ) {
+        console.log(`   ${appId}: unchanged; skipped`)
+        return true
+      }
+    } catch {
+      /* A missing or invalid cache requires a full comparison. */
+    }
+  }
+  const saveComparison = () => {
+    if (cachePath)
+      writeFileSync(
+        cachePath,
+        JSON.stringify({
+          sourceHash,
+          tooling,
+          targetHash: contentFingerprint(
+            targetApp,
+            excludePatterns,
+            appId,
+            copyContext,
+          ),
+        }),
+      )
+  }
+
   console.log(`📦 Copying ${appId}...`)
   console.log(`   From: ${sourceApp}`)
   console.log(`   To:   ${targetApp}`)
@@ -416,66 +485,71 @@ function copyApp(appId, { versionBump } = {}) {
   const hadPreviousTarget = existsSync(targetApp)
   const previousTargetVersion = preserveTargetManifestVersion(targetApp)
   const targetPackageVersion = preserveTargetPackageVersion(targetApp)
+  // Normalize in a temporary candidate; never delete the installed target just
+  // to discover it is unchanged. Retain target dependencies for scoped checks.
   const snapshotRoot = mkdtempSync(join(tmpdir(), 'moldable-app-copy-'))
-  const previousTargetSnapshot = hadPreviousTarget
-    ? join(snapshotRoot, appId)
-    : null
-
-  if (previousTargetSnapshot) {
-    cpSync(targetApp, previousTargetSnapshot, { recursive: true })
-  }
-
-  // Remove existing target if it exists
-  if (hadPreviousTarget) {
-    console.log(`   Removing existing ${appId}...`)
-    rmSync(targetApp, { recursive: true, force: true })
-  }
-
+  const candidate = join(snapshotRoot, appId)
   try {
-    // Copy with filter based on .gitignore patterns
-    cpSync(sourceApp, targetApp, {
+    cpSync(sourceApp, candidate, {
       recursive: true,
-      filter: (src) => {
-        return (
-          !shouldExclude(src, sourceApp, excludePatterns) &&
-          !shouldExcludeAppSpecific(src, sourceApp, appId, copyContext)
-        )
-      },
+      filter: (src) =>
+        !shouldExclude(src, sourceApp, excludePatterns) &&
+        !shouldExcludeAppSpecific(src, sourceApp, appId, copyContext),
     })
-
-    rewriteReleaseDependencies(targetApp)
-    removeLocalInstallMetadata(targetApp)
-    restoreTargetManifestVersion(targetApp, previousTargetVersion)
-    restoreTargetPackageVersion(targetApp, targetPackageVersion)
-    formatCopiedApp(targetApp)
-
-    const hasChanges = hasMeaningfulChanges(
-      previousTargetSnapshot,
-      targetApp,
-      excludePatterns,
-      appId,
-      copyContext,
-    )
-    const targetVersion =
-      versionBump && hasChanges
-        ? resolveBumpedManifestVersion(
-            sourceApp,
-            previousTargetVersion,
-            versionBump,
-          )
-        : previousTargetVersion
-
-    restoreTargetManifestVersion(targetApp, targetVersion)
-
-    if (versionBump && targetVersion) {
-      if (hasChanges) {
-        console.log(
-          `   Version: ${previousTargetVersion || readAppManifest(sourceApp)?.version || '0.1.0'} -> ${targetVersion}`,
+    rewriteReleaseDependencies(candidate)
+    removeLocalInstallMetadata(candidate)
+    restoreTargetManifestVersion(candidate, previousTargetVersion)
+    restoreTargetPackageVersion(candidate, targetPackageVersion)
+    // A raw content match avoids even formatting for already normalized apps.
+    if (
+      hadPreviousTarget &&
+      !hasMeaningfulChanges(
+        targetApp,
+        candidate,
+        excludePatterns,
+        appId,
+        copyContext,
+      )
+    ) {
+      saveComparison()
+      console.log('   Unchanged; skipped')
+      return true
+    }
+    formatCopiedApp(candidate)
+    if (
+      hadPreviousTarget &&
+      !hasMeaningfulChanges(
+        targetApp,
+        candidate,
+        excludePatterns,
+        appId,
+        copyContext,
+      )
+    ) {
+      saveComparison()
+      console.log('   Unchanged after normalization; skipped')
+      return true
+    }
+    const targetVersion = versionBump
+      ? resolveBumpedManifestVersion(
+          sourceApp,
+          previousTargetVersion,
+          versionBump,
         )
-      } else {
-        console.log(`   Version: unchanged (${targetVersion}; no app changes)`)
+      : previousTargetVersion
+    restoreTargetManifestVersion(candidate, targetVersion)
+    if (hadPreviousTarget) {
+      for (const entry of readdirSync(targetApp)) {
+        if (entry !== 'node_modules')
+          rmSync(join(targetApp, entry), { recursive: true, force: true })
       }
     }
+    cpSync(candidate, targetApp, { recursive: true })
+    saveComparison()
+    if (versionBump && targetVersion)
+      console.log(
+        `   Version: ${previousTargetVersion || 'new'} -> ${targetVersion}`,
+      )
   } finally {
     rmSync(snapshotRoot, { recursive: true, force: true })
   }
@@ -574,6 +648,7 @@ function main() {
     }
   }
 
+  if (failed > 0) process.exitCode = 1
   console.log('')
   console.log(
     `✨ Copied ${success} app(s)${failed > 0 ? `, ${failed} failed` : ''}`,

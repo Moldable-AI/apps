@@ -1,10 +1,5 @@
 {
-  "aliases": [
-    "alarms",
-    "timer",
-    "stopwatch",
-    "world clock"
-  ],
+  "aliases": ["alarms", "timer", "stopwatch", "world clock"],
   "appApi": {
     "capabilities": [
       {
@@ -17,18 +12,11 @@
             "id": "clock.timers.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "state": {
-                  "enum": [
-                    "running",
-                    "paused",
-                    "idle",
-                    "finished"
-                  ],
+                  "enum": ["running", "paused", "idle", "finished"],
                   "type": "string"
                 }
               },
@@ -41,9 +29,7 @@
             "id": "clock.timers.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "durationMs": {
@@ -57,9 +43,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "durationMs"
-              ],
+              "required": ["durationMs"],
               "type": "object"
             },
             "name": "Create timer"
@@ -69,10 +53,7 @@
             "id": "clock.timers.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
@@ -82,10 +63,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id",
-                "label"
-              ],
+              "required": ["id", "label"],
               "type": "object"
             },
             "name": "Rename timer"
@@ -95,19 +73,14 @@
             "id": "clock.timers.resume",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Start timer"
@@ -117,19 +90,14 @@
             "id": "clock.timers.pause",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Pause timer"
@@ -139,19 +107,14 @@
             "id": "clock.timers.reset",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Reset timer"
@@ -161,19 +124,14 @@
             "id": "clock.timers.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete timer"
@@ -190,9 +148,7 @@
             "id": "clock.alarms.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "enabledOnly": {
@@ -208,9 +164,7 @@
             "id": "clock.alarms.next",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -222,10 +176,7 @@
             "id": "clock.alarms.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "enabled": {
@@ -247,9 +198,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "time"
-              ],
+              "required": ["time"],
               "type": "object"
             },
             "name": "Create alarm"
@@ -259,10 +208,7 @@
             "id": "clock.alarms.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "enabled": {
@@ -286,9 +232,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Update alarm"
@@ -298,19 +242,14 @@
             "id": "clock.alarms.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete alarm"
@@ -327,9 +266,7 @@
             "id": "clock.worldclocks.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -341,10 +278,7 @@
             "id": "clock.worldclocks.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "query": {
@@ -365,10 +299,7 @@
             "id": "clock.worldclocks.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "timeZone": {
@@ -378,9 +309,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "timeZone"
-              ],
+              "required": ["timeZone"],
               "type": "object"
             },
             "name": "Add world clock"
@@ -390,19 +319,14 @@
             "id": "clock.worldclocks.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete world clock"
@@ -419,10 +343,7 @@
             "id": "clock.stopwatch.start",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -434,10 +355,7 @@
             "id": "clock.stopwatch.stop",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -449,10 +367,7 @@
             "id": "clock.stopwatch.lap",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -464,10 +379,7 @@
             "id": "clock.stopwatch.reset",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -486,9 +398,7 @@
             "id": "clock.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -500,9 +410,7 @@
             "id": "clock.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "entityId": {
@@ -515,18 +423,11 @@
                 },
                 "view": {
                   "description": "View id from clock.ui.describe.",
-                  "enum": [
-                    "worldclock",
-                    "alarms",
-                    "timers",
-                    "stopwatch"
-                  ],
+                  "enum": ["worldclock", "alarms", "timers", "stopwatch"],
                   "type": "string"
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "type": "object"
             },
             "name": "Navigate Clock"
@@ -536,10 +437,7 @@
             "id": "clock.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "entityId": {
@@ -548,12 +446,7 @@
                 },
                 "view": {
                   "description": "Optional view to read; omit for a snapshot of the whole app.",
-                  "enum": [
-                    "worldclock",
-                    "alarms",
-                    "timers",
-                    "stopwatch"
-                  ],
+                  "enum": ["worldclock", "alarms", "timers", "stopwatch"],
                   "type": "string"
                 }
               },
@@ -566,10 +459,7 @@
             "id": "clock.timers.start",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "label": {
@@ -582,9 +472,7 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "minutes"
-              ],
+              "required": ["minutes"],
               "type": "object"
             },
             "name": "Start a timer"
@@ -594,9 +482,7 @@
             "id": "clock.timers.cancel",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "timerId": {
@@ -604,9 +490,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "timerId"
-              ],
+              "required": ["timerId"],
               "type": "object"
             },
             "name": "Cancel a timer"
@@ -633,9 +517,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -654,9 +536,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           }
@@ -685,14 +565,7 @@
   "routeName": "clock",
   "runtime": "vite_hono",
   "tagline": "Alarms, timers, stopwatch, and world clocks — local-first",
-  "tags": [
-    "clock",
-    "alarm",
-    "timer",
-    "stopwatch",
-    "world clock",
-    "time"
-  ],
+  "tags": ["clock", "alarm", "timer", "stopwatch", "world clock", "time"],
   "version": "0.1.13",
   "visibility": "public",
   "window": {

@@ -61,10 +61,9 @@
 
   .weather-forecast-row {
     display: grid;
-    grid-template-columns: minmax(3.8rem, 1fr) 2rem 2.8rem 2.6rem minmax(
-        6rem,
-        1.5fr
-      ) 2.6rem;
+    grid-template-columns:
+      minmax(3.8rem, 1fr) 2rem 2.8rem 2.6rem minmax(6rem, 1.5fr)
+      2.6rem;
     align-items: center;
     column-gap: 0.5rem;
     min-height: 3.5rem;
@@ -121,10 +120,9 @@
 
 @media (max-width: 440px) {
   .weather-forecast-row {
-    grid-template-columns: minmax(3.25rem, 1fr) 1.75rem 2.35rem 2.2rem minmax(
-        4.25rem,
-        1.3fr
-      ) 2.25rem;
+    grid-template-columns:
+      minmax(3.25rem, 1fr) 1.75rem 2.35rem 2.2rem minmax(4.25rem, 1.3fr)
+      2.25rem;
     column-gap: 0.35rem;
   }
 }

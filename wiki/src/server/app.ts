@@ -2481,16 +2481,14 @@ async function projectNativeWiki(
   )
   return {
     outbound,
-    inbound: graph.inbound
-      .slice(0, limit)
-      .map((entry) => ({
-        path: entry.path,
-        title: entry.title,
-        subtitle: nativePlainText(entry.snippets[0] ?? 'Links here').slice(
-          0,
-          120,
-        ),
-      })),
+    inbound: graph.inbound.slice(0, limit).map((entry) => ({
+      path: entry.path,
+      title: entry.title,
+      subtitle: nativePlainText(entry.snippets[0] ?? 'Links here').slice(
+        0,
+        120,
+      ),
+    })),
     outboundSections:
       outbound.length > 0 ? [{ title: 'Links from this note' }] : [],
     inboundSections: graph.inbound.length > 0 ? [{ title: 'Backlinks' }] : [],

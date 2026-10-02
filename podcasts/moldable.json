@@ -6,17 +6,8 @@
   "icon": "🎙️",
   "iconPath": "public/icon.png",
   "category": "entertainment",
-  "tags": [
-    "podcasts",
-    "audio",
-    "learning",
-    "narration"
-  ],
-  "aliases": [
-    "podcast",
-    "episodes",
-    "audio briefings"
-  ],
+  "tags": ["podcasts", "audio", "learning", "narration"],
+  "aliases": ["podcast", "episodes", "audio briefings"],
   "runtime": "vite_hono",
   "routeName": "podcasts",
   "visibility": "public",
@@ -43,10 +34,7 @@
       "description": "Creates podcast narration with OpenAI TTS and episode artwork with GPT Image 2 when Moldable image authentication is unavailable. API usage is billed separately from ChatGPT or Codex subscriptions. Your key stays in aivault.",
       "url": "https://platform.openai.com/api-keys",
       "required": true,
-      "capabilities": [
-        "openai/speech",
-        "openai/image-generation"
-      ]
+      "capabilities": ["openai/speech", "openai/image-generation"]
     }
   ],
   "appApi": {
@@ -63,9 +51,7 @@
             "description": "Read active episodes and generation failures for this workspace, independent of library search or archive filters.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -79,9 +65,7 @@
             "description": "Read the narration voice and default episode length saved for this workspace. Length defaults to 5 minutes.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -95,9 +79,7 @@
             "description": "Update narration voice or default length (2, 5, 10 or 20 minutes) for this workspace. Omitted preferences are preserved. Existing episodes keep their original choices.",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -118,12 +100,7 @@
                 },
                 "minutes": {
                   "type": "number",
-                  "enum": [
-                    2,
-                    5,
-                    10,
-                    20
-                  ]
+                  "enum": [2, 5, 10, 20]
                 }
               },
               "additionalProperties": false
@@ -150,12 +127,7 @@
                 },
                 "minutes": {
                   "type": "number",
-                  "enum": [
-                    2,
-                    5,
-                    10,
-                    20
-                  ]
+                  "enum": [2, 5, 10, 20]
                 },
                 "voice": {
                   "type": "string",
@@ -175,11 +147,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "requestId",
-                "topic",
-                "minutes"
-              ],
+              "required": ["requestId", "topic", "minutes"],
               "additionalProperties": false
             }
           },
@@ -189,9 +157,7 @@
             "description": "List and search saved episodes. Results are paged, newest first. Does not generate audio.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -227,9 +193,7 @@
             "description": "Read current status, measured duration, script, sources and audio asset references. Poll until ready when waiting for generation. Never sends binary audio in chat.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -239,9 +203,7 @@
                   "pattern": "^[A-Za-z0-9_-]{1,128}$"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -273,13 +235,7 @@
                 "accent": {
                   "default": "blue",
                   "type": "string",
-                  "enum": [
-                    "blue",
-                    "amber",
-                    "violet",
-                    "teal",
-                    "rose"
-                  ]
+                  "enum": ["blue", "amber", "violet", "teal", "rose"]
                 },
                 "speakers": {
                   "minItems": 1,
@@ -317,11 +273,7 @@
                         "maxLength": 600
                       }
                     },
-                    "required": [
-                      "id",
-                      "name",
-                      "voice"
-                    ],
+                    "required": ["id", "name", "voice"],
                     "additionalProperties": false
                   }
                 },
@@ -342,10 +294,7 @@
                         "maxLength": 5000
                       }
                     },
-                    "required": [
-                      "speakerId",
-                      "text"
-                    ],
+                    "required": ["speakerId", "text"],
                     "additionalProperties": false
                   }
                 },
@@ -372,19 +321,12 @@
                         "maxLength": 1000
                       }
                     },
-                    "required": [
-                      "title"
-                    ],
+                    "required": ["title"],
                     "additionalProperties": false
                   }
                 }
               },
-              "required": [
-                "requestId",
-                "title",
-                "speakers",
-                "script"
-              ],
+              "required": ["requestId", "title", "speakers", "script"],
               "additionalProperties": false
             }
           },
@@ -394,9 +336,7 @@
             "description": "Present a compact player with play/pause, seeking, 15-second skips and speed. Expanded view shows transcript and sources. Does not generate or automatically play audio.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -406,9 +346,7 @@
                   "pattern": "^[A-Za-z0-9_-]{1,128}$"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -418,9 +356,7 @@
             "description": "Read the selected episode and its current audio asset references without changing it.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -430,9 +366,7 @@
                   "pattern": "^[A-Za-z0-9_-]{1,128}$"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -442,9 +376,7 @@
             "description": "Record a user playback interaction and resume position. Actual playback belongs to the observer; this never starts another client’s audio.",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -465,21 +397,10 @@
                 },
                 "event": {
                   "type": "string",
-                  "enum": [
-                    "play",
-                    "pause",
-                    "seek",
-                    "speed",
-                    "ended"
-                  ]
+                  "enum": ["play", "pause", "seek", "speed", "ended"]
                 }
               },
-              "required": [
-                "id",
-                "positionSeconds",
-                "speed",
-                "event"
-              ],
+              "required": ["id", "positionSeconds", "speed", "event"],
               "additionalProperties": false
             }
           },
@@ -503,10 +424,7 @@
                   "maximum": 9007199254740991
                 }
               },
-              "required": [
-                "id",
-                "expectedRevision"
-              ],
+              "required": ["id", "expectedRevision"],
               "additionalProperties": false
             }
           },
@@ -530,10 +448,7 @@
                   "maximum": 9007199254740991
                 }
               },
-              "required": [
-                "id",
-                "expectedRevision"
-              ],
+              "required": ["id", "expectedRevision"],
               "additionalProperties": false
             }
           },
@@ -543,9 +458,7 @@
             "description": "Stop queued or running generation. Finished audio remains available. An in-flight request may already have been billed.",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -560,10 +473,7 @@
                   "maximum": 9007199254740991
                 }
               },
-              "required": [
-                "id",
-                "expectedRevision"
-              ],
+              "required": ["id", "expectedRevision"],
               "additionalProperties": false
             }
           },
@@ -587,10 +497,7 @@
                   "maximum": 9007199254740991
                 }
               },
-              "required": [
-                "id",
-                "expectedRevision"
-              ],
+              "required": ["id", "expectedRevision"],
               "additionalProperties": false
             }
           },
@@ -600,9 +507,7 @@
             "description": "Hide an episode from the library or restore it. Audio and existing chat cards are preserved.",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "$schema": "https://json-schema.org/draft/2020-12/schema",
               "type": "object",
@@ -620,11 +525,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id",
-                "expectedRevision",
-                "archived"
-              ],
+              "required": ["id", "expectedRevision", "archived"],
               "additionalProperties": false
             }
           }

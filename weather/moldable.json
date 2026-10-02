@@ -11,10 +11,7 @@
   },
   "name": "Weather",
   "version": "0.1.11",
-  "aliases": [
-    "forecast",
-    "conditions"
-  ],
+  "aliases": ["forecast", "conditions"],
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Local forecast and current conditions, at a glance. Keyless and local-first.",
@@ -23,11 +20,7 @@
   "icon": "⛅",
   "iconPath": "public/icon.png",
   "category": "weather",
-  "tags": [
-    "weather",
-    "forecast",
-    "essentials"
-  ],
+  "tags": ["weather", "forecast", "essentials"],
   "moldableDependencies": {
     "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
@@ -44,10 +37,7 @@
             "id": "weather.native.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read the mobile Weather experience",
             "description": "Return a route-specific, bounded NativeUI projection of live current, hourly, daily, or location weather data for the workspace's saved or IP-resolved location.",
             "inputSchema": {
@@ -55,17 +45,10 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": [
-                    "overview",
-                    "hourly",
-                    "daily",
-                    "location"
-                  ]
+                  "enum": ["overview", "hourly", "daily", "location"]
                 }
               },
-              "required": [
-                "route"
-              ],
+              "required": ["route"],
               "additionalProperties": false
             }
           },
@@ -73,10 +56,7 @@
             "id": "weather.native.searchLocations",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Search mobile weather locations",
             "description": "Search Open-Meteo for a bounded list of locations without changing workspace state.",
             "inputSchema": {
@@ -88,9 +68,7 @@
                   "maxLength": 80
                 }
               },
-              "required": [
-                "query"
-              ],
+              "required": ["query"],
               "additionalProperties": false
             }
           },
@@ -98,10 +76,7 @@
             "id": "weather.native.location.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update the mobile weather location",
             "description": "Save one selected location or return to the reversible approximate IP-location mode.",
             "inputSchema": {
@@ -109,10 +84,7 @@
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "set",
-                    "use-ip"
-                  ]
+                  "enum": ["set", "use-ip"]
                 },
                 "latitude": {
                   "type": "number",
@@ -128,37 +100,23 @@
                   "type": "string"
                 },
                 "region": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "country": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "timezone": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 }
               },
-              "required": [
-                "action"
-              ],
+              "required": ["action"],
               "additionalProperties": false
             }
           },
           {
             "id": "weather.native.refresh",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Refresh mobile weather",
             "description": "Bypass the fresh cache, fetch current Open-Meteo conditions, and return a bounded refresh receipt.",
             "inputSchema": {
@@ -172,9 +130,7 @@
             "id": "weather.conditions",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Current conditions",
             "description": "Get current temperature, feels-like, humidity, wind, and a condition label for the user's location.",
             "inputSchema": {
@@ -188,10 +144,7 @@
                 },
                 "unit": {
                   "type": "string",
-                  "enum": [
-                    "fahrenheit",
-                    "celsius"
-                  ]
+                  "enum": ["fahrenheit", "celsius"]
                 }
               }
             }
@@ -200,9 +153,7 @@
             "id": "weather.forecast",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Forecast",
             "description": "Get the next 12 hours and 7-day daily forecast (highs, lows, precipitation probability, condition).",
             "inputSchema": {
@@ -216,10 +167,7 @@
                 },
                 "unit": {
                   "type": "string",
-                  "enum": [
-                    "fahrenheit",
-                    "celsius"
-                  ]
+                  "enum": ["fahrenheit", "celsius"]
                 }
               }
             }
@@ -228,9 +176,7 @@
             "id": "weather.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Full weather",
             "description": "Get the full payload: location, current conditions, hourly, and daily forecast in one call.",
             "inputSchema": {
@@ -244,10 +190,7 @@
                 },
                 "unit": {
                   "type": "string",
-                  "enum": [
-                    "fahrenheit",
-                    "celsius"
-                  ]
+                  "enum": ["fahrenheit", "celsius"]
                 }
               }
             }
@@ -263,9 +206,7 @@
             "id": "weather.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Weather views",
             "description": "List the current conditions, hourly forecast, and 7-day forecast sections with model-readable descriptions.",
             "inputSchema": {
@@ -277,9 +218,7 @@
             "id": "weather.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Weather",
             "description": "Scroll the open Weather app to current conditions, the hourly forecast, or the 7-day forecast using a per-workspace last-wins UI intent.",
             "inputSchema": {
@@ -287,11 +226,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "current",
-                    "hourly",
-                    "daily"
-                  ],
+                  "enum": ["current", "hourly", "daily"],
                   "description": "A view id returned by weather.ui.describe."
                 },
                 "params": {
@@ -299,18 +234,14 @@
                   "description": "Reserved for view-specific options."
                 }
               },
-              "required": [
-                "view"
-              ]
+              "required": ["view"]
             }
           },
           {
             "id": "weather.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read current forecast",
             "description": "Return the same faithful full forecast JSON as weather.get: location, current conditions, hourly forecast, daily forecast, units, and update time. Optional coordinates select a location.",
             "inputSchema": {
@@ -318,11 +249,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "current",
-                    "hourly",
-                    "daily"
-                  ],
+                  "enum": ["current", "hourly", "daily"],
                   "description": "Optional visible section context; the full forecast model is always returned."
                 },
                 "lat": {
@@ -337,10 +264,7 @@
                 },
                 "unit": {
                   "type": "string",
-                  "enum": [
-                    "fahrenheit",
-                    "celsius"
-                  ]
+                  "enum": ["fahrenheit", "celsius"]
                 }
               }
             }
@@ -373,10 +297,7 @@
                 },
                 "unit": {
                   "type": "string",
-                  "enum": [
-                    "celsius",
-                    "fahrenheit"
-                  ]
+                  "enum": ["celsius", "fahrenheit"]
                 },
                 "locationName": {
                   "type": "string",
@@ -408,10 +329,7 @@
                 },
                 "unit": {
                   "type": "string",
-                  "enum": [
-                    "celsius",
-                    "fahrenheit"
-                  ]
+                  "enum": ["celsius", "fahrenheit"]
                 },
                 "locationName": {
                   "type": "string",

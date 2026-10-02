@@ -203,6 +203,31 @@ function generateManifest() {
     console.log(`📌 Commit: ${commit.substring(0, 7)}`)
   }
 
+  let previousApps = new Map()
+  try {
+    previousApps = new Map(
+      JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8')).apps.map(
+        (app) => [app.id, app],
+      ),
+    )
+  } catch {
+    /* First registry generation. */
+  }
+  const appCommit = (app) => {
+    const previous = previousApps.get(app.id)?.commit
+    if (!previous || !/^[a-f0-9]{40}$/.test(previous)) return commit
+    try {
+      execFileSync(
+        'git',
+        ['diff', '--quiet', previous, commit, '--', app.path],
+        { cwd: ROOT, stdio: 'pipe' },
+      )
+      return previous
+    } catch {
+      return commit
+    }
+  }
+
   // Transform apps for the manifest
   const RAW_BASE = 'https://raw.githubusercontent.com/moldable-ai/apps/main'
   const manifestApps = apps.map((app) => {
@@ -247,7 +272,7 @@ function generateManifest() {
         url: e.url || null,
       })),
       moldableDependencies: app.moldableDependencies || {},
-      commit: commit,
+      commit: appCommit(app),
     }
   })
 

@@ -9,10 +9,7 @@
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "aliases": [
-    "transcripts",
-    "recording"
-  ],
+  "aliases": ["transcripts", "recording"],
   "appApi": {
     "capabilities": [
       {
@@ -25,10 +22,7 @@
             "id": "meetings.native.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "query": {
@@ -50,10 +44,7 @@
             "id": "meetings.native.detail",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
@@ -71,10 +62,7 @@
                   ]
                 }
               },
-              "required": [
-                "id",
-                "section"
-              ],
+              "required": ["id", "section"],
               "type": "object",
               "additionalProperties": false
             },
@@ -85,9 +73,7 @@
             "id": "meetings.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "includeTranscript": {
@@ -110,9 +96,7 @@
             "id": "meetings.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "includeTranscript": {
@@ -130,9 +114,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "query"
-              ],
+              "required": ["query"],
               "type": "object"
             },
             "name": "Search meetings"
@@ -142,9 +124,7 @@
             "id": "meetings.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "id": {
@@ -156,9 +136,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Get meeting"
@@ -168,10 +146,7 @@
             "id": "meetings.stats",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Meeting stats"
           },
           {
@@ -179,10 +154,7 @@
             "id": "meetings.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "enhancedNotes": {
@@ -201,9 +173,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Update meeting"
@@ -213,19 +183,14 @@
             "id": "meetings.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete meeting"
@@ -235,9 +200,7 @@
             "id": "meetings.templates.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List note templates"
           },
           {
@@ -245,18 +208,14 @@
             "id": "meetings.templates.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Get note template"
@@ -266,9 +225,7 @@
             "id": "meetings.templates.save",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "context": {
@@ -290,21 +247,14 @@
                   "items": {
                     "properties": {
                       "format": {
-                        "enum": [
-                          "paragraph",
-                          "list"
-                        ],
+                        "enum": ["paragraph", "list"],
                         "type": "string"
                       },
                       "id": {
                         "type": "string"
                       },
                       "length": {
-                        "enum": [
-                          "concise",
-                          "standard",
-                          "detailed"
-                        ],
+                        "enum": ["concise", "standard", "detailed"],
                         "type": "string"
                       },
                       "prompt": {
@@ -317,29 +267,17 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "id",
-                      "title",
-                      "prompt"
-                    ],
+                    "required": ["id", "title", "prompt"],
                     "type": "object"
                   },
                   "type": "array"
                 },
                 "writingStyle": {
-                  "enum": [
-                    "direct",
-                    "narrative",
-                    "objective"
-                  ],
+                  "enum": ["direct", "narrative", "objective"],
                   "type": "string"
                 }
               },
-              "required": [
-                "id",
-                "name",
-                "sections"
-              ],
+              "required": ["id", "name", "sections"],
               "type": "object"
             },
             "name": "Save custom note template"
@@ -349,18 +287,14 @@
             "id": "meetings.templates.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete custom note template"
@@ -370,9 +304,7 @@
             "id": "meetings.settings.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get meeting settings"
           },
           {
@@ -380,9 +312,7 @@
             "id": "meetings.settings.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "enableDiarization": {
@@ -395,10 +325,7 @@
                   "type": "boolean"
                 },
                 "model": {
-                  "enum": [
-                    "nova-3",
-                    "nova-3-medical"
-                  ],
+                  "enum": ["nova-3", "nova-3-medical"],
                   "type": "string"
                 },
                 "saveAudio": {
@@ -414,10 +341,7 @@
             "id": "meetings.enhanceNotes",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
@@ -430,9 +354,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Enhance meeting notes"
@@ -449,9 +371,7 @@
             "id": "meetings.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -463,9 +383,7 @@
             "id": "meetings.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "additionalProperties": false,
               "properties": {
@@ -479,16 +397,11 @@
                   "type": "object"
                 },
                 "view": {
-                  "enum": [
-                    "list",
-                    "meeting"
-                  ],
+                  "enum": ["list", "meeting"],
                   "type": "string"
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "type": "object"
             },
             "name": "Navigate Meetings UI"
@@ -498,9 +411,7 @@
             "id": "meetings.ui.openMeeting",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "additionalProperties": false,
               "properties": {
@@ -508,9 +419,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "meetingId"
-              ],
+              "required": ["meetingId"],
               "type": "object"
             },
             "name": "Open meeting"
@@ -520,9 +429,7 @@
             "id": "meetings.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "additionalProperties": false,
               "properties": {
@@ -531,10 +438,7 @@
                   "type": "string"
                 },
                 "view": {
-                  "enum": [
-                    "list",
-                    "meeting"
-                  ],
+                  "enum": ["list", "meeting"],
                   "type": "string"
                 }
               },
@@ -564,9 +468,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -588,9 +490,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           }
@@ -626,21 +526,12 @@
   "repository": "moldable-ai/apps",
   "routeName": "meetings",
   "runtime": "vite_hono",
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "Record, transcribe, and summarize every meeting locally",
-  "tags": [
-    "meetings",
-    "transcription",
-    "audio",
-    "recording"
-  ],
+  "tags": ["meetings", "transcription", "audio", "recording"],
   "vault": [
     {
-      "capabilities": [
-        "deepgram/auth-grant"
-      ],
+      "capabilities": ["deepgram/auth-grant"],
       "description": "Powers real-time speech-to-text transcription",
       "key": "DEEPGRAM_API_KEY",
       "name": "Deepgram API Key",

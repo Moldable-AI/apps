@@ -10,6 +10,9 @@ import { fileURLToPath } from 'url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = join(__dirname, '..')
+const selectedApps = new Set(
+  process.argv.slice(2).filter((arg) => !arg.startsWith('--')),
+)
 const publicOnly = process.argv.includes('--public-only')
 
 // Directories to ignore
@@ -28,6 +31,7 @@ function findApps(dir) {
 
   for (const entry of entries) {
     if (IGNORE_DIRS.includes(entry)) continue
+    if (selectedApps.size && !selectedApps.has(entry)) continue
 
     const entryPath = join(dir, entry)
     const stat = statSync(entryPath)

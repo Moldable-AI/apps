@@ -115,7 +115,7 @@ exit 0
   )
   execFileSync(
     'node',
-    [join(scripts, 'release.js'), '--skip-copy', '--stamp-all-local'],
+    [join(scripts, 'release.js'), '--resume', '--stamp-all-local'],
     releaseOptions,
   )
 
@@ -153,4 +153,104 @@ exit 0
     unchangedLocalManifest.upstream.installedCommit,
     appContentCommit,
   )
+})
+
+test('default release copies only updates, preserves unchanged registry commits, and reruns as a no-op', () => {
+  const fixture = mkdtempSync(join(tmpdir(), 'release-default-test-'))
+  fixtures.push(fixture)
+  const repo = join(fixture, 'repo')
+  const localApps = join(fixture, 'local-apps')
+  const scripts = join(repo, 'scripts')
+  const bin = join(fixture, 'bin')
+  mkdirSync(scripts, { recursive: true })
+  mkdirSync(localApps)
+  mkdirSync(bin)
+  for (const name of [
+    'generate-manifest.js',
+    'release.js',
+    'release-metadata.js',
+    'copy-apps.js',
+  ]) {
+    copyFileSync(join(sourceScripts, name), join(scripts, name))
+  }
+  writeJson(join(repo, 'package.json'), { type: 'module' })
+  const commandLog = join(fixture, 'commands')
+  writeFileSync(
+    join(bin, 'pnpm'),
+    `#!/bin/sh
+printf '%s\n' "$*" >> "${commandLog}"
+if [ "$1" = "generate-manifest" ]; then exec node scripts/generate-manifest.js; fi
+exit 0
+`,
+  )
+  chmodSync(join(bin, 'pnpm'), 0o755)
+  for (const root of [repo, localApps]) {
+    writeApp(root, 'notes', '1.0.0')
+    writeApp(root, 'tasks', '1.0.0')
+  }
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: repo,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim()
+  git('init')
+  git('config', 'user.email', 'test@example.com')
+  git('config', 'user.name', 'Test')
+  git('add', '.')
+  git('commit', '-m', 'initial')
+  execFileSync('node', [join(scripts, 'generate-manifest.js')], {
+    cwd: repo,
+    stdio: 'ignore',
+  })
+  git('add', 'manifest.json')
+  git('commit', '-m', 'registry')
+  const oldTasks = JSON.parse(
+    readFileSync(join(repo, 'manifest.json')),
+  ).apps.find((app) => app.id === 'tasks')
+  writeFileSync(
+    join(localApps, 'notes', 'src', 'app.ts'),
+    'export const updated = true\n',
+  )
+  const options = {
+    cwd: repo,
+    env: {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      MOLDABLE_APPS_SOURCE_DIR: localApps,
+      MOLDABLE_APPS_TARGET_DIR: repo,
+      MOLDABLE_APPS_SKIP_FORMAT: '1',
+    },
+    stdio: 'pipe',
+  }
+  execFileSync('node', [join(scripts, 'release.js')], options)
+  const manifest = JSON.parse(readFileSync(join(repo, 'manifest.json')))
+  assert.equal(manifest.apps.find((app) => app.id === 'notes').version, '1.0.1')
+  assert.deepEqual(
+    manifest.apps.find((app) => app.id === 'tasks'),
+    oldTasks,
+  )
+  assert.match(
+    readFileSync(commandLog, 'utf8'),
+    /check-types --public-only notes/,
+  )
+  assert.doesNotMatch(
+    readFileSync(commandLog, 'utf8'),
+    /check-types[^\n]*tasks/,
+  )
+  const installCommands = readFileSync(commandLog, 'utf8')
+  assert.match(
+    installCommands,
+    /--dir .*notes install --no-frozen-lockfile --config.enable-global-virtual-store=false --ignore-workspace/,
+  )
+  assert.doesNotMatch(installCommands, /--dir .*tasks install/)
+  assert.ok(
+    installCommands.indexOf(' install ') <
+      installCommands.indexOf('check-types'),
+  )
+  const head = git('rev-parse', 'HEAD')
+  const commands = readFileSync(commandLog, 'utf8')
+  execFileSync('node', [join(scripts, 'release.js')], options)
+  assert.equal(git('rev-parse', 'HEAD'), head)
+  assert.equal(readFileSync(commandLog, 'utf8'), commands)
 })

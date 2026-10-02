@@ -1,9 +1,5 @@
 {
-  "aliases": [
-    "calc",
-    "convert",
-    "converter"
-  ],
+  "aliases": ["calc", "convert", "converter"],
   "appApi": {
     "capabilities": [
       {
@@ -16,18 +12,12 @@
             "id": "calculator.compute.evaluate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "angleMode": {
                   "description": "Angle unit for trigonometric functions. Defaults to deg.",
-                  "enum": [
-                    "deg",
-                    "rad"
-                  ],
+                  "enum": ["deg", "rad"],
                   "type": "string"
                 },
                 "expression": {
@@ -39,9 +29,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "expression"
-              ],
+              "required": ["expression"],
               "type": "object"
             },
             "name": "Evaluate an expression"
@@ -51,10 +39,7 @@
             "id": "calculator.convert.units",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "category": {
@@ -88,11 +73,7 @@
                   "type": "number"
                 }
               },
-              "required": [
-                "value",
-                "from",
-                "to"
-              ],
+              "required": ["value", "from", "to"],
               "type": "object"
             },
             "name": "Convert units or currency"
@@ -109,9 +90,7 @@
             "id": "calculator.history.recent",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "limit": {
@@ -129,9 +108,7 @@
             "id": "calculator.history.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "limit": {
@@ -143,9 +120,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "query"
-              ],
+              "required": ["query"],
               "type": "object"
             },
             "name": "Search calculations"
@@ -155,19 +130,14 @@
             "id": "calculator.history.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "type": "object"
             },
             "name": "Delete calculation"
@@ -177,10 +147,7 @@
             "id": "calculator.history.clear",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -199,9 +166,7 @@
             "id": "calculator.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -213,9 +178,7 @@
             "id": "calculator.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {
                 "entityId": {
@@ -228,17 +191,11 @@
                 },
                 "view": {
                   "description": "View id from calculator.ui.describe.",
-                  "enum": [
-                    "calc",
-                    "convert",
-                    "history"
-                  ],
+                  "enum": ["calc", "convert", "history"],
                   "type": "string"
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "type": "object"
             },
             "name": "Navigate the UI"
@@ -248,10 +205,7 @@
             "id": "calculator.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "inputSchema": {
               "properties": {
                 "entityId": {
@@ -264,11 +218,7 @@
                 },
                 "view": {
                   "description": "Optional view id (calc, convert, or history) to label the response with.",
-                  "enum": [
-                    "calc",
-                    "convert",
-                    "history"
-                  ],
+                  "enum": ["calc", "convert", "history"],
                   "type": "string"
                 }
               },
@@ -281,9 +231,7 @@
             "id": "calculator.ui.showHistory",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "properties": {},
               "type": "object"
@@ -313,15 +261,10 @@
                 },
                 "angleMode": {
                   "type": "string",
-                  "enum": [
-                    "deg",
-                    "rad"
-                  ]
+                  "enum": ["deg", "rad"]
                 }
               },
-              "required": [
-                "expression"
-              ],
+              "required": ["expression"],
               "additionalProperties": false
             }
           },
@@ -341,15 +284,10 @@
                 },
                 "angleMode": {
                   "type": "string",
-                  "enum": [
-                    "deg",
-                    "rad"
-                  ]
+                  "enum": ["deg", "rad"]
                 }
               },
-              "required": [
-                "expression"
-              ],
+              "required": ["expression"],
               "additionalProperties": false
             }
           }
@@ -378,14 +316,7 @@
   "routeName": "calculator",
   "runtime": "vite_hono",
   "tagline": "Everyday, scientific, and unit/currency math — with history",
-  "tags": [
-    "calculator",
-    "math",
-    "scientific",
-    "convert",
-    "currency",
-    "units"
-  ],
+  "tags": ["calculator", "math", "scientific", "convert", "currency", "units"],
   "version": "0.1.13",
   "visibility": "public",
   "window": {

@@ -5,12 +5,10 @@ const { get, thread } = vi.hoisted(() => ({ get: vi.fn(), thread: vi.fn() }))
 vi.mock('./gmail-service', () => ({ getMessage: get, getThread: thread }))
 
 beforeEach(() => {
-  thread
-    .mockReset()
-    .mockImplementation(async (workspace, id) => ({
-      id,
-      messages: [await get(workspace, 'two')],
-    }))
+  thread.mockReset().mockImplementation(async (workspace, id) => ({
+    id,
+    messages: [await get(workspace, 'two')],
+  }))
   get.mockReset().mockImplementation(async (_workspace, id) => ({
     id,
     threadId: 'thread-1',

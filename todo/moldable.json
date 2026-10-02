@@ -11,10 +11,7 @@
   },
   "name": "Todo",
   "version": "0.1.16",
-  "aliases": [
-    "tasks",
-    "checklist"
-  ],
+  "aliases": ["tasks", "checklist"],
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Simple task management with quick add and completion tracking",
@@ -24,12 +21,7 @@
   "icon": "✅",
   "iconPath": "public/icon.png",
   "category": "productivity",
-  "tags": [
-    "tasks",
-    "todo",
-    "checklist",
-    "productivity"
-  ],
+  "tags": ["tasks", "todo", "checklist", "productivity"],
   "moldableDependencies": {
     "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
@@ -46,10 +38,7 @@
             "id": "todo.native.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read the mobile Todo experience",
             "description": "Return a bounded NativeUI projection for the all, active, completed, or detail view.",
             "inputSchema": {
@@ -57,12 +46,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "all",
-                    "active",
-                    "completed",
-                    "detail"
-                  ]
+                  "enum": ["all", "active", "completed", "detail"]
                 },
                 "id": {
                   "type": "string"
@@ -73,19 +57,14 @@
                   "maximum": 50
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           },
           {
             "id": "todo.native.draft",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read a mobile todo draft",
             "description": "Return a bounded server-owned create draft or an editable draft for one existing todo, including its ISO due date.",
             "inputSchema": {
@@ -93,18 +72,13 @@
               "properties": {
                 "mode": {
                   "type": "string",
-                  "enum": [
-                    "create",
-                    "edit"
-                  ]
+                  "enum": ["create", "edit"]
                 },
                 "id": {
                   "type": "string"
                 }
               },
-              "required": [
-                "mode"
-              ],
+              "required": ["mode"],
               "additionalProperties": false
             },
             "changesState": false
@@ -113,9 +87,7 @@
             "id": "todo.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List todos",
             "description": "List todos with optional filters for text, priority, due date, and completion status.",
             "inputSchema": {
@@ -129,11 +101,7 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["low", "medium", "high"]
                 },
                 "dueBefore": {
                   "type": "string",
@@ -155,9 +123,7 @@
             "id": "todo.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Search todos",
             "description": "Search todos by title with the same filters as list.",
             "inputSchema": {
@@ -171,11 +137,7 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["low", "medium", "high"]
                 },
                 "limit": {
                   "type": "number",
@@ -189,10 +151,7 @@
             "id": "todo.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Get todo",
             "description": "Get one todo by ID.",
             "inputSchema": {
@@ -202,19 +161,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "todo.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create todo",
             "description": "Create a new todo.",
             "inputSchema": {
@@ -225,36 +179,24 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["low", "medium", "high"]
                 },
                 "dueDate": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
+                  "type": ["string", "null"],
                   "description": "ISO date or datetime."
                 },
                 "completed": {
                   "type": "boolean"
                 }
               },
-              "required": [
-                "title"
-              ]
+              "required": ["title"]
             }
           },
           {
             "id": "todo.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update todo",
             "description": "Update todo title, priority, due date, or completion state.",
             "inputSchema": {
@@ -271,31 +213,19 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["low", "medium", "high"]
                 },
                 "dueDate": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "todo.complete",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Complete todo",
             "description": "Mark a todo complete or active.",
             "inputSchema": {
@@ -308,10 +238,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id",
-                "completed"
-              ]
+              "required": ["id", "completed"]
             },
             "changesState": true
           },
@@ -319,10 +246,7 @@
             "id": "todo.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete todo",
             "description": "Delete one todo by ID.",
             "inputSchema": {
@@ -332,9 +256,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           }
         ]
@@ -348,9 +270,7 @@
             "id": "todo.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Todo views",
             "description": "List the all, active, and completed Todo views, including how an optional todo entityId is used.",
             "inputSchema": {
@@ -362,9 +282,7 @@
             "id": "todo.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Todo",
             "description": "Show the all, active, or completed Todo filter in the open app, optionally focusing a real todo by entityId. Writes a per-workspace last-wins UI intent.",
             "inputSchema": {
@@ -372,11 +290,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "all",
-                    "active",
-                    "completed"
-                  ],
+                  "enum": ["all", "active", "completed"],
                   "description": "A view id returned by todo.ui.describe."
                 },
                 "entityId": {
@@ -388,18 +302,14 @@
                   "description": "Reserved for view-specific options."
                 }
               },
-              "required": [
-                "view"
-              ]
+              "required": ["view"]
             }
           },
           {
             "id": "todo.ui.show",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Show Todo",
             "description": "Bring the open Todo app to its unfiltered all-todos view using a per-workspace UI intent.",
             "inputSchema": {
@@ -411,9 +321,7 @@
             "id": "todo.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read Todo view",
             "description": "Return faithful structured JSON for all todos or a requested all, active, or completed view. With entityId, return that todo's complete data.",
             "inputSchema": {
@@ -421,11 +329,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "all",
-                    "active",
-                    "completed"
-                  ]
+                  "enum": ["all", "active", "completed"]
                 },
                 "entityId": {
                   "type": "string",
@@ -461,9 +365,7 @@
                   "maxItems": 12
                 }
               },
-              "required": [
-                "ids"
-              ],
+              "required": ["ids"],
               "additionalProperties": false
             }
           },
@@ -487,9 +389,7 @@
                   "maxItems": 12
                 }
               },
-              "required": [
-                "ids"
-              ],
+              "required": ["ids"],
               "additionalProperties": false
             }
           }
@@ -500,8 +400,6 @@
   "env": [],
   "commands": "dynamic",
   "routeName": "todo",
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "Keyboard-fast task management that lives on your machine"
 }

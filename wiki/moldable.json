@@ -19,12 +19,7 @@
     "path": "dist-mobile"
   },
   "category": "reference",
-  "tags": [
-    "markdown",
-    "notes",
-    "wiki",
-    "knowledge-base"
-  ],
+  "tags": ["markdown", "notes", "wiki", "knowledge-base"],
   "moldableDependencies": {
     "@moldable-ai/editor": "^0.1.58",
     "@moldable-ai/ui": "^0.2.60",
@@ -42,9 +37,7 @@
             "id": "wiki.native.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Read the native wiki",
             "description": "Return bounded, route-specific wiki library, search, note, and link projections for NativeUI.",
             "inputSchema": {
@@ -79,18 +72,14 @@
                   "maximum": 16
                 }
               },
-              "required": [
-                "route"
-              ]
+              "required": ["route"]
             }
           },
           {
             "id": "wiki.native.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Create a native Wiki page",
             "description": "Create one page from a bounded server-projected template choice.",
             "inputSchema": {
@@ -118,11 +107,7 @@
                   "maxItems": 1
                 }
               },
-              "required": [
-                "title",
-                "content",
-                "templateChoice"
-              ],
+              "required": ["title", "content", "templateChoice"],
               "additionalProperties": false
             }
           },
@@ -130,9 +115,7 @@
             "id": "wiki.daily.open",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Open today's daily note",
             "description": "Open or create today's daily note in the active vault.",
             "inputSchema": {
@@ -144,9 +127,7 @@
             "id": "wiki.trash.restore",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Restore a Wiki Trash item",
             "description": "Restore one page or folder from Wiki Trash to its original path.",
             "inputSchema": {
@@ -156,9 +137,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -177,9 +156,7 @@
                   "description": "Markdown page path returned by wiki.native.read."
                 }
               },
-              "required": [
-                "path"
-              ],
+              "required": ["path"],
               "additionalProperties": false
             }
           },
@@ -215,9 +192,7 @@
             "id": "wiki.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Wiki views",
             "description": "Describe the drivable Wiki page view and explain that page entity ids are Markdown paths from wiki.list or wiki.notes.create.",
             "inputSchema": {
@@ -229,9 +204,7 @@
             "id": "wiki.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Wiki",
             "description": "Open a real Markdown page in the running Wiki app. entityId is a page path, validated in the active vault before a per-workspace last-wins UI intent is written.",
             "inputSchema": {
@@ -239,9 +212,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "page"
-                  ],
+                  "enum": ["page"],
                   "description": "The page view returned by wiki.ui.describe."
                 },
                 "entityId": {
@@ -253,19 +224,14 @@
                   "description": "Reserved for page-specific options."
                 }
               },
-              "required": [
-                "view",
-                "entityId"
-              ]
+              "required": ["view", "entityId"]
             }
           },
           {
             "id": "wiki.ui.openPage",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Open Wiki page",
             "description": "Open a real Wiki page visibly. pageId is the Markdown path returned by wiki.list or wiki.notes.create.",
             "inputSchema": {
@@ -276,18 +242,14 @@
                   "description": "Markdown page path in the active vault."
                 }
               },
-              "required": [
-                "pageId"
-              ]
+              "required": ["pageId"]
             }
           },
           {
             "id": "wiki.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read Wiki page",
             "description": "Return the faithful page model for a requested Markdown path, including complete Markdown content, title, headings, properties, size, word count, and update time. With no entityId, reads the active tab when available.",
             "inputSchema": {
@@ -295,9 +257,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "page"
-                  ]
+                  "enum": ["page"]
                 },
                 "entityId": {
                   "type": "string",
@@ -310,10 +270,7 @@
             "id": "wiki.notes.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create Wiki page",
             "description": "Create a Markdown page programmatically for cross-app save workflows. This writes a new page in the active vault; supplying an existing path returns that page without overwriting it.",
             "inputSchema": {
@@ -342,10 +299,7 @@
             "id": "wiki.notes.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update Wiki page",
             "description": "Update the complete Markdown content of one existing page at an authoritative path without enabling broad vault writes.",
             "inputSchema": {
@@ -359,10 +313,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "path",
-                "content"
-              ],
+              "required": ["path", "content"],
               "additionalProperties": false
             }
           },
@@ -370,10 +321,7 @@
             "id": "wiki.notes.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Move Wiki page to Trash",
             "description": "Move one existing Markdown page to Wiki Trash. The page remains recoverable until Trash is purged.",
             "inputSchema": {
@@ -384,9 +332,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "path"
-              ],
+              "required": ["path"],
               "additionalProperties": false
             }
           }
@@ -417,9 +363,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "path"
-              ],
+              "required": ["path"],
               "additionalProperties": false
             }
           },
@@ -443,10 +387,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "path",
-                "vaultId"
-              ],
+              "required": ["path", "vaultId"],
               "additionalProperties": false
             }
           }

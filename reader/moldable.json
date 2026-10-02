@@ -19,12 +19,7 @@
     "path": "dist-mobile"
   },
   "category": "reference",
-  "tags": [
-    "reading",
-    "books",
-    "epub",
-    "library"
-  ],
+  "tags": ["reading", "books", "epub", "library"],
   "moldableDependencies": {
     "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
@@ -86,17 +81,12 @@
                   "maximum": 16
                 }
               },
-              "required": [
-                "route"
-              ],
+              "required": ["route"],
               "additionalProperties": false
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "reader.native.mutate",
@@ -107,9 +97,7 @@
               "properties": {
                 "action": {
                   "type": "string",
-                  "enum": [
-                    "savePosition"
-                  ]
+                  "enum": ["savePosition"]
                 },
                 "bookId": {
                   "type": "string"
@@ -124,25 +112,14 @@
                 },
                 "readerMode": {
                   "type": "string",
-                  "enum": [
-                    "standard",
-                    "speed"
-                  ]
+                  "enum": ["standard", "speed"]
                 }
               },
-              "required": [
-                "action",
-                "bookId",
-                "chapterIndex",
-                "wordIndex"
-              ],
+              "required": ["action", "bookId", "chapterIndex", "wordIndex"],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "changesState": true
           },
           {
@@ -156,32 +133,21 @@
                   "type": "string"
                 },
                 "folderId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 }
               },
-              "required": [
-                "bookId",
-                "folderId"
-              ],
+              "required": ["bookId", "folderId"],
               "additionalProperties": false
             },
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "changesState": true
           },
           {
             "id": "reader.books.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List books",
             "description": "List books in the library with summary metadata.",
             "inputSchema": {
@@ -193,10 +159,7 @@
             "id": "reader.books.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Remove book",
             "description": "Permanently remove an installed book and its saved reading progress from this workspace.",
             "inputSchema": {
@@ -206,9 +169,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "bookId"
-              ],
+              "required": ["bookId"],
               "additionalProperties": false
             }
           },
@@ -216,9 +177,7 @@
             "id": "reader.books.import",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Import a book",
             "description": "Import a local .epub or .txt file into the library.",
             "inputSchema": {
@@ -237,18 +196,14 @@
                   "description": "Create folderName if it does not already exist. Defaults to false."
                 }
               },
-              "required": [
-                "filePath"
-              ]
+              "required": ["filePath"]
             }
           },
           {
             "id": "reader.folders.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List folders",
             "description": "List library folders and their book IDs.",
             "inputSchema": {
@@ -260,9 +215,7 @@
             "id": "reader.store.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Search the book store",
             "description": "Search direct-download public ebook catalogs for books to install.",
             "inputSchema": {
@@ -277,34 +230,25 @@
                   "description": "Zero-based page index."
                 }
               },
-              "required": [
-                "query"
-              ]
+              "required": ["query"]
             }
           },
           {
             "id": "reader.store.install",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Install a book from the store",
             "description": "Download, verify, and install a direct-download EPUB into the library.",
             "inputSchema": {
               "type": "object",
               "properties": {
                 "id": {
-                  "type": [
-                    "string",
-                    "number"
-                  ],
+                  "type": ["string", "number"],
                   "description": "Store install key returned by reader.store.search, such as gutenberg:84 or open-library:identifier. Numeric Gutenberg ids are still accepted."
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
@@ -340,9 +284,7 @@
             "id": "reader.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Reader views",
             "description": "List Reader's navigable views, required entity ids, and supported navigation parameters.",
             "inputSchema": {
@@ -355,9 +297,7 @@
             "id": "reader.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Reader",
             "description": "Show the library or open an installed book, optionally at a zero-based chapter index.",
             "inputSchema": {
@@ -365,10 +305,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "reader"
-                  ]
+                  "enum": ["library", "reader"]
                 },
                 "entityId": {
                   "type": "string",
@@ -385,9 +322,7 @@
                   }
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           },
@@ -395,9 +330,7 @@
             "id": "reader.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read Reader content",
             "description": "Return faithful structured library data or an installed book's current persisted chapter, including its complete clean text for narration.",
             "inputSchema": {
@@ -405,10 +338,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "reader"
-                  ]
+                  "enum": ["library", "reader"]
                 },
                 "entityId": {
                   "type": "string",
@@ -422,9 +352,7 @@
             "id": "reader.ui.openBook",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Open a book",
             "description": "Open an installed book at its persisted reading position.",
             "inputSchema": {
@@ -434,9 +362,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "bookId"
-              ],
+              "required": ["bookId"],
               "additionalProperties": false
             }
           },
@@ -444,9 +370,7 @@
             "id": "reader.ui.goToChapter",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Go to a chapter",
             "description": "Open an installed book at a zero-based chapter index and persist that chapter as its reading position.",
             "inputSchema": {
@@ -461,19 +385,14 @@
                   "description": "Zero-based chapter index."
                 }
               },
-              "required": [
-                "bookId",
-                "chapter"
-              ],
+              "required": ["bookId", "chapter"],
               "additionalProperties": false
             }
           },
           {
             "id": "reader.reading.resume",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Resume a named book",
             "description": "Resolve an installed book by a natural title or alias, open it at the saved position, and return the next bounded speakable passage without advancing. Use for requests such as “continue reading me <book>”, “read <book> to me”, or “resume <book>”, even when the person does not name this app.",
             "inputSchema": {
@@ -490,9 +409,7 @@
                   "description": "Optional maximum passage size. Defaults to 90 words and prefers a sentence boundary."
                 }
               },
-              "required": [
-                "book"
-              ],
+              "required": ["book"],
               "additionalProperties": false
             },
             "changesState": true
@@ -501,9 +418,7 @@
             "id": "reader.reading.currentPassage",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read the current bounded passage",
             "description": "Return the bounded speakable passage at a book's persisted cursor without moving the cursor or changing the visible reading position.",
             "inputSchema": {
@@ -520,9 +435,7 @@
                   "description": "Optional maximum passage size. Defaults to 90 words."
                 }
               },
-              "required": [
-                "bookId"
-              ],
+              "required": ["bookId"],
               "additionalProperties": false
             }
           },
@@ -530,9 +443,7 @@
             "id": "reader.reading.currentPages",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read visible pages",
             "description": "Return the complete rendered text of the visible page and the following page, using Reader's current typography and window layout. Reader must be open in paginated mode.",
             "inputSchema": {
@@ -542,18 +453,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "bookId"
-              ],
+              "required": ["bookId"],
               "additionalProperties": false
             }
           },
           {
             "id": "reader.reading.advancePage",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Turn and preload a visible page",
             "description": "Turn Reader from the specified visible page to its next rendered page, persist the exact position, and return the new page plus the following page for uninterrupted narration.",
             "inputSchema": {
@@ -567,10 +474,7 @@
                   "minimum": 0
                 }
               },
-              "required": [
-                "bookId",
-                "pageIndex"
-              ],
+              "required": ["bookId", "pageIndex"],
               "additionalProperties": false
             },
             "changesState": true
@@ -578,9 +482,7 @@
           {
             "id": "reader.reading.advance",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Acknowledge and advance a passage",
             "description": "Acknowledge a previously returned passage only after it has been consumed, persist its next cursor, mirror that position in the open reading view, and return the next bounded passage. Retrying the same passage id is idempotent and never advances twice.",
             "inputSchema": {
@@ -591,9 +493,7 @@
                   "description": "Opaque passage id returned by reader.reading.resume or reader.reading.currentPassage."
                 }
               },
-              "required": [
-                "passageId"
-              ],
+              "required": ["passageId"],
               "additionalProperties": false
             },
             "changesState": true
@@ -624,9 +524,7 @@
                   "minimum": 0
                 }
               },
-              "required": [
-                "bookId"
-              ],
+              "required": ["bookId"],
               "additionalProperties": false
             }
           },
@@ -649,9 +547,7 @@
                   "minimum": 0
                 }
               },
-              "required": [
-                "bookId"
-              ],
+              "required": ["bookId"],
               "additionalProperties": false
             }
           }

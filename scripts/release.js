@@ -6,7 +6,7 @@
  *   pnpm release patch        # Bump patch version, then release
  *   pnpm release minor        # Bump minor version, then release
  *   pnpm release 1.2.3        # Set explicit version, then release
- *   pnpm release              # Full release (no version bump)
+ *   pnpm release              # Copy and patch-bump changed apps only
  *   pnpm release --dry-run    # Show what would happen without making changes
  *   pnpm release --skip-copy  # Skip copying apps from ~/.moldable/shared/apps
  *
@@ -21,7 +21,7 @@
  * 8. Backfills released versions and hashes into the local app baselines
  */
 import { stampReleasedAppMetadata } from './release-metadata.js'
-import { execSync } from 'node:child_process'
+import { execFile, execSync } from 'node:child_process'
 import {
   existsSync,
   readFileSync,
@@ -33,6 +33,7 @@ import {
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '..')
@@ -227,7 +228,7 @@ function findPublicApps() {
 }
 
 function bumpAppVersions(versionArg, { dryRun }) {
-  const apps = findPublicApps()
+  const apps = getChangedPublicApps()
   const versionKinds = new Set(['patch', 'minor', 'major'])
 
   if (apps.length === 0) {
@@ -274,14 +275,68 @@ function bumpAppVersions(versionArg, { dryRun }) {
   console.log(`  Bumped ${updates.length} public apps\n`)
 }
 
-function main() {
+async function installCandidateDependencies(candidates, { dryRun }) {
+  const run = promisify(execFile)
+  // Synchronize even existing installs: copied package/lock files may have changed.
+  const queue = candidates.filter((app) =>
+    existsSync(path.join(rootDir, app.id, 'package.json')),
+  )
+  const failures = []
+  await Promise.all(
+    Array.from({ length: Math.min(3, queue.length) }, async () => {
+      while (queue.length && failures.length === 0) {
+        const app = queue.shift()
+        const appDir = path.join(rootDir, app.id)
+        const args = [
+          '--dir',
+          appDir,
+          'install',
+          '--no-frozen-lockfile',
+          '--config.enable-global-virtual-store=false',
+          ...(!existsSync(path.join(appDir, 'pnpm-workspace.yaml'))
+            ? ['--ignore-workspace']
+            : []),
+        ]
+        if (dryRun) {
+          console.log(`Would run: pnpm ${args.map(shellQuote).join(' ')}`)
+          continue
+        }
+        console.log(`Installing release dependencies: ${app.id}`)
+        try {
+          await run('pnpm', args, {
+            cwd: rootDir,
+            env: { ...process.env, CI: 'true' },
+            maxBuffer: 10 * 1024 * 1024,
+          })
+          console.log(`Dependencies ready: ${app.id}`)
+        } catch (error) {
+          console.error(
+            `${app.id}: ${error.stdout || ''}${error.stderr || error.message}`,
+          )
+          failures.push(app.id)
+        }
+      }
+    }),
+  )
+  if (failures.length)
+    throw new Error(
+      `Dependency installation failed for ${failures.join(', ')}. Fix the reported error, then run pnpm release --resume.`,
+    )
+}
+
+async function main() {
   const args = process.argv.slice(2)
   const dryRun = args.includes('--dry-run')
-  const skipCopy = args.includes('--skip-copy')
+  const resume = args.includes('--resume')
+  const skipCopy = resume || args.includes('--skip-copy')
+  const existingState = readReleaseState()
+  if (existingState && !skipCopy)
+    throw new Error('An interrupted release exists. Run pnpm release --resume.')
   const stampLocal = !args.includes('--no-stamp-local')
   const stampAllLocal = args.includes('--stamp-all-local')
   const filtered = args.filter((arg) => !arg.startsWith('--'))
-  const versionArg = filtered[0]
+  const versionArg = filtered[0] ?? (skipCopy ? undefined : 'patch')
+  if (resume && filtered[0]) throw new Error('--resume cannot bump versions.')
   const shouldBumpVersion = Boolean(versionArg)
   const versionKinds = new Set(['patch', 'minor', 'major'])
 
@@ -294,6 +349,7 @@ Usage:
 
 Options:
   --dry-run     Show what would happen without making changes
+  --resume      Resume copied apps without copying or bumping again
   --skip-copy   Skip copying apps from ~/.moldable/shared/apps
   --no-stamp-local  Do not adopt the release as the local apps' clean baseline
   --stamp-all-local  Adopt the release as every public local app's baseline
@@ -367,45 +423,24 @@ Examples:
     console.log('🔢 Step 2: Versions bumped conditionally during copy\n')
   }
 
-  // Step 3: Format
-  console.log('✨ Step 3: Running prettier...')
-  if (dryRun) {
-    console.log('  Would run: pnpm format\n')
-  } else {
-    try {
-      exec('pnpm format')
-      console.log('')
-    } catch {
-      console.error('❌ Format failed')
-      process.exit(1)
-    }
+  const candidates = existingState
+    ? findPublicApps().filter((app) => existingState.appIds.includes(app.id))
+    : getChangedPublicApps()
+  if (candidates.length === 0 && !dryRun) {
+    console.log('No app updates to release.')
+    return
   }
-
-  // Step 4: Lint
-  console.log('🔍 Step 4: Running eslint...')
-  if (dryRun) {
-    console.log('  Would run: pnpm lint\n')
-  } else {
-    try {
-      exec('pnpm lint')
-      console.log('')
-    } catch {
-      console.error('❌ Lint failed. Fix errors and try again.')
-      process.exit(1)
-    }
-  }
-
-  // Step 5: Type check
-  console.log('📝 Step 5: Checking types...')
-  if (dryRun) {
-    console.log('  Would run: pnpm check-types --public-only\n')
-  } else {
-    try {
-      exec('pnpm check-types --public-only')
-      console.log('')
-    } catch {
-      console.error('❌ Type check failed. Fix errors and try again.')
-      process.exit(1)
+  const paths = candidates.map((app) => shellQuote(app.id)).join(' ')
+  if (candidates.length > 0) {
+    await installCandidateDependencies(candidates, { dryRun })
+    for (const command of [
+      `pnpm exec prettier --write ${paths} --ignore-path .prettierignore --cache --cache-location .prettiercache`,
+      `pnpm exec eslint ${paths} --max-warnings 0`,
+      `pnpm app:lint ${paths}`,
+      `pnpm check-types --public-only ${paths}`,
+    ]) {
+      if (dryRun) console.log(`Would run: ${command}`)
+      else exec(command)
     }
   }
 
@@ -572,4 +607,7 @@ Examples:
   }
 }
 
-main()
+main().catch((error) => {
+  console.error(`Release failed: ${error.message}`)
+  process.exitCode = 1
+})

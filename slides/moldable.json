@@ -1,13 +1,7 @@
 {
   "name": "Slides",
   "version": "0.1.12",
-  "aliases": [
-    "presentation",
-    "deck",
-    "slide deck",
-    "pitch deck",
-    "slideshow"
-  ],
+  "aliases": ["presentation", "deck", "slide deck", "pitch deck", "slideshow"],
   "runtime": "vite_hono",
   "visibility": "public",
   "description": "Generate and publish beautiful, animation-rich presentations, edited entirely from chat.",
@@ -20,14 +14,7 @@
     "path": "dist-mobile"
   },
   "category": "productivity",
-  "tags": [
-    "slides",
-    "presentation",
-    "deck",
-    "pitch",
-    "publish",
-    "artifacts"
-  ],
+  "tags": ["slides", "presentation", "deck", "pitch", "publish", "artifacts"],
   "window": {
     "titlebar": "app",
     "nativeMaterial": {
@@ -50,9 +37,7 @@
             "id": "slides.native.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Read the native deck library",
             "description": "Return bounded deck, outline, and slide-reading projections for NativeUI.",
             "inputSchema": {
@@ -60,11 +45,7 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "deck",
-                    "slide"
-                  ]
+                  "enum": ["library", "deck", "slide"]
                 },
                 "deckId": {
                   "type": "string"
@@ -79,9 +60,7 @@
                   "maximum": 24
                 }
               },
-              "required": [
-                "route"
-              ]
+              "required": ["route"]
             }
           },
           {
@@ -94,9 +73,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.get",
@@ -104,9 +81,7 @@
             "description": "Read a full deck including theme and every slide's HTML.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -115,9 +90,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.create",
@@ -134,10 +107,7 @@
                 },
                 "density": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "high"
-                  ]
+                  "enum": ["low", "high"]
                 },
                 "theme": {
                   "type": "object"
@@ -153,10 +123,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.decks.update",
@@ -164,9 +131,7 @@
             "description": "Update a deck's title, subtitle, density, theme, or optional interactive runtime.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -179,10 +144,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.decks.replace",
@@ -190,9 +152,7 @@
             "description": "Replace a deck's title/theme/slides/runtime in one call (bulk generation).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -208,9 +168,7 @@
             },
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.text.replace",
@@ -218,11 +176,7 @@
             "description": "Surgically replace exact text across a deck's editable text as one virtual document. oldString must be unique unless replaceAll is true. Optionally pass field, slideId, or target to narrow the search.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "oldString",
-                "newString"
-              ],
+              "required": ["id", "oldString", "newString"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -247,11 +201,7 @@
                   "properties": {
                     "kind": {
                       "type": "string",
-                      "enum": [
-                        "deck",
-                        "slide",
-                        "theme"
-                      ]
+                      "enum": ["deck", "slide", "theme"]
                     },
                     "field": {
                       "type": "string"
@@ -265,9 +215,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.text.replace",
@@ -275,11 +223,7 @@
             "description": "Surgically replace exact text in deck-level fields: title, subtitle, or imageStyle.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "oldString",
-                "newString"
-              ],
+              "required": ["id", "oldString", "newString"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -295,19 +239,13 @@
                 },
                 "field": {
                   "type": "string",
-                  "enum": [
-                    "title",
-                    "subtitle",
-                    "imageStyle"
-                  ]
+                  "enum": ["title", "subtitle", "imageStyle"]
                 }
               }
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.delete",
@@ -315,9 +253,7 @@
             "description": "Permanently delete a deck and its assets.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -326,10 +262,7 @@
             },
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.templates.list",
@@ -341,9 +274,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.templates.get",
@@ -351,9 +282,7 @@
             "description": "Get a style's theme, sample slides, and full coding guide.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "templateId"
-              ],
+              "required": ["templateId"],
               "properties": {
                 "templateId": {
                   "type": "string"
@@ -362,9 +291,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.decks.applyTemplate",
@@ -372,10 +299,7 @@
             "description": "Switch a deck to a library style (re-skins vocabulary-based slides).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "templateId"
-              ],
+              "required": ["id", "templateId"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -387,9 +311,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.slides.add",
@@ -397,9 +319,7 @@
             "description": "Add a slide (bodyHtml authored at 1920x1080) at an optional index.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -414,10 +334,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.slides.update",
@@ -425,10 +342,7 @@
             "description": "Update a slide's HTML, name, transition, or notes.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "slideId"
-              ],
+              "required": ["id", "slideId"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -443,10 +357,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.slides.text.replace",
@@ -454,11 +365,7 @@
             "description": "Surgically replace exact text in slide fields: name, bodyHtml, slideClass, or notes. Pass slideId to target one slide, or omit it to search all slides.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "oldString",
-                "newString"
-              ],
+              "required": ["id", "oldString", "newString"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -477,20 +384,13 @@
                 },
                 "field": {
                   "type": "string",
-                  "enum": [
-                    "name",
-                    "bodyHtml",
-                    "slideClass",
-                    "notes"
-                  ]
+                  "enum": ["name", "bodyHtml", "slideClass", "notes"]
                 }
               }
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.slides.remove",
@@ -498,10 +398,7 @@
             "description": "Delete a slide from a deck.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "slideId"
-              ],
+              "required": ["id", "slideId"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -513,10 +410,7 @@
             },
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.slides.reorder",
@@ -524,10 +418,7 @@
             "description": "Reorder slides by providing an ordered array of slide ids.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "order"
-              ],
+              "required": ["id", "order"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -542,9 +433,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.slides.move",
@@ -552,11 +441,7 @@
             "description": "Move a single slide to a new index.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "slideId",
-                "toIndex"
-              ],
+              "required": ["id", "slideId", "toIndex"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -571,9 +456,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.deck.publish",
@@ -581,9 +464,7 @@
             "description": "Publish the deck as a public, unlisted Moldable Artifact link.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -592,10 +473,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.deck.unpublish",
@@ -603,9 +481,7 @@
             "description": "Forget a deck's published link.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -614,10 +490,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ]
+            "surfaces": ["voice", "nativeUI"]
           },
           {
             "id": "slides.deck.previewUrl",
@@ -625,9 +498,7 @@
             "description": "Return the workspace-relative preview URL for a deck.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -636,9 +507,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.images.generate",
@@ -647,10 +516,7 @@
             "timeoutMs": 600000,
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "prompt"
-              ],
+              "required": ["id", "prompt"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -660,12 +526,7 @@
                 },
                 "size": {
                   "type": "string",
-                  "enum": [
-                    "landscape",
-                    "portrait",
-                    "square",
-                    "auto"
-                  ]
+                  "enum": ["landscape", "portrait", "square", "auto"]
                 },
                 "fileName": {
                   "type": "string"
@@ -674,9 +535,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.images.edit",
@@ -685,11 +544,7 @@
             "timeoutMs": 600000,
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "source",
-                "prompt"
-              ],
+              "required": ["id", "source", "prompt"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -710,9 +565,7 @@
             },
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.images.list",
@@ -720,9 +573,7 @@
             "description": "List a deck's image assets.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -731,9 +582,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.versions.list",
@@ -741,9 +590,7 @@
             "description": "List a deck's restore points (newest first).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -752,9 +599,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.deck.revert",
@@ -762,10 +607,7 @@
             "description": "Restore a deck to a previous version (itself undoable).",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "id",
-                "versionId"
-              ],
+              "required": ["id", "versionId"],
               "properties": {
                 "id": {
                   "type": "string"
@@ -777,9 +619,7 @@
             },
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       },
@@ -798,9 +638,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.ui.navigate",
@@ -811,11 +649,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "decks",
-                    "editor",
-                    "presentation"
-                  ]
+                  "enum": ["decks", "editor", "presentation"]
                 },
                 "entityId": {
                   "type": "string",
@@ -833,16 +667,12 @@
                   "additionalProperties": false
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.ui.read",
@@ -853,11 +683,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "decks",
-                    "editor",
-                    "presentation"
-                  ]
+                  "enum": ["decks", "editor", "presentation"]
                 },
                 "entityId": {
                   "type": "string",
@@ -877,9 +703,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.present.start",
@@ -893,16 +717,12 @@
                   "description": "Existing deck ID."
                 }
               },
-              "required": [
-                "deckId"
-              ],
+              "required": ["deckId"],
               "additionalProperties": false
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.present.next",
@@ -914,9 +734,7 @@
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.present.prev",
@@ -928,9 +746,7 @@
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "slides.present.goto",
@@ -945,16 +761,12 @@
                   "description": "Zero-based slide index."
                 }
               },
-              "required": [
-                "slideIndex"
-              ],
+              "required": ["slideIndex"],
               "additionalProperties": false
             },
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       },
@@ -978,9 +790,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -1011,9 +821,7 @@
                   }
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           }

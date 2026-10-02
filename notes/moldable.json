@@ -11,10 +11,7 @@
   },
   "name": "Notes",
   "version": "0.1.16",
-  "aliases": [
-    "notepad",
-    "writing"
-  ],
+  "aliases": ["notepad", "writing"],
   "visibility": "public",
   "description": "A Google Keep-style note taking app with pinning and markdown support",
   "runtime": "vite_hono",
@@ -24,12 +21,7 @@
   "icon": "📝",
   "iconPath": "public/icon.png",
   "category": "productivity",
-  "tags": [
-    "notes",
-    "markdown",
-    "writing",
-    "keep"
-  ],
+  "tags": ["notes", "markdown", "writing", "keep"],
   "moldableDependencies": {
     "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/editor": "^0.1.58",
@@ -47,10 +39,7 @@
             "id": "notes.native.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read the mobile Notes experience",
             "description": "Return a bounded route-specific projection for the active notes list, search results, or one note.",
             "inputSchema": {
@@ -58,19 +47,11 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": [
-                    "home",
-                    "search",
-                    "note"
-                  ]
+                  "enum": ["home", "search", "note"]
                 },
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "active",
-                    "archived",
-                    "trash"
-                  ]
+                  "enum": ["active", "archived", "trash"]
                 },
                 "id": {
                   "type": "string"
@@ -84,9 +65,7 @@
                   "maximum": 50
                 }
               },
-              "required": [
-                "route"
-              ],
+              "required": ["route"],
               "additionalProperties": false
             }
           },
@@ -94,9 +73,7 @@
             "id": "notes.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List notes",
             "description": "List notes with optional archive, deleted, label, and text filters.",
             "inputSchema": {
@@ -129,9 +106,7 @@
             "id": "notes.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Search notes",
             "description": "Search note titles, content, and labels.",
             "inputSchema": {
@@ -161,9 +136,7 @@
             "id": "notes.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get note",
             "description": "Read one note by ID, including its full content. For voice requests without an ID, use notes.search first.",
             "inputSchema": {
@@ -173,19 +146,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "notes.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create note",
             "description": "Create a new note.",
             "inputSchema": {
@@ -219,10 +187,7 @@
             "id": "notes.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update note",
             "description": "Update one note's content, title, labels, pin/archive/deleted state, or color. For voice requests without an ID, use notes.search first.",
             "inputSchema": {
@@ -256,18 +221,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "notes.native.updateLabels",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Update note labels",
             "description": "Resolve a bounded set of native label slots and replace one note's labels.",
             "inputSchema": {
@@ -294,19 +255,14 @@
                   }
                 }
               },
-              "required": [
-                "id",
-                "labelChoices"
-              ],
+              "required": ["id", "labelChoices"],
               "additionalProperties": false
             }
           },
           {
             "id": "notes.native.setPin",
             "risk": "low",
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Pin or unpin a note",
             "description": "Set the pinned state of one note from the native Notes experience.",
             "inputSchema": {
@@ -319,10 +275,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id",
-                "isPinned"
-              ],
+              "required": ["id", "isPinned"],
               "additionalProperties": false
             },
             "changesState": true
@@ -331,10 +284,7 @@
             "id": "notes.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Move note to Trash",
             "description": "Move one note to Trash. This is recoverable with notes.restore. For voice requests without an ID, use notes.search first.",
             "inputSchema": {
@@ -344,19 +294,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "notes.restore",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Restore note from Trash",
             "description": "Restore one trashed note by ID. For voice requests without an ID, use notes.search with includeDeleted true first.",
             "inputSchema": {
@@ -366,18 +311,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "notes.deletePermanently",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Permanently delete note",
             "description": "Permanently delete one note by ID. This is destructive and cannot be undone. For voice requests without an ID, use notes.search first.",
             "inputSchema": {
@@ -387,18 +328,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "notes.emptyTrash",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Permanently empty Notes Trash",
             "description": "Permanently delete every note currently in Trash. This is destructive and cannot be undone.",
             "inputSchema": {
@@ -417,9 +354,7 @@
             "id": "notes.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Notes UI",
             "description": "List Notes views and entity requirements in language suitable for a model.",
             "inputSchema": {
@@ -434,24 +369,17 @@
             "id": "notes.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Notes UI",
             "description": "Navigate to the note library or open one existing note by entityId.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false,
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "notes",
-                    "note"
-                  ]
+                  "enum": ["notes", "note"]
                 },
                 "entityId": {
                   "type": "string",
@@ -471,16 +399,12 @@
             "id": "notes.ui.openNote",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Open note",
             "description": "Open one existing note in the markdown editor. This does not change the note.",
             "inputSchema": {
               "type": "object",
-              "required": [
-                "noteId"
-              ],
+              "required": ["noteId"],
               "additionalProperties": false,
               "properties": {
                 "noteId": {
@@ -497,9 +421,7 @@
             "id": "notes.ui.createNote",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Create and open note",
             "description": "Create one note and queue its markdown editor before the Notes window opens. Use this single outcome for requests such as “open Notes and create a note that says I love you.”",
             "inputSchema": {
@@ -537,9 +459,7 @@
             "id": "notes.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read Notes UI data",
             "description": "Read a clean JSON representation of the note library or one note, including complete markdown content.",
             "inputSchema": {
@@ -548,10 +468,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "notes",
-                    "note"
-                  ]
+                  "enum": ["notes", "note"]
                 },
                 "entityId": {
                   "type": "string",
@@ -579,9 +496,7 @@
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string",
@@ -600,9 +515,7 @@
             "inputSchema": {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "properties": {
                 "id": {
                   "type": "string",
@@ -618,8 +531,6 @@
   },
   "env": [],
   "routeName": "notes",
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "A Google Keep-style notebook with markdown and pinning"
 }

@@ -35,10 +35,7 @@
             "id": "tasks.native.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read the mobile Tasks experience",
             "description": "Return a bounded NativeUI projection for a project directory, one project, one task, or task search results.",
             "inputSchema": {
@@ -46,12 +43,7 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": [
-                    "projects",
-                    "project",
-                    "task",
-                    "search"
-                  ]
+                  "enum": ["projects", "project", "task", "search"]
                 },
                 "projectId": {
                   "type": "string"
@@ -65,9 +57,7 @@
                   "maxLength": 200
                 }
               },
-              "required": [
-                "route"
-              ],
+              "required": ["route"],
               "additionalProperties": false
             }
           },
@@ -75,9 +65,7 @@
             "id": "tasks.native.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Update a task from NativeUI",
             "description": "Update one task and resolve bounded server-projected label choices.",
             "inputSchema": {
@@ -97,12 +85,7 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "none",
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["none", "low", "medium", "high"]
                 },
                 "statusChoice": {
                   "type": "array",
@@ -151,10 +134,7 @@
             "id": "tasks.projects.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "List projects",
             "description": "List projects with optional text filtering and task summaries.",
             "inputSchema": {
@@ -178,10 +158,7 @@
             "id": "tasks.projects.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Search projects",
             "description": "Search project names, keys, summaries, descriptions, and website URLs.",
             "inputSchema": {
@@ -205,10 +182,7 @@
             "id": "tasks.projects.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Get project",
             "description": "Get one project by ID, key, or exact name, including its tasks.",
             "inputSchema": {
@@ -230,10 +204,7 @@
             "id": "tasks.projects.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create project",
             "description": "Create a new local project.",
             "inputSchema": {
@@ -270,26 +241,18 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "name",
-                      "color"
-                    ]
+                    "required": ["name", "color"]
                   }
                 }
               },
-              "required": [
-                "name"
-              ]
+              "required": ["name"]
             }
           },
           {
             "id": "tasks.projects.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update project",
             "description": "Update project name, key, summary, description, website, logo, or labels.",
             "inputSchema": {
@@ -317,10 +280,7 @@
                   "type": "string"
                 },
                 "logoUrl": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
+                  "type": ["string", "null"]
                 },
                 "websiteUrl": {
                   "type": "string"
@@ -340,10 +300,7 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "name",
-                      "color"
-                    ]
+                    "required": ["name", "color"]
                   }
                 }
               }
@@ -353,10 +310,7 @@
             "id": "tasks.projects.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete project",
             "description": "Delete a project and all of its tasks.",
             "inputSchema": {
@@ -385,9 +339,7 @@
             "id": "tasks.tasks.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List tasks",
             "description": "List tasks with project, status, priority, label, completion, and text filters.",
             "inputSchema": {
@@ -417,12 +369,7 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "none",
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["none", "low", "medium", "high"]
                 },
                 "labelId": {
                   "type": "string"
@@ -445,9 +392,7 @@
             "id": "tasks.tasks.search",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Search tasks",
             "description": "Search task titles, descriptions, acceptance criteria, and labels.",
             "inputSchema": {
@@ -474,12 +419,7 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "none",
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["none", "low", "medium", "high"]
                 },
                 "limit": {
                   "type": "number",
@@ -493,9 +433,7 @@
             "id": "tasks.tasks.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get task",
             "description": "Get one task by task ID or task key, such as TES-1.",
             "inputSchema": {
@@ -523,10 +461,7 @@
             "id": "tasks.tasks.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create task",
             "description": "Create a task in a project.",
             "inputSchema": {
@@ -562,12 +497,7 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "none",
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["none", "low", "medium", "high"]
                 },
                 "labelIds": {
                   "type": "array",
@@ -596,10 +526,7 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "name",
-                      "color"
-                    ]
+                    "required": ["name", "color"]
                   }
                 },
                 "attachments": {
@@ -629,26 +556,18 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "name",
-                      "size"
-                    ]
+                    "required": ["name", "size"]
                   }
                 }
               },
-              "required": [
-                "title"
-              ]
+              "required": ["title"]
             }
           },
           {
             "id": "tasks.tasks.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update task",
             "description": "Update task title, body, acceptance criteria, attachments, labels, status, priority, or completion state.",
             "inputSchema": {
@@ -690,12 +609,7 @@
                 },
                 "priority": {
                   "type": "string",
-                  "enum": [
-                    "none",
-                    "low",
-                    "medium",
-                    "high"
-                  ]
+                  "enum": ["none", "low", "medium", "high"]
                 },
                 "completed": {
                   "type": "boolean"
@@ -727,10 +641,7 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "name",
-                      "color"
-                    ]
+                    "required": ["name", "color"]
                   }
                 },
                 "attachments": {
@@ -760,10 +671,7 @@
                         "type": "string"
                       }
                     },
-                    "required": [
-                      "name",
-                      "size"
-                    ]
+                    "required": ["name", "size"]
                   }
                 }
               }
@@ -773,10 +681,7 @@
             "id": "tasks.tasks.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete task",
             "description": "Delete one task.",
             "inputSchema": {
@@ -811,9 +716,7 @@
             "id": "tasks.labels.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List labels",
             "description": "List labels for a project.",
             "inputSchema": {
@@ -835,9 +738,7 @@
             "id": "tasks.labels.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Create label",
             "description": "Create a project label.",
             "inputSchema": {
@@ -859,19 +760,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "name",
-                "color"
-              ]
+              "required": ["name", "color"]
             }
           },
           {
             "id": "tasks.labels.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Update label",
             "description": "Update a label name or color.",
             "inputSchema": {
@@ -905,9 +801,7 @@
             "id": "tasks.labels.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Delete label",
             "description": "Delete a label and remove it from tasks.",
             "inputSchema": {
@@ -942,9 +836,7 @@
             "id": "tasks.comments.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List comments",
             "description": "List comments for a task.",
             "inputSchema": {
@@ -969,10 +861,7 @@
             "id": "tasks.comments.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create comment",
             "description": "Add a markdown comment to a task.",
             "inputSchema": {
@@ -997,18 +886,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "content"
-              ]
+              "required": ["content"]
             }
           },
           {
             "id": "tasks.comments.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Update comment",
             "description": "Update a task comment.",
             "inputSchema": {
@@ -1033,19 +918,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "commentId",
-                "content"
-              ]
+              "required": ["commentId", "content"]
             }
           },
           {
             "id": "tasks.comments.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Delete comment",
             "description": "Delete a task comment.",
             "inputSchema": {
@@ -1067,9 +947,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "commentId"
-              ]
+              "required": ["commentId"]
             }
           }
         ]
@@ -1083,9 +961,7 @@
             "id": "tasks.attachments.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List attachments",
             "description": "List attachment names, sizes, MIME types, and saved local paths for a task.",
             "inputSchema": {
@@ -1117,9 +993,7 @@
             "id": "tasks.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Tasks views",
             "description": "List every navigable Tasks view with model-readable descriptions and entity requirements. Call this before tasks.ui.navigate when the target view is unclear.",
             "inputSchema": {
@@ -1131,9 +1005,7 @@
             "id": "tasks.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Tasks",
             "description": "Navigate the open Tasks UI to the project directory, one project's task list, or one task detail. Writes a per-workspace last-wins intent that the client applies visibly.",
             "inputSchema": {
@@ -1141,11 +1013,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "projects",
-                    "project",
-                    "task"
-                  ],
+                  "enum": ["projects", "project", "task"],
                   "description": "A view id returned by tasks.ui.describe."
                 },
                 "entityId": {
@@ -1157,18 +1025,14 @@
                   "description": "Optional view settings. The project view accepts tab as tasks or readme."
                 }
               },
-              "required": [
-                "view"
-              ]
+              "required": ["view"]
             }
           },
           {
             "id": "tasks.ui.showList",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Show task list",
             "description": "Show the Tasks project directory, or show one project's task list when listId is supplied. listId is a project id from tasks.projects.list.",
             "inputSchema": {
@@ -1184,10 +1048,7 @@
           {
             "id": "tasks.tasks.complete",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Complete task",
             "description": "Mark one task completed. This changes task state but can be reversed later with the existing tasks.tasks.update scope.",
             "inputSchema": {
@@ -1198,9 +1059,7 @@
                   "description": "Task id from tasks.tasks.list."
                 }
               },
-              "required": [
-                "taskId"
-              ]
+              "required": ["taskId"]
             },
             "changesState": true
           },
@@ -1208,9 +1067,7 @@
             "id": "tasks.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read Tasks view",
             "description": "Return faithful structured JSON for the open-task view model: project summaries and every non-completed task by default, or one project/task when view and entityId are supplied.",
             "inputSchema": {
@@ -1218,11 +1075,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "projects",
-                    "project",
-                    "task"
-                  ]
+                  "enum": ["projects", "project", "task"]
                 },
                 "entityId": {
                   "type": "string",
@@ -1253,9 +1106,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "taskId"
-              ],
+              "required": ["taskId"],
               "additionalProperties": false
             }
           },
@@ -1274,9 +1125,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "taskId"
-              ],
+              "required": ["taskId"],
               "additionalProperties": false
             }
           }

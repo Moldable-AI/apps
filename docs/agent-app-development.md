@@ -195,22 +195,32 @@ Apps are NOT run directly - Moldable desktop manages app lifecycle. When develop
 
 ## Releasing Apps
 
-The release process copies public apps from `~/.moldable/shared/apps`, runs quality checks, and commits:
+`pnpm release` detects updates in public apps under `~/.moldable/shared/apps`,
+copies changed apps, and patch-bumps only those changes. Unchanged apps keep their
+versions, files, installed dependencies, and registry commit references.
 
 ```bash
-pnpm apps:release      # Copy all changed public apps, patch-bump, release, and backfill
-pnpm release           # Finalize apps already copied into this repo
-pnpm release --dry-run # Preview what would happen
+pnpm release           # Copy and release changed public apps
+pnpm apps:release      # Alias for pnpm release
+pnpm release --resume  # Finish an interrupted release without copying or bumping
+pnpm release --dry-run # Preview the workflow without mutations
 ```
 
-The release script:
+Only changed release candidates have dependencies installed, then are formatted,
+linted, and type-checked. Installs use per-app virtual stores with at most three concurrent processes,
+avoiding global-store linking races and keeping React type resolution local,
+reuse pnpm’s cache, and synchronize changed manifests/lockfiles even when
+`node_modules` already exists. Apps without their own workspace config install
+independently of the collection workspace. Resume includes this preparation. A cached
+content comparison avoids reformatting unchanged sources; source, target, or
+release-tooling changes invalidate it. Changed source is normalized in a temporary
+candidate before replacing release files. The source commit precedes registry
+generation, and only released apps receive updated local baselines by default.
+No updates means no release commit or registry regeneration. Push remains manual.
 
-1. `apps:release` copies all public apps from `~/.moldable/shared/apps` and patch-bumps only changed apps
-2. Runs prettier, eslint, and TypeScript checks
-3. Commits app content first so it has a stable release commit
-4. Generates and separately commits `manifest.json` against that exact app commit
-5. `apps:release` backfills released versions, commit, and file hashes into every public local source app
-6. Does not push; you push manually
+Use `--resume` after an interrupted check or registry generation. It preserves the
+copied versions and finishes the existing batch. `--skip-copy` remains an alias
+for finalizing already-copied apps. Explicit version arguments affect changed apps.
 
 Do not run `app:copy` followed directly by `generate-manifest`: uncommitted app
 content cannot be addressed by a Git commit. The generator rejects that unsafe

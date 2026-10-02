@@ -9,12 +9,7 @@
   "icon": "♟️",
   "iconPath": "public/icon.png",
   "category": "games",
-  "tags": [
-    "chess",
-    "games",
-    "learning",
-    "ai"
-  ],
+  "tags": ["chess", "games", "learning", "ai"],
   "window": {
     "titlebar": "app",
     "nativeMaterial": {
@@ -40,9 +35,7 @@
             "description": "Describe the Chess views and voice-controllable methods.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {},
@@ -54,19 +47,13 @@
             "name": "Resume an ongoing game",
             "description": "Use for vague continuation requests such as “let’s keep playing chess.” Select the active or latest unfinished matching game, open its play board, and return its revisioned position and roles. Never creates a game.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
                 "opponent": {
                   "type": "string",
-                  "enum": [
-                    "voice",
-                    "ai",
-                    "any"
-                  ]
+                  "enum": ["voice", "ai", "any"]
                 }
               },
               "additionalProperties": false
@@ -78,9 +65,7 @@
             "name": "Play Voice’s move",
             "description": "Commit one legal UCI move for Voice in an active Voice game and return the updated state for spoken explanation. Use the exact gameId and revision returned by resume or state; Voice can move only its own color.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -99,11 +84,7 @@
                   "maxLength": 5
                 }
               },
-              "required": [
-                "gameId",
-                "expectedRevision",
-                "move"
-              ],
+              "required": ["gameId", "expectedRevision", "move"],
               "additionalProperties": false
             },
             "changesState": true
@@ -114,9 +95,7 @@
             "description": "Read bounded structured state for the active or named game. Pass afterRevision to receive a tiny unchanged response when nothing moved.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -139,9 +118,7 @@
             "description": "Efficiently wait up to 15 seconds for a human or app move after a known revision. Use this instead of repeatedly polling while playing hands-free; the active Voice session, not Chess, tutors from the returned state.",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
@@ -160,10 +137,7 @@
                   "maximum": 15000
                 }
               },
-              "required": [
-                "gameId",
-                "afterRevision"
-              ],
+              "required": ["gameId", "afterRevision"],
               "additionalProperties": false
             }
           },
@@ -172,42 +146,25 @@
             "name": "Start a new game",
             "description": "Start and open a new game. For requests such as “play chess with me” or “let’s play chess,” use mode voice so the human plays against the active Voice session. Use resume only when the user explicitly asks to continue, keep playing, or resume an unfinished game.",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "inputSchema": {
               "type": "object",
               "properties": {
                 "mode": {
                   "type": "string",
-                  "enum": [
-                    "ai",
-                    "voice",
-                    "local"
-                  ]
+                  "enum": ["ai", "voice", "local"]
                 },
                 "engine": {
                   "type": "string",
-                  "enum": [
-                    "stockfish",
-                    "moldable-ai",
-                    "dumb"
-                  ]
+                  "enum": ["stockfish", "moldable-ai", "dumb"]
                 },
                 "difficulty": {
                   "type": "string",
-                  "enum": [
-                    "friendly",
-                    "club",
-                    "master"
-                  ]
+                  "enum": ["friendly", "club", "master"]
                 },
                 "playerColor": {
                   "type": "string",
-                  "enum": [
-                    "white",
-                    "black"
-                  ]
+                  "enum": ["white", "black"]
                 }
               },
               "additionalProperties": false
@@ -218,9 +175,7 @@
             "id": "chess.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Open a Chess view",
             "description": "Open the play board, AI coach, or game history.",
             "inputSchema": {
@@ -228,16 +183,10 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "play",
-                    "learn",
-                    "history"
-                  ]
+                  "enum": ["play", "learn", "history"]
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           },
@@ -245,9 +194,7 @@
             "id": "chess.ui.showTutorial",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Create a guided lesson",
             "description": "Open the AI chess coach with an optional topic and level.",
             "inputSchema": {
@@ -259,11 +206,7 @@
                 },
                 "difficulty": {
                   "type": "string",
-                  "enum": [
-                    "friendly",
-                    "club",
-                    "master"
-                  ]
+                  "enum": ["friendly", "club", "master"]
                 }
               },
               "additionalProperties": false
@@ -272,9 +215,7 @@
           {
             "id": "chess.ui.loadGame",
             "risk": "low",
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Load a game replay",
             "description": "Open one saved game in the replay view.",
             "inputSchema": {
@@ -286,9 +227,7 @@
                   "maxLength": 120
                 }
               },
-              "required": [
-                "gameId"
-              ],
+              "required": ["gameId"],
               "additionalProperties": false
             },
             "changesState": true
@@ -297,9 +236,7 @@
             "id": "chess.ui.replay",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Control game replay",
             "description": "Play, pause, restart, or step through the selected past game.",
             "inputSchema": {
@@ -307,18 +244,10 @@
               "properties": {
                 "command": {
                   "type": "string",
-                  "enum": [
-                    "play",
-                    "pause",
-                    "next",
-                    "previous",
-                    "restart"
-                  ]
+                  "enum": ["play", "pause", "next", "previous", "restart"]
                 }
               },
-              "required": [
-                "command"
-              ],
+              "required": ["command"],
               "additionalProperties": false
             }
           }
@@ -344,9 +273,7 @@
                   "maxLength": 120
                 }
               },
-              "required": [
-                "gameId"
-              ],
+              "required": ["gameId"],
               "additionalProperties": false
             }
           },
@@ -365,9 +292,7 @@
                   "maxLength": 120
                 }
               },
-              "required": [
-                "gameId"
-              ],
+              "required": ["gameId"],
               "additionalProperties": false
             }
           },
@@ -393,11 +318,7 @@
                   "pattern": "^[a-h][1-8][a-h][1-8][qrbn]?$"
                 }
               },
-              "required": [
-                "gameId",
-                "expectedRevision",
-                "move"
-              ],
+              "required": ["gameId", "expectedRevision", "move"],
               "additionalProperties": false
             },
             "changesState": true
@@ -434,9 +355,7 @@
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "chess.games.get",
@@ -467,16 +386,12 @@
                   "default": 0
                 }
               },
-              "required": [
-                "gameId"
-              ],
+              "required": ["gameId"],
               "additionalProperties": false
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           },
           {
             "id": "chess.games.analyzePosition",
@@ -500,17 +415,12 @@
                   "maximum": 600
                 }
               },
-              "required": [
-                "gameId",
-                "ply"
-              ],
+              "required": ["gameId", "ply"],
               "additionalProperties": false
             },
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ]
+            "surfaces": ["voice"]
           }
         ]
       }
@@ -521,7 +431,5 @@
     "path": "dist-mobile"
   },
   "tagline": "Your next move, with Moldable or Stockfish.",
-  "screenshots": [
-    "public/screenshot.png"
-  ]
+  "screenshots": ["public/screenshot.png"]
 }

@@ -1,11 +1,7 @@
 {
   "name": "Images",
   "version": "0.1.14",
-  "aliases": [
-    "image generation",
-    "pictures",
-    "art"
-  ],
+  "aliases": ["image generation", "pictures", "art"],
   "runtime": "vite_hono",
   "window": {
     "titlebar": "app",
@@ -24,12 +20,7 @@
     "path": "dist-mobile"
   },
   "category": "graphics-design",
-  "tags": [
-    "images",
-    "generation",
-    "openai",
-    "gpt-image-2"
-  ],
+  "tags": ["images", "generation", "openai", "gpt-image-2"],
   "moldableDependencies": {
     "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
@@ -46,9 +37,7 @@
             "id": "images.native.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Read the native image library",
             "description": "Return a bounded, route-specific image gallery or thread projection with verified app assets.",
             "inputSchema": {
@@ -56,11 +45,7 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": [
-                    "gallery",
-                    "thread",
-                    "iteration"
-                  ]
+                  "enum": ["gallery", "thread", "iteration"]
                 },
                 "id": {
                   "type": "string"
@@ -74,19 +59,14 @@
                   "maximum": 16
                 }
               },
-              "required": [
-                "route"
-              ]
+              "required": ["route"]
             }
           },
           {
             "id": "images.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "List images",
             "description": "List image threads with their latest iteration metadata.",
             "inputSchema": {
@@ -104,10 +84,7 @@
             "id": "images.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Get image thread",
             "description": "Get one image thread including all iteration metadata.",
             "inputSchema": {
@@ -117,19 +94,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "images.generate",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Generate image",
             "description": "Generate a new image thread using gpt-image-2.",
             "inputSchema": {
@@ -150,27 +122,17 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high",
-                    "auto"
-                  ]
+                  "enum": ["low", "medium", "high", "auto"]
                 }
               },
-              "required": [
-                "prompt"
-              ]
+              "required": ["prompt"]
             }
           },
           {
             "id": "images.retry",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Retry image",
             "description": "Retry a failed new image generation thread with its original prompt and aspect ratio.",
             "inputSchema": {
@@ -181,27 +143,17 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high",
-                    "auto"
-                  ]
+                  "enum": ["low", "medium", "high", "auto"]
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "images.cancel",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Cancel pending image work",
             "description": "Cancel and clear a pending generation or edit for an image thread. Pending edits keep the last completed image; empty pending generation threads are deleted by default.",
             "inputSchema": {
@@ -215,19 +167,14 @@
                   "description": "When true or omitted, delete a pending generation thread that has no completed iterations. When false, keep it as failed."
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "images.deleteThread",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete image thread",
             "description": "Delete an image thread and all image files owned by that thread in the active workspace.",
             "inputSchema": {
@@ -237,19 +184,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "images.deleteIteration",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete image iteration",
             "description": "Delete one or more image iterations from a thread. If all images are deleted, the thread is deleted too.",
             "inputSchema": {
@@ -267,20 +209,14 @@
                   "description": "Array of iteration IDs to delete from the thread."
                 }
               },
-              "required": [
-                "id",
-                "iterationId"
-              ]
+              "required": ["id", "iterationId"]
             }
           },
           {
             "id": "images.edit",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Edit image",
             "description": "Create a new iteration in an image thread using gpt-image-2 image edits.",
             "inputSchema": {
@@ -307,28 +243,17 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high",
-                    "auto"
-                  ]
+                  "enum": ["low", "medium", "high", "auto"]
                 }
               },
-              "required": [
-                "id",
-                "prompt"
-              ]
+              "required": ["id", "prompt"]
             }
           },
           {
             "id": "images.generateFromReference",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Generate from reference",
             "description": "Use an existing image iteration as visual reference while adding a distinct new root image to the same image thread.",
             "inputSchema": {
@@ -355,27 +280,17 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high",
-                    "auto"
-                  ]
+                  "enum": ["low", "medium", "high", "auto"]
                 }
               },
-              "required": [
-                "id",
-                "prompt"
-              ]
+              "required": ["id", "prompt"]
             }
           },
           {
             "id": "images.importGenerated",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Save generated image",
             "description": "Copy a locally generated image file into an existing image thread or create a new image thread when no id is provided.",
             "inputSchema": {
@@ -407,27 +322,17 @@
                 },
                 "quality": {
                   "type": "string",
-                  "enum": [
-                    "low",
-                    "medium",
-                    "high",
-                    "auto"
-                  ]
+                  "enum": ["low", "medium", "high", "auto"]
                 }
               },
-              "required": [
-                "imagePath"
-              ]
+              "required": ["imagePath"]
             }
           },
           {
             "id": "images.setAspectRatio",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Set aspect ratio",
             "description": "Regenerate the selected thread as a new iteration with a different aspect ratio.",
             "inputSchema": {
@@ -450,20 +355,14 @@
                   ]
                 }
               },
-              "required": [
-                "id",
-                "aspectRatio"
-              ]
+              "required": ["id", "aspectRatio"]
             }
           },
           {
             "id": "images.removeBackground",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Remove background",
             "description": "Remove the background from an image iteration using remove.bg and save the transparent PNG as a new iteration in the same image thread.",
             "inputSchema": {
@@ -477,9 +376,7 @@
                   "description": "Existing iteration id to process. Omit to process the thread's displayed image."
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           }
         ]
@@ -493,9 +390,7 @@
             "id": "images.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Images UI",
             "description": "List every navigable Images view with model-readable entity and parameter guidance.",
             "inputSchema": {
@@ -507,9 +402,7 @@
             "id": "images.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Images UI",
             "description": "Navigate the open Images app to the gallery or a validated image thread. This only changes the visible view.",
             "inputSchema": {
@@ -517,10 +410,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "gallery",
-                    "image"
-                  ]
+                  "enum": ["gallery", "image"]
                 },
                 "entityId": {
                   "type": "string",
@@ -539,9 +429,7 @@
                   "additionalProperties": false
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           },
@@ -549,9 +437,7 @@
             "id": "images.ui.showImage",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Show image",
             "description": "Open a real image or image thread in the Images viewer, optionally in a full-window overlay. imageId may be a thread id or an iteration id.",
             "inputSchema": {
@@ -564,9 +450,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "imageId"
-              ],
+              "required": ["imageId"],
               "additionalProperties": false
             }
           },
@@ -574,9 +458,7 @@
             "id": "images.ui.showGallery",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Show gallery",
             "description": "Show the workspace image gallery. This only changes the visible view.",
             "inputSchema": {
@@ -588,9 +470,7 @@
             "id": "images.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read Images view",
             "description": "Return faithful image metadata plus a collection summary for the gallery or a requested image thread.",
             "inputSchema": {
@@ -598,10 +478,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "gallery",
-                    "image"
-                  ]
+                  "enum": ["gallery", "image"]
                 },
                 "entityId": {
                   "type": "string",
@@ -638,9 +515,7 @@
                   "maxItems": 8
                 }
               },
-              "required": [
-                "ids"
-              ],
+              "required": ["ids"],
               "additionalProperties": false
             }
           },
@@ -668,9 +543,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "ids"
-              ],
+              "required": ["ids"],
               "additionalProperties": false
             }
           }
@@ -686,9 +559,7 @@
       "description": "Fallback for GPT Image 2 generation and image edits when Codex CLI auth is unavailable.",
       "url": "https://platform.openai.com/api-keys",
       "required": true,
-      "capabilities": [
-        "openai/image-generation"
-      ]
+      "capabilities": ["openai/image-generation"]
     },
     {
       "key": "REMOVE_BG_API_KEY",
@@ -696,9 +567,7 @@
       "description": "Optional. Enables one-click background removal for the current image.",
       "url": "https://www.remove.bg/api",
       "required": false,
-      "capabilities": [
-        "remove-bg/background-removal"
-      ]
+      "capabilities": ["remove-bg/background-removal"]
     }
   ],
   "routeName": "images",

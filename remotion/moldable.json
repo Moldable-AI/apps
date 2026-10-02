@@ -1,10 +1,7 @@
 {
   "name": "Remotion",
   "version": "0.1.16",
-  "aliases": [
-    "video",
-    "render"
-  ],
+  "aliases": ["video", "render"],
   "visibility": "public",
   "description": "Create programmatic videos with Remotion - manage projects, preview compositions, and render videos",
   "runtime": "vite_hono",
@@ -23,9 +20,7 @@
     "path": "dist-mobile"
   },
   "category": "photo-video",
-  "skills": [
-    "remotion-dev/skills/remotion"
-  ],
+  "skills": ["remotion-dev/skills/remotion"],
   "tags": [],
   "moldableDependencies": {
     "@moldable-ai/ui": "^0.2.60",
@@ -43,9 +38,7 @@
             "id": "remotion.native.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "nativeUI"
-            ],
+            "surfaces": ["nativeUI"],
             "name": "Read the native video project library",
             "description": "Return bounded project and composition metadata for NativeUI without exposing source code or pretending to render video.",
             "inputSchema": {
@@ -53,10 +46,7 @@
               "properties": {
                 "route": {
                   "type": "string",
-                  "enum": [
-                    "library",
-                    "project"
-                  ]
+                  "enum": ["library", "project"]
                 },
                 "id": {
                   "type": "string"
@@ -67,18 +57,14 @@
                   "maximum": 24
                 }
               },
-              "required": [
-                "route"
-              ]
+              "required": ["route"]
             }
           },
           {
             "id": "remotion.projects.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List projects",
             "description": "List Remotion project metadata.",
             "inputSchema": {
@@ -99,9 +85,7 @@
             "id": "remotion.projects.get",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get project",
             "description": "Get one Remotion project including composition code.",
             "inputSchema": {
@@ -111,19 +95,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "remotion.projects.create",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Create project",
             "description": "Create a Remotion project.",
             "inputSchema": {
@@ -160,10 +139,7 @@
             "id": "remotion.projects.update",
             "risk": "important",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Update project",
             "description": "Update Remotion project metadata or composition code.",
             "inputSchema": {
@@ -197,19 +173,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "remotion.projects.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete project",
             "description": "Delete a Remotion project.",
             "inputSchema": {
@@ -223,18 +194,14 @@
                   "description": "When supplied by a typed-confirmation UI, this must exactly match the current project name."
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           },
           {
             "id": "remotion.projects.code",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Get project code",
             "description": "Get the composition code for one project.",
             "inputSchema": {
@@ -244,9 +211,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ]
+              "required": ["id"]
             }
           }
         ]
@@ -260,9 +225,7 @@
             "id": "remotion.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Remotion views",
             "description": "List Remotion's project list and project editor views with their navigation requirements.",
             "inputSchema": {
@@ -275,9 +238,7 @@
             "id": "remotion.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Remotion",
             "description": "Show the project list or open one existing Remotion project.",
             "inputSchema": {
@@ -285,10 +246,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "projects",
-                    "project"
-                  ]
+                  "enum": ["projects", "project"]
                 },
                 "entityId": {
                   "type": "string",
@@ -300,9 +258,7 @@
                   "additionalProperties": false
                 }
               },
-              "required": [
-                "view"
-              ],
+              "required": ["view"],
               "additionalProperties": false
             }
           },
@@ -310,9 +266,7 @@
             "id": "remotion.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Read Remotion content",
             "description": "Return project-list data or a faithful project and composition summary including settings, duration, exported components, and complete composition source.",
             "inputSchema": {
@@ -320,10 +274,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "projects",
-                    "project"
-                  ]
+                  "enum": ["projects", "project"]
                 },
                 "entityId": {
                   "type": "string",
@@ -337,9 +288,7 @@
             "id": "remotion.ui.openProject",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Open a Remotion project",
             "description": "Open one existing Remotion project in the composition editor.",
             "inputSchema": {
@@ -349,9 +298,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "projectId"
-              ],
+              "required": ["projectId"],
               "additionalProperties": false
             }
           }
@@ -377,9 +324,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -401,9 +346,7 @@
                   "type": "boolean"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           }
@@ -413,8 +356,6 @@
   },
   "env": [],
   "routeName": "remotion",
-  "screenshots": [
-    "public/screenshots/1.png"
-  ],
+  "screenshots": ["public/screenshots/1.png"],
   "tagline": "Make videos by describing them, powered by code"
 }
