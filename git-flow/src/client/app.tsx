@@ -103,6 +103,8 @@ import {
   useWorkspace,
 } from '@moldable-ai/ui'
 import { cn } from '@/lib/utils'
+import { WorktreesDialog } from './components/worktrees-dialog'
+import { WorktreesOverview } from './components/worktrees-overview'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
@@ -212,7 +214,7 @@ interface GitData {
 
 type GitUiIntent = {
   id: string
-  view: 'repositories' | 'repository' | 'changes' | 'history'
+  view: 'repositories' | 'repository' | 'changes' | 'history' | 'worktrees'
   entityId?: string
   params?: Record<string, unknown>
   createdAt: string
@@ -534,6 +536,7 @@ export default function GitFlowPage() {
   const queryClient = useQueryClient()
   const [screen, setScreen] = useState<'home' | 'detail'>('home')
   const [showAllRepos, setShowAllRepos] = useState(false)
+  const [showWorktrees, setShowWorktrees] = useState(false)
   const [unorganizedReposCollapsed, setUnorganizedReposCollapsed] =
     useState(false)
   const [editingSection, setEditingSection] = useState<{
@@ -2682,6 +2685,7 @@ export default function GitFlowPage() {
       setView('changes')
     } else if (intent.entityId) {
       handleRepoChangeRef.current(intent.entityId)
+      setShowWorktrees(intent.view === 'worktrees')
       if (intent.view === 'history') {
         setView('history')
       } else {
@@ -3483,6 +3487,24 @@ export default function GitFlowPage() {
                     )}
                   </div>
                 ))}
+              <WorktreesOverview
+                repos={allRepos}
+                sections={repoSections}
+                disabled={repositoryControlsDisabled}
+                onOpen={async (repoPath) => {
+                  await repoMutation.mutateAsync(repoPath)
+                  pushMoldableNavigation({
+                    id: 'repo',
+                    title:
+                      repoPath.split('/').filter(Boolean).pop() ?? 'Repository',
+                  })
+                  setCodeReview(null)
+                  setSelectedCommit(null)
+                  setSelectedCommitFile(null)
+                  setView('changes')
+                  setScreen('detail')
+                }}
+              />
             </div>
           )}
         </div>
@@ -3522,12 +3544,32 @@ export default function GitFlowPage() {
         desktop={false}
         actions={[
           {
+            label: 'Worktrees',
+            icon: FolderGit,
+            onPress: () => setShowWorktrees(true),
+          },
+          {
             label: 'Refresh',
             icon: RefreshCw,
             onPress: () => void fetchData(),
           },
         ]}
       />
+      {showWorktrees && data?.repoPath ? (
+        <WorktreesDialog
+          key={data.repoPath}
+          repoPath={data.repoPath}
+          onClose={() => setShowWorktrees(false)}
+          disabled={repositoryControlsDisabled}
+          onOpen={async (repoPath) => {
+            if (repoPath !== data.repoPath)
+              await repoMutation.mutateAsync(repoPath)
+            setView('changes')
+            setSelectedCommit(null)
+            setSelectedCommitFile(null)
+          }}
+        />
+      ) : null}
       <AlertDialog
         open={pendingDiscardPaths !== null}
         onOpenChange={(open) => {
@@ -3665,6 +3707,16 @@ export default function GitFlowPage() {
               </SelectContent>
             </Select>
           </div>
+
+          <ToolbarButton
+            material="ultra-thin"
+            onClick={() => setShowWorktrees(true)}
+            disabled={!data?.repoPath || repositoryControlsDisabled}
+            className="cursor-pointer gap-1.5"
+          >
+            <FolderGit className="size-3.5" />
+            Worktrees
+          </ToolbarButton>
 
           {/* Branch Selector */}
           <div className="flex items-center gap-2">

@@ -8,6 +8,7 @@ import {
 } from '@moldable-ai/storage'
 import { isWithinDeepLTextRequestLimit } from '../lib/deepl-limits'
 import { type Language, isLanguage, languageLabel } from '../lib/languages'
+import { preferencesFromHistory, preferencesSchema } from '../lib/preferences'
 import { translateText } from '../lib/translation-service'
 import {
   TRANSLATE_UI_VIEWS,
@@ -503,6 +504,38 @@ app.get('/api/moldable/today', async (c) => {
   }
 
   return c.json({ items: [], resume, generatedAt })
+})
+
+// Preferences live with workspace data, shared by desktop and mobile clients.
+app.get('/api/settings', async (c) => {
+  const workspaceId = getWorkspaceFromRequest(c.req.raw)
+  const path = safePath(getAppDataDir(workspaceId), 'settings.json')
+  const parsed = preferencesSchema.safeParse(
+    await readJson<unknown>(path, null),
+  )
+  return c.json(
+    parsed.success
+      ? parsed.data
+      : preferencesFromHistory(await loadHistory(workspaceId)),
+  )
+})
+
+app.put('/api/settings', async (c) => {
+  const body = await readJsonBody(c)
+  if (!body.success) return c.json({ error: 'Invalid JSON' }, 400)
+  const parsed = preferencesSchema.safeParse(body.data)
+  if (!parsed.success)
+    return c.json({ error: parsed.error.issues[0]?.message }, 400)
+  const workspaceId = getWorkspaceFromRequest(c.req.raw)
+  // Serialize with other workspace mutations so rapid selections cannot reorder writes.
+  await runHistoryMutation(workspaceId, async () => {
+    await ensureDir(getAppDataDir(workspaceId))
+    await writeJson(
+      safePath(getAppDataDir(workspaceId), 'settings.json'),
+      parsed.data,
+    )
+  })
+  return c.json(parsed.data)
 })
 
 app.post('/api/translate', async (c) => {

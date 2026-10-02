@@ -4,6 +4,7 @@ import {
   safePath,
   writeJson,
 } from '@moldable-ai/storage'
+import { inspectWorktrees, removeRegisteredWorktree } from './worktrees'
 import { execFile, spawn } from 'child_process'
 import { createHash, randomUUID } from 'crypto'
 import { existsSync, readdirSync } from 'fs'
@@ -1492,6 +1493,47 @@ export async function removeRepo(repoPath: string, workspaceId?: string) {
   ])
 
   return { ...status, recentRepos, repoSections, removedPath: normalizedPath }
+}
+
+export async function getWorktrees(repoPath?: string, workspaceId?: string) {
+  const settings = await getSettings(workspaceId)
+  const pathToUse = requireRepoPath(
+    resolveRepoPath(repoPath, settings.currentRepoPath),
+  )
+  return inspectWorktrees(pathToUse)
+}
+
+export async function removeWorktree(
+  repoPath: string,
+  worktreePath: string,
+  expectedHead: string | null,
+  workspaceId?: string,
+  discardChanges = false,
+) {
+  const knownPath = await resolveKnownRepoPath(repoPath, workspaceId)
+  const settings = await getSettings(workspaceId)
+  const targetPath = normalizeRepoPath(worktreePath)
+  const savedPaths = await Promise.all(
+    [settings.currentRepoPath, ...settings.recentRepos.map((repo) => repo.path)]
+      .filter(Boolean)
+      .map(async (known) =>
+        normalizeRepoPath(await realpath(known).catch(() => known)),
+      ),
+  )
+  const canonicalTarget = normalizeRepoPath(
+    await realpath(worktreePath).catch(() => targetPath),
+  )
+  if (savedPaths.includes(canonicalTarget)) {
+    throw new Error(
+      'This checkout is tracked as a repository. Remove its saved repository entry before deleting it.',
+    )
+  }
+  return removeRegisteredWorktree(
+    requireRepoPath(knownPath),
+    worktreePath,
+    expectedHead,
+    discardChanges,
+  )
 }
 
 export async function getStatus(repoPath?: string, workspaceId?: string) {

@@ -72,6 +72,75 @@ describe('Translate API', () => {
     await fs.rm(tempHome, { recursive: true, force: true })
   })
 
+  it('persists language preferences across requests and isolates workspaces', async () => {
+    const settings = { source: 'auto', target: 'fr', pair: ['en', 'fr'] }
+    const saved = await request('/api/settings', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(settings),
+    })
+    expect(saved.status).toBe(200)
+    await expect((await request('/api/settings')).json()).resolves.toEqual(
+      settings,
+    )
+    const other = await app.request('/api/settings', {
+      headers: { 'x-moldable-workspace': 'different-workspace' },
+    })
+    await expect(other.json()).resolves.toEqual({
+      source: 'auto',
+      target: 'es',
+      pair: ['en', 'es'],
+    })
+    await expect(
+      fs
+        .readFile(
+          path.join(path.dirname(historyPath()), 'settings.json'),
+          'utf8',
+        )
+        .then(JSON.parse),
+    ).resolves.toEqual(settings)
+  })
+
+  it('seeds missing settings from history without modifying history', async () => {
+    const record = {
+      id: 'latest',
+      createdAt: '2026-09-28T12:00:00.000Z',
+      sourceText: 'Hallo',
+      translatedText: 'Bonjour',
+      requestedSource: 'auto',
+      sourceLanguage: 'de',
+      targetLanguage: 'fr',
+    }
+    await writeHistory([record])
+    await expect((await request('/api/settings')).json()).resolves.toEqual({
+      source: 'auto',
+      target: 'fr',
+      pair: ['de', 'fr'],
+    })
+    await expect((await request('/api/history')).json()).resolves.toEqual([
+      record,
+    ])
+  })
+
+  it('rejects invalid preference writes without overwriting saved choices', async () => {
+    const settings = { source: 'auto', target: 'de', pair: ['fr', 'de'] }
+    const put = (body: unknown) =>
+      request('/api/settings', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    await put(settings)
+    expect((await put({ ...settings, target: 'constructor' })).status).toBe(400)
+    expect((await put({ ...settings, pair: ['de', 'de'] })).status).toBe(400)
+    expect(
+      (await request('/api/settings', { method: 'PUT', body: '{' })).status,
+    ).toBe(400)
+    await expect((await request('/api/settings')).json()).resolves.toEqual(
+      settings,
+    )
+  })
+
   it('filters malformed persisted history records', async () => {
     const newest: TranslationRecord = {
       id: 'newest',

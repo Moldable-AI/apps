@@ -42,6 +42,12 @@ import {
   cn,
   useWorkspace,
 } from '@moldable-ai/ui'
+import {
+  type TranslateError,
+  initialTranslateState,
+  translateReducer,
+} from './lib/editor-state'
+import { useAutoTranslation } from './lib/use-auto-translation'
 import { getDeepLFittingTextLength } from '@/lib/deepl-limits'
 import {
   LANGUAGES,
@@ -50,117 +56,16 @@ import {
   isRTL,
   languageLabel,
 } from '@/lib/languages'
+import {
+  type TranslationPreferences,
+  alternateTarget,
+  preferencesSchema,
+} from '@/lib/preferences'
 import type {
   SourceSelection,
   TranslateUiIntent,
   TranslationRecord,
 } from '@/lib/types'
-
-interface TranslateResponse {
-  translatedText: string
-  detectedSourceLanguage: Language
-}
-
-interface TranslateVariables {
-  text: string
-  from: SourceSelection
-  to: Language
-}
-
-interface TranslateError {
-  message: string
-  missingCredential: boolean
-}
-
-interface TranslateState {
-  source: SourceSelection
-  target: Language
-  input: string
-  output: string
-  detected: Language | null
-  error: TranslateError | null
-  copied: boolean
-  historyOpen: boolean
-}
-
-type TranslateAction =
-  | { type: 'set-source'; source: SourceSelection }
-  | { type: 'set-target'; target: Language }
-  | { type: 'set-input'; input: string }
-  | { type: 'clear-input' }
-  | { type: 'set-output'; output: string; detected: Language | null }
-  | { type: 'set-error'; error: TranslateError | null }
-  | { type: 'set-copied'; copied: boolean }
-  | { type: 'set-history-open'; open: boolean }
-  | { type: 'swap' }
-  | { type: 'restore-record'; record: TranslationRecord }
-
-const initialTranslateState: TranslateState = {
-  source: 'auto',
-  target: 'es',
-  input: '',
-  output: '',
-  detected: null,
-  error: null,
-  copied: false,
-  historyOpen: false,
-}
-
-function translateReducer(
-  state: TranslateState,
-  action: TranslateAction,
-): TranslateState {
-  switch (action.type) {
-    case 'set-source':
-      return { ...state, source: action.source, error: null }
-    case 'set-target':
-      return { ...state, target: action.target, error: null }
-    case 'set-input':
-      return { ...state, input: action.input }
-    case 'clear-input':
-      return { ...state, input: '', output: '', detected: null, error: null }
-    case 'set-output':
-      return {
-        ...state,
-        output: action.output,
-        detected: action.detected,
-        error: null,
-      }
-    case 'set-error':
-      return { ...state, error: action.error }
-    case 'set-copied':
-      return { ...state, copied: action.copied }
-    case 'set-history-open':
-      return { ...state, historyOpen: action.open }
-    case 'swap': {
-      const nextSource: Language =
-        state.source === 'auto' ? (state.detected ?? 'en') : state.source
-      return {
-        ...state,
-        source: state.target,
-        target: nextSource,
-        input: state.output || state.input,
-        output: '',
-        detected: null,
-        error: null,
-      }
-    }
-    case 'restore-record':
-      return {
-        ...state,
-        source: action.record.requestedSource,
-        target: action.record.targetLanguage,
-        input: action.record.sourceText,
-        output: action.record.translatedText,
-        detected:
-          action.record.requestedSource === 'auto'
-            ? action.record.sourceLanguage
-            : null,
-        error: null,
-        historyOpen: false,
-      }
-  }
-}
 
 function useHistory() {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
@@ -212,9 +117,46 @@ function groupByDay(
 
 export default function Home() {
   const { workspaceId, fetchWithWorkspace } = useWorkspace()
+  const settings = useQuery({
+    queryKey: ['settings', workspaceId],
+    queryFn: async () => {
+      const response = await fetchWithWorkspace('/api/settings')
+      if (!response.ok) throw new Error('Could not load language preferences')
+      return preferencesSchema.parse(await response.json())
+    },
+  })
+  if (!settings.data)
+    return (
+      <div className="text-muted-foreground p-6 text-sm">
+        {settings.isError ? (
+          <>
+            <p>Could not load language preferences.</p>
+            <Button onClick={() => void settings.refetch()}>Retry</Button>
+          </>
+        ) : (
+          <Spinner />
+        )}
+      </div>
+    )
+  return (
+    <TranslationEditor key={workspaceId} initialPreferences={settings.data} />
+  )
+}
+
+function TranslationEditor({
+  initialPreferences,
+}: {
+  initialPreferences: TranslationPreferences
+}) {
+  const { workspaceId, fetchWithWorkspace } = useWorkspace()
   const queryClient = useQueryClient()
 
-  const [state, dispatch] = useReducer(translateReducer, initialTranslateState)
+  const [state, dispatch] = useReducer(translateReducer, {
+    ...initialTranslateState,
+    source: initialPreferences.source,
+    target: initialPreferences.target,
+    preferences: initialPreferences,
+  })
   const {
     source,
     target,
@@ -225,8 +167,31 @@ export default function Home() {
     copied,
     historyOpen,
   } = state
-  const currentTranslationState = useRef({ input, source, target })
-  currentTranslationState.current = { input, source, target }
+  const [isComposing, setIsComposing] = useState(false)
+  const [settingsError, setSettingsError] = useState(false)
+  const savedPreferences = useRef(JSON.stringify(initialPreferences))
+  const saveQueue = useRef(Promise.resolve())
+  useEffect(() => {
+    const body = JSON.stringify(state.preferences)
+    if (body === savedPreferences.current) return
+    savedPreferences.current = body
+    saveQueue.current = saveQueue.current
+      .catch(() => undefined)
+      .then(async () => {
+        try {
+          const response = await fetchWithWorkspace('/api/settings', {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body,
+          })
+          if (!response.ok) throw new Error('Failed to save preferences')
+          queryClient.setQueryData(['settings', workspaceId], state.preferences)
+          setSettingsError(false)
+        } catch {
+          setSettingsError(true)
+        }
+      })
+  }, [state.preferences, fetchWithWorkspace, queryClient, workspaceId])
 
   const historyQuery = useHistory()
   const history = useMemo(() => historyQuery.data ?? [], [historyQuery.data])
@@ -294,77 +259,50 @@ export default function Home() {
     )
   }, [fetchWithWorkspace, history, historyQuery.isLoading, pendingUiIntent])
 
-  const translateMutation = useMutation<
-    TranslateResponse,
-    TranslateError,
-    TranslateVariables
-  >({
-    mutationFn: async (variables): Promise<TranslateResponse> => {
-      const res = await fetchWithWorkspace('/api/translate', {
+  const translation = useAutoTranslation({
+    text: input,
+    from: source,
+    to: target,
+    fallback: alternateTarget(state.preferences, target),
+    hasResult: output.length > 0,
+    isComposing,
+    fetcher: fetchWithWorkspace,
+    onStart: () => dispatch({ type: 'set-error', error: null }),
+    onSuccess: (data, variables) => {
+      dispatch({
+        type: 'set-output',
+        output: data.translatedText,
+        detected:
+          variables.from === 'auto' ? data.detectedSourceLanguage : null,
+        target: variables.to,
+      })
+      void fetchWithWorkspace('/api/history', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          text: variables.text,
-          from: variables.from,
-          to: variables.to,
+          sourceText: variables.text,
+          translatedText: data.translatedText,
+          requestedSource: variables.from,
+          sourceLanguage: data.detectedSourceLanguage,
+          targetLanguage: variables.to,
         }),
       })
-      const data = await res.json()
-      if (!res.ok) {
-        const err: TranslateError = {
-          message:
-            typeof data?.error === 'string' ? data.error : 'Translation failed',
-          missingCredential: res.status === 502,
-        }
-        throw err
-      }
-      return data as TranslateResponse
-    },
-    onSuccess: async (data, variables) => {
-      const isCurrent =
-        currentTranslationState.current.input === variables.text &&
-        currentTranslationState.current.source === variables.from &&
-        currentTranslationState.current.target === variables.to
-
-      if (isCurrent) {
-        dispatch({
-          type: 'set-output',
-          output: data.translatedText,
-          detected:
-            variables.from === 'auto' ? data.detectedSourceLanguage : null,
-        })
-      }
-
-      if (variables.text.trim() && data.translatedText.trim()) {
-        const historyRes = await fetchWithWorkspace('/api/history', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            sourceText: variables.text,
-            translatedText: data.translatedText,
-            requestedSource: variables.from,
-            sourceLanguage:
-              variables.from === 'auto'
-                ? data.detectedSourceLanguage
-                : variables.from,
-            targetLanguage: variables.to,
-          }),
-        })
-        if (historyRes.ok) {
+        .then((response) => {
+          if (!response.ok) throw new Error('Failed to save history')
           invalidateHistory()
-        } else {
-          console.error('Failed to save translation history')
-        }
-      }
+        })
+        .catch(() =>
+          dispatch({
+            type: 'set-error',
+            error: {
+              message:
+                'Translation succeeded, but its history could not be saved.',
+              missingCredential: false,
+            },
+          }),
+        )
     },
-    onError: (err: TranslateError) => {
-      dispatch({
-        type: 'set-error',
-        error: err.message
-          ? err
-          : { message: 'Translation failed', missingCredential: false },
-      })
-    },
+    onError: (error) => dispatch({ type: 'set-error', error }),
   })
 
   const deleteMutation = useMutation({
@@ -398,16 +336,10 @@ export default function Home() {
   const overflowStart = fittingLength < input.length ? fittingLength : null
   const requestIsTooLarge = overflowStart !== null
   const canTranslate =
-    input.trim().length > 0 &&
-    !requestIsTooLarge &&
-    !translateMutation.isPending
-  const isPending = translateMutation.isPending
+    input.trim().length > 0 && !requestIsTooLarge && !translation.isPending
+  const isPending = translation.isPending
 
-  const handleTranslate = useCallback(() => {
-    if (input.trim().length === 0) return
-    if (requestIsTooLarge) return
-    translateMutation.mutate({ text: input, from: source, to: target })
-  }, [input, requestIsTooLarge, source, target, translateMutation])
+  const handleTranslate = translation.translateNow
 
   const handleSwap = useCallback(() => {
     dispatch({ type: 'swap' })
@@ -448,7 +380,11 @@ export default function Home() {
   const groups = useMemo(() => groupByDay(history), [history])
 
   return (
-    <div className="translate-app text-foreground flex h-full min-h-0 flex-col overflow-y-auto bg-transparent">
+    <div
+      onCompositionStart={() => setIsComposing(true)}
+      onCompositionEnd={() => setIsComposing(false)}
+      className="translate-app text-foreground flex h-full min-h-0 flex-col overflow-y-auto bg-transparent"
+    >
       <AppHeader
         title="Translate"
         desktop={false}
@@ -510,6 +446,20 @@ export default function Home() {
         />
 
         <TranslationErrorBanner error={error} />
+        {settingsError && (
+          <p role="alert" className="text-destructive text-sm">
+            Language preferences could not be saved.{' '}
+            <button
+              className="underline"
+              onClick={() => {
+                savedPreferences.current = ''
+                dispatch({ type: 'set-target', target })
+              }}
+            >
+              Retry
+            </button>
+          </p>
+        )}
 
         <TranslateButton
           canTranslate={canTranslate}
@@ -694,7 +644,7 @@ function SourcePanel({
           <span />
         )}
         <span className="text-muted-foreground hidden shrink-0 sm:inline">
-          ⌘↵ to translate
+          Auto-translates after typing · ⌘↵ now
         </span>
       </div>
     </div>
@@ -978,7 +928,11 @@ function SourceTextField({
         onChange={(e) => onChange(e.target.value)}
         onScroll={syncScroll}
         onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+          if (
+            !e.nativeEvent.isComposing &&
+            (e.metaKey || e.ctrlKey) &&
+            e.key === 'Enter'
+          ) {
             e.preventDefault()
             onSubmit()
           }

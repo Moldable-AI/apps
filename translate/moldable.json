@@ -10,11 +10,8 @@
     "type": "mobile-web",
     "path": "dist-mobile"
   },
-  "version": "0.1.11",
-  "aliases": [
-    "translation",
-    "translator"
-  ],
+  "version": "0.1.12",
+  "aliases": ["translation", "translator"],
   "visibility": "public",
   "description": "Fast, private text translation across dozens of languages",
   "runtime": "vite_hono",
@@ -24,12 +21,7 @@
   "icon": "🌐",
   "iconPath": "public/icon.png",
   "category": "productivity",
-  "tags": [
-    "translate",
-    "translation",
-    "languages",
-    "essentials"
-  ],
+  "tags": ["translate", "translation", "languages", "essentials"],
   "moldableDependencies": {
     "@moldable-ai/ui": "^0.2.60",
     "@moldable-ai/storage": "^0.1.8"
@@ -45,10 +37,7 @@
           {
             "id": "translate.text",
             "risk": "low",
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Translate text",
             "description": "Translate a piece of text into a target language, optionally auto-detecting the source.",
             "inputSchema": {
@@ -66,10 +55,7 @@
                   "description": "Target language code."
                 }
               },
-              "required": [
-                "text",
-                "to"
-              ]
+              "required": ["text", "to"]
             },
             "changesState": true
           },
@@ -77,9 +63,7 @@
             "id": "translate.detect",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Detect language",
             "description": "Detect the language of a piece of text.",
             "inputSchema": {
@@ -89,18 +73,14 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "text"
-              ]
+              "required": ["text"]
             }
           },
           {
             "id": "translate.history.list",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "List recent translations",
             "description": "List the most recent text translations made in this workspace.",
             "inputSchema": {
@@ -118,10 +98,7 @@
             "id": "translate.history.delete",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Delete saved translation",
             "description": "Delete one translation record from this workspace's private history.",
             "inputSchema": {
@@ -131,9 +108,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             }
           },
@@ -141,10 +116,7 @@
             "id": "translate.history.clear",
             "risk": "destructive",
             "changesState": true,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Clear translation history",
             "description": "Delete every translation record in this workspace's private history.",
             "inputSchema": {
@@ -164,9 +136,7 @@
             "id": "translate.ui.describe",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Describe Translate views",
             "description": "List the translation workspace and history views with model-readable navigation guidance.",
             "inputSchema": {
@@ -178,9 +148,7 @@
             "id": "translate.ui.navigate",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Navigate Translate",
             "description": "Open the translation workspace or history sheet. A translator entityId restores a real record from translate.history.list. Writes a per-workspace last-wins UI intent.",
             "inputSchema": {
@@ -188,10 +156,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "translator",
-                    "history"
-                  ],
+                  "enum": ["translator", "history"],
                   "description": "A view id returned by translate.ui.describe."
                 },
                 "entityId": {
@@ -203,18 +168,14 @@
                   "description": "Reserved for view-specific options."
                 }
               },
-              "required": [
-                "view"
-              ]
+              "required": ["view"]
             }
           },
           {
             "id": "translate.ui.showHistory",
             "risk": "low",
             "changesState": true,
-            "surfaces": [
-              "voice"
-            ],
+            "surfaces": ["voice"],
             "name": "Show translation history",
             "description": "Open the running Translate app's history sheet using a per-workspace UI intent.",
             "inputSchema": {
@@ -226,10 +187,7 @@
             "id": "translate.ui.read",
             "risk": "low",
             "changesState": false,
-            "surfaces": [
-              "voice",
-              "nativeUI"
-            ],
+            "surfaces": ["voice", "nativeUI"],
             "name": "Read translations",
             "description": "Return faithful structured JSON for recent workspace translations, newest first, or one translation record when entityId is supplied.",
             "inputSchema": {
@@ -237,10 +195,7 @@
               "properties": {
                 "view": {
                   "type": "string",
-                  "enum": [
-                    "translator",
-                    "history"
-                  ]
+                  "enum": ["translator", "history"]
                 },
                 "entityId": {
                   "type": "string",
@@ -269,9 +224,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             },
             "id": "translate.cards.present",
@@ -290,9 +243,7 @@
                   "maxLength": 256
                 }
               },
-              "required": [
-                "id"
-              ],
+              "required": ["id"],
               "additionalProperties": false
             },
             "id": "translate.cards.read",
@@ -310,9 +261,7 @@
       "description": "Powers automatic text translation between languages",
       "url": "https://www.deepl.com/en/your-account/keys",
       "required": true,
-      "capabilities": [
-        "deepl/translate"
-      ]
+      "capabilities": ["deepl/translate"]
     }
   ],
   "routeName": "translate",

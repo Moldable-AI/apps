@@ -32,9 +32,11 @@ import {
   getRepoSections,
   getStatus,
   getUnorganizedRepoSort,
+  getWorktrees,
   openFileInEditor,
   pushCommits,
   removeRepo,
+  removeWorktree,
   resolveKnownRepoPath,
   sanitizeBranchName,
   setPreferredCommitAction,
@@ -145,6 +147,7 @@ const GIT_UI_VIEWS = [
   'repository',
   'changes',
   'history',
+  'worktrees',
 ] as const
 type GitUiView = (typeof GIT_UI_VIEWS)[number]
 type GitUiIntent = {
@@ -203,6 +206,12 @@ const GIT_UI_DESCRIPTIONS = [
     name: 'Commit history',
     description:
       'Open a tracked repository on its commit-history tab. entityId is its repository path.',
+  },
+  {
+    id: 'worktrees',
+    name: 'Worktrees',
+    description:
+      "Inspect a tracked repository's linked checkouts, changes, upstream status and possible stale worktrees. entityId is its repository path.",
   },
 ] satisfies Array<{ id: GitUiView; name: string; description: string }>
 
@@ -1069,6 +1078,41 @@ app.get('/api/moldable/today', async (c) => {
   return c.json({ items: [], resume, generatedAt: new Date().toISOString() })
 })
 
+const RemoveWorktreeSchema = z.object({
+  repoPath: z.string().min(1),
+  worktreePath: z.string().min(1),
+  expectedHead: z.string().nullable(),
+  discardChanges: z.boolean().default(false),
+})
+
+app.post('/api/worktrees/remove', async (c) => {
+  const parsed = RemoveWorktreeSchema.safeParse(
+    await c.req.json().catch(() => null),
+  )
+  if (!parsed.success)
+    return c.json({ error: 'Invalid worktree deletion request.' }, 400)
+  try {
+    const { repoPath, worktreePath, expectedHead, discardChanges } = parsed.data
+    return c.json(
+      await removeWorktree(
+        repoPath,
+        worktreePath,
+        expectedHead,
+        getRequestWorkspaceId(c.req.raw),
+        discardChanges,
+      ),
+    )
+  } catch (error) {
+    return c.json(
+      {
+        error:
+          error instanceof Error ? error.message : 'Could not delete worktree.',
+      },
+      409,
+    )
+  }
+})
+
 app.get('/api/git', async (c) => {
   try {
     const workspaceId = getRequestWorkspaceId(c.req.raw)
@@ -1096,6 +1140,10 @@ app.get('/api/git', async (c) => {
       1,
       MAX_HISTORY_LIMIT,
     )
+
+    if (c.req.query('worktrees')) {
+      return c.json(await getWorktrees(repoPath, workspaceId))
+    }
 
     if (editorIcon) {
       const pngPath = await getEditorIconPngPath(editorIcon, workspaceId)
@@ -1628,6 +1676,15 @@ app.post('/api/moldable/rpc', async (c) => {
         request.entityId,
         workspaceId,
       )
+      if (request.view === 'worktrees') {
+        return c.json({
+          ok: true,
+          result: {
+            view: 'worktrees',
+            ...(await getWorktrees(requestedRepo, workspaceId)),
+          },
+        })
+      }
       const status = await getStatus(requestedRepo, workspaceId)
       const projectedRepoId = request.nativeProjection
         ? nativeRepoId(status.repoPath)
@@ -1778,6 +1835,13 @@ app.post('/api/moldable/rpc', async (c) => {
                 ]
               : [],
         },
+      })
+    }
+
+    if (method === 'git-flow.worktrees.list') {
+      return c.json({
+        ok: true,
+        result: await getWorktrees(repoPath, workspaceId),
       })
     }
 
